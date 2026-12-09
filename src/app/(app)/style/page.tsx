@@ -62,8 +62,8 @@ export default function StylePage() {
           <Button variant="danger">Vider la corbeille</Button>
         </div>
         <div className="mt-4 grid grid-cols-[repeat(auto-fit,minmax(200px,1fr))] gap-3">
-          <Kpi label="Articles en stock" value={142} hint="dont 21 à préparer" />
-          <Kpi dark label="Chiffre d’affaires du mois" value="1 284 €" hint="panier moyen 33,80 €" />
+          <Kpi label="Exemple de compteur" value="0" hint="les vrais chiffres sont sur le tableau de bord" />
+          <Kpi dark label="Exemple de compteur sombre" value="0 €" hint="aucune donnée inventée" />
         </div>
       </Card>
     </>

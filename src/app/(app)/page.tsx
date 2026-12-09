@@ -84,6 +84,7 @@ async function DashboardData() {
     onSale: 0,
     soldThisMonth: 0,
     revenueThisMonthCents: 0,
+    purchaseInStockCents: 0,
     dueReminders: 0,
     photosToSort: 0,
     readyToPublish: 0,
@@ -95,12 +96,16 @@ async function DashboardData() {
       <section aria-label="Indicateurs" className="grid grid-cols-[repeat(auto-fit,minmax(210px,1fr))] gap-3">
         <Kpi label="Articles en stock" value={s.inStock} hint={`dont ${s.toPrepare} à préparer`} />
         <Kpi label="En vente sur Vinted" value={s.onSale} hint={`${s.readyToPublish} prêts à publier`} />
-        <Kpi label="Ventes ce mois" value={s.soldThisMonth} hint="saisies à la main à chaque vente" />
+        <Kpi label="Achats en stock" value={formatCents(s.purchaseInStockCents, { round: true })} hint="somme des prix d’achat saisis" />
         <Kpi
           dark
           label="Chiffre d’affaires du mois"
           value={formatCents(s.revenueThisMonthCents, { round: true })}
-          hint={s.soldThisMonth ? `panier moyen ${formatCents(Math.round(s.revenueThisMonthCents / s.soldThisMonth))}` : "aucune vente ce mois"}
+          hint={
+            s.soldThisMonth
+              ? `${s.soldThisMonth} vente(s), panier moyen ${formatCents(Math.round(s.revenueThisMonthCents / s.soldThisMonth))}`
+              : "aucune vente enregistrée ce mois"
+          }
         />
       </section>
 

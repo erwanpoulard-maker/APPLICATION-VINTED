@@ -9,7 +9,6 @@ import {
   IconGroups,
   IconImport,
   IconList,
-  IconPalette,
   IconSettings,
   LogoMark,
 } from "@/components/ui/icons";
@@ -23,7 +22,6 @@ const ICONS: Record<NavIcon, typeof IconDashboard> = {
   list: IconList,
   bell: IconBell,
   settings: IconSettings,
-  palette: IconPalette,
 };
 
 /** Lit l'adresse courante : rendu au moment de la visite (pages dynamiques). */

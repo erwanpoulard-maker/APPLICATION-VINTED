@@ -5,7 +5,6 @@ export const NAV_ITEMS = [
   { href: "/articles", label: "Articles", icon: "list", section: "Stock" },
   { href: "/rappels", label: "Rappels", icon: "bell", section: "Suivi" },
   { href: "/reglages", label: "Réglages", icon: "settings", section: "Compte" },
-  { href: "/style", label: "Guide de style", icon: "palette", section: "Compte" },
 ] as const;
 
 export type NavIcon = (typeof NAV_ITEMS)[number]["icon"];

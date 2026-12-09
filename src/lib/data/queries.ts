@@ -17,6 +17,8 @@ export interface DashboardStats {
   onSale: number;
   soldThisMonth: number;
   revenueThisMonthCents: number;
+  /** Total des prix d'achat des articles en stock. */
+  purchaseInStockCents: number;
   dueReminders: number;
   photosToSort: number;
   readyToPublish: number;
@@ -34,7 +36,7 @@ export async function getDashboardStats(): Promise<DashboardStats | null> {
   monthStart.setHours(0, 0, 0, 0);
 
   const [items, sales, reminders, photos] = await Promise.all([
-    supabase.from("items").select("status").is("deleted_at", null).in("status", ACTIVE),
+    supabase.from("items").select("status, purchase_price_cents").is("deleted_at", null).in("status", ACTIVE),
     supabase.from("sales").select("sale_price_cents").gte("sold_at", monthStart.toISOString()),
     supabase
       .from("reminders")
@@ -54,6 +56,7 @@ export async function getDashboardStats(): Promise<DashboardStats | null> {
     readyToPublish: byStatus.pret ?? 0,
     soldThisMonth: sales.data?.length ?? 0,
     revenueThisMonthCents: (sales.data ?? []).reduce((s, r) => s + r.sale_price_cents, 0),
+    purchaseInStockCents: (items.data ?? []).reduce((s, r) => s + (r.purchase_price_cents ?? 0), 0),
     dueReminders: reminders.count ?? 0,
     photosToSort: photos.count ?? 0,
     byStatus,
