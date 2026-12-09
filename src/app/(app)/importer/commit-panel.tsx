@@ -6,19 +6,13 @@ import { Card, CardTitle } from "@/components/ui/card";
 import { commitSession, CommitError, type CommitResult } from "@/lib/photos/commit";
 import { describeGarment, type GroupingState } from "@/lib/photos/group-edit";
 import { createClient } from "@/lib/supabase/client";
-import { guessCategoryKey } from "@/lib/vision/garment-text";
+import { guessCategory } from "@/lib/catalog/vinted";
 import type { PreparedPhoto } from "./import-analyzer";
 
 export interface AwaitingItem {
   id: string;
   code: string;
   title: string | null;
-}
-
-export interface CategoryRef {
-  id: string;
-  key: string | null;
-  name: string;
 }
 
 const NEW = "__nouveau__";
@@ -32,14 +26,12 @@ export function CommitPanel({
   grouping,
   unplaced,
   awaiting,
-  categories,
   onDone,
 }: {
   photos: PreparedPhoto[];
   grouping: GroupingState;
   unplaced: string[];
   awaiting: AwaitingItem[];
-  categories: CategoryRef[];
   onDone: (result: CommitResult) => void;
 }) {
   // Articles saisis avant la séance : attribués dans l'ordre, modifiable.
@@ -67,10 +59,7 @@ export function CommitPanel({
         grouping,
         unplaced,
         targets: grouping.groups.map((g) => ({ group: g, itemId: target(g.key) === NEW ? null : target(g.key) })),
-        categoryIdFor: (g) => {
-          const key = guessCategoryKey(g.info?.type);
-          return categories.find((c) => c.key === key)?.id ?? null;
-        },
+        categoryKeyFor: (g) => guessCategory(g.info?.type, g.info?.audience),
         onProgress: (done, total, label) => setProgress({ done, total, label }),
       });
       onDone(result);

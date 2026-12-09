@@ -4,16 +4,19 @@ import { redirect } from "next/navigation";
 import { createClient, getCurrentAccountId } from "@/lib/supabase/server";
 import { parseEurosToCents } from "@/lib/money";
 import { CONDITION_LABELS, type ItemCondition } from "@/lib/domain/status";
+import { ensureCategory } from "@/lib/catalog/ensure";
+import { MEASURE_LABELS, resolveCategory, type MeasureKey } from "@/lib/catalog/vinted";
 
 export interface FormState {
   error?: string;
 }
 
 /**
- * Crée un article. Le numéro (A-0001…) est attribué par la base, jamais par
- * le navigateur : deux onglets ouverts ne peuvent pas obtenir le même.
+ * Crée ou met à jour un article depuis la fiche.
+ * Le numéro (A-0001…) est attribué par la base, jamais par le navigateur.
+ * Catégorie : clé du catalogue Vinted, créée dans le compte au premier usage.
  */
-export async function createItem(_prev: FormState, formData: FormData): Promise<FormState> {
+export async function saveItem(_prev: FormState, formData: FormData): Promise<FormState> {
   const supabase = await createClient();
   const accountId = await getCurrentAccountId();
   if (!supabase || !accountId) return { error: "La base de données n’est pas encore branchée." };
@@ -22,9 +25,12 @@ export async function createItem(_prev: FormState, formData: FormData): Promise<
     const v = formData.get(key);
     return typeof v === "string" && v.trim() !== "" ? v.trim() : null;
   };
+  const itemId = text("item_id");
 
-  const title = text("title");
-  if (!title) return { error: "Donnez au moins un titre court, par exemple « Sweat gris Nike »." };
+  const categoryKey = text("category_key");
+  const category = resolveCategory(categoryKey);
+  const title = text("title") ?? (category ? category.labels.at(-1)! : null);
+  if (!title && !itemId) return { error: "Choisissez au moins une catégorie ou donnez un titre court." };
 
   const priceRaw = text("price");
   const price = priceRaw ? parseEurosToCents(priceRaw) : null;
@@ -36,7 +42,16 @@ export async function createItem(_prev: FormState, formData: FormData): Promise<
   const conditionRaw = text("condition");
   const condition = conditionRaw && conditionRaw in CONDITION_LABELS ? (conditionRaw as ItemCondition) : null;
 
-  // Marque : retrouvée ou créée (la base la normalise : « NIKE » = « Nike »).
+  // Mesures en cm : « 52 », « 52,5 ».
+  const measures: { key: MeasureKey; value: number }[] = [];
+  for (const key of Object.keys(MEASURE_LABELS) as MeasureKey[]) {
+    const raw = text(`measure_${key}`);
+    if (!raw) continue;
+    const value = Number(raw.replace(",", ".").replace(/\s*cm$/i, ""));
+    if (!Number.isFinite(value) || value <= 0 || value > 500) return { error: `Mesure illisible (${MEASURE_LABELS[key]}) : « ${raw} »` };
+    measures.push({ key, value: Math.round(value * 10) / 10 });
+  }
+
   let brandId: string | null = null;
   const brandName = text("brand");
   if (brandName) {
@@ -49,30 +64,64 @@ export async function createItem(_prev: FormState, formData: FormData): Promise<
     brandId = brand.id;
   }
 
-  const { data: item, error } = await supabase
-    .from("items")
-    .insert({
-      account_id: accountId,
-      title,
-      brand_id: brandId,
-      category_id: text("category_id"),
-      size_label: text("size"),
-      color: text("color"),
-      condition,
-      storage_location: text("storage_location"),
-      purchase_price_cents: purchase,
-      notes: text("notes"),
-    })
-    .select("id, code")
-    .single();
-  if (error || !item) return { error: "L’article n’a pas pu être créé. Réessayez." };
+  const categoryId = categoryKey ? await ensureCategory(supabase, accountId, categoryKey) : null;
+  if (categoryKey && !categoryId) return { error: "Catégorie non enregistrée, réessayez." };
 
-  if (purchase != null) {
-    await supabase.from("price_history").insert({ item_id: item.id, price_cents: purchase, kind: "achat" });
+  const fields = {
+    title,
+    brand_id: brandId,
+    category_id: categoryId,
+    size_label: text("size"),
+    color: text("color"),
+    material: text("material"),
+    condition,
+    storage_location: text("storage_location"),
+    purchase_price_cents: purchase,
+    notes: text("notes"),
+  };
+
+  let id = itemId;
+  let code: string;
+  let previousPrice: number | null = null;
+  if (itemId) {
+    const { data: before } = await supabase.from("items").select("current_price_cents").eq("id", itemId).single();
+    previousPrice = before?.current_price_cents ?? null;
+    const { data, error } = await supabase.from("items").update(fields).eq("id", itemId).select("code").single();
+    if (error || !data) return { error: "Les modifications n’ont pas pu être enregistrées. Réessayez." };
+    code = data.code;
+  } else {
+    const { data, error } = await supabase.from("items").insert({ account_id: accountId, ...fields }).select("id, code").single();
+    if (error || !data) return { error: "L’article n’a pas pu être créé. Réessayez." };
+    id = data.id;
+    code = data.code;
+    if (purchase != null) await supabase.from("price_history").insert({ item_id: data.id, price_cents: purchase, kind: "achat" });
   }
-  if (price != null) {
-    await supabase.from("price_history").insert({ item_id: item.id, price_cents: price, kind: "estimation" });
+  if (!id) return { error: "Article introuvable." };
+
+  // Prix : chaque changement entre dans l'historique (le prix courant suit).
+  if (price != null && price !== previousPrice) {
+    await supabase.from("price_history").insert({ item_id: id, price_cents: price, kind: previousPrice == null ? "estimation" : price < previousPrice ? "baisse" : "hausse" });
   }
 
-  redirect(`/articles/${item.code}`);
+  // Mesures : remplacées par celles saisies (seulement celles de la catégorie).
+  await supabase.from("item_measurements").delete().eq("item_id", id);
+  if (categoryId && measures.length) {
+    const { data: defs } = await supabase.from("measure_definitions").select("id, key").eq("category_id", categoryId);
+    const byKey = new Map((defs ?? []).map((d) => [d.key, d.id]));
+    const rows = measures.flatMap((m) => (byKey.has(m.key) ? [{ item_id: id, measure_definition_id: byKey.get(m.key)!, value_cm: m.value }] : []));
+    if (rows.length) {
+      const { error } = await supabase.from("item_measurements").insert(rows);
+      if (error) return { error: "Mesures non enregistrées, réessayez." };
+    }
+  }
+
+  // Défauts : un par ligne.
+  const defects = (text("defects") ?? "")
+    .split("\n")
+    .map((d) => d.trim())
+    .filter(Boolean);
+  await supabase.from("item_defects").delete().eq("item_id", id);
+  if (defects.length) await supabase.from("item_defects").insert(defects.map((description) => ({ item_id: id, description })));
+
+  redirect(`/articles/${code}`);
 }

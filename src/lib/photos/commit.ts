@@ -6,6 +6,8 @@ import type { PhotoVersions } from "./decode";
 import type { ResolvedDate, RawExifDates } from "./exif-date";
 import type { EditableGroup, GroupingState } from "./group-edit";
 import { garmentTitle } from "@/lib/vision/garment-text";
+import { ensureCategory } from "@/lib/catalog/ensure";
+import { matchSize } from "@/lib/catalog/vinted";
 
 /**
  * Validation d'une séance : envoi des photos et création des articles.
@@ -59,7 +61,8 @@ export async function commitSession(
     grouping: GroupingState;
     /** Photos sans groupe ni corbeille : envoyées « à trier ». */
     unplaced: string[];
-    categoryIdFor: (group: EditableGroup) => string | null;
+    /** Clé du catalogue Vinted probable pour ce vêtement (ex. f.vet.maillots.une_piece). */
+    categoryKeyFor: (group: EditableGroup) => string | null;
     onProgress?: (done: number, total: number, label: string) => void;
   },
 ): Promise<CommitResult> {
@@ -158,6 +161,8 @@ export async function commitSession(
           .single();
         brandId = brand?.id ?? null;
       }
+      const categoryKey = input.categoryKeyFor(group);
+      const categoryId = categoryKey ? await ensureCategory(supabase, accountId, categoryKey) : null;
       const { data: item, error } = await supabase
         .from("items")
         .insert({
@@ -165,8 +170,9 @@ export async function commitSession(
           status: "brouillon",
           title: garmentTitle(info) ?? `Vêtement du ${new Date().toLocaleDateString("fr-FR")}`,
           brand_id: brandId,
-          category_id: input.categoryIdFor(group),
-          size_label: info?.size ?? null,
+          category_id: categoryId,
+          // « M » lu sur l'étiquette → « M / 38 / 10 » comme sur Vinted.
+          size_label: matchSize(categoryKey, info?.size),
           color: info?.color ?? null,
           material: info?.material ?? null,
           notes: info?.distinctive ? `Repéré sur les photos : ${info.distinctive}` : null,

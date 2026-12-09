@@ -11,6 +11,8 @@ function fakeSupabase() {
     brands: [],
     items: [],
     item_defects: [],
+    categories: [],
+    measure_definitions: [],
   };
   const uploads: string[] = [];
   let n = 0;
@@ -26,6 +28,10 @@ function fakeSupabase() {
         const out = list.map((p) => {
           if (op === "upsert" && table === "brands") {
             const found = rows.find((r) => r.normalized === p.normalized);
+            if (found) return found;
+          }
+          if (op === "upsert" && table === "categories") {
+            const found = rows.find((r) => r.key === p.key);
             if (found) return found;
           }
           if (op === "upsert" && table === "photo_imports") {
@@ -88,7 +94,7 @@ describe("commitSession", () => {
       { group: group("g1", [ids[0], ids[1]], tshirt), itemId: null as string | null },
       { group: group("g2", [ids[2]]), itemId: null as string | null },
     ],
-    categoryIdFor: () => "cat-haut",
+    categoryKeyFor: () => "f.vet.hauts.t_shirts",
   });
 
   it("envoie les photos, crée un article par vêtement pré-rempli et rattache les photos dans l'ordre", async () => {
@@ -97,7 +103,9 @@ describe("commitSession", () => {
     expect(r.items).toHaveLength(2);
     expect(uploads).toHaveLength(6); // display + vignette pour 3 photos
     const item = tables.items[0];
-    expect(item).toMatchObject({ title: "T-shirt Bisbee vert", size_label: "M", color: "vert", material: "100 % coton", category_id: "cat-haut" });
+    expect(item).toMatchObject({ title: "T-shirt Bisbee vert", size_label: "M / 38 / 10", color: "vert", material: "100 % coton" });
+    expect(tables.categories[0]).toMatchObject({ key: "f.vet.hauts.t_shirts", vinted_path: "Femmes > Vêtements > Hauts et t-shirts > T-shirts" });
+    expect(item.category_id).toBe(tables.categories[0].id);
     expect(tables.item_defects).toEqual([expect.objectContaining({ description: "petite tache" })]);
     const first = tables.photos.filter((p) => p.item_id === item.id);
     expect(first.map((p) => p.sort_order)).toEqual([0, 1]);

@@ -7,6 +7,7 @@ import { getItemByCode, listUnsortedPhotos } from "@/lib/data/queries";
 import { CONDITION_LABELS, displayStatus, STATUS_STYLES } from "@/lib/domain/status";
 import { formatCents } from "@/lib/money";
 import { ItemPhotos } from "./item-photos";
+import { ButtonLink } from "@/components/ui/button";
 import { itemTemplateValues, renderTemplate } from "@/lib/text/templates";
 
 export const metadata = { title: "Fiche article" };
@@ -72,6 +73,9 @@ async function ItemSheet({ params }: { params: PageProps<"/articles/[code]">["pa
           <h1 className="m-0 text-[28px] font-[650] tracking-[-0.025em]">{item.title ?? "Sans titre"}</h1>
         </div>
         <StatusBadge status={status} className="mb-1.5" />
+        <ButtonLink href={`/articles/${item.code}/modifier`} variant="primary" className="mb-0.5 ml-auto">
+          Modifier la fiche
+        </ButtonLink>
       </section>
 
       <section className="flex flex-wrap gap-4">
@@ -102,7 +106,7 @@ async function ItemSheet({ params }: { params: PageProps<"/articles/[code]">["pa
           <Card>
             <CardTitle>Caractéristiques</CardTitle>
             <dl className="m-0 grid grid-cols-[auto_1fr] gap-x-6 gap-y-2 text-sm">
-              <Row label="Catégorie" value={item.categories?.name} />
+              <Row label="Catégorie" value={item.categories?.vinted_path ?? item.categories?.name} />
               <Row label="Marque" value={item.brands?.name} />
               <Row label="Taille" value={item.size_label} />
               <Row label="Matière" value={item.material} />

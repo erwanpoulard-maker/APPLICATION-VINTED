@@ -5,11 +5,11 @@ import Link from "next/link";
 import { Button, ButtonLink } from "@/components/ui/button";
 import { Card, CardTitle } from "@/components/ui/card";
 import type { CommitResult } from "@/lib/photos/commit";
-import { CommitPanel, type AwaitingItem, type CategoryRef } from "./commit-panel";
+import { CommitPanel, type AwaitingItem } from "./commit-panel";
 import { ImportAnalyzer } from "./import-analyzer";
 
 /** Import complet : analyse, corrections, création des articles, puis suite du travail. */
-export function ImportWorkspace({ awaiting, categories, connected }: { awaiting: AwaitingItem[]; categories: CategoryRef[]; connected: boolean }) {
+export function ImportWorkspace({ awaiting, connected }: { awaiting: AwaitingItem[]; connected: boolean }) {
   const [result, setResult] = useState<CommitResult | null>(null);
   const [session, setSession] = useState(0);
 
@@ -57,7 +57,7 @@ export function ImportWorkspace({ awaiting, categories, connected }: { awaiting:
       key={session}
       onReady={(input) =>
         connected ? (
-          <CommitPanel {...input} awaiting={awaiting} categories={categories} onDone={setResult} />
+          <CommitPanel {...input} awaiting={awaiting} onDone={setResult} />
         ) : (
           <Card>
             <CardTitle>Créer les articles</CardTitle>

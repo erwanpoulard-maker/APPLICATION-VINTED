@@ -101,15 +101,15 @@ export async function getItemByCode(code: string) {
 
   const { data: item, error } = await supabase
     .from("items")
-    .select("*, brands(name), categories(name)")
+    .select("*, brands(name), categories(name, key, vinted_path)")
     .eq("code", code)
     .is("deleted_at", null)
     .maybeSingle();
   if (error) throw error;
   if (!item) return { item: null } as const;
 
-  const [measures, prices, history, reminders, photos] = await Promise.all([
-    supabase.from("item_measurements").select("value_cm, measure_definitions(label, sort_order)").eq("item_id", item.id),
+  const [measures, prices, history, reminders, photos, defects] = await Promise.all([
+    supabase.from("item_measurements").select("value_cm, measure_definitions(key, label, sort_order)").eq("item_id", item.id),
     supabase.from("price_history").select("*").eq("item_id", item.id).order("effective_at", { ascending: false }),
     supabase.from("item_status_history").select("*").eq("item_id", item.id).order("changed_at", { ascending: false }).limit(20),
     supabase.from("reminders").select("*").eq("item_id", item.id).eq("status", "a_faire").order("due_at"),
@@ -119,14 +119,21 @@ export async function getItemByCode(code: string) {
       .eq("item_id", item.id)
       .neq("state", "corbeille")
       .order("sort_order"),
+    supabase.from("item_defects").select("description").eq("item_id", item.id),
   ]);
   const signed = await signPhotoPaths(supabase, (photos.data ?? []).flatMap((p) => [p.thumb_path, p.display_path]));
 
   return {
     item,
     measures: (measures.data ?? [])
-      .map((m) => ({ label: m.measure_definitions?.label ?? "", order: m.measure_definitions?.sort_order ?? 0, valueCm: m.value_cm }))
+      .map((m) => ({
+        key: m.measure_definitions?.key ?? "",
+        label: m.measure_definitions?.label ?? "",
+        order: m.measure_definitions?.sort_order ?? 0,
+        valueCm: Number(m.value_cm),
+      }))
       .sort((a, b) => a.order - b.order),
+    defects: (defects.data ?? []).map((d) => d.description),
     prices: prices.data ?? [],
     history: history.data ?? [],
     reminders: reminders.data ?? [],
@@ -190,13 +197,6 @@ export async function listItemsAwaitingPhotos() {
   return (data ?? [])
     .filter((i) => (i.photos?.[0]?.count ?? 0) === 0)
     .map(({ id, code, title }) => ({ id, code, title }));
-}
-
-export async function listCategoriesWithKeys() {
-  const supabase = await createClient();
-  if (!supabase) return [];
-  const { data } = await supabase.from("categories").select("id, key, name").order("sort_order");
-  return data ?? [];
 }
 
 type ServerClient = NonNullable<Awaited<ReturnType<typeof createClient>>>;

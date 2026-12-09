@@ -1,7 +1,7 @@
 import { Suspense } from "react";
 import { PageHeader } from "@/components/ui/page-header";
 import { Skeleton } from "@/components/ui/empty-state";
-import { listCategoriesWithKeys, listItemsAwaitingPhotos } from "@/lib/data/queries";
+import { listItemsAwaitingPhotos } from "@/lib/data/queries";
 import { isSupabaseConfigured } from "@/lib/supabase/env";
 import { ImportWorkspace } from "./import-workspace";
 
@@ -22,6 +22,6 @@ export default function ImportPage() {
 }
 
 async function Workspace() {
-  const [awaiting, categories] = await Promise.all([listItemsAwaitingPhotos(), listCategoriesWithKeys()]);
-  return <ImportWorkspace awaiting={awaiting} categories={categories} connected={isSupabaseConfigured} />;
+  const awaiting = await listItemsAwaitingPhotos();
+  return <ImportWorkspace awaiting={awaiting} connected={isSupabaseConfigured} />;
 }
