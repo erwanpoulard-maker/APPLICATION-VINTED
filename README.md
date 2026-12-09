@@ -23,6 +23,8 @@ L’application ne se connecte jamais à Vinted : elle prépare et suit, vous pu
 | Données, connexion, stockage, tâches planifiées | Supabase (PostgreSQL, RLS, Storage, pg_cron) |
 | Hébergement | Vercel |
 | Lecture EXIF | ExifReader, dans le navigateur |
+| Décodage HEIC | heic-to (libheif en WebAssembly), chargé seulement à l’import |
+| Reconnaissance des vêtements | Claude Haiku 5.5 (API Anthropic), côté serveur |
 | Tests | Vitest (logique) et un vrai PostgreSQL (migrations) |
 
 Pourquoi ExifReader plutôt qu’exifr, prévue au départ : exifr refuse 3 des 5 photos HEIC d’iPhone 17 Pro testées (« Unknown file format »), ExifReader les lit toutes.
@@ -72,6 +74,10 @@ L’application s’ouvre sur http://localhost:3000. Sans base branchée, les é
 2. Appliquer les migrations : `npx supabase link` puis `npx supabase db push`.
 3. Copier `.env.example` en `.env.local` et remplir l’URL et les clés du projet.
 4. Dans Supabase, Authentication > URL Configuration : ajouter `http://localhost:3000/auth/callback` (et l’adresse Vercel une fois déployé).
+
+### Reconnaissance visuelle des vêtements
+
+Facultative mais recommandée : ajouter `ANTHROPIC_API_KEY` (clé créée sur console.anthropic.com) dans `.env.local` et dans les variables d’environnement Vercel. Les photos sont réduites à 768 px dans le navigateur, sans EXIF ni GPS, puis analysées par Claude Haiku 5.5 (environ un centime pour 100 photos). Sans clé, le regroupement se fait par date seulement. Code : `src/lib/vision/` et `src/app/api/vision/regrouper/route.ts`.
 
 Après une modification du schéma : `npm run db:types` régénère les types TypeScript.
 
