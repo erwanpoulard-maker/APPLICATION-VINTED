@@ -1,0 +1,108 @@
+#!/usr/bin/env python3
+"""
+Génère src/lib/supabase/database.types.ts depuis une base Postgres où les
+migrations ont été appliquées (format compatible avec `supabase gen types`).
+
+Usage : python3 scripts/gen-db-types.py "postgresql://..." > src/lib/supabase/database.types.ts
+Avec Supabase en local ou en ligne, `npm run db:types` (CLI Supabase) fait la même chose.
+"""
+import json, subprocess, sys
+
+DSN = sys.argv[1]
+# Colonnes remplies par un déclencheur : facultatives à l'insertion.
+TRIGGER_FILLED = {("items", "item_number"), ("items", "code"), ("brands", "normalized")}
+
+def q(sql):
+    out = subprocess.run(["psql", DSN, "-At", "-c", f"select coalesce(json_agg(t), '[]') from ({sql}) t"], check=True, capture_output=True, text=True).stdout
+    return json.loads(out)
+
+enums = q("""select t.typname as name, array_agg(e.enumlabel order by e.enumsortorder) as values
+             from pg_type t join pg_enum e on e.enumtypid = t.oid join pg_namespace n on n.oid = t.typnamespace
+             where n.nspname = 'public' group by t.typname order by t.typname""")
+cols = q("""select c.table_name, c.column_name, c.data_type, c.udt_name, c.is_nullable = 'YES' as nullable,
+                   (c.column_default is not null or c.is_identity = 'YES') as has_default, c.ordinal_position
+            from information_schema.columns c join information_schema.tables t
+              on t.table_schema = c.table_schema and t.table_name = c.table_name
+            where c.table_schema = 'public' and t.table_type = 'BASE TABLE'
+            order by c.table_name, c.ordinal_position""")
+enum_names = {e["name"] for e in enums}
+fks = q("""select con.conname as name, cl.relname as table_name, ref.relname as ref_table,
+                  (select array_agg(a.attname order by k.ord) from unnest(con.conkey) with ordinality k(n, ord)
+                     join pg_attribute a on a.attrelid = con.conrelid and a.attnum = k.n) as cols,
+                  (select array_agg(a.attname order by k.ord) from unnest(con.confkey) with ordinality k(n, ord)
+                     join pg_attribute a on a.attrelid = con.confrelid and a.attnum = k.n) as ref_cols,
+                  exists (select 1 from pg_constraint u where u.conrelid = con.conrelid and u.contype in ('u', 'p')
+                          and u.conkey::int[] @> con.conkey::int[] and u.conkey::int[] <@ con.conkey::int[]) as one_to_one
+           from pg_constraint con join pg_class cl on cl.oid = con.conrelid join pg_class ref on ref.oid = con.confrelid
+           join pg_namespace n on n.oid = cl.relnamespace join pg_namespace rn on rn.oid = ref.relnamespace
+           where con.contype = 'f' and n.nspname = 'public' and rn.nspname = 'public'
+           order by cl.relname, con.conname""")
+
+def ts_type(c):
+    udt, dt = c["udt_name"], c["data_type"]
+    if dt == "ARRAY":
+        base = udt.lstrip("_")
+        return f"{ts_type({'udt_name': base, 'data_type': base})}[]"
+    if udt in enum_names:
+        return f'Database["public"]["Enums"]["{udt}"]'
+    if udt in ("int2", "int4", "int8", "float4", "float8", "numeric"):
+        return "number"
+    if udt == "bool":
+        return "boolean"
+    if udt in ("json", "jsonb"):
+        return "Json"
+    return "string"
+
+tables = {}
+for c in cols:
+    tables.setdefault(c["table_name"], []).append(c)
+
+o = []
+w = o.append
+w("// Fichier généré par scripts/gen-db-types.py à partir des migrations. Ne pas modifier à la main.")
+w("export type Json = string | number | boolean | null | { [key: string]: Json | undefined } | Json[];")
+w("")
+w("export type Database = {")
+w("  public: {")
+w("    Tables: {")
+for name, cs in tables.items():
+    w(f"      {name}: {{")
+    for kind in ("Row", "Insert", "Update"):
+        w(f"        {kind}: {{")
+        for c in cs:
+            t = ts_type(c) + (" | null" if c["nullable"] else "")
+            optional = kind == "Update" or (kind == "Insert" and (c["nullable"] or c["has_default"] or (name, c["column_name"]) in TRIGGER_FILLED))
+            w(f"          {c['column_name']}{'?' if optional else ''}: {t};")
+        w("        };")
+    rels = [f for f in fks if f["table_name"] == name]
+    if not rels:
+        w("        Relationships: [];")
+    else:
+        w("        Relationships: [")
+        for f in rels:
+            w("          {")
+            w(f'            foreignKeyName: "{f["name"]}";')
+            w(f"            columns: {json.dumps(f['cols'])};")
+            w(f"            isOneToOne: {'true' if f['one_to_one'] else 'false'};")
+            w(f'            referencedRelation: "{f["ref_table"]}";')
+            w(f"            referencedColumns: {json.dumps(f['ref_cols'])};")
+            w("          },")
+        w("        ];")
+    w("      };")
+w("    };")
+w("    Views: { [_ in never]: never };")
+w("    Functions: { [_ in never]: never };")
+w("    Enums: {")
+for e in enums:
+    w(f"      {e['name']}: " + " | ".join(json.dumps(v) for v in e["values"]) + ";")
+w("    };")
+w("    CompositeTypes: { [_ in never]: never };")
+w("  };")
+w("};")
+w("")
+w('type PublicTables = Database["public"]["Tables"];')
+w('export type Tables<T extends keyof PublicTables> = PublicTables[T]["Row"];')
+w('export type TablesInsert<T extends keyof PublicTables> = PublicTables[T]["Insert"];')
+w('export type TablesUpdate<T extends keyof PublicTables> = PublicTables[T]["Update"];')
+w('export type Enums<T extends keyof Database["public"]["Enums"]> = Database["public"]["Enums"][T];')
+print("\n".join(o))

@@ -1,0 +1,91 @@
+import type { SVGProps } from "react";
+
+/** Icônes au trait de la maquette (24 × 24, trait 1,7). */
+type IconProps = SVGProps<SVGSVGElement> & { size?: number };
+
+function base({ size = 17, strokeWidth = 1.7, ...rest }: IconProps) {
+  return {
+    width: size,
+    height: size,
+    viewBox: "0 0 24 24",
+    fill: "none",
+    stroke: "currentColor",
+    strokeWidth,
+    strokeLinecap: "round" as const,
+    strokeLinejoin: "round" as const,
+    "aria-hidden": true,
+    ...rest,
+  };
+}
+
+export const IconDashboard = (p: IconProps) => (
+  <svg {...base(p)}><path d="M3 13h7V3H3zM14 21h7V11h-7zM3 21h7v-4H3zM14 7h7V3h-7z" /></svg>
+);
+export const IconImport = (p: IconProps) => (
+  <svg {...base(p)}><path d="M12 3v12M7 10l5 5 5-5M4 19h16" /></svg>
+);
+export const IconGroups = (p: IconProps) => (
+  <svg {...base(p)}>
+    <rect x="3" y="3" width="7" height="9" rx="1.5" />
+    <rect x="14" y="3" width="7" height="5" rx="1.5" />
+    <rect x="14" y="12" width="7" height="9" rx="1.5" />
+    <rect x="3" y="16" width="7" height="5" rx="1.5" />
+  </svg>
+);
+export const IconList = (p: IconProps) => (
+  <svg {...base(p)}><path d="M4 6h16M4 12h16M4 18h16" /></svg>
+);
+export const IconSheet = (p: IconProps) => (
+  <svg {...base(p)}><path d="M7 3h7l5 5v13H7z" /><path d="M14 3v5h5M10 13h6M10 17h6" /></svg>
+);
+export const IconBell = (p: IconProps) => (
+  <svg {...base(p)}><path d="M6 8a6 6 0 1112 0c0 7 3 8 3 8H3s3-1 3-8" /><path d="M10 20a2 2 0 004 0" /></svg>
+);
+export const IconPalette = (p: IconProps) => (
+  <svg {...base(p)}>
+    <circle cx="12" cy="12" r="9" />
+    <circle cx="8.5" cy="10" r="1.2" />
+    <circle cx="12" cy="7.5" r="1.2" />
+    <circle cx="15.5" cy="10" r="1.2" />
+  </svg>
+);
+export const IconSettings = (p: IconProps) => (
+  <svg {...base(p)}>
+    <circle cx="12" cy="12" r="3" />
+    <path d="M19.4 15a1.7 1.7 0 00.3 1.8l.1.1a2 2 0 11-2.8 2.8l-.1-.1a1.7 1.7 0 00-1.8-.3 1.7 1.7 0 00-1 1.5V21a2 2 0 11-4 0v-.1a1.7 1.7 0 00-1.1-1.5 1.7 1.7 0 00-1.8.3l-.1.1a2 2 0 11-2.8-2.8l.1-.1a1.7 1.7 0 00.3-1.8 1.7 1.7 0 00-1.5-1H3a2 2 0 110-4h.1a1.7 1.7 0 001.5-1.1 1.7 1.7 0 00-.3-1.8l-.1-.1a2 2 0 112.8-2.8l.1.1a1.7 1.7 0 001.8.3H9a1.7 1.7 0 001-1.5V3a2 2 0 114 0v.1a1.7 1.7 0 001 1.5 1.7 1.7 0 001.8-.3l.1-.1a2 2 0 112.8 2.8l-.1.1a1.7 1.7 0 00-.3 1.8V9a1.7 1.7 0 001.5 1H21a2 2 0 110 4h-.1a1.7 1.7 0 00-1.5 1z" />
+  </svg>
+);
+export const IconSearch = (p: IconProps) => (
+  <svg {...base({ size: 15, strokeWidth: 1.8, ...p })}><circle cx="11" cy="11" r="7" /><path d="M20 20l-4-4" /></svg>
+);
+export const IconPlus = (p: IconProps) => (
+  <svg {...base({ size: 16, strokeWidth: 1.8, ...p })}><path d="M12 5v14M5 12h14" /></svg>
+);
+export const IconClock = (p: IconProps) => (
+  <svg {...base(p)}><circle cx="12" cy="12" r="8" /><path d="M12 8v4l3 2" /></svg>
+);
+export const IconCheckCircle = (p: IconProps) => (
+  <svg {...base(p)}><circle cx="12" cy="12" r="8" /><path d="M8.5 12.5l2.5 2.5 4.5-5" /></svg>
+);
+export const IconAlert = (p: IconProps) => (
+  <svg {...base({ size: 12, strokeWidth: 2, ...p })}><circle cx="12" cy="12" r="9" /><path d="M12 8v5M12 16h.01" /></svg>
+);
+export const IconTrash = (p: IconProps) => (
+  <svg {...base(p)}><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3" /></svg>
+);
+export const IconFile = (p: IconProps) => (
+  <svg {...base(p)}><path d="M7 3h7l5 5v13H7z" /><path d="M14 3v5h5" /></svg>
+);
+export const IconChevronRight = (p: IconProps) => (
+  <svg {...base({ size: 14, ...p })}><path d="M9 6l6 6-6 6" /></svg>
+);
+
+export function LogoMark({ size = 28 }: { size?: number }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 28 28" aria-hidden="true">
+      <rect width="28" height="28" rx="7" fill="#0E6B4F" />
+      <path d="M8 7h8l4 4v10H8z" fill="#E6F2ED" />
+      <path d="M16 7v4h4z" fill="#7FC4A8" />
+    </svg>
+  );
+}

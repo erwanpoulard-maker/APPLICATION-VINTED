@@ -1,0 +1,95 @@
+@import "tailwindcss";
+
+/*
+ * Charte « Atelier » (maquette validée le 9 décembre 2026)
+ * Fond presque blanc, menu vert forêt très sombre, un seul accent : le vert « Pin ».
+ * Les statuts combinent toujours couleur + icône + mot.
+ */
+@theme {
+  --font-sans: var(--font-geist-sans), "Inter", system-ui, sans-serif;
+  --font-mono: var(--font-geist-mono), ui-monospace, monospace;
+
+  --color-ground: #f6f7f5;
+  --color-surface: #ffffff;
+  --color-sunken: #f3f5f3;
+  --color-placeholder: #eef1ee;
+  --color-line: #e4e7e3;
+  --color-line-strong: #dadfda;
+  --color-ink: #0f1712;
+  --color-muted: #4a544e;
+  --color-subtle: #66706a;
+
+  --color-pin: #0e6b4f;
+  --color-pin-hover: #0a5940;
+  --color-pin-ink: #0b5a42;
+  --color-pin-soft: #e4f2eb;
+  --color-pin-light: #7fc4a8;
+  --color-focus: #2e9c76;
+
+  --color-forest: #0f1a15;
+  --color-forest-hover: #1a2822;
+  --color-forest-active: #22352c;
+  --color-forest-chip: #2c4237;
+  --color-forest-line: #22322a;
+  --color-forest-text: #b4c0b9;
+  --color-forest-muted: #8fa197;
+
+  --color-warn-ink: #8a4508;
+  --color-warn-soft: #fceedd;
+  --color-warn-line: #f2d3ae;
+
+  --radius-sm: 6px;
+  --radius-md: 8px;
+  --radius-lg: 12px;
+  --radius-xl: 16px;
+
+  --ease-out-soft: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --shadow-card-hover: 0 6px 24px -12px rgb(15 26 21 / 0.25);
+  --shadow-button: inset 0 1px 0 rgb(255 255 255 / 0.15), 0 1px 2px rgb(15 26 21 / 0.2);
+}
+
+@layer base {
+  html {
+    background: var(--color-ground);
+    color: var(--color-ink);
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+  }
+  body {
+    min-height: 100dvh;
+  }
+  :focus-visible {
+    outline: 2px solid var(--color-focus);
+    outline-offset: 2px;
+  }
+  a {
+    color: inherit;
+  }
+}
+
+/* Badges de statut : fond + bordure + texte, par tonalité. */
+@layer components {
+  .tone-neutral { color: #4a544e; background: #eef1ee; border-color: #d8ded9; }
+  .tone-blue { color: #1e4fc2; background: #eaf0fd; border-color: #cbd9fa; }
+  .tone-green { color: #0b5a42; background: #e4f2eb; border-color: #bfe0d0; }
+  .tone-orange { color: #8a4508; background: #fceedd; border-color: #f2d3ae; }
+  .tone-teal { color: #0a5e72; background: #e2f2f6; border-color: #bce0ea; }
+  .tone-slate { color: #4b5160; background: #eff0f3; border-color: #d9dce3; }
+  .tone-violet { color: #5b3aa8; background: #f0ebfb; border-color: #dcd0f5; }
+}
+
+/* Mouvement : 120 / 200 / 250 ms, désactivé si l'utilisateur le demande. */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    transition: none !important;
+    animation: none !important;
+  }
+}
+html[data-motion="off"] *,
+html[data-motion="off"] *::before,
+html[data-motion="off"] *::after {
+  transition: none !important;
+  animation: none !important;
+}

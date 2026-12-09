@@ -1,0 +1,81 @@
+-- Vérifie le comportement du schéma : numéros d'article, isolation entre comptes,
+-- protections, rappels sans doublon. Échoue (ON_ERROR_STOP) au premier écart.
+\set ON_ERROR_STOP 1
+\set QUIET 1
+\o /dev/null
+
+create function pg_temp.check(ok boolean, what text) returns void language plpgsql as $$
+begin
+  if not ok then raise exception 'ÉCHEC : %', what; end if;
+  raise notice 'ok : %', what;
+end $$;
+
+insert into auth.users values
+  ('11111111-1111-1111-1111-111111111111', 'a@example.test'),
+  ('22222222-2222-2222-2222-222222222222', 'b@example.test');
+
+select pg_temp.check((select count(*) from accounts) = 2, 'un compte créé par inscription');
+select pg_temp.check((select count(*) from text_templates) = 4, 'modèles de titre et description copiés');
+
+-- Utilisateur A
+set role authenticated;
+select set_config('request.jwt.claim.sub', '11111111-1111-1111-1111-111111111111', false);
+insert into items (account_id, title) select account_id, 'Pull Tommy' from account_members;
+insert into items (account_id, title) select account_id, 'Jean Levis' from account_members;
+select pg_temp.check((select array_agg(code order by item_number) from items) = array['A-0001', 'A-0002'], 'numéros A-0001, A-0002 attribués par la base');
+
+insert into brands (account_id, name) select account_id, '  Ralph   LAURÉN ' from account_members;
+select pg_temp.check((select normalized from brands) = 'ralph lauren', 'marque normalisée');
+
+insert into price_history (item_id, price_cents, kind) select id, 2600, 'mise_en_ligne' from items where item_number = 1;
+insert into price_history (item_id, price_cents, kind) select id, 400, 'achat' from items where item_number = 1;
+select pg_temp.check((select current_price_cents from items where item_number = 1) = 2600, 'prix courant = dernier prix hors achat');
+
+update items set status = 'publie' where item_number = 1;
+select pg_temp.check((select count(*) from item_status_history) = 3, 'historique des statuts');
+
+do $$ begin
+  update account_settings set next_item_number = 1;
+  raise exception 'compteur modifiable';
+exception when others then
+  if sqlerrm = 'compteur modifiable' then raise; end if;
+end $$;
+do $$ begin
+  update items set code = 'A-9999' where item_number = 1;
+  raise exception 'numéro modifiable';
+exception when others then
+  if sqlerrm = 'numéro modifiable' then raise; end if;
+end $$;
+select pg_temp.check(true, 'compteur et numéro protégés');
+
+insert into listings (item_id, listed_at) select id, now() - interval '20 days' from items where item_number = 1;
+
+-- Utilisateur B : ne voit rien de A, numérotation indépendante
+select set_config('request.jwt.claim.sub', '22222222-2222-2222-2222-222222222222', false);
+select pg_temp.check((select count(*) from items) = 0, 'B ne voit pas les articles de A');
+select pg_temp.check((select count(*) from price_history) = 0, 'B ne voit pas les prix de A');
+select pg_temp.check((select count(*) from audit_log) = 0, 'B ne voit pas le journal de A');
+insert into items (account_id, title) select account_id, 'B premier' from account_members;
+select pg_temp.check((select code from items) = 'A-0001', 'numérotation propre à chaque compte');
+reset role;
+
+do $$
+declare a uuid;
+begin
+  select account_id into a from account_members where user_id = '11111111-1111-1111-1111-111111111111';
+  set local role authenticated;
+  perform set_config('request.jwt.claim.sub', '22222222-2222-2222-2222-222222222222', true);
+  begin
+    insert into items (account_id, title) values (a, 'intrus');
+    raise exception 'intrusion acceptée';
+  exception when others then
+    if sqlerrm = 'intrusion acceptée' then raise; end if;
+  end;
+end $$;
+reset role;
+select pg_temp.check(true, 'B ne peut pas écrire chez A');
+
+-- Rappels : idempotents
+select pg_temp.check(private.generate_due_reminders() = 1, 'rappel créé à J-1 de l''échéance de 21 jours');
+select pg_temp.check(private.generate_due_reminders() = 0, 'relancer la tâche ne crée pas de doublon');
+select pg_temp.check((select count(*) from job_runs where status = 'ok') = 2, 'exécutions journalisées');

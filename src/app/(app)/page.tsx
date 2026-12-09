@@ -1,0 +1,156 @@
+import { Suspense } from "react";
+import Link from "next/link";
+import { connection } from "next/server";
+import { ButtonLink } from "@/components/ui/button";
+import { Card, CardTitle, Kpi } from "@/components/ui/card";
+import { Skeleton } from "@/components/ui/empty-state";
+import { IconCheckCircle, IconChevronRight, IconClock, IconGroups, IconImport, IconList, IconPlus } from "@/components/ui/icons";
+import { PageHeader } from "@/components/ui/page-header";
+import { StatusBadge } from "@/components/ui/status-badge";
+import { getDashboardStats } from "@/lib/data/queries";
+import type { ItemStatus } from "@/lib/domain/status";
+import { formatCents } from "@/lib/money";
+
+export const metadata = { title: "Tableau de bord" };
+
+export default function DashboardPage() {
+  return (
+    <>
+      <PageHeader
+        eyebrow={<Today />}
+        title="Bonjour, voici votre atelier"
+        actions={
+          <>
+            <ButtonLink href="/articles/nouveau">
+              <IconPlus />
+              Nouvel article
+            </ButtonLink>
+            <ButtonLink href="/importer" variant="primary">
+              <IconImport size={16} />
+              Importer des photos
+            </ButtonLink>
+          </>
+        }
+      />
+      <Suspense fallback={<DashboardSkeleton />}>
+        <DashboardData />
+      </Suspense>
+    </>
+  );
+}
+
+function Today() {
+  return (
+    <Suspense fallback={<span>&nbsp;</span>}>
+      <TodayLabel />
+    </Suspense>
+  );
+}
+
+async function TodayLabel() {
+  // L'heure courante rend ce fragment dynamique : il est donc calculé à chaque visite.
+  await connection();
+  const label = new Intl.DateTimeFormat("fr-FR", { weekday: "long", day: "numeric", month: "long", timeZone: "Europe/Paris" }).format(new Date());
+  return <span className="first-letter:uppercase">{label}</span>;
+}
+
+function DashboardSkeleton() {
+  return (
+    <>
+      <div className="grid grid-cols-[repeat(auto-fit,minmax(210px,1fr))] gap-3">
+        {[0, 1, 2, 3].map((i) => (
+          <Skeleton key={i} className="h-[110px]" />
+        ))}
+      </div>
+      <Skeleton className="h-56" />
+    </>
+  );
+}
+
+const STOCK_BAR: { status: ItemStatus; color: string }[] = [
+  { status: "brouillon", color: "#B9C2BC" },
+  { status: "photos_a_valider", color: "#D3D9D4" },
+  { status: "pret", color: "#5C84E6" },
+  { status: "publie", color: "#0E6B4F" },
+  { status: "reserve", color: "#3A9BB3" },
+  { status: "en_pause", color: "#8E94A3" },
+];
+
+async function DashboardData() {
+  const stats = await getDashboardStats();
+  const s = stats ?? {
+    inStock: 0,
+    toPrepare: 0,
+    onSale: 0,
+    soldThisMonth: 0,
+    revenueThisMonthCents: 0,
+    dueReminders: 0,
+    photosToSort: 0,
+    readyToPublish: 0,
+    byStatus: {},
+  };
+
+  return (
+    <>
+      <section aria-label="Indicateurs" className="grid grid-cols-[repeat(auto-fit,minmax(210px,1fr))] gap-3">
+        <Kpi label="Articles en stock" value={s.inStock} hint={`dont ${s.toPrepare} à préparer`} />
+        <Kpi label="En vente sur Vinted" value={s.onSale} hint={`${s.readyToPublish} prêts à publier`} />
+        <Kpi label="Ventes ce mois" value={s.soldThisMonth} hint="saisies à la main à chaque vente" />
+        <Kpi
+          dark
+          label="Chiffre d’affaires du mois"
+          value={formatCents(s.revenueThisMonthCents, { round: true })}
+          hint={s.soldThisMonth ? `panier moyen ${formatCents(Math.round(s.revenueThisMonthCents / s.soldThisMonth))}` : "aucune vente ce mois"}
+        />
+      </section>
+
+      <section className="flex flex-wrap gap-4">
+        <Card className="flex-[2_1_520px]">
+          <CardTitle aside={`${s.inStock} articles actifs`}>Répartition du stock</CardTitle>
+          {s.inStock === 0 ? (
+            <p className="m-0 text-sm text-subtle">
+              Aucun article pour l’instant. Commencez par <Link href="/articles/nouveau" className="font-[550] text-pin">saisir les articles de votre séance</Link>, puis importez les photos.
+            </p>
+          ) : (
+            <div className="flex flex-col gap-4">
+              <div role="img" aria-label="Répartition du stock par statut" className="flex h-3 gap-0.5 overflow-hidden rounded-full">
+                {STOCK_BAR.map(({ status, color }) =>
+                  s.byStatus[status] ? <span key={status} style={{ flex: s.byStatus[status], background: color }} /> : null,
+                )}
+              </div>
+              <div className="grid grid-cols-[repeat(auto-fill,minmax(170px,1fr))] gap-x-4 gap-y-2.5">
+                {STOCK_BAR.map(({ status }) => (
+                  <div key={status} className="flex items-center gap-2">
+                    <StatusBadge status={status} />
+                    <span className="ml-auto text-[13px] font-semibold tabular-nums">{s.byStatus[status] ?? 0}</span>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+        </Card>
+
+        <Card className="flex-[1_1_300px] gap-1">
+          <CardTitle>À faire aujourd’hui</CardTitle>
+          <TodoLink href="/rappels" tone="orange" icon={<IconClock />} title={`${s.dueReminders} article(s) à réexaminer`} hint="délai de 21 jours atteint" />
+          <TodoLink href="/regroupement" tone="green" icon={<IconGroups />} title={`${s.photosToSort} photo(s) à confirmer`} hint="groupes proposés par l’import" />
+          <TodoLink href="/articles?statut=pret" tone="blue" icon={<IconCheckCircle />} title={`${s.readyToPublish} article(s) prêts à publier`} hint="titres et descriptions générés" />
+          <TodoLink href="/articles?statut=brouillon" tone="neutral" icon={<IconList />} title={`${s.toPrepare} fiche(s) à compléter`} hint="mesures, prix ou photos manquants" />
+        </Card>
+      </section>
+    </>
+  );
+}
+
+function TodoLink({ href, icon, title, hint, tone }: { href: string; icon: React.ReactNode; title: string; hint: string; tone: string }) {
+  return (
+    <Link href={href} className="-mx-2.5 flex items-center gap-3 rounded-md p-2.5 no-underline transition-colors hover:bg-sunken">
+      <span className={`tone-${tone} flex size-[34px] items-center justify-center rounded-md`}>{icon}</span>
+      <span className="flex flex-1 flex-col">
+        <span className="text-sm font-[550]">{title}</span>
+        <span className="text-xs text-subtle">{hint}</span>
+      </span>
+      <IconChevronRight className="text-subtle" />
+    </Link>
+  );
+}
