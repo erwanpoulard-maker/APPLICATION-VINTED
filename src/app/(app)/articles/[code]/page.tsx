@@ -1,13 +1,12 @@
 import { Suspense } from "react";
 import { notFound } from "next/navigation";
-import { ButtonLink } from "@/components/ui/button";
 import { Card, CardTitle } from "@/components/ui/card";
 import { EmptyState, Skeleton } from "@/components/ui/empty-state";
-import { IconImport } from "@/components/ui/icons";
 import { StatusBadge } from "@/components/ui/status-badge";
-import { getItemByCode } from "@/lib/data/queries";
+import { getItemByCode, listUnsortedPhotos } from "@/lib/data/queries";
 import { CONDITION_LABELS, displayStatus, STATUS_STYLES } from "@/lib/domain/status";
 import { formatCents } from "@/lib/money";
+import { ItemPhotos } from "./item-photos";
 import { itemTemplateValues, renderTemplate } from "@/lib/text/templates";
 
 export const metadata = { title: "Fiche article" };
@@ -39,7 +38,7 @@ export default function ItemPage({ params }: PageProps<"/articles/[code]">) {
 
 async function ItemSheet({ params }: { params: PageProps<"/articles/[code]">["params"] }) {
   const { code } = await params;
-  const data = await getItemByCode(decodeURIComponent(code));
+  const [data, loose] = await Promise.all([getItemByCode(decodeURIComponent(code)), listUnsortedPhotos()]);
   if (data === null) {
     return (
       <EmptyState title="Base de données non branchée">
@@ -78,22 +77,10 @@ async function ItemSheet({ params }: { params: PageProps<"/articles/[code]">["pa
       <section className="flex flex-wrap gap-4">
         <div className="flex min-w-0 flex-[3_1_520px] flex-col gap-4">
           <Card>
-            <CardTitle aside={photos.length ? `${photos.length} photo(s) · la première est la photo principale` : undefined}>Photos</CardTitle>
-            {photos.length === 0 ? (
-              <div className="flex flex-wrap items-center gap-3 text-sm text-subtle">
-                Aucune photo rattachée pour l’instant.
-                <ButtonLink href="/importer">
-                  <IconImport size={16} />
-                  Importer la séance
-                </ButtonLink>
-              </div>
-            ) : (
-              <div className="grid grid-cols-[repeat(auto-fill,minmax(110px,1fr))] gap-2.5">
-                {photos.map((p) => (
-                  <span key={p.id} className="aspect-[3/4] rounded-[10px] bg-placeholder" title="Vignette (liens signés en V1)" />
-                ))}
-              </div>
-            )}
+            <CardTitle aside={photos.length ? `${photos.length} photo(s) · la première est la photo principale · survolez une photo pour la déplacer` : undefined}>
+              Photos
+            </CardTitle>
+            <ItemPhotos itemId={item.id} photos={photos} loose={loose ?? []} />
           </Card>
 
           <Card>

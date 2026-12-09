@@ -1,0 +1,212 @@
+"use client";
+
+import type { SupabaseClient } from "@supabase/supabase-js";
+import type { Database } from "@/lib/supabase/database.types";
+import type { PhotoVersions } from "./decode";
+import type { ResolvedDate, RawExifDates } from "./exif-date";
+import type { EditableGroup, GroupingState } from "./group-edit";
+import { garmentTitle } from "@/lib/vision/garment-text";
+
+/**
+ * Validation d'une séance : envoi des photos et création des articles.
+ *
+ * Tout se fait au nom de l'utilisateur connecté (règles RLS), vêtement par
+ * vêtement, pour pouvoir reprendre après une coupure sans doublon :
+ * - une photo déjà envoyée (même empreinte SHA-256) est réutilisée ;
+ * - un vêtement dont toutes les photos sont déjà rattachées au même article
+ *   n'en recrée pas un second.
+ * Les photos à la corbeille ne sont pas envoyées : elles restent sur le PC.
+ */
+
+type Client = SupabaseClient<Database>;
+
+export interface CommitPhoto {
+  id: string; // SHA-256
+  name: string;
+  bytes: number;
+  date: ResolvedDate;
+  exif: RawExifDates;
+  versions?: PhotoVersions;
+}
+
+export interface CommitTarget {
+  group: EditableGroup;
+  /** Article existant (saisi avant la séance) ou null pour en créer un. */
+  itemId: string | null;
+}
+
+export interface CommittedItem {
+  itemId: string;
+  code: string;
+  title: string | null;
+  photoCount: number;
+  created: boolean;
+}
+
+export interface CommitResult {
+  items: CommittedItem[];
+  /** Photos envoyées mais sans article (sans date, non placées) : à trier plus tard. */
+  unsorted: number;
+}
+
+export class CommitError extends Error {}
+
+export async function commitSession(
+  supabase: Client,
+  input: {
+    photos: Map<string, CommitPhoto>;
+    targets: CommitTarget[];
+    grouping: GroupingState;
+    /** Photos sans groupe ni corbeille : envoyées « à trier ». */
+    unplaced: string[];
+    categoryIdFor: (group: EditableGroup) => string | null;
+    onProgress?: (done: number, total: number, label: string) => void;
+  },
+): Promise<CommitResult> {
+  const { data: member } = await supabase.from("account_members").select("account_id").limit(1).maybeSingle();
+  const accountId = member?.account_id;
+  if (!accountId) throw new CommitError("Compte introuvable : reconnectez-vous.");
+
+  const allIds = [...input.targets.flatMap((t) => t.group.photoIds), ...input.unplaced];
+  const batchKey = await batchKeyOf(allIds);
+  const { data: imp, error: impError } = await supabase
+    .from("photo_imports")
+    .upsert({ account_id: accountId, client_batch_key: batchKey, file_count: allIds.length, status: "en_cours" }, { onConflict: "account_id,client_batch_key" })
+    .select("id")
+    .single();
+  if (impError || !imp) throw new CommitError("Impossible de démarrer l’envoi. Vérifiez votre connexion.");
+
+  // Photos déjà en ligne (reprise ou ré-import) : on ne les renvoie pas.
+  const existing = new Map<string, { id: string; item_id: string | null }>();
+  for (let i = 0; i < allIds.length; i += 100) {
+    const { data } = await supabase
+      .from("photos")
+      .select("id, item_id, original_sha256")
+      .in("original_sha256", allIds.slice(i, i + 100));
+    for (const row of data ?? []) existing.set(row.original_sha256, { id: row.id, item_id: row.item_id });
+  }
+
+  let done = 0;
+  const total = allIds.length;
+  const ensurePhoto = async (sha: string): Promise<string> => {
+    const known = existing.get(sha);
+    if (known) return known.id;
+    const p = input.photos.get(sha);
+    if (!p?.versions) throw new CommitError(`La photo ${p?.name ?? sha.slice(0, 8)} n’a pas pu être préparée.`);
+    if (p.versions.display.type !== "image/webp" || p.versions.thumb.type !== "image/webp") {
+      throw new CommitError("Ce navigateur ne sait pas créer d’images WebP : utilisez Chrome ou Edge.");
+    }
+    const photoId = crypto.randomUUID();
+    const displayPath = `${accountId}/${photoId}/display.webp`;
+    const thumbPath = `${accountId}/${photoId}/thumb.webp`;
+    for (const [path, blob] of [
+      [displayPath, p.versions.display],
+      [thumbPath, p.versions.thumb],
+    ] as const) {
+      const { error } = await supabase.storage.from("photos").upload(path, blob, { contentType: "image/webp", upsert: true });
+      if (error) throw new CommitError(`Envoi de ${p.name} impossible : ${error.message}`);
+    }
+    const { error } = await supabase.from("photos").insert({
+      id: photoId,
+      account_id: accountId,
+      import_id: imp.id,
+      state: "a_trier",
+      original_filename: p.name,
+      original_bytes: p.bytes,
+      original_sha256: sha,
+      width: p.versions.width,
+      height: p.versions.height,
+      taken_at: p.date.takenAt,
+      taken_at_source: p.date.source,
+      date_status: p.date.status,
+      // Jamais de GPS : seules les dates et l'appareil sont conservés (voir exif-read.ts).
+      exif_raw: { ...p.exif },
+      display_path: displayPath,
+      display_bytes: p.versions.display.size,
+      thumb_path: thumbPath,
+      thumb_bytes: p.versions.thumb.size,
+    });
+    if (error) throw new CommitError(`Enregistrement de ${p.name} impossible.`);
+    existing.set(sha, { id: photoId, item_id: null });
+    return photoId;
+  };
+
+  const items: CommittedItem[] = [];
+  for (const [n, target] of input.targets.entries()) {
+    const { group } = target;
+    const label = `Vêtement ${n + 1} sur ${input.targets.length}`;
+    const photoIds: string[] = [];
+    for (const sha of group.photoIds) {
+      photoIds.push(await ensurePhoto(sha));
+      input.onProgress?.(++done, total, label);
+    }
+
+    // Reprise : toutes les photos déjà sur le même article → rien à recréer.
+    const previous = new Set(group.photoIds.map((sha) => existing.get(sha)?.item_id ?? null));
+    const alreadyOn = previous.size === 1 ? [...previous][0] : null;
+    let itemId = target.itemId ?? alreadyOn;
+    let created = false;
+
+    if (!itemId) {
+      const info = group.info;
+      let brandId: string | null = null;
+      if (info?.brand) {
+        const { data: brand } = await supabase
+          .from("brands")
+          .upsert({ account_id: accountId, name: info.brand, normalized: info.brand.toLowerCase() }, { onConflict: "account_id,normalized" })
+          .select("id")
+          .single();
+        brandId = brand?.id ?? null;
+      }
+      const { data: item, error } = await supabase
+        .from("items")
+        .insert({
+          account_id: accountId,
+          status: "brouillon",
+          title: garmentTitle(info) ?? `Vêtement du ${new Date().toLocaleDateString("fr-FR")}`,
+          brand_id: brandId,
+          category_id: input.categoryIdFor(group),
+          size_label: info?.size ?? null,
+          color: info?.color ?? null,
+          material: info?.material ?? null,
+          notes: info?.distinctive ? `Repéré sur les photos : ${info.distinctive}` : null,
+        })
+        .select("id")
+        .single();
+      if (error || !item) throw new CommitError(`${label} : l’article n’a pas pu être créé.`);
+      itemId = item.id;
+      created = true;
+      if (info?.defects.length) {
+        await supabase.from("item_defects").insert(info.defects.map((description) => ({ item_id: item.id, description })));
+      }
+    }
+
+    // Rattachement dans l'ordre choisi ; la première photo est la principale.
+    for (const [i, photoId] of photoIds.entries()) {
+      const { error } = await supabase.from("photos").update({ item_id: itemId, state: "attribuee", sort_order: i }).eq("id", photoId);
+      if (error) throw new CommitError(`${label} : photos non rattachées.`);
+    }
+    const { data: item } = await supabase
+      .from("items")
+      .update({ main_photo_id: photoIds[0] })
+      .eq("id", itemId)
+      .select("id, code, title")
+      .single();
+    for (const sha of group.photoIds) existing.set(sha, { id: existing.get(sha)!.id, item_id: itemId });
+    items.push({ itemId, code: item?.code ?? "", title: item?.title ?? null, photoCount: photoIds.length, created });
+  }
+
+  for (const sha of input.unplaced) {
+    await ensurePhoto(sha);
+    input.onProgress?.(++done, total, "Photos à trier");
+  }
+
+  await supabase.from("photo_imports").update({ status: "termine", processed_count: done, finished_at: new Date().toISOString() }).eq("id", imp.id);
+  return { items, unsorted: input.unplaced.length };
+}
+
+async function batchKeyOf(ids: string[]): Promise<string> {
+  const data = new TextEncoder().encode([...ids].sort().join(","));
+  const digest = await crypto.subtle.digest("SHA-256", data);
+  return Array.from(new Uint8Array(digest), (b) => b.toString(16).padStart(2, "0")).join("");
+}

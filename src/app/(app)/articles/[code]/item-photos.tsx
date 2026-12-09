@@ -1,0 +1,158 @@
+"use client";
+
+import { useState, useTransition } from "react";
+import { Button, ButtonLink } from "@/components/ui/button";
+import { cn } from "@/components/ui/cn";
+import { IconImport } from "@/components/ui/icons";
+import { attachPhotos, detachPhoto, savePhotoOrder } from "../photo-actions";
+
+export interface ItemPhoto {
+  id: string;
+  name: string;
+  thumbUrl: string | null;
+  displayUrl: string | null;
+}
+
+export interface LoosePhoto {
+  id: string;
+  name: string;
+  thumbUrl: string | null;
+  takenAt: string | null;
+}
+
+const timeFmt = new Intl.DateTimeFormat("fr-FR", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", timeZone: "Europe/Paris" });
+
+/** Photos de la fiche : ordre, photo principale, retrait, ajout depuis « à trier ». */
+export function ItemPhotos({ itemId, photos, loose }: { itemId: string; photos: ItemPhoto[]; loose: LoosePhoto[] }) {
+  const [pending, start] = useTransition();
+  const [error, setError] = useState<string | null>(null);
+  const [picking, setPicking] = useState(false);
+  const [selected, setSelected] = useState<string[]>([]);
+  const [preview, setPreview] = useState<string | null>(null);
+
+  const act = (fn: () => Promise<{ error?: string }>) =>
+    start(async () => {
+      setError(null);
+      const r = await fn();
+      if (r.error) setError(r.error);
+    });
+
+  const move = (from: number, to: number) => {
+    const ids = photos.map((p) => p.id);
+    const [id] = ids.splice(from, 1);
+    ids.splice(to, 0, id);
+    act(() => savePhotoOrder(itemId, ids));
+  };
+
+  return (
+    <div className={cn("flex flex-col gap-3", pending && "opacity-70")}>
+      {photos.length === 0 ? (
+        <p className="m-0 text-sm text-subtle">Aucune photo rattachée pour l’instant.</p>
+      ) : (
+        <ul className="m-0 grid list-none grid-cols-[repeat(auto-fill,minmax(120px,1fr))] gap-2.5 p-0">
+          {photos.map((p, i) => (
+            <li key={p.id} className="group relative overflow-hidden rounded-[10px] border border-line bg-placeholder">
+              <button type="button" className="block aspect-[3/4] w-full cursor-zoom-in p-0" onClick={() => setPreview(p.displayUrl)} title={p.name}>
+                {p.thumbUrl ? (
+                  // eslint-disable-next-line @next/next/no-img-element -- lien signé temporaire vers le stockage privé
+                  <img src={p.thumbUrl} alt={p.name} className="size-full object-cover" />
+                ) : null}
+              </button>
+              {i === 0 ? (
+                <span className="absolute top-1.5 left-1.5 rounded-sm bg-pin px-1.5 py-0.5 text-[11px] font-[550] text-white">principale</span>
+              ) : null}
+              <div className="absolute inset-x-1.5 bottom-1.5 flex justify-center gap-1 opacity-0 transition-opacity group-focus-within:opacity-100 group-hover:opacity-100">
+                {[
+                  { label: "←", title: "Avancer", disabled: i === 0, run: () => move(i, i - 1) },
+                  { label: "★", title: "Photo principale", disabled: i === 0, run: () => move(i, 0) },
+                  { label: "→", title: "Reculer", disabled: i === photos.length - 1, run: () => move(i, i + 1) },
+                  { label: "↩", title: "Retirer de l’article (retourne dans « à trier »)", run: () => act(() => detachPhoto(itemId, p.id)) },
+                  { label: "🗑", title: "Mettre à la corbeille", run: () => act(() => detachPhoto(itemId, p.id, true)) },
+                ].map((a) => (
+                  <button
+                    key={a.title}
+                    type="button"
+                    title={a.title}
+                    aria-label={a.title}
+                    disabled={a.disabled || pending}
+                    onClick={a.run}
+                    className="h-7 min-w-7 rounded-sm border border-line-strong bg-surface/95 px-1 text-xs font-[550] hover:bg-pin-soft disabled:opacity-40"
+                  >
+                    {a.label}
+                  </button>
+                ))}
+              </div>
+            </li>
+          ))}
+        </ul>
+      )}
+
+      <div className="flex flex-wrap items-center gap-2">
+        <Button onClick={() => setPicking((v) => !v)} disabled={loose.length === 0}>
+          {loose.length ? `Ajouter des photos à trier (${loose.length})` : "Aucune photo à trier"}
+        </Button>
+        <ButtonLink href="/importer">
+          <IconImport size={16} />
+          Importer une séance
+        </ButtonLink>
+        {error ? <span role="alert" className="text-sm text-warn-ink">{error}</span> : null}
+      </div>
+
+      {picking && loose.length > 0 ? (
+        <div className="rounded-md border border-line bg-sunken p-3">
+          <p className="m-0 mb-2 text-sm text-muted">Cochez les photos de cet article, puis « Ajouter ».</p>
+          <ul className="m-0 grid list-none grid-cols-[repeat(auto-fill,minmax(96px,1fr))] gap-2 p-0">
+            {loose.map((p) => {
+              const on = selected.includes(p.id);
+              return (
+                <li key={p.id}>
+                  <button
+                    type="button"
+                    aria-pressed={on}
+                    onClick={() => setSelected((s) => (on ? s.filter((x) => x !== p.id) : [...s, p.id]))}
+                    className={cn("block w-full overflow-hidden rounded-md border-2 bg-placeholder p-0", on ? "border-pin" : "border-transparent")}
+                    title={p.name}
+                  >
+                    {p.thumbUrl ? (
+                      // eslint-disable-next-line @next/next/no-img-element -- lien signé temporaire
+                      <img src={p.thumbUrl} alt={p.name} className="aspect-[3/4] w-full object-cover" />
+                    ) : null}
+                    <span className="block truncate px-1 py-0.5 text-[11px] text-subtle">{p.takenAt ? timeFmt.format(new Date(p.takenAt)) : p.name}</span>
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+          <div className="mt-3 flex gap-2">
+            <Button
+              variant="primary"
+              disabled={selected.length === 0 || pending}
+              onClick={() =>
+                act(async () => {
+                  const r = await attachPhotos(itemId, selected);
+                  if (!r.error) {
+                    setSelected([]);
+                    setPicking(false);
+                  }
+                  return r;
+                })
+              }
+            >
+              Ajouter {selected.length || ""} photo(s)
+            </Button>
+            <Button variant="ghost" onClick={() => setPicking(false)}>
+              Fermer
+            </Button>
+          </div>
+        </div>
+      ) : null}
+
+      {preview ? (
+        <div role="dialog" aria-label="Aperçu" className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-6" onClick={() => setPreview(null)}>
+          {/* eslint-disable-next-line @next/next/no-img-element -- lien signé temporaire */}
+          <img src={preview} alt="" className="max-h-full max-w-full rounded-md object-contain" />
+        </div>
+      ) : null}
+    </div>
+  );
+}

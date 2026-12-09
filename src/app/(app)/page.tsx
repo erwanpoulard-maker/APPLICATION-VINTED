@@ -133,7 +133,7 @@ async function DashboardData() {
         <Card className="flex-[1_1_300px] gap-1">
           <CardTitle>À faire aujourd’hui</CardTitle>
           <TodoLink href="/rappels" tone="orange" icon={<IconClock />} title={`${s.dueReminders} article(s) à réexaminer`} hint="délai de 21 jours atteint" />
-          <TodoLink href="/regroupement" tone="green" icon={<IconGroups />} title={`${s.photosToSort} photo(s) à confirmer`} hint="groupes proposés par l’import" />
+          <TodoLink href="/regroupement" tone="green" icon={<IconGroups />} title={`${s.photosToSort} photo(s) à trier`} hint="à rattacher à un article" />
           <TodoLink href="/articles?statut=pret" tone="blue" icon={<IconCheckCircle />} title={`${s.readyToPublish} article(s) prêts à publier`} hint="titres et descriptions générés" />
           <TodoLink href="/articles?statut=brouillon" tone="neutral" icon={<IconList />} title={`${s.toPrepare} fiche(s) à compléter`} hint="mesures, prix ou photos manquants" />
         </Card>

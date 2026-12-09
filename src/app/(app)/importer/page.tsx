@@ -1,5 +1,9 @@
+import { Suspense } from "react";
 import { PageHeader } from "@/components/ui/page-header";
-import { ImportAnalyzer } from "./import-analyzer";
+import { Skeleton } from "@/components/ui/empty-state";
+import { listCategoriesWithKeys, listItemsAwaitingPhotos } from "@/lib/data/queries";
+import { isSupabaseConfigured } from "@/lib/supabase/env";
+import { ImportWorkspace } from "./import-workspace";
 
 export const metadata = { title: "Importer des photos" };
 
@@ -8,9 +12,16 @@ export default function ImportPage() {
     <>
       <PageHeader
         title="Importer une séance photo"
-        description="Glissez le dossier reçu par LocalSend. Les dates de prise de vue sont lues avant toute compression, la position GPS n’est jamais conservée et vos originaux restent sur votre PC."
+        description="Glissez le dossier reçu par LocalSend. Les vêtements sont reconnus sur les photos, vous vérifiez, et les articles se créent avec leurs photos. Vos originaux restent sur votre PC, la position GPS n’est jamais conservée."
       />
-      <ImportAnalyzer />
+      <Suspense fallback={<Skeleton className="h-80" />}>
+        <Workspace />
+      </Suspense>
     </>
   );
+}
+
+async function Workspace() {
+  const [awaiting, categories] = await Promise.all([listItemsAwaitingPhotos(), listCategoriesWithKeys()]);
+  return <ImportWorkspace awaiting={awaiting} categories={categories} connected={isSupabaseConfigured} />;
 }

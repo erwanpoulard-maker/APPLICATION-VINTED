@@ -5,7 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardTitle } from "@/components/ui/card";
 import { IconImport } from "@/components/ui/icons";
 import { cn } from "@/components/ui/cn";
-import { resolveTakenAt, type ResolvedDate } from "@/lib/photos/exif-date";
+import { resolveTakenAt, type RawExifDates, type ResolvedDate } from "@/lib/photos/exif-date";
 import { readRawExif, sha256Hex } from "@/lib/photos/exif-read";
 import { makeVersions, type PhotoVersions } from "@/lib/photos/decode";
 import { CONFIDENCE_REVIEW_THRESHOLD, describeReason, proposeGroups } from "@/lib/photos/grouping";
@@ -39,6 +39,8 @@ export interface PreparedPhoto {
   bytes: number;
   date: ResolvedDate;
   model?: string;
+  /** Valeurs EXIF sources (dates, appareil ; jamais le GPS). */
+  exif: RawExifDates;
   versions?: PhotoVersions;
   thumbUrl?: string;
   error?: string;
@@ -82,7 +84,11 @@ function dateGroups(photos: PreparedPhoto[], expected: number | undefined): Grou
   };
 }
 
-export function ImportAnalyzer({ onReady }: { onReady?: (photos: PreparedPhoto[], grouping: GroupingState) => React.ReactNode }) {
+export function ImportAnalyzer({
+  onReady,
+}: {
+  onReady?: (input: { photos: PreparedPhoto[]; grouping: GroupingState; unplaced: string[] }) => React.ReactNode;
+}) {
   const [photos, setPhotos] = useState<PreparedPhoto[]>([]);
   const [duplicates, setDuplicates] = useState<string[]>([]);
   const [progress, setProgress] = useState<{ done: number; total: number } | null>(null);
@@ -156,7 +162,7 @@ export function ImportAnalyzer({ onReady }: { onReady?: (photos: PreparedPhoto[]
             continue;
           }
           seen.add(hash);
-          const photo: PreparedPhoto = { id: hash, name: file.name, bytes: file.size, date: resolveTakenAt(raw), model: raw.Model };
+          const photo: PreparedPhoto = { id: hash, name: file.name, bytes: file.size, date: resolveTakenAt(raw), model: raw.Model, exif: raw };
           try {
             photo.versions = await makeVersions(file);
             photo.thumbUrl = URL.createObjectURL(photo.versions.thumb);
@@ -401,7 +407,7 @@ export function ImportAnalyzer({ onReady }: { onReady?: (photos: PreparedPhoto[]
             </Card>
           ) : null}
 
-          {onReady && grouping.groups.length > 0 && vision.state !== "running" ? onReady(photos, grouping) : null}
+          {onReady && grouping.groups.length > 0 && vision.state !== "running" ? onReady({ photos, grouping, unplaced }) : null}
 
           <details className="rounded-lg border border-line bg-surface px-5 py-3 text-sm">
             <summary className="cursor-pointer font-[550]">Détail des dates lues</summary>
