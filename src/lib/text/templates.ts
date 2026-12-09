@@ -30,7 +30,9 @@ export function renderTemplate(template: string, values: TemplateValues): string
         .replace(/^[\s,.;]+/, "")
         .replace(/([,;])(?=[.,;]|$)/g, "")
         .replace(/\.{2,}/g, ".")
-        .trim(),
+        .trim()
+        // Une ligne commence toujours par une majuscule (« lavé… » si l'état manque).
+        .replace(/^\p{Ll}/u, (c) => c.toUpperCase()),
     )
     .filter((line, i, all) => line !== "" || (i > 0 && all[i - 1] !== ""))
     .join("\n")
@@ -39,6 +41,8 @@ export function renderTemplate(template: string, values: TemplateValues): string
 
 /** Valeurs disponibles pour les modèles, à partir d'un article. */
 export interface ItemForText {
+  /** Titre court de la fiche (« T-shirt Bisbee vert »). */
+  title?: string | null;
   type?: string | null;
   brand?: string | null;
   color?: string | null;
@@ -52,15 +56,56 @@ export interface ItemForText {
 export function itemTemplateValues(item: ItemForText): TemplateValues {
   const fmt = new Intl.NumberFormat("fr-FR", { maximumFractionDigits: 1 });
   return {
+    titre: item.title,
     type: item.type,
     marque: item.brand,
     couleur: item.color?.toLowerCase(),
     taille: item.size,
+    // « M / 38 / 10 » → « M » : plus lisible dans un titre.
+    taille_courte: item.size?.split(" / ")[0],
     matiere: item.material,
-    etat: item.conditionLabel ? `${item.conditionLabel}.` : null,
+    etat: item.conditionLabel,
     defauts: item.defects?.length ? item.defects.join(", ") : null,
-    mesures: item.measures?.length
-      ? item.measures.map((m) => `${m.label.toLowerCase()} ${fmt.format(m.valueCm)} cm`).join(", ") + "."
-      : null,
+    mesures: item.measures?.length ? item.measures.map((m) => `- ${m.label} : ${fmt.format(m.valueCm)} cm`).join("\n") : null,
   };
+}
+
+/** Champs utilisables dans les modèles, affichés dans les réglages. */
+export const TEMPLATE_FIELDS: { key: string; label: string }[] = [
+  { key: "titre", label: "titre court de la fiche (« T-shirt Bisbee vert »)" },
+  { key: "type", label: "catégorie (« T-shirts »)" },
+  { key: "marque", label: "marque" },
+  { key: "couleur", label: "couleur" },
+  { key: "taille", label: "taille complète (« M / 38 / 10 »)" },
+  { key: "taille_courte", label: "taille courte (« M »)" },
+  { key: "matiere", label: "matière" },
+  { key: "etat", label: "état (« Très bon état »)" },
+  { key: "defauts", label: "défauts, séparés par des virgules" },
+  { key: "mesures", label: "mesures, une par ligne (vide si aucune mesure saisie)" },
+];
+
+export const DEFAULT_TITLE_TEMPLATE = "{titre} {taille_courte?taille }{taille_courte}";
+
+/** Description par défaut, reprise des mots de l'utilisateur (modifiable dans les réglages). */
+export const DEFAULT_DESCRIPTION_TEMPLATE = `{titre}{taille?, taille }{taille}.{matiere?
+Matière : }{matiere}
+
+État :
+{etat}{etat?, }lavé avant envoi, envoi rapide.{defauts?
+À noter : }{defauts}
+Prix négociable raisonnablement.
+Réduction possible si tu t’abonnes à ma boutique ou si tu prends un lot de plusieurs articles.
+{mesures?
+Dimensions (à plat) :
+}{mesures}`;
+
+/** Anciens modèles copiés dans les comptes à l'inscription : remplacés par les nouveaux. */
+const LEGACY_TEMPLATES = new Set([
+  "{type} {marque} {couleur} taille {taille}",
+  "{type} {marque} {couleur}{matiere?, }{matiere}. Taille {taille}.\n{etat}{defauts?\nDéfauts : }{defauts}.\n{mesures?Mesures à plat : }{mesures}\nEnvoi rapide et soigné.",
+]);
+
+export function effectiveTemplate(kind: "titre" | "description", stored: string | null | undefined): string {
+  if (!stored || LEGACY_TEMPLATES.has(stored)) return kind === "titre" ? DEFAULT_TITLE_TEMPLATE : DEFAULT_DESCRIPTION_TEMPLATE;
+  return stored;
 }

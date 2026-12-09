@@ -3,6 +3,7 @@ import "server-only";
 import { createClient } from "@/lib/supabase/server";
 import type { Tables } from "@/lib/supabase/database.types";
 import type { ItemStatus } from "@/lib/domain/status";
+import { effectiveTemplate } from "@/lib/text/templates";
 
 /**
  * Lectures de données côté serveur. Toutes passent par le client de
@@ -62,7 +63,7 @@ export async function getDashboardStats(): Promise<DashboardStats | null> {
 export type ItemListRow = Pick<
   Tables<"items">,
   "id" | "code" | "title" | "status" | "size_label" | "current_price_cents" | "created_at"
-> & { brand: string | null; category: string | null; dueReminder: boolean };
+> & { brand: string | null; category: string | null; dueReminder: boolean; thumbUrl: string | null };
 
 export async function listItems(filter?: { status?: ItemStatus }): Promise<ItemListRow[] | null> {
   const supabase = await createClient();
@@ -70,7 +71,9 @@ export async function listItems(filter?: { status?: ItemStatus }): Promise<ItemL
 
   let query = supabase
     .from("items")
-    .select("id, code, title, status, size_label, current_price_cents, created_at, brands(name), categories(name)")
+    .select(
+      "id, code, title, status, size_label, current_price_cents, created_at, brands(name), categories(name), main_photo:photos!items_main_photo_fk(thumb_path)",
+    )
     .is("deleted_at", null)
     .order("item_number", { ascending: false })
     .limit(500);
@@ -82,12 +85,14 @@ export async function listItems(filter?: { status?: ItemStatus }): Promise<ItemL
   ]);
   if (error) throw error;
   const dueSet = new Set((due.data ?? []).map((r) => r.item_id));
+  const signed = await signPhotoPaths(supabase, (data ?? []).map((r) => r.main_photo?.thumb_path ?? null));
 
-  return (data ?? []).map(({ brands, categories, ...row }) => ({
+  return (data ?? []).map(({ brands, categories, main_photo, ...row }) => ({
     ...row,
     brand: brands?.name ?? null,
     category: categories?.name ?? null,
     dueReminder: dueSet.has(row.id),
+    thumbUrl: main_photo?.thumb_path ? (signed.get(main_photo.thumb_path) ?? null) : null,
   }));
 }
 
@@ -97,30 +102,48 @@ export async function getItemByCode(code: string) {
 
   const { data: item, error } = await supabase
     .from("items")
-    .select("*, brands(name), categories(name)")
+    .select("*, brands(name), categories(name, key, vinted_path)")
     .eq("code", code)
     .is("deleted_at", null)
     .maybeSingle();
   if (error) throw error;
   if (!item) return { item: null } as const;
 
-  const [measures, prices, history, reminders, photos] = await Promise.all([
-    supabase.from("item_measurements").select("value_cm, measure_definitions(label, sort_order)").eq("item_id", item.id),
+  const [measures, prices, history, reminders, photos, defects] = await Promise.all([
+    supabase.from("item_measurements").select("value_cm, measure_definitions(key, label, sort_order)").eq("item_id", item.id),
     supabase.from("price_history").select("*").eq("item_id", item.id).order("effective_at", { ascending: false }),
     supabase.from("item_status_history").select("*").eq("item_id", item.id).order("changed_at", { ascending: false }).limit(20),
     supabase.from("reminders").select("*").eq("item_id", item.id).eq("status", "a_faire").order("due_at"),
-    supabase.from("photos").select("id, thumb_path, sort_order").eq("item_id", item.id).neq("state", "corbeille").order("sort_order"),
+    supabase
+      .from("photos")
+      .select("id, thumb_path, display_path, sort_order, original_filename")
+      .eq("item_id", item.id)
+      .neq("state", "corbeille")
+      .order("sort_order"),
+    supabase.from("item_defects").select("description").eq("item_id", item.id),
   ]);
+  const signed = await signPhotoPaths(supabase, (photos.data ?? []).flatMap((p) => [p.thumb_path, p.display_path]));
 
   return {
     item,
     measures: (measures.data ?? [])
-      .map((m) => ({ label: m.measure_definitions?.label ?? "", order: m.measure_definitions?.sort_order ?? 0, valueCm: m.value_cm }))
+      .map((m) => ({
+        key: m.measure_definitions?.key ?? "",
+        label: m.measure_definitions?.label ?? "",
+        order: m.measure_definitions?.sort_order ?? 0,
+        valueCm: Number(m.value_cm),
+      }))
       .sort((a, b) => a.order - b.order),
+    defects: (defects.data ?? []).map((d) => d.description),
     prices: prices.data ?? [],
     history: history.data ?? [],
     reminders: reminders.data ?? [],
-    photos: photos.data ?? [],
+    photos: (photos.data ?? []).map((p) => ({
+      id: p.id,
+      name: p.original_filename,
+      thumbUrl: signed.get(p.thumb_path) ?? null,
+      displayUrl: (p.display_path && signed.get(p.display_path)) ?? signed.get(p.thumb_path) ?? null,
+    })),
   } as const;
 }
 
@@ -153,4 +176,64 @@ export async function listCategories() {
   if (!supabase) return [];
   const { data } = await supabase.from("categories").select("id, name").order("sort_order");
   return data ?? [];
+}
+
+/**
+ * Articles saisis avant la séance photo (brouillons sans photo), du plus
+ * ancien au plus récent : l'import propose de leur attribuer les vêtements
+ * dans cet ordre.
+ */
+export async function listItemsAwaitingPhotos() {
+  const supabase = await createClient();
+  if (!supabase) return [];
+  const since = new Date(Date.now() - 14 * 24 * 3600 * 1000).toISOString();
+  const { data } = await supabase
+    .from("items")
+    .select("id, code, title, item_number, photos!photos_item_id_fkey(count)")
+    .is("deleted_at", null)
+    .in("status", ["brouillon", "photos_a_valider"])
+    .gte("created_at", since)
+    .order("item_number")
+    .limit(200);
+  return (data ?? [])
+    .filter((i) => (i.photos?.[0]?.count ?? 0) === 0)
+    .map(({ id, code, title }) => ({ id, code, title }));
+}
+
+type ServerClient = NonNullable<Awaited<ReturnType<typeof createClient>>>;
+
+/** Liens temporaires (1 h) vers les photos : le stockage est privé. */
+async function signPhotoPaths(supabase: ServerClient, paths: (string | null)[]): Promise<Map<string, string>> {
+  const list = [...new Set(paths.filter((p): p is string => !!p))];
+  const out = new Map<string, string>();
+  if (list.length === 0) return out;
+  const { data } = await supabase.storage.from("photos").createSignedUrls(list, 3600);
+  for (const row of data ?? []) if (row.path && row.signedUrl) out.set(row.path, row.signedUrl);
+  return out;
+}
+
+/** Photos envoyées mais rattachées à aucun article, des plus récentes aux plus anciennes. */
+export async function listUnsortedPhotos(limit = 200) {
+  const supabase = await createClient();
+  if (!supabase) return null;
+  const { data } = await supabase
+    .from("photos")
+    .select("id, thumb_path, original_filename, taken_at")
+    .eq("state", "a_trier")
+    .is("item_id", null)
+    .order("taken_at", { ascending: false, nullsFirst: true })
+    .limit(limit);
+  const signed = await signPhotoPaths(supabase, (data ?? []).map((p) => p.thumb_path));
+  return (data ?? []).map((p) => ({ id: p.id, name: p.original_filename, takenAt: p.taken_at, thumbUrl: signed.get(p.thumb_path) ?? null }));
+}
+
+export type UnsortedPhoto = NonNullable<Awaited<ReturnType<typeof listUnsortedPhotos>>>[number];
+
+/** Modèles de titre et de description du compte (les anciens modèles par défaut sont remplacés). */
+export async function getTextTemplates() {
+  const supabase = await createClient();
+  if (!supabase) return { titre: effectiveTemplate("titre", null), description: effectiveTemplate("description", null) };
+  const { data } = await supabase.from("text_templates").select("kind, template, priority").is("category_id", null).order("priority", { ascending: false });
+  const pick = (kind: "titre" | "description") => effectiveTemplate(kind, data?.find((t) => t.kind === kind)?.template);
+  return { titre: pick("titre"), description: pick("description") };
 }

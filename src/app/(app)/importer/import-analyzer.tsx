@@ -1,28 +1,59 @@
 "use client";
 
-import { useCallback, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Card, CardTitle } from "@/components/ui/card";
 import { IconImport } from "@/components/ui/icons";
 import { cn } from "@/components/ui/cn";
-import { resolveTakenAt, type ResolvedDate } from "@/lib/photos/exif-date";
+import { resolveTakenAt, type RawExifDates, type ResolvedDate } from "@/lib/photos/exif-date";
 import { readRawExif, sha256Hex } from "@/lib/photos/exif-read";
-import { CONFIDENCE_REVIEW_THRESHOLD, describeReason, formatGap, proposeGroups } from "@/lib/photos/grouping";
+import { makeVersions, type PhotoVersions } from "@/lib/photos/decode";
+import { CONFIDENCE_REVIEW_THRESHOLD, describeReason, proposeGroups } from "@/lib/photos/grouping";
+import {
+  describeGarment,
+  mergeWithPrevious,
+  movePhoto,
+  newGroupKey,
+  restorePhoto,
+  setMain,
+  shiftPhoto,
+  splitAt,
+  trashPhoto,
+  type EditableGroup,
+  type GroupingState,
+} from "@/lib/photos/group-edit";
+import { runVision, VisionError } from "@/lib/vision/client";
+import { PhotoTile } from "./photo-tile";
 
 /**
- * Étape 1 de l'import, entièrement dans le navigateur : lecture EXIF,
- * empreinte anti-doublon, tri chronologique et proposition de groupes.
- * Rien n'est envoyé au serveur à ce stade (l'envoi des versions WebP arrive en V1).
+ * Import d'une séance, entièrement dans le navigateur à cette étape :
+ * 1. lecture EXIF sur l'original (date de prise de vue), empreinte anti-doublon ;
+ * 2. versions réduites (vignette, affichage, analyse) ;
+ * 3. groupes proposés par date, puis remplacés par la reconnaissance visuelle ;
+ * 4. corrections à la main (glisser-déposer, séparer, fusionner, corbeille).
  */
 
-interface Analyzed {
-  id: string; // empreinte SHA-256
+export interface PreparedPhoto {
+  id: string; // empreinte SHA-256 du fichier original
   name: string;
   bytes: number;
   date: ResolvedDate;
   model?: string;
+  /** Valeurs EXIF sources (dates, appareil ; jamais le GPS). */
+  exif: RawExifDates;
+  versions?: PhotoVersions;
+  thumbUrl?: string;
+  error?: string;
 }
 
+type VisionStatus =
+  | { state: "idle" }
+  | { state: "running"; done: number; total: number }
+  | { state: "done" }
+  | { state: "off"; message: string }
+  | { state: "error"; message: string };
+
+const TRASH_KEY = "__corbeille__";
 const ACCEPTED = /\.(heic|heif|jpe?g|png)$/i;
 const timeFmt = new Intl.DateTimeFormat("fr-FR", { hour: "2-digit", minute: "2-digit", second: "2-digit", timeZone: "Europe/Paris" });
 const dateTimeFmt = new Intl.DateTimeFormat("fr-FR", { dateStyle: "short", timeStyle: "medium", timeZone: "Europe/Paris" });
@@ -34,78 +65,222 @@ const SOURCE_LABEL: Record<string, string> = {
   absente: "Aucune",
 };
 
-export function ImportAnalyzer() {
-  const [photos, setPhotos] = useState<Analyzed[]>([]);
+function dateGroups(photos: PreparedPhoto[], expected: number | undefined): GroupingState {
+  const r = proposeGroups(
+    photos.map((p) => ({ id: p.id, takenAt: p.date.takenAt, dateStatus: p.date.status })),
+    { expectedGroups: expected, gapSeconds: 45 },
+  );
+  return {
+    trash: [],
+    groups: r.groups.map(
+      (g): EditableGroup => ({
+        key: newGroupKey(),
+        photoIds: g.photoIds,
+        confidence: g.confidence,
+        source: "date",
+        notes: g.reasons.map(describeReason),
+      }),
+    ),
+  };
+}
+
+export function ImportAnalyzer({
+  onReady,
+}: {
+  onReady?: (input: { photos: PreparedPhoto[]; grouping: GroupingState; unplaced: string[] }) => React.ReactNode;
+}) {
+  const [photos, setPhotos] = useState<PreparedPhoto[]>([]);
   const [duplicates, setDuplicates] = useState<string[]>([]);
   const [progress, setProgress] = useState<{ done: number; total: number } | null>(null);
   const [expected, setExpected] = useState<string>("");
   const [dragOver, setDragOver] = useState(false);
+  const [grouping, setGrouping] = useState<GroupingState>({ groups: [], trash: [] });
+  const [vision, setVision] = useState<VisionStatus>({ state: "idle" });
+  const [preview, setPreview] = useState<{ id: string; url: string } | null>(null);
+  const [dropTarget, setDropTarget] = useState<string | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
+  const abortRef = useRef<AbortController | null>(null);
 
-  const analyze = useCallback(async (files: File[]) => {
-    const list = files.filter((f) => ACCEPTED.test(f.name));
-    setProgress({ done: 0, total: list.length });
-    const seen = new Set<string>();
-    const results: Analyzed[] = [];
-    const dups: string[] = [];
-    // Par petits lots : l'interface reste fluide même avec plusieurs centaines de photos.
-    for (let i = 0; i < list.length; i += 4) {
-      const batch = await Promise.all(
-        list.slice(i, i + 4).map(async (file) => {
-          const buffer = await file.arrayBuffer();
-          const [hash, raw] = await Promise.all([sha256Hex(buffer), readRawExif(buffer)]);
-          return { file, hash, raw };
-        }),
-      );
-      for (const { file, hash, raw } of batch) {
-        if (seen.has(hash)) {
-          dups.push(file.name);
-          continue;
-        }
-        seen.add(hash);
-        results.push({ id: hash, name: file.name, bytes: file.size, date: resolveTakenAt(raw), model: raw.Model });
-      }
-      setProgress({ done: Math.min(i + 4, list.length), total: list.length });
-    }
-    setPhotos(results);
-    setDuplicates(dups);
-  }, []);
+  // Libère les images en mémoire quand on quitte la page ou recommence.
+  useEffect(() => () => photos.forEach((p) => p.thumbUrl && URL.revokeObjectURL(p.thumbUrl)), [photos]);
 
   const byId = useMemo(() => new Map(photos.map((p) => [p.id, p])), [photos]);
-  const expectedGroups = Number.parseInt(expected, 10);
-  const grouping = useMemo(
-    () =>
-      proposeGroups(
-        photos.map((p) => ({ id: p.id, takenAt: p.date.takenAt, dateStatus: p.date.status })),
-        { expectedGroups: Number.isFinite(expectedGroups) && expectedGroups > 0 ? expectedGroups : undefined, gapSeconds: 45 },
-      ),
-    [photos, expectedGroups],
+  /** Ordre chronologique, photos sans date à la fin. */
+  const chronological = useMemo(
+    () => [...photos].sort((a, b) => (a.date.takenAt ?? "~").localeCompare(b.date.takenAt ?? "~")).map((p) => p.id),
+    [photos],
+  );
+  const expectedNumber = Number.parseInt(expected, 10) > 0 ? Number.parseInt(expected, 10) : undefined;
+
+  const launchVision = useCallback(async (list: PreparedPhoto[], expectedGarments: number | undefined) => {
+    const dated = [...list]
+      .filter((p) => p.date.takenAt && p.date.status !== "absente" && p.date.status !== "invalide" && p.versions)
+      .sort((a, b) => a.date.takenAt!.localeCompare(b.date.takenAt!));
+    if (dated.length === 0) return;
+    abortRef.current?.abort();
+    const controller = new AbortController();
+    abortRef.current = controller;
+    setVision({ state: "running", done: 0, total: dated.length });
+    try {
+      const result = await runVision(
+        dated.map((p) => ({ id: p.id, takenAt: p.date.takenAt, analysis: p.versions!.analysis })),
+        { expectedGarments, signal: controller.signal, onProgress: (done, total) => setVision({ state: "running", done, total }) },
+      );
+      setGrouping({ groups: result.groups, trash: result.offTopic });
+      setVision({ state: "done" });
+    } catch (error) {
+      if (controller.signal.aborted) return;
+      if (error instanceof VisionError && error.code === "non_configure") setVision({ state: "off", message: error.message });
+      else setVision({ state: "error", message: error instanceof Error ? error.message : "Analyse interrompue." });
+    }
+  }, []);
+
+  const analyze = useCallback(
+    async (files: File[]) => {
+      const list = files.filter((f) => ACCEPTED.test(f.name));
+      if (list.length === 0) return;
+      abortRef.current?.abort();
+      setVision({ state: "idle" });
+      setGrouping({ groups: [], trash: [] });
+      setProgress({ done: 0, total: list.length });
+      const seen = new Set<string>();
+      const results: PreparedPhoto[] = [];
+      const dups: string[] = [];
+      // Deux par deux : le décodage HEIC est lourd, l'interface doit rester fluide.
+      for (let i = 0; i < list.length; i += 2) {
+        const batch = await Promise.all(
+          list.slice(i, i + 2).map(async (file) => {
+            const buffer = await file.arrayBuffer();
+            // EXIF lues sur l'original, AVANT toute conversion.
+            const [hash, raw] = await Promise.all([sha256Hex(buffer), readRawExif(buffer)]);
+            return { file, hash, raw };
+          }),
+        );
+        for (const { file, hash, raw } of batch) {
+          if (seen.has(hash)) {
+            dups.push(file.name);
+            continue;
+          }
+          seen.add(hash);
+          const photo: PreparedPhoto = { id: hash, name: file.name, bytes: file.size, date: resolveTakenAt(raw), model: raw.Model, exif: raw };
+          try {
+            photo.versions = await makeVersions(file);
+            photo.thumbUrl = URL.createObjectURL(photo.versions.thumb);
+          } catch {
+            photo.error = "aperçu impossible";
+          }
+          results.push(photo);
+        }
+        setProgress({ done: Math.min(i + 2, list.length), total: list.length });
+      }
+      setPhotos(results);
+      setDuplicates(dups);
+      setGrouping(dateGroups(results, expectedNumber));
+      void launchVision(results, expectedNumber);
+    },
+    [expectedNumber, launchVision],
   );
 
-  const onDrop = (e: React.DragEvent) => {
+  const placed = new Set(grouping.groups.flatMap((g) => g.photoIds));
+  const unplaced = chronological.filter((id) => !placed.has(id) && !grouping.trash.includes(id));
+  const toReview = grouping.groups.filter((g) => g.confidence < CONFIDENCE_REVIEW_THRESHOLD).length;
+
+  const onDropFiles = (e: React.DragEvent) => {
     e.preventDefault();
     setDragOver(false);
+    if (e.dataTransfer.types.includes("text/x-photo-id")) return;
     void analyze(Array.from(e.dataTransfer.files));
   };
+
+  const dropOnGroup = (key: string) => ({
+    onDragOver: (e: React.DragEvent) => {
+      if (!e.dataTransfer.types.includes("text/x-photo-id")) return;
+      e.preventDefault();
+      setDropTarget(key);
+    },
+    onDragLeave: () => setDropTarget((k) => (k === key ? null : k)),
+    onDrop: (e: React.DragEvent) => {
+      const id = e.dataTransfer.getData("text/x-photo-id");
+      setDropTarget(null);
+      if (!id) return;
+      e.preventDefault();
+      e.stopPropagation();
+      const before = (e.target as HTMLElement).closest<HTMLElement>("[data-photo-id]")?.dataset.photoId;
+      if (key === TRASH_KEY) setGrouping((s) => trashPhoto(s, id));
+      else setGrouping((s) => movePhoto(s, id, key, before && before !== id ? before : undefined));
+    },
+  });
+
+  const tile = (id: string, group: EditableGroup | null, index: number, groupIndex: number) => {
+    const p = byId.get(id);
+    if (!p) return null;
+    const inTrash = grouping.trash.includes(id);
+    return (
+      <PhotoTile
+        key={id}
+        photoId={id}
+        url={p.thumbUrl}
+        name={p.name}
+        time={p.date.takenAt ? timeFmt.format(new Date(p.date.takenAt)) : undefined}
+        view={group?.views?.[id]}
+        main={group != null && index === 0}
+        warning={p.error ?? (p.date.status !== "ok" ? "date incertaine" : undefined)}
+        onOpen={() => p.versions && setPreview({ id, url: URL.createObjectURL(p.versions.display) })}
+        actions={
+          inTrash
+            ? [{ label: "Restaurer", title: "Remettre la photo dans sa série", onClick: () => setGrouping((s) => restorePhoto(s, id, chronological)) }]
+            : group
+              ? [
+                  { label: "←", title: "Vers le vêtement précédent", disabled: groupIndex === 0, onClick: () => setGrouping((s) => shiftPhoto(s, id, -1)) },
+                  { label: "✂", title: "Nouveau vêtement à partir de cette photo", disabled: index === 0, onClick: () => setGrouping((s) => splitAt(s, id)) },
+                  { label: "★", title: "Photo principale", disabled: index === 0, onClick: () => setGrouping((s) => setMain(s, id)) },
+                  { label: "🗑", title: "Écarter (corbeille)", onClick: () => setGrouping((s) => trashPhoto(s, id)) },
+                  {
+                    label: "→",
+                    title: "Vers le vêtement suivant",
+                    disabled: groupIndex === grouping.groups.length - 1,
+                    onClick: () => setGrouping((s) => shiftPhoto(s, id, 1)),
+                  },
+                ]
+              : [
+                  {
+                    label: "Nouveau vêtement",
+                    title: "Créer un vêtement avec cette photo",
+                    onClick: () =>
+                      setGrouping((s) => ({
+                        ...s,
+                        groups: [...s.groups, { key: newGroupKey(), photoIds: [id], confidence: 1, source: "manuel", notes: [] }],
+                      })),
+                  },
+                  { label: "🗑", title: "Écarter (corbeille)", onClick: () => setGrouping((s) => trashPhoto(s, id)) },
+                ]
+        }
+      />
+    );
+  };
+
+  const busy = progress != null && progress.done < progress.total;
 
   return (
     <div className="flex flex-col gap-4">
       <div
         onDragOver={(e) => {
+          if (e.dataTransfer.types.includes("text/x-photo-id")) return;
           e.preventDefault();
           setDragOver(true);
         }}
         onDragLeave={() => setDragOver(false)}
-        onDrop={onDrop}
+        onDrop={onDropFiles}
         className={cn(
-          "flex flex-col items-center gap-3 rounded-xl border-2 border-dashed px-6 py-12 text-center transition-colors",
+          "flex flex-col items-center gap-3 rounded-xl border-2 border-dashed px-6 text-center transition-colors",
+          photos.length ? "py-6" : "py-12",
           dragOver ? "border-pin bg-pin-soft" : "border-line-strong bg-surface",
         )}
       >
         <span className="flex size-12 items-center justify-center rounded-lg bg-pin-soft text-pin-ink">
           <IconImport size={22} />
         </span>
-        <p className="m-0 text-[15px] font-semibold">Déposez un dossier ou des photos ici</p>
+        <p className="m-0 text-[15px] font-semibold">{photos.length ? "Déposez une autre séance pour recommencer" : "Déposez un dossier ou des photos ici"}</p>
         <p className="m-0 text-sm text-subtle">HEIC, JPEG ou PNG · plusieurs centaines de photos à la fois</p>
         <input
           ref={inputRef}
@@ -115,12 +290,12 @@ export function ImportAnalyzer() {
           className="sr-only"
           onChange={(e) => void analyze(Array.from(e.target.files ?? []))}
         />
-        <Button variant="primary" onClick={() => inputRef.current?.click()}>
+        <Button variant="primary" onClick={() => inputRef.current?.click()} disabled={busy}>
           Choisir des fichiers
         </Button>
-        {progress && progress.done < progress.total ? (
+        {busy ? (
           <p className="m-0 text-sm text-subtle tabular-nums" aria-live="polite">
-            Lecture des dates… {progress.done} / {progress.total}
+            Préparation des photos… {progress.done} / {progress.total}
           </p>
         ) : null}
       </div>
@@ -131,7 +306,7 @@ export function ImportAnalyzer() {
             <CardTitle aside={`${photos.length} photo(s) · triées par date de prise de vue`}>Séance analysée</CardTitle>
             <div className="flex flex-wrap items-end gap-4">
               <label className="flex flex-col gap-1.5 text-[13px] font-[550]">
-                Nombre d’articles saisis pour cette séance
+                Nombre de vêtements (facultatif)
                 <input
                   inputMode="numeric"
                   value={expected}
@@ -140,62 +315,99 @@ export function ImportAnalyzer() {
                   className="h-[38px] w-40 rounded-md border border-line-strong bg-surface px-3 text-sm"
                 />
               </label>
-              <p className="m-0 max-w-xl text-xs text-subtle">
-                {grouping.mode === "nombre_articles"
-                  ? "Coupure aux plus grands écarts entre photos, guidée par le nombre d’articles."
-                  : "Sans nombre d’articles, une nouvelle série commence après 45 s d’écart. Indiquer le nombre d’articles donne un résultat plus fiable."}
-              </p>
+              <Button onClick={() => void launchVision(photos, expectedNumber)} disabled={vision.state === "running"}>
+                Relancer la reconnaissance
+              </Button>
+              <Button variant="ghost" onClick={() => setGrouping(dateGroups(photos, expectedNumber))}>
+                Regrouper par date seulement
+              </Button>
             </div>
+            <VisionBanner status={vision} />
             {duplicates.length > 0 ? (
               <p className="m-0 mt-3 rounded-md border border-line bg-sunken px-3 py-2 text-sm">
                 {duplicates.length} doublon(s) ignoré(s) : {duplicates.join(", ")}
               </p>
             ) : null}
-            {grouping.undated.length > 0 ? (
-              <p className="m-0 mt-3 rounded-md border border-warn-line bg-warn-soft px-3 py-2 text-sm text-warn-ink">
-                {grouping.undated.length} photo(s) sans date de prise de vue :{" "}
-                {grouping.undated.map((id) => byId.get(id)?.name).join(", ")}. Elles sont mises de côté, vous les placerez à la main.
+            {grouping.groups.length > 0 ? (
+              <p className="m-0 mt-3 text-sm">
+                <strong>{grouping.groups.length} vêtement(s)</strong>
+                {toReview ? <span className="text-warn-ink"> · {toReview} à vérifier (en orange)</span> : <span className="text-pin-ink"> · tout semble cohérent</span>}
+                {expectedNumber && expectedNumber !== grouping.groups.length ? (
+                  <span className="text-warn-ink"> · vous en annonciez {expectedNumber}</span>
+                ) : null}
               </p>
             ) : null}
+            <p className="m-0 mt-2 text-xs text-subtle">
+              Pour corriger : glissez une photo d’un vêtement à l’autre, ou survolez-la pour la déplacer (← →), commencer un nouveau vêtement (✂), la
+              choisir comme photo principale (★) ou l’écarter (🗑).
+            </p>
           </Card>
 
-          <section className="flex flex-col gap-3" aria-label="Groupes proposés">
-            {grouping.groups.map((g) => {
+          {unplaced.length > 0 ? (
+            <Card className="border-warn-line">
+              <CardTitle aside="sans date de prise de vue fiable, jamais classées d’office">À placer à la main</CardTitle>
+              <ul className="m-0 grid list-none grid-cols-[repeat(auto-fill,minmax(130px,1fr))] gap-2 p-0">
+                {unplaced.map((id) => tile(id, null, 0, -1))}
+              </ul>
+            </Card>
+          ) : null}
+
+          <section className="flex flex-col gap-3" aria-label="Vêtements proposés">
+            {grouping.groups.map((g, gi) => {
               const review = g.confidence < CONFIDENCE_REVIEW_THRESHOLD;
+              const summary = describeGarment(g.info);
+              const first = byId.get(g.photoIds[0])?.date.takenAt;
+              const last = byId.get(g.photoIds.at(-1)!)?.date.takenAt;
               return (
-                <Card key={g.position} className={cn(review && "border-warn-line")}>
+                <Card
+                  key={g.key}
+                  {...dropOnGroup(g.key)}
+                  className={cn(review && "border-warn-line", dropTarget === g.key && "border-pin bg-pin-soft")}
+                >
                   <div className="flex flex-wrap items-baseline gap-2">
-                    <h3 className="m-0 text-[15px] font-semibold">Vêtement {g.position}</h3>
+                    <h3 className="m-0 text-[15px] font-semibold">Vêtement {gi + 1}</h3>
+                    {summary ? <span className="text-sm font-[550] text-ink">{summary}</span> : null}
                     <span className="text-xs text-subtle">
-                      {g.photoIds.length} photo(s) · {timeFmt.format(new Date(g.startAt))} → {timeFmt.format(new Date(g.endAt))}
-                      {g.gapBefore != null ? ` · ${formatGap(g.gapBefore)} après la série précédente` : ""}
+                      {g.photoIds.length} photo(s)
+                      {first && last ? ` · ${timeFmt.format(new Date(first))} → ${timeFmt.format(new Date(last))}` : ""}
                     </span>
-                    <span
-                      className={cn(
-                        "ml-auto rounded-sm border px-2 py-0.5 text-xs font-[550]",
-                        review ? "tone-orange" : "tone-green",
-                      )}
-                    >
-                      {review ? "À vérifier" : "Confiance élevée"} · {Math.round(g.confidence * 100)} %
+                    <span className={cn("ml-auto rounded-sm border px-2 py-0.5 text-xs font-[550]", review ? "tone-orange" : "tone-green")}>
+                      {g.source === "manuel" || g.confidence === 1
+                        ? "Vérifié par vous"
+                        : `${review ? "À vérifier" : "Confiance élevée"} · ${Math.round(g.confidence * 100)} %`}
                     </span>
+                    {gi > 0 ? (
+                      <Button className="h-7 px-2 text-xs" onClick={() => setGrouping((s) => mergeWithPrevious(s, g.key))}>
+                        Fusionner avec le précédent
+                      </Button>
+                    ) : null}
                   </div>
-                  <p className="m-0 mt-1 text-xs text-subtle">{g.reasons.map(describeReason).join(" · ")}</p>
-                  <ul className="m-0 mt-3 grid list-none grid-cols-[repeat(auto-fill,minmax(150px,1fr))] gap-2 p-0">
-                    {g.photoIds.map((id) => {
-                      const p = byId.get(id)!;
-                      return (
-                        <li key={id} className="rounded-md border border-line bg-sunken px-2.5 py-2 text-xs">
-                          <span className="block truncate font-mono font-[550]">{p.name}</span>
-                          <span className="text-subtle tabular-nums">{p.date.takenAt ? timeFmt.format(new Date(p.date.takenAt)) : "—"}</span>
-                          {p.date.status !== "ok" ? <span className="ml-1 text-warn-ink">· date incertaine</span> : null}
-                        </li>
-                      );
-                    })}
+                  {g.info?.distinctive || g.info?.material || g.info?.defects.length ? (
+                    <p className="m-0 mt-1 text-xs text-muted">
+                      {[g.info.distinctive, g.info.material, g.info.defects.length ? `défauts : ${g.info.defects.join(", ")}` : null]
+                        .filter(Boolean)
+                        .join(" · ")}
+                    </p>
+                  ) : null}
+                  {g.notes.length ? <p className={cn("m-0 mt-1 text-xs", review ? "text-warn-ink" : "text-subtle")}>{g.notes.join(" · ")}</p> : null}
+                  <ul className="m-0 mt-3 grid list-none grid-cols-[repeat(auto-fill,minmax(130px,1fr))] gap-2 p-0">
+                    {g.photoIds.map((id, i) => tile(id, g, i, gi))}
                   </ul>
                 </Card>
               );
             })}
           </section>
+
+          {grouping.trash.length > 0 ? (
+            <Card {...dropOnGroup(TRASH_KEY)}>
+              <CardTitle aside="rien n’est supprimé : restaurez une photo d’un clic">Corbeille · {grouping.trash.length} photo(s)</CardTitle>
+              <ul className="m-0 grid list-none grid-cols-[repeat(auto-fill,minmax(110px,1fr))] gap-2 p-0 opacity-80">
+                {grouping.trash.map((id) => tile(id, null, 0, -1))}
+              </ul>
+            </Card>
+          ) : null}
+
+          {onReady && grouping.groups.length > 0 && vision.state !== "running" ? onReady({ photos, grouping, unplaced }) : null}
 
           <details className="rounded-lg border border-line bg-surface px-5 py-3 text-sm">
             <summary className="cursor-pointer font-[550]">Détail des dates lues</summary>
@@ -210,9 +422,9 @@ export function ImportAnalyzer() {
                 </tr>
               </thead>
               <tbody>
-                {[...photos]
-                  .sort((a, b) => (a.date.takenAt ?? "z").localeCompare(b.date.takenAt ?? "z"))
-                  .map((p) => (
+                {chronological.map((id) => {
+                  const p = byId.get(id)!;
+                  return (
                     <tr key={p.id} className="border-t border-line">
                       <td className="py-1.5 pr-3 font-mono">{p.name}</td>
                       <td className="py-1.5 pr-3 tabular-nums">{p.date.takenAt ? dateTimeFmt.format(new Date(p.date.takenAt)) : "—"}</td>
@@ -223,7 +435,8 @@ export function ImportAnalyzer() {
                       <td className="py-1.5 pr-3">{p.model ?? "—"}</td>
                       <td className="py-1.5 tabular-nums">{(p.bytes / 1_048_576).toLocaleString("fr-FR", { maximumFractionDigits: 1 })} Mo</td>
                     </tr>
-                  ))}
+                  );
+                })}
               </tbody>
             </table>
           </details>
@@ -234,13 +447,49 @@ export function ImportAnalyzer() {
           <ol className="m-0 flex flex-col gap-2 pl-5 text-sm text-muted">
             <li>Lecture EXIF : date de prise de vue d’origine, jamais la date du fichier Windows.</li>
             <li>Doublons : une photo déjà importée est signalée, pas réimportée (empreinte du fichier).</li>
-            <li>Regroupement proposé par vêtement, avec un indice de confiance, à confirmer.</li>
-            <li>
-              Compression en WebP 1600 px et vignette 400 px, puis envoi <span className="text-subtle">(V1)</span>.
-            </li>
+            <li>Reconnaissance visuelle : les photos du même vêtement sont regroupées d’après la couleur, les logos et les étiquettes.</li>
+            <li>Vous vérifiez et corrigez d’un geste, puis les articles sont créés avec leurs photos.</li>
           </ol>
         </Card>
       )}
+
+      {preview ? (
+        <div
+          role="dialog"
+          aria-label="Aperçu"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-6"
+          onClick={() => {
+            URL.revokeObjectURL(preview.url);
+            setPreview(null);
+          }}
+        >
+          {/* eslint-disable-next-line @next/next/no-img-element -- image locale (objet Blob) */}
+          <img src={preview.url} alt={byId.get(preview.id)?.name ?? ""} className="max-h-full max-w-full rounded-md object-contain" />
+        </div>
+      ) : null}
     </div>
+  );
+}
+
+function VisionBanner({ status }: { status: VisionStatus }) {
+  if (status.state === "idle") return null;
+  if (status.state === "running") {
+    return (
+      <p className="m-0 mt-3 rounded-md border border-line bg-pin-soft px-3 py-2 text-sm text-pin-ink" aria-live="polite">
+        Reconnaissance des vêtements en cours… {status.done} / {status.total} photos. En attendant, voici un premier regroupement par date.
+      </p>
+    );
+  }
+  if (status.state === "done") {
+    return (
+      <p className="m-0 mt-3 rounded-md border border-line bg-pin-soft px-3 py-2 text-sm text-pin-ink">
+        Vêtements reconnus d’après les photos (couleur, logos, étiquettes) et leur ordre de prise de vue.
+      </p>
+    );
+  }
+  return (
+    <p className="m-0 mt-3 rounded-md border border-warn-line bg-warn-soft px-3 py-2 text-sm text-warn-ink">
+      {status.message} Regroupement par date seulement : vérifiez bien chaque vêtement.
+    </p>
   );
 }

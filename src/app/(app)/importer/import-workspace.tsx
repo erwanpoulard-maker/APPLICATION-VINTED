@@ -1,0 +1,70 @@
+"use client";
+
+import { useState } from "react";
+import Link from "next/link";
+import { Button, ButtonLink } from "@/components/ui/button";
+import { Card, CardTitle } from "@/components/ui/card";
+import type { CommitResult } from "@/lib/photos/commit";
+import { CommitPanel, type AwaitingItem } from "./commit-panel";
+import { ImportAnalyzer } from "./import-analyzer";
+
+/** Import complet : analyse, corrections, création des articles, puis suite du travail. */
+export function ImportWorkspace({ awaiting, connected }: { awaiting: AwaitingItem[]; connected: boolean }) {
+  const [result, setResult] = useState<CommitResult | null>(null);
+  const [session, setSession] = useState(0);
+
+  if (result) {
+    const first = result.items[0];
+    return (
+      <Card className="border-pin">
+        <CardTitle aside="les photos sont en ligne, la suite se passe sur chaque fiche">
+          {result.items.filter((i) => i.created).length} article(s) créé(s), {result.items.length} vêtement(s) rattaché(s)
+        </CardTitle>
+        <ul className="m-0 flex list-none flex-col gap-1.5 p-0 text-sm">
+          {result.items.map((i) => (
+            <li key={i.itemId}>
+              <Link href={`/articles/${i.code}`} className="font-[550] text-pin-ink">
+                {i.code}
+              </Link>{" "}
+              · {i.title ?? "sans titre"} · {i.photoCount} photo(s){i.created ? "" : " · article existant"}
+            </li>
+          ))}
+        </ul>
+        {result.unsorted > 0 ? <p className="m-0 mt-3 text-sm text-warn-ink">{result.unsorted} photo(s) en attente dans « Photos à trier ».</p> : null}
+        <div className="mt-4 flex flex-wrap gap-2">
+          {first ? (
+            <ButtonLink href={`/articles/${first.code}`} variant="primary">
+              Compléter le premier article
+            </ButtonLink>
+          ) : null}
+          <ButtonLink href="/articles?statut=brouillon">Voir les articles à préparer</ButtonLink>
+          <Button
+            variant="ghost"
+            onClick={() => {
+              setResult(null);
+              setSession((s) => s + 1);
+            }}
+          >
+            Importer une autre séance
+          </Button>
+        </div>
+      </Card>
+    );
+  }
+
+  return (
+    <ImportAnalyzer
+      key={session}
+      onReady={(input) =>
+        connected ? (
+          <CommitPanel {...input} awaiting={awaiting} onDone={setResult} />
+        ) : (
+          <Card>
+            <CardTitle>Créer les articles</CardTitle>
+            <p className="m-0 text-sm text-subtle">La base de données n’est pas branchée : l’envoi des photos et la création des articles sont désactivés.</p>
+          </Card>
+        )
+      }
+    />
+  );
+}

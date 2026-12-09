@@ -32,3 +32,9 @@ export function parseEurosToCents(input: unknown): number | null {
   const [int, frac = ""] = s.split(".");
   return Number(int) * 100 + Number(frac.padEnd(2, "0"));
 }
+
+/** Centimes → « 12,50 » pour pré-remplir un champ de saisie. */
+export function formatCentsInput(cents: number | null | undefined): string | null {
+  if (cents == null) return null;
+  return (cents / 100).toFixed(2).replace(".", ",");
+}

@@ -1,7 +1,7 @@
 export const NAV_ITEMS = [
   { href: "/", label: "Tableau de bord", icon: "dashboard", section: "Atelier" },
   { href: "/importer", label: "Importer", icon: "import", section: "Atelier" },
-  { href: "/regroupement", label: "Regroupement", icon: "groups", section: "Atelier" },
+  { href: "/regroupement", label: "Photos à trier", icon: "groups", section: "Atelier" },
   { href: "/articles", label: "Articles", icon: "list", section: "Stock" },
   { href: "/rappels", label: "Rappels", icon: "bell", section: "Suivi" },
   { href: "/reglages", label: "Réglages", icon: "settings", section: "Compte" },

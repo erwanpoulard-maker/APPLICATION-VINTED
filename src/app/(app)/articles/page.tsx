@@ -26,7 +26,7 @@ export default function ArticlesPage({ searchParams }: PageProps<"/articles">) {
     <>
       <PageHeader
         title="Articles"
-        description="Le tableau de tout votre stock. L’édition directe dans les cellules, l’import Excel et l’export arrivent en V1."
+        description="Le tableau de tout votre stock. Le plus simple : importez une séance photo, les articles se créent tout seuls."
         actions={
           <>
             <ButtonLink href="/reglages#excel">
@@ -103,11 +103,19 @@ async function ArticlesTable({ searchParams }: { searchParams: PageProps<"/artic
               {items.map((it) => (
                 <tr key={it.id} className="border-b border-line last:border-0 hover:bg-[#f8faf8]">
                   <td className="px-4 py-2.5">
-                    <Link href={`/articles/${it.code}`} className="flex flex-col no-underline">
-                      <span className="font-[550]">{it.title ?? "Sans titre"}</span>
-                      <span className="font-mono text-xs text-subtle">
-                        {it.code}
-                        {it.category ? ` · ${it.category}` : ""}
+                    <Link href={`/articles/${it.code}`} className="flex items-center gap-3 no-underline">
+                      {it.thumbUrl ? (
+                        // eslint-disable-next-line @next/next/no-img-element -- lien signé temporaire vers le stockage privé
+                        <img src={it.thumbUrl} alt="" className="size-11 shrink-0 rounded-sm object-cover" />
+                      ) : (
+                        <span className="size-11 shrink-0 rounded-sm bg-placeholder" title="Pas encore de photo" />
+                      )}
+                      <span className="flex flex-col">
+                        <span className="font-[550]">{it.title ?? "Sans titre"}</span>
+                        <span className="font-mono text-xs text-subtle">
+                          {it.code}
+                          {it.category ? ` · ${it.category}` : ""}
+                        </span>
                       </span>
                     </Link>
                   </td>

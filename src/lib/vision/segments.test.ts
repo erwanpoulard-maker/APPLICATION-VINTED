@@ -1,0 +1,111 @@
+import { describe, expect, it } from "vitest";
+import { buildSegments, nextChunkStart, settledSegments, type RawGarment, type RawVisionOutput } from "./segments";
+
+const garment = (n: number, extra: Partial<RawGarment> = {}): RawGarment => ({
+  garment: n,
+  type: "t-shirt",
+  audience: null,
+  color: "noir",
+  brand: null,
+  size: null,
+  material: null,
+  distinctive: null,
+  defects: [],
+  confidence: 0.9,
+  ...extra,
+});
+
+describe("buildSegments", () => {
+  it("regroupe par vêtement en suivant l'ordre chronologique", () => {
+    // Cas réel : t-shirt Bisbee de 3 photos coincé entre deux autres vêtements,
+    // avec des écarts de temps trompeurs. Seule la vision les sépare bien.
+    const raw: RawVisionOutput = {
+      photos: [
+        { index: 0, garment: 1, view: "ensemble" },
+        { index: 1, garment: 1, view: "etiquette_marque" },
+        { index: 2, garment: 2, view: "ensemble" },
+        { index: 3, garment: 2, view: "dos" },
+        { index: 4, garment: 2, view: "etiquette_taille" },
+        { index: 5, garment: 3, view: "ensemble" },
+        { index: 6, garment: 3, view: "etiquette_composition" },
+      ],
+      garments: [garment(1), garment(2, { brand: "Bisbee", size: "M", color: "vert" }), garment(3, { type: "maillot de bain" })],
+    };
+    const r = buildSegments([0, 1, 2, 3, 4, 5, 6], raw);
+    expect(r.segments.map((s) => s.indices)).toEqual([[0, 1], [2, 3, 4], [5, 6]]);
+    expect(r.segments[1].info).toMatchObject({ brand: "Bisbee", size: "M", color: "vert" });
+    expect(r.segments[2].info.type).toBe("maillot de bain");
+    expect(r.offTopic).toEqual([]);
+  });
+
+  it("propose à la corbeille les photos hors sujet sans couper le vêtement", () => {
+    const r = buildSegments([0, 1, 2], {
+      photos: [
+        { index: 0, garment: 1, view: "ensemble" },
+        { index: 1, garment: 0, view: "hors_sujet" },
+        { index: 2, garment: 1, view: "etiquette_taille" },
+      ],
+      garments: [garment(1)],
+    });
+    expect(r.segments.map((s) => s.indices)).toEqual([[0, 2]]);
+    expect(r.offTopic).toEqual([1]);
+  });
+
+  it("rattache une photo oubliée par le modèle à la série en cours, confiance abaissée", () => {
+    const r = buildSegments([0, 1, 2], {
+      photos: [
+        { index: 0, garment: 1, view: "ensemble" },
+        { index: 2, garment: 1, view: "dos" },
+      ],
+      garments: [garment(1)],
+    });
+    expect(r.segments[0].indices).toEqual([0, 1, 2]);
+    expect(r.segments[0].confidence).toBeLessThanOrEqual(0.5);
+  });
+
+  it("garde l'ordre chronologique si le modèle revient à un vêtement déjà vu, et le signale", () => {
+    const r = buildSegments([0, 1, 2, 3], {
+      photos: [
+        { index: 0, garment: 1, view: "ensemble" },
+        { index: 1, garment: 2, view: "ensemble" },
+        { index: 2, garment: 1, view: "etiquette_taille" },
+        { index: 3, garment: 1, view: "detail" },
+      ],
+      garments: [garment(1), garment(2)],
+    });
+    expect(r.segments.map((s) => s.indices)).toEqual([[0], [1], [2, 3]]);
+    expect(r.segments[2].confidence).toBeLessThan(0.5);
+    expect(r.segments[2].warnings[0]).toMatch(/juste avant/);
+  });
+
+  it("ignore les index inventés par le modèle", () => {
+    const r = buildSegments([4, 5], {
+      photos: [
+        { index: 4, garment: 1, view: "ensemble" },
+        { index: 5, garment: 1, view: "dos" },
+        { index: 99, garment: 2, view: "dos" },
+      ],
+      garments: [garment(1)],
+    });
+    expect(r.segments).toHaveLength(1);
+  });
+});
+
+describe("découpage des grandes séances", () => {
+  const seg = (indices: number[]) => ({ indices, views: [], info: { type: "x", audience: null, color: null, brand: null, size: null, material: null, distinctive: null, defects: [] }, confidence: 1, warnings: [] });
+
+  it("réanalyse le dernier vêtement d'un lot au début du lot suivant", () => {
+    const segments = [seg([0, 1, 2]), seg([3, 4]), seg([5, 6, 7])];
+    const next = nextChunkStart(0, 8, 20, segments);
+    expect(next).toBe(5);
+    expect(settledSegments(segments, next).map((s) => s.indices)).toEqual([[0, 1, 2], [3, 4]]);
+  });
+
+  it("s'arrête au dernier lot", () => {
+    expect(nextChunkStart(16, 20, 20, [seg([16, 17])])).toBeNull();
+  });
+
+  it("avance même si un seul vêtement couvre tout le lot", () => {
+    expect(nextChunkStart(0, 8, 20, [seg([0, 1, 2, 3, 4, 5, 6, 7])])).toBe(8);
+  });
+});
