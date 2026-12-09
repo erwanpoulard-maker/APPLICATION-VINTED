@@ -2,14 +2,15 @@ import { Suspense } from "react";
 import { Card, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/empty-state";
 import { PageHeader } from "@/components/ui/page-header";
-import { getSettings } from "@/lib/data/queries";
+import { getSettings, getTextTemplates } from "@/lib/data/queries";
+import { TemplateEditor } from "./template-editor";
 
 export const metadata = { title: "Réglages" };
 
 export default function SettingsPage() {
   return (
     <>
-      <PageHeader title="Réglages" description="Délais, catégories et mesures, correspondances de colonnes Excel." />
+      <PageHeader title="Réglages" description="Modèles d’annonce, délais, catégories et mesures, correspondances de colonnes Excel." />
       <Suspense fallback={<Skeleton className="h-96" />}>
         <SettingsContent />
       </Suspense>
@@ -18,11 +19,16 @@ export default function SettingsPage() {
 }
 
 async function SettingsContent() {
-  const data = await getSettings();
+  const [data, templates] = await Promise.all([getSettings(), getTextTemplates()]);
   const s = data?.settings;
 
   return (
     <div className="flex flex-col gap-4">
+      <Card id="modeles">
+        <CardTitle aside="utilisés sur chaque fiche article, prêts à copier dans Vinted">Titre et description des annonces</CardTitle>
+        <TemplateEditor title={templates.titre} description={templates.description} />
+      </Card>
+
       <Card>
         <CardTitle>Atelier</CardTitle>
         <dl className="m-0 grid grid-cols-[auto_1fr] gap-x-8 gap-y-2 text-sm">
@@ -41,10 +47,10 @@ async function SettingsContent() {
       </Card>
 
       <Card>
-        <CardTitle aside="liste standard, à ajuster avec vos mesures habituelles">Catégories et mesures</CardTitle>
-        {data && data.categories.length > 0 ? (
+        <CardTitle aside="catalogue Vinted : chaque catégorie apparaît ici dès qu’un article l’utilise">Catégories utilisées et mesures</CardTitle>
+        {data && data.categories.some((c) => c.account_id) ? (
           <ul className="m-0 grid list-none gap-3 p-0 sm:grid-cols-2">
-            {data.categories.map((c) => (
+            {data.categories.filter((c) => c.account_id).map((c) => (
               <li key={c.id} className="rounded-md border border-line bg-sunken px-3 py-2.5 text-sm">
                 <span className="font-[550]">{c.name}</span>
                 <span className="block text-xs text-subtle">
@@ -59,7 +65,7 @@ async function SettingsContent() {
             ))}
           </ul>
         ) : (
-          <p className="m-0 text-sm text-subtle">Les catégories par défaut apparaîtront une fois la base branchée.</p>
+          <p className="m-0 text-sm text-subtle">Aucune catégorie utilisée pour l’instant.</p>
         )}
       </Card>
 

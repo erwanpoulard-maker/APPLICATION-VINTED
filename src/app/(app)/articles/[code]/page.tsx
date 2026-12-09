@@ -3,19 +3,16 @@ import { notFound } from "next/navigation";
 import { Card, CardTitle } from "@/components/ui/card";
 import { EmptyState, Skeleton } from "@/components/ui/empty-state";
 import { StatusBadge } from "@/components/ui/status-badge";
-import { getItemByCode, listUnsortedPhotos } from "@/lib/data/queries";
+import { getItemByCode, getTextTemplates, listUnsortedPhotos } from "@/lib/data/queries";
 import { CONDITION_LABELS, displayStatus, STATUS_STYLES } from "@/lib/domain/status";
 import { formatCents } from "@/lib/money";
+import Link from "next/link";
 import { ItemPhotos } from "./item-photos";
+import { CopyBlock } from "./copy-block";
 import { ButtonLink } from "@/components/ui/button";
 import { itemTemplateValues, renderTemplate } from "@/lib/text/templates";
 
 export const metadata = { title: "Fiche article" };
-
-// Modèles par défaut, identiques à ceux copiés dans chaque compte (table text_templates).
-const DEFAULT_TITLE = "{type} {marque} {couleur} taille {taille}";
-const DEFAULT_DESCRIPTION =
-  "{type} {marque} {couleur}{matiere?, }{matiere}. Taille {taille}.\n{etat}{defauts?\nDéfauts : }{defauts}.\n{mesures?Mesures à plat : }{mesures}\nEnvoi rapide et soigné.";
 
 const PRICE_KIND: Record<string, string> = {
   achat: "achat",
@@ -39,7 +36,7 @@ export default function ItemPage({ params }: PageProps<"/articles/[code]">) {
 
 async function ItemSheet({ params }: { params: PageProps<"/articles/[code]">["params"] }) {
   const { code } = await params;
-  const [data, loose] = await Promise.all([getItemByCode(decodeURIComponent(code)), listUnsortedPhotos()]);
+  const [data, loose, templates] = await Promise.all([getItemByCode(decodeURIComponent(code)), listUnsortedPhotos(), getTextTemplates()]);
   if (data === null) {
     return (
       <EmptyState title="Base de données non branchée">
@@ -49,10 +46,12 @@ async function ItemSheet({ params }: { params: PageProps<"/articles/[code]">["pa
   }
   if (!data.item) notFound();
 
-  const { item, measures, prices, history, reminders, photos } = data;
+  const { item, measures, prices, history, reminders, photos, defects } = data;
   const status = displayStatus(item.status, reminders.some((r) => new Date(r.due_at) <= new Date()));
   const values = itemTemplateValues({
-    type: item.categories?.name?.split(" (")[0] ?? item.title,
+    title: item.title,
+    type: item.categories?.name ?? null,
+    defects,
     brand: item.brands?.name,
     color: item.color,
     size: item.size_label,
@@ -60,8 +59,8 @@ async function ItemSheet({ params }: { params: PageProps<"/articles/[code]">["pa
     conditionLabel: item.condition ? CONDITION_LABELS[item.condition] : null,
     measures,
   });
-  const title = renderTemplate(DEFAULT_TITLE, values);
-  const description = renderTemplate(DEFAULT_DESCRIPTION, values);
+  const title = renderTemplate(templates.titre, values);
+  const description = renderTemplate(templates.description, values);
 
   return (
     <>
@@ -88,16 +87,16 @@ async function ItemSheet({ params }: { params: PageProps<"/articles/[code]">["pa
           </Card>
 
           <Card>
-            <CardTitle aside="d’après vos règles · sans IA">Annonce générée</CardTitle>
+            <CardTitle aside={<Link href="/reglages#modeles">modifier le modèle</Link>}>Annonce prête à copier</CardTitle>
             <div className="flex flex-col gap-3">
-              <div className="flex flex-col gap-1">
-                <span className="text-xs font-[550] text-subtle">Titre · {title.length} caractères</span>
-                <p className="m-0 rounded-md border border-line bg-sunken px-3 py-2 text-sm font-[550]">{title || "Complétez la fiche pour générer le titre."}</p>
-              </div>
-              <div className="flex flex-col gap-1">
-                <span className="text-xs font-[550] text-subtle">Description</span>
-                <p className="m-0 rounded-md border border-line bg-sunken px-3 py-2 text-sm whitespace-pre-line">{description}</p>
-              </div>
+              <CopyBlock label={`Titre · ${title.length} caractères`} text={title || "Complétez la fiche pour générer le titre."} />
+              <CopyBlock label="Description" text={description} multiline />
+              {measures.length === 0 ? (
+                <p className="m-0 text-xs text-subtle">
+                  Pas de mesures saisies : la partie dimensions n’apparaît pas.{" "}
+                  <Link href={`/articles/${item.code}/modifier`}>Ajouter des mesures</Link>
+                </p>
+              ) : null}
             </div>
           </Card>
         </div>
@@ -113,6 +112,7 @@ async function ItemSheet({ params }: { params: PageProps<"/articles/[code]">["pa
               <Row label="Couleur" value={item.color} />
               <Row label="État" value={item.condition ? CONDITION_LABELS[item.condition] : null} />
               <Row label="Emplacement" value={item.storage_location} />
+              <Row label="Défauts" value={defects.length ? defects.join(", ") : "aucun"} />
             </dl>
           </Card>
 

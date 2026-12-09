@@ -3,6 +3,7 @@ import "server-only";
 import { createClient } from "@/lib/supabase/server";
 import type { Tables } from "@/lib/supabase/database.types";
 import type { ItemStatus } from "@/lib/domain/status";
+import { effectiveTemplate } from "@/lib/text/templates";
 
 /**
  * Lectures de données côté serveur. Toutes passent par le client de
@@ -227,3 +228,12 @@ export async function listUnsortedPhotos(limit = 200) {
 }
 
 export type UnsortedPhoto = NonNullable<Awaited<ReturnType<typeof listUnsortedPhotos>>>[number];
+
+/** Modèles de titre et de description du compte (les anciens modèles par défaut sont remplacés). */
+export async function getTextTemplates() {
+  const supabase = await createClient();
+  if (!supabase) return { titre: effectiveTemplate("titre", null), description: effectiveTemplate("description", null) };
+  const { data } = await supabase.from("text_templates").select("kind, template, priority").is("category_id", null).order("priority", { ascending: false });
+  const pick = (kind: "titre" | "description") => effectiveTemplate(kind, data?.find((t) => t.kind === kind)?.template);
+  return { titre: pick("titre"), description: pick("description") };
+}
