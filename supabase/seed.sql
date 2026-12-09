@@ -1,0 +1,3 @@
+-- Données de développement local uniquement (supabase db reset).
+-- Les catégories et mesures par défaut sont dans les migrations, car
+-- elles sont aussi nécessaires en production.

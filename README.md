@@ -1,0 +1,86 @@
+# Pli · gestion de revente de vêtements
+
+Application web (Windows d’abord, utilisable sur téléphone et tablette) pour préparer et suivre la revente de vêtements d’occasion sur Vinted : import des photos iPhone triées par date de prise de vue, regroupement par vêtement, tableau des articles, titres et descriptions générés par règles, prix, rappels et tableau de bord.
+
+L’application ne se connecte jamais à Vinted : elle prépare et suit, vous publiez à la main.
+
+## Où en est le projet
+
+**Phase 1 · le socle** (cette version)
+
+- Base de données complète (30 tables) avec sécurité par compte, numéros d’article permanents, historique, journal, rappels quotidiens sans doublon.
+- Charte visuelle de la maquette et squelette des écrans : tableau de bord, import, regroupement, articles, fiche, rappels, réglages, guide de style.
+- Écran d’import déjà utilisable : il lit les dates de vos photos HEIC dans le navigateur, détecte les doublons et propose les groupes par vêtement avec un indice de confiance. Rien n’est encore envoyé en ligne.
+- Création d’article et fiche article reliées à la base.
+
+**Prochaines étapes (V1)** : compression WebP et envoi des photos, écran de regroupement avec glisser-déposer, tableau modifiable façon Excel, import Excel avec correspondance des colonnes, saisie des mesures, publication et ventes.
+
+## Choix techniques
+
+| Besoin | Choix |
+| --- | --- |
+| Application | Next.js 16 + TypeScript, Tailwind CSS 4 |
+| Données, connexion, stockage, tâches planifiées | Supabase (PostgreSQL, RLS, Storage, pg_cron) |
+| Hébergement | Vercel |
+| Lecture EXIF | ExifReader, dans le navigateur |
+| Tests | Vitest (logique) et un vrai PostgreSQL (migrations) |
+
+Pourquoi ExifReader plutôt qu’exifr, prévue au départ : exifr refuse 3 des 5 photos HEIC d’iPhone 17 Pro testées (« Unknown file format »), ExifReader les lit toutes.
+
+Règles d’architecture appliquées :
+
+- La base est la seule source de vérité. Excel ne sert qu’à importer et exporter.
+- Chaque vêtement a un identifiant technique permanent (UUID) et un numéro lisible (A-0001) attribué par la base, jamais réutilisé.
+- Les photos sont liées aux articles par identifiant, jamais par position ni par nom de fichier.
+- Chaque ligne appartient à un compte (`account_id`) : revendre l’application plus tard ne demandera pas de refonte.
+- La date de prise de vue vient de l’EXIF `DateTimeOriginal` (avec sous-secondes et fuseau), lue avant toute compression. Sans date fiable, la photo est mise de côté, jamais classée d’office. Règle détaillée dans `src/lib/photos/exif-date.ts`.
+- Le regroupement coupe aux N−1 plus grands écarts quand on connaît le nombre N d’articles de la séance, car un seuil fixe ne suffit pas (mesuré : 38 s entre deux articles, jusqu’à 30 s dans un même article). Voir `src/lib/photos/grouping.ts`.
+- Montants en centimes, dates en UTC, suppression douce et journal d’audit.
+- La clé secrète Supabase ne vit que côté serveur.
+
+## Organisation du code
+
+```
+src/
+  app/(app)/          écrans de l’application (tableau de bord, importer, articles…)
+  app/connexion/      connexion par lien magique
+  components/         interface : menu, barre du haut, boutons, cartes, statuts
+  lib/photos/         dates EXIF, empreinte anti-doublon, regroupement
+  lib/excel/          reconnaissance des colonnes Excel et conversions
+  lib/text/           titres et descriptions par modèles (sans IA)
+  lib/domain/         statuts, rappels
+  lib/supabase/       clients Supabase et types de la base
+supabase/
+  migrations/         schéma, fonctions, règles de sécurité, tâches, catégories par défaut
+  tests/              vérification des migrations sur un PostgreSQL ordinaire
+```
+
+## Démarrer en local
+
+Prérequis : Node.js 22 ou plus.
+
+```bash
+npm install
+npm run dev
+```
+
+L’application s’ouvre sur http://localhost:3000. Sans base branchée, les écrans s’affichent vides et l’import de photos fonctionne déjà (tout se passe dans le navigateur).
+
+### Brancher Supabase
+
+1. Créer un projet sur supabase.com (le plan gratuit suffit pendant la construction).
+2. Appliquer les migrations : `npx supabase link` puis `npx supabase db push`.
+3. Copier `.env.example` en `.env.local` et remplir l’URL et les clés du projet.
+4. Dans Supabase, Authentication > URL Configuration : ajouter `http://localhost:3000/auth/callback` (et l’adresse Vercel une fois déployé).
+
+Après une modification du schéma : `npm run db:types` régénère les types TypeScript.
+
+## Vérifications
+
+```bash
+npm run check                 # lint, types, tests
+npm run build                 # build de production
+DATABASE_URL=postgresql://… scripts/test-migrations.sh   # migrations sur un PostgreSQL vide
+```
+
+Les mêmes vérifications tournent automatiquement sur GitHub à chaque pull request.

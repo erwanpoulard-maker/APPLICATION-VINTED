@@ -1,0 +1,1345 @@
+// Fichier généré par scripts/gen-db-types.py à partir des migrations. Ne pas modifier à la main.
+export type Json = string | number | boolean | null | { [key: string]: Json | undefined } | Json[];
+
+export type Database = {
+  public: {
+    Tables: {
+      account_members: {
+        Row: {
+          account_id: string;
+          user_id: string;
+          role: string;
+          created_at: string;
+        };
+        Insert: {
+          account_id: string;
+          user_id: string;
+          role?: string;
+          created_at?: string;
+        };
+        Update: {
+          account_id?: string;
+          user_id?: string;
+          role?: string;
+          created_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "account_members_account_id_fkey";
+            columns: ["account_id"];
+            isOneToOne: false;
+            referencedRelation: "accounts";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      account_settings: {
+        Row: {
+          account_id: string;
+          item_code_prefix: string;
+          next_item_number: number;
+          reminder_default_days: number;
+          auto_release_photos_after_days: number | null;
+          grouping_gap_seconds: number;
+          timezone: string;
+        };
+        Insert: {
+          account_id: string;
+          item_code_prefix?: string;
+          next_item_number?: number;
+          reminder_default_days?: number;
+          auto_release_photos_after_days?: number | null;
+          grouping_gap_seconds?: number;
+          timezone?: string;
+        };
+        Update: {
+          account_id?: string;
+          item_code_prefix?: string;
+          next_item_number?: number;
+          reminder_default_days?: number;
+          auto_release_photos_after_days?: number | null;
+          grouping_gap_seconds?: number;
+          timezone?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "account_settings_account_id_fkey";
+            columns: ["account_id"];
+            isOneToOne: true;
+            referencedRelation: "accounts";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      accounts: {
+        Row: {
+          id: string;
+          name: string;
+          plan: string;
+          created_at: string;
+        };
+        Insert: {
+          id?: string;
+          name: string;
+          plan?: string;
+          created_at?: string;
+        };
+        Update: {
+          id?: string;
+          name?: string;
+          plan?: string;
+          created_at?: string;
+        };
+        Relationships: [];
+      };
+      audit_log: {
+        Row: {
+          id: number;
+          account_id: string;
+          actor: string | null;
+          entity: string;
+          entity_id: string;
+          action: string;
+          before: Json | null;
+          after: Json | null;
+          at: string;
+        };
+        Insert: {
+          id?: number;
+          account_id: string;
+          actor?: string | null;
+          entity: string;
+          entity_id: string;
+          action: string;
+          before?: Json | null;
+          after?: Json | null;
+          at?: string;
+        };
+        Update: {
+          id?: number;
+          account_id?: string;
+          actor?: string | null;
+          entity?: string;
+          entity_id?: string;
+          action?: string;
+          before?: Json | null;
+          after?: Json | null;
+          at?: string;
+        };
+        Relationships: [];
+      };
+      brands: {
+        Row: {
+          id: string;
+          account_id: string;
+          name: string;
+          normalized: string;
+        };
+        Insert: {
+          id?: string;
+          account_id: string;
+          name: string;
+          normalized?: string;
+        };
+        Update: {
+          id?: string;
+          account_id?: string;
+          name?: string;
+          normalized?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "brands_account_id_fkey";
+            columns: ["account_id"];
+            isOneToOne: false;
+            referencedRelation: "accounts";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      categories: {
+        Row: {
+          id: string;
+          account_id: string | null;
+          parent_id: string | null;
+          key: string | null;
+          name: string;
+          vinted_path: string | null;
+          sort_order: number;
+        };
+        Insert: {
+          id?: string;
+          account_id?: string | null;
+          parent_id?: string | null;
+          key?: string | null;
+          name: string;
+          vinted_path?: string | null;
+          sort_order?: number;
+        };
+        Update: {
+          id?: string;
+          account_id?: string | null;
+          parent_id?: string | null;
+          key?: string | null;
+          name?: string;
+          vinted_path?: string | null;
+          sort_order?: number;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "categories_account_id_fkey";
+            columns: ["account_id"];
+            isOneToOne: false;
+            referencedRelation: "accounts";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "categories_parent_id_fkey";
+            columns: ["parent_id"];
+            isOneToOne: false;
+            referencedRelation: "categories";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      description_examples: {
+        Row: {
+          id: string;
+          account_id: string;
+          item_id: string | null;
+          category_id: string | null;
+          brand_id: string | null;
+          title: string;
+          description: string;
+          rating: number | null;
+          validated_at: string;
+        };
+        Insert: {
+          id?: string;
+          account_id: string;
+          item_id?: string | null;
+          category_id?: string | null;
+          brand_id?: string | null;
+          title: string;
+          description: string;
+          rating?: number | null;
+          validated_at?: string;
+        };
+        Update: {
+          id?: string;
+          account_id?: string;
+          item_id?: string | null;
+          category_id?: string | null;
+          brand_id?: string | null;
+          title?: string;
+          description?: string;
+          rating?: number | null;
+          validated_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "description_examples_account_id_fkey";
+            columns: ["account_id"];
+            isOneToOne: false;
+            referencedRelation: "accounts";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "description_examples_brand_id_fkey";
+            columns: ["brand_id"];
+            isOneToOne: false;
+            referencedRelation: "brands";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "description_examples_category_id_fkey";
+            columns: ["category_id"];
+            isOneToOne: false;
+            referencedRelation: "categories";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "description_examples_item_id_fkey";
+            columns: ["item_id"];
+            isOneToOne: false;
+            referencedRelation: "items";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      excel_column_mappings: {
+        Row: {
+          id: string;
+          account_id: string;
+          name: string;
+          header_signature: string;
+          mapping: Json;
+          last_used_at: string | null;
+        };
+        Insert: {
+          id?: string;
+          account_id: string;
+          name: string;
+          header_signature: string;
+          mapping: Json;
+          last_used_at?: string | null;
+        };
+        Update: {
+          id?: string;
+          account_id?: string;
+          name?: string;
+          header_signature?: string;
+          mapping?: Json;
+          last_used_at?: string | null;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "excel_column_mappings_account_id_fkey";
+            columns: ["account_id"];
+            isOneToOne: false;
+            referencedRelation: "accounts";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      excel_import_rows: {
+        Row: {
+          import_id: string;
+          row_number: number;
+          raw: Json;
+          item_id: string | null;
+          action: string | null;
+          error: string | null;
+        };
+        Insert: {
+          import_id: string;
+          row_number: number;
+          raw: Json;
+          item_id?: string | null;
+          action?: string | null;
+          error?: string | null;
+        };
+        Update: {
+          import_id?: string;
+          row_number?: number;
+          raw?: Json;
+          item_id?: string | null;
+          action?: string | null;
+          error?: string | null;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "excel_import_rows_import_id_fkey";
+            columns: ["import_id"];
+            isOneToOne: false;
+            referencedRelation: "excel_imports";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "excel_import_rows_item_id_fkey";
+            columns: ["item_id"];
+            isOneToOne: false;
+            referencedRelation: "items";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      excel_imports: {
+        Row: {
+          id: string;
+          account_id: string;
+          filename: string;
+          sheet_name: string | null;
+          file_sha256: string;
+          mapping_id: string | null;
+          match_key: string;
+          status: string;
+          row_count: number | null;
+          created: number;
+          updated: number;
+          skipped: number;
+          errors: number;
+          created_at: string;
+        };
+        Insert: {
+          id?: string;
+          account_id: string;
+          filename: string;
+          sheet_name?: string | null;
+          file_sha256: string;
+          mapping_id?: string | null;
+          match_key?: string;
+          status?: string;
+          row_count?: number | null;
+          created?: number;
+          updated?: number;
+          skipped?: number;
+          errors?: number;
+          created_at?: string;
+        };
+        Update: {
+          id?: string;
+          account_id?: string;
+          filename?: string;
+          sheet_name?: string | null;
+          file_sha256?: string;
+          mapping_id?: string | null;
+          match_key?: string;
+          status?: string;
+          row_count?: number | null;
+          created?: number;
+          updated?: number;
+          skipped?: number;
+          errors?: number;
+          created_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "excel_imports_account_id_fkey";
+            columns: ["account_id"];
+            isOneToOne: false;
+            referencedRelation: "accounts";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "excel_imports_mapping_id_fkey";
+            columns: ["mapping_id"];
+            isOneToOne: false;
+            referencedRelation: "excel_column_mappings";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      exports: {
+        Row: {
+          id: string;
+          account_id: string;
+          kind: string;
+          storage_path: string | null;
+          bytes: number | null;
+          created_at: string;
+          expires_at: string | null;
+        };
+        Insert: {
+          id?: string;
+          account_id: string;
+          kind: string;
+          storage_path?: string | null;
+          bytes?: number | null;
+          created_at?: string;
+          expires_at?: string | null;
+        };
+        Update: {
+          id?: string;
+          account_id?: string;
+          kind?: string;
+          storage_path?: string | null;
+          bytes?: number | null;
+          created_at?: string;
+          expires_at?: string | null;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "exports_account_id_fkey";
+            columns: ["account_id"];
+            isOneToOne: false;
+            referencedRelation: "accounts";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      item_defects: {
+        Row: {
+          id: string;
+          item_id: string;
+          description: string;
+          photo_id: string | null;
+        };
+        Insert: {
+          id?: string;
+          item_id: string;
+          description: string;
+          photo_id?: string | null;
+        };
+        Update: {
+          id?: string;
+          item_id?: string;
+          description?: string;
+          photo_id?: string | null;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "item_defects_item_id_fkey";
+            columns: ["item_id"];
+            isOneToOne: false;
+            referencedRelation: "items";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "item_defects_photo_id_fkey";
+            columns: ["photo_id"];
+            isOneToOne: false;
+            referencedRelation: "photos";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      item_measurements: {
+        Row: {
+          item_id: string;
+          measure_definition_id: string;
+          value_cm: number;
+        };
+        Insert: {
+          item_id: string;
+          measure_definition_id: string;
+          value_cm: number;
+        };
+        Update: {
+          item_id?: string;
+          measure_definition_id?: string;
+          value_cm?: number;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "item_measurements_item_id_fkey";
+            columns: ["item_id"];
+            isOneToOne: false;
+            referencedRelation: "items";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "item_measurements_measure_definition_id_fkey";
+            columns: ["measure_definition_id"];
+            isOneToOne: false;
+            referencedRelation: "measure_definitions";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      item_status_history: {
+        Row: {
+          id: number;
+          item_id: string;
+          from_status: Database["public"]["Enums"]["item_status"] | null;
+          to_status: Database["public"]["Enums"]["item_status"];
+          changed_at: string;
+          changed_by: string | null;
+        };
+        Insert: {
+          id?: number;
+          item_id: string;
+          from_status?: Database["public"]["Enums"]["item_status"] | null;
+          to_status: Database["public"]["Enums"]["item_status"];
+          changed_at?: string;
+          changed_by?: string | null;
+        };
+        Update: {
+          id?: number;
+          item_id?: string;
+          from_status?: Database["public"]["Enums"]["item_status"] | null;
+          to_status?: Database["public"]["Enums"]["item_status"];
+          changed_at?: string;
+          changed_by?: string | null;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "item_status_history_item_id_fkey";
+            columns: ["item_id"];
+            isOneToOne: false;
+            referencedRelation: "items";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      items: {
+        Row: {
+          id: string;
+          account_id: string;
+          item_number: number;
+          code: string;
+          shoot_session_id: string | null;
+          shoot_order: number | null;
+          status: Database["public"]["Enums"]["item_status"];
+          title: string | null;
+          description: string | null;
+          brand_id: string | null;
+          category_id: string | null;
+          size_label: string | null;
+          color: string | null;
+          material: string | null;
+          condition: Database["public"]["Enums"]["item_condition"] | null;
+          storage_location: string | null;
+          purchase_price_cents: number | null;
+          purchase_date: string | null;
+          purchase_source: string | null;
+          current_price_cents: number | null;
+          main_photo_id: string | null;
+          notes: string | null;
+          created_at: string;
+          updated_at: string;
+          deleted_at: string | null;
+          version: number;
+        };
+        Insert: {
+          id?: string;
+          account_id: string;
+          item_number?: number;
+          code?: string;
+          shoot_session_id?: string | null;
+          shoot_order?: number | null;
+          status?: Database["public"]["Enums"]["item_status"];
+          title?: string | null;
+          description?: string | null;
+          brand_id?: string | null;
+          category_id?: string | null;
+          size_label?: string | null;
+          color?: string | null;
+          material?: string | null;
+          condition?: Database["public"]["Enums"]["item_condition"] | null;
+          storage_location?: string | null;
+          purchase_price_cents?: number | null;
+          purchase_date?: string | null;
+          purchase_source?: string | null;
+          current_price_cents?: number | null;
+          main_photo_id?: string | null;
+          notes?: string | null;
+          created_at?: string;
+          updated_at?: string;
+          deleted_at?: string | null;
+          version?: number;
+        };
+        Update: {
+          id?: string;
+          account_id?: string;
+          item_number?: number;
+          code?: string;
+          shoot_session_id?: string | null;
+          shoot_order?: number | null;
+          status?: Database["public"]["Enums"]["item_status"];
+          title?: string | null;
+          description?: string | null;
+          brand_id?: string | null;
+          category_id?: string | null;
+          size_label?: string | null;
+          color?: string | null;
+          material?: string | null;
+          condition?: Database["public"]["Enums"]["item_condition"] | null;
+          storage_location?: string | null;
+          purchase_price_cents?: number | null;
+          purchase_date?: string | null;
+          purchase_source?: string | null;
+          current_price_cents?: number | null;
+          main_photo_id?: string | null;
+          notes?: string | null;
+          created_at?: string;
+          updated_at?: string;
+          deleted_at?: string | null;
+          version?: number;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "items_account_id_fkey";
+            columns: ["account_id"];
+            isOneToOne: false;
+            referencedRelation: "accounts";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "items_brand_id_fkey";
+            columns: ["brand_id"];
+            isOneToOne: false;
+            referencedRelation: "brands";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "items_category_id_fkey";
+            columns: ["category_id"];
+            isOneToOne: false;
+            referencedRelation: "categories";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "items_main_photo_fk";
+            columns: ["main_photo_id"];
+            isOneToOne: false;
+            referencedRelation: "photos";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "items_shoot_session_id_fkey";
+            columns: ["shoot_session_id"];
+            isOneToOne: false;
+            referencedRelation: "shoot_sessions";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      job_runs: {
+        Row: {
+          id: number;
+          job: string;
+          started_at: string;
+          finished_at: string | null;
+          status: string;
+          details: Json | null;
+          error: string | null;
+        };
+        Insert: {
+          id?: number;
+          job: string;
+          started_at?: string;
+          finished_at?: string | null;
+          status: string;
+          details?: Json | null;
+          error?: string | null;
+        };
+        Update: {
+          id?: number;
+          job?: string;
+          started_at?: string;
+          finished_at?: string | null;
+          status?: string;
+          details?: Json | null;
+          error?: string | null;
+        };
+        Relationships: [];
+      };
+      listing_snapshots: {
+        Row: {
+          listing_id: string;
+          captured_at: string;
+          views: number | null;
+          favorites: number | null;
+        };
+        Insert: {
+          listing_id: string;
+          captured_at: string;
+          views?: number | null;
+          favorites?: number | null;
+        };
+        Update: {
+          listing_id?: string;
+          captured_at?: string;
+          views?: number | null;
+          favorites?: number | null;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "listing_snapshots_listing_id_fkey";
+            columns: ["listing_id"];
+            isOneToOne: false;
+            referencedRelation: "listings";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      listings: {
+        Row: {
+          id: string;
+          item_id: string;
+          platform: string;
+          external_url: string | null;
+          listed_at: string;
+          listed_price_cents: number | null;
+          ended_at: string | null;
+          end_reason: string | null;
+        };
+        Insert: {
+          id?: string;
+          item_id: string;
+          platform?: string;
+          external_url?: string | null;
+          listed_at: string;
+          listed_price_cents?: number | null;
+          ended_at?: string | null;
+          end_reason?: string | null;
+        };
+        Update: {
+          id?: string;
+          item_id?: string;
+          platform?: string;
+          external_url?: string | null;
+          listed_at?: string;
+          listed_price_cents?: number | null;
+          ended_at?: string | null;
+          end_reason?: string | null;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "listings_item_id_fkey";
+            columns: ["item_id"];
+            isOneToOne: false;
+            referencedRelation: "items";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      measure_definitions: {
+        Row: {
+          id: string;
+          category_id: string;
+          key: string;
+          label: string;
+          unit: string;
+          required: boolean;
+          sort_order: number;
+        };
+        Insert: {
+          id?: string;
+          category_id: string;
+          key: string;
+          label: string;
+          unit?: string;
+          required?: boolean;
+          sort_order?: number;
+        };
+        Update: {
+          id?: string;
+          category_id?: string;
+          key?: string;
+          label?: string;
+          unit?: string;
+          required?: boolean;
+          sort_order?: number;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "measure_definitions_category_id_fkey";
+            columns: ["category_id"];
+            isOneToOne: false;
+            referencedRelation: "categories";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      photo_group_members: {
+        Row: {
+          proposal_id: string;
+          photo_id: string;
+          sort_order: number;
+        };
+        Insert: {
+          proposal_id: string;
+          photo_id: string;
+          sort_order: number;
+        };
+        Update: {
+          proposal_id?: string;
+          photo_id?: string;
+          sort_order?: number;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "photo_group_members_photo_id_fkey";
+            columns: ["photo_id"];
+            isOneToOne: false;
+            referencedRelation: "photos";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "photo_group_members_proposal_id_fkey";
+            columns: ["proposal_id"];
+            isOneToOne: false;
+            referencedRelation: "photo_group_proposals";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      photo_group_proposals: {
+        Row: {
+          id: string;
+          import_id: string;
+          position: number;
+          proposed_item_id: string | null;
+          confidence: number;
+          reasons: Json;
+          status: string;
+        };
+        Insert: {
+          id?: string;
+          import_id: string;
+          position: number;
+          proposed_item_id?: string | null;
+          confidence: number;
+          reasons?: Json;
+          status?: string;
+        };
+        Update: {
+          id?: string;
+          import_id?: string;
+          position?: number;
+          proposed_item_id?: string | null;
+          confidence?: number;
+          reasons?: Json;
+          status?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "photo_group_proposals_import_id_fkey";
+            columns: ["import_id"];
+            isOneToOne: false;
+            referencedRelation: "photo_imports";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "photo_group_proposals_proposed_item_id_fkey";
+            columns: ["proposed_item_id"];
+            isOneToOne: false;
+            referencedRelation: "items";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      photo_imports: {
+        Row: {
+          id: string;
+          account_id: string;
+          shoot_session_id: string | null;
+          client_batch_key: string;
+          status: string;
+          file_count: number;
+          processed_count: number;
+          error_count: number;
+          started_at: string;
+          finished_at: string | null;
+        };
+        Insert: {
+          id?: string;
+          account_id: string;
+          shoot_session_id?: string | null;
+          client_batch_key: string;
+          status?: string;
+          file_count: number;
+          processed_count?: number;
+          error_count?: number;
+          started_at?: string;
+          finished_at?: string | null;
+        };
+        Update: {
+          id?: string;
+          account_id?: string;
+          shoot_session_id?: string | null;
+          client_batch_key?: string;
+          status?: string;
+          file_count?: number;
+          processed_count?: number;
+          error_count?: number;
+          started_at?: string;
+          finished_at?: string | null;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "photo_imports_account_id_fkey";
+            columns: ["account_id"];
+            isOneToOne: false;
+            referencedRelation: "accounts";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "photo_imports_shoot_session_id_fkey";
+            columns: ["shoot_session_id"];
+            isOneToOne: false;
+            referencedRelation: "shoot_sessions";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      photo_releases: {
+        Row: {
+          id: string;
+          account_id: string;
+          mode: string;
+          item_ids: string[];
+          export_id: string | null;
+          bytes_freed: number | null;
+          requested_at: string;
+          confirmed_at: string | null;
+        };
+        Insert: {
+          id?: string;
+          account_id: string;
+          mode: string;
+          item_ids: string[];
+          export_id?: string | null;
+          bytes_freed?: number | null;
+          requested_at?: string;
+          confirmed_at?: string | null;
+        };
+        Update: {
+          id?: string;
+          account_id?: string;
+          mode?: string;
+          item_ids?: string[];
+          export_id?: string | null;
+          bytes_freed?: number | null;
+          requested_at?: string;
+          confirmed_at?: string | null;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "photo_releases_account_id_fkey";
+            columns: ["account_id"];
+            isOneToOne: false;
+            referencedRelation: "accounts";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "photo_releases_export_id_fkey";
+            columns: ["export_id"];
+            isOneToOne: false;
+            referencedRelation: "exports";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      photos: {
+        Row: {
+          id: string;
+          account_id: string;
+          import_id: string | null;
+          item_id: string | null;
+          state: Database["public"]["Enums"]["photo_state"];
+          sort_order: number | null;
+          original_filename: string;
+          original_bytes: number | null;
+          original_sha256: string;
+          perceptual_hash: number | null;
+          width: number | null;
+          height: number | null;
+          taken_at: string | null;
+          taken_at_source: string;
+          date_status: string;
+          exif_raw: Json;
+          display_path: string | null;
+          display_bytes: number | null;
+          thumb_path: string;
+          thumb_bytes: number | null;
+          trashed_at: string | null;
+          trash_reason: string | null;
+          released_at: string | null;
+          created_at: string;
+        };
+        Insert: {
+          id?: string;
+          account_id: string;
+          import_id?: string | null;
+          item_id?: string | null;
+          state?: Database["public"]["Enums"]["photo_state"];
+          sort_order?: number | null;
+          original_filename: string;
+          original_bytes?: number | null;
+          original_sha256: string;
+          perceptual_hash?: number | null;
+          width?: number | null;
+          height?: number | null;
+          taken_at?: string | null;
+          taken_at_source: string;
+          date_status: string;
+          exif_raw?: Json;
+          display_path?: string | null;
+          display_bytes?: number | null;
+          thumb_path: string;
+          thumb_bytes?: number | null;
+          trashed_at?: string | null;
+          trash_reason?: string | null;
+          released_at?: string | null;
+          created_at?: string;
+        };
+        Update: {
+          id?: string;
+          account_id?: string;
+          import_id?: string | null;
+          item_id?: string | null;
+          state?: Database["public"]["Enums"]["photo_state"];
+          sort_order?: number | null;
+          original_filename?: string;
+          original_bytes?: number | null;
+          original_sha256?: string;
+          perceptual_hash?: number | null;
+          width?: number | null;
+          height?: number | null;
+          taken_at?: string | null;
+          taken_at_source?: string;
+          date_status?: string;
+          exif_raw?: Json;
+          display_path?: string | null;
+          display_bytes?: number | null;
+          thumb_path?: string;
+          thumb_bytes?: number | null;
+          trashed_at?: string | null;
+          trash_reason?: string | null;
+          released_at?: string | null;
+          created_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "photos_account_id_fkey";
+            columns: ["account_id"];
+            isOneToOne: false;
+            referencedRelation: "accounts";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "photos_import_id_fkey";
+            columns: ["import_id"];
+            isOneToOne: false;
+            referencedRelation: "photo_imports";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "photos_item_id_fkey";
+            columns: ["item_id"];
+            isOneToOne: false;
+            referencedRelation: "items";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      price_history: {
+        Row: {
+          id: number;
+          item_id: string;
+          price_cents: number;
+          kind: string;
+          reason: string | null;
+          effective_at: string;
+        };
+        Insert: {
+          id?: number;
+          item_id: string;
+          price_cents: number;
+          kind: string;
+          reason?: string | null;
+          effective_at?: string;
+        };
+        Update: {
+          id?: number;
+          item_id?: string;
+          price_cents?: number;
+          kind?: string;
+          reason?: string | null;
+          effective_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "price_history_item_id_fkey";
+            columns: ["item_id"];
+            isOneToOne: false;
+            referencedRelation: "items";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      reminders: {
+        Row: {
+          id: string;
+          account_id: string;
+          item_id: string | null;
+          kind: string;
+          due_at: string;
+          status: string;
+          dedupe_key: string;
+          note: string | null;
+          completed_at: string | null;
+          created_at: string;
+        };
+        Insert: {
+          id?: string;
+          account_id: string;
+          item_id?: string | null;
+          kind: string;
+          due_at: string;
+          status?: string;
+          dedupe_key: string;
+          note?: string | null;
+          completed_at?: string | null;
+          created_at?: string;
+        };
+        Update: {
+          id?: string;
+          account_id?: string;
+          item_id?: string | null;
+          kind?: string;
+          due_at?: string;
+          status?: string;
+          dedupe_key?: string;
+          note?: string | null;
+          completed_at?: string | null;
+          created_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "reminders_account_id_fkey";
+            columns: ["account_id"];
+            isOneToOne: false;
+            referencedRelation: "accounts";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "reminders_item_id_fkey";
+            columns: ["item_id"];
+            isOneToOne: false;
+            referencedRelation: "items";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      sales: {
+        Row: {
+          item_id: string;
+          sold_at: string;
+          sale_price_cents: number;
+          fees_cents: number;
+          shipping_cents: number;
+          buyer_note: string | null;
+        };
+        Insert: {
+          item_id: string;
+          sold_at: string;
+          sale_price_cents: number;
+          fees_cents?: number;
+          shipping_cents?: number;
+          buyer_note?: string | null;
+        };
+        Update: {
+          item_id?: string;
+          sold_at?: string;
+          sale_price_cents?: number;
+          fees_cents?: number;
+          shipping_cents?: number;
+          buyer_note?: string | null;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "sales_item_id_fkey";
+            columns: ["item_id"];
+            isOneToOne: true;
+            referencedRelation: "items";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      shoot_sessions: {
+        Row: {
+          id: string;
+          account_id: string;
+          label: string | null;
+          status: string;
+          created_at: string;
+        };
+        Insert: {
+          id?: string;
+          account_id: string;
+          label?: string | null;
+          status?: string;
+          created_at?: string;
+        };
+        Update: {
+          id?: string;
+          account_id?: string;
+          label?: string | null;
+          status?: string;
+          created_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "shoot_sessions_account_id_fkey";
+            columns: ["account_id"];
+            isOneToOne: false;
+            referencedRelation: "accounts";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      style_inspirations: {
+        Row: {
+          id: string;
+          account_id: string;
+          storage_path: string;
+          notes: string | null;
+          created_at: string;
+        };
+        Insert: {
+          id?: string;
+          account_id: string;
+          storage_path: string;
+          notes?: string | null;
+          created_at?: string;
+        };
+        Update: {
+          id?: string;
+          account_id?: string;
+          storage_path?: string;
+          notes?: string | null;
+          created_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "style_inspirations_account_id_fkey";
+            columns: ["account_id"];
+            isOneToOne: false;
+            referencedRelation: "accounts";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      text_templates: {
+        Row: {
+          id: string;
+          account_id: string;
+          category_id: string | null;
+          kind: string;
+          template: string;
+          priority: number;
+        };
+        Insert: {
+          id?: string;
+          account_id: string;
+          category_id?: string | null;
+          kind: string;
+          template: string;
+          priority?: number;
+        };
+        Update: {
+          id?: string;
+          account_id?: string;
+          category_id?: string | null;
+          kind?: string;
+          template?: string;
+          priority?: number;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "text_templates_account_id_fkey";
+            columns: ["account_id"];
+            isOneToOne: false;
+            referencedRelation: "accounts";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "text_templates_category_id_fkey";
+            columns: ["category_id"];
+            isOneToOne: false;
+            referencedRelation: "categories";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+    };
+    Views: { [_ in never]: never };
+    Functions: { [_ in never]: never };
+    Enums: {
+      item_condition: "neuf_etiquette" | "neuf" | "tres_bon" | "bon" | "satisfaisant";
+      item_status: "brouillon" | "photos_a_valider" | "pret" | "publie" | "reserve" | "en_pause" | "vendu" | "expedie" | "termine" | "retire";
+      photo_state: "a_trier" | "proposee" | "attribuee" | "corbeille" | "liberee";
+    };
+    CompositeTypes: { [_ in never]: never };
+  };
+};
+
+type PublicTables = Database["public"]["Tables"];
+export type Tables<T extends keyof PublicTables> = PublicTables[T]["Row"];
+export type TablesInsert<T extends keyof PublicTables> = PublicTables[T]["Insert"];
+export type TablesUpdate<T extends keyof PublicTables> = PublicTables[T]["Update"];
+export type Enums<T extends keyof Database["public"]["Enums"]> = Database["public"]["Enums"][T];

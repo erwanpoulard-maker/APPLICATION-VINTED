@@ -1,0 +1,19 @@
+export const NAV_ITEMS = [
+  { href: "/", label: "Tableau de bord", icon: "dashboard", section: "Atelier" },
+  { href: "/importer", label: "Importer", icon: "import", section: "Atelier" },
+  { href: "/regroupement", label: "Regroupement", icon: "groups", section: "Atelier" },
+  { href: "/articles", label: "Articles", icon: "list", section: "Stock" },
+  { href: "/rappels", label: "Rappels", icon: "bell", section: "Suivi" },
+  { href: "/reglages", label: "Réglages", icon: "settings", section: "Compte" },
+  { href: "/style", label: "Guide de style", icon: "palette", section: "Compte" },
+] as const;
+
+export type NavIcon = (typeof NAV_ITEMS)[number]["icon"];
+
+export function activeNav(pathname: string) {
+  return (
+    [...NAV_ITEMS]
+      .sort((a, b) => b.href.length - a.href.length)
+      .find((n) => (n.href === "/" ? pathname === "/" : pathname === n.href || pathname.startsWith(n.href + "/"))) ?? NAV_ITEMS[0]
+  );
+}

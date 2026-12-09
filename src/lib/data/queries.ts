@@ -1,0 +1,156 @@
+import "server-only";
+
+import { createClient } from "@/lib/supabase/server";
+import type { Tables } from "@/lib/supabase/database.types";
+import type { ItemStatus } from "@/lib/domain/status";
+
+/**
+ * Lectures de données côté serveur. Toutes passent par le client de
+ * l'utilisateur connecté : les règles RLS limitent chaque requête à son compte.
+ * Chaque fonction retourne null si la base n'est pas encore branchée.
+ */
+
+export interface DashboardStats {
+  inStock: number;
+  toPrepare: number;
+  onSale: number;
+  soldThisMonth: number;
+  revenueThisMonthCents: number;
+  dueReminders: number;
+  photosToSort: number;
+  readyToPublish: number;
+  byStatus: Partial<Record<ItemStatus, number>>;
+}
+
+const ACTIVE: ItemStatus[] = ["brouillon", "photos_a_valider", "pret", "publie", "reserve", "en_pause"];
+
+export async function getDashboardStats(): Promise<DashboardStats | null> {
+  const supabase = await createClient();
+  if (!supabase) return null;
+
+  const monthStart = new Date();
+  monthStart.setDate(1);
+  monthStart.setHours(0, 0, 0, 0);
+
+  const [items, sales, reminders, photos] = await Promise.all([
+    supabase.from("items").select("status").is("deleted_at", null).in("status", ACTIVE),
+    supabase.from("sales").select("sale_price_cents").gte("sold_at", monthStart.toISOString()),
+    supabase
+      .from("reminders")
+      .select("id", { count: "exact", head: true })
+      .eq("status", "a_faire")
+      .lte("due_at", new Date().toISOString()),
+    supabase.from("photos").select("id", { count: "exact", head: true }).in("state", ["a_trier", "proposee"]),
+  ]);
+
+  const byStatus: Partial<Record<ItemStatus, number>> = {};
+  for (const row of items.data ?? []) byStatus[row.status] = (byStatus[row.status] ?? 0) + 1;
+
+  return {
+    inStock: items.data?.length ?? 0,
+    toPrepare: (byStatus.brouillon ?? 0) + (byStatus.photos_a_valider ?? 0),
+    onSale: byStatus.publie ?? 0,
+    readyToPublish: byStatus.pret ?? 0,
+    soldThisMonth: sales.data?.length ?? 0,
+    revenueThisMonthCents: (sales.data ?? []).reduce((s, r) => s + r.sale_price_cents, 0),
+    dueReminders: reminders.count ?? 0,
+    photosToSort: photos.count ?? 0,
+    byStatus,
+  };
+}
+
+export type ItemListRow = Pick<
+  Tables<"items">,
+  "id" | "code" | "title" | "status" | "size_label" | "current_price_cents" | "created_at"
+> & { brand: string | null; category: string | null; dueReminder: boolean };
+
+export async function listItems(filter?: { status?: ItemStatus }): Promise<ItemListRow[] | null> {
+  const supabase = await createClient();
+  if (!supabase) return null;
+
+  let query = supabase
+    .from("items")
+    .select("id, code, title, status, size_label, current_price_cents, created_at, brands(name), categories(name)")
+    .is("deleted_at", null)
+    .order("item_number", { ascending: false })
+    .limit(500);
+  if (filter?.status) query = query.eq("status", filter.status);
+
+  const [{ data, error }, due] = await Promise.all([
+    query,
+    supabase.from("reminders").select("item_id").eq("status", "a_faire").lte("due_at", new Date().toISOString()),
+  ]);
+  if (error) throw error;
+  const dueSet = new Set((due.data ?? []).map((r) => r.item_id));
+
+  return (data ?? []).map(({ brands, categories, ...row }) => ({
+    ...row,
+    brand: brands?.name ?? null,
+    category: categories?.name ?? null,
+    dueReminder: dueSet.has(row.id),
+  }));
+}
+
+export async function getItemByCode(code: string) {
+  const supabase = await createClient();
+  if (!supabase) return null;
+
+  const { data: item, error } = await supabase
+    .from("items")
+    .select("*, brands(name), categories(name)")
+    .eq("code", code)
+    .is("deleted_at", null)
+    .maybeSingle();
+  if (error) throw error;
+  if (!item) return { item: null } as const;
+
+  const [measures, prices, history, reminders, photos] = await Promise.all([
+    supabase.from("item_measurements").select("value_cm, measure_definitions(label, sort_order)").eq("item_id", item.id),
+    supabase.from("price_history").select("*").eq("item_id", item.id).order("effective_at", { ascending: false }),
+    supabase.from("item_status_history").select("*").eq("item_id", item.id).order("changed_at", { ascending: false }).limit(20),
+    supabase.from("reminders").select("*").eq("item_id", item.id).eq("status", "a_faire").order("due_at"),
+    supabase.from("photos").select("id, thumb_path, sort_order").eq("item_id", item.id).neq("state", "corbeille").order("sort_order"),
+  ]);
+
+  return {
+    item,
+    measures: (measures.data ?? [])
+      .map((m) => ({ label: m.measure_definitions?.label ?? "", order: m.measure_definitions?.sort_order ?? 0, valueCm: m.value_cm }))
+      .sort((a, b) => a.order - b.order),
+    prices: prices.data ?? [],
+    history: history.data ?? [],
+    reminders: reminders.data ?? [],
+    photos: photos.data ?? [],
+  } as const;
+}
+
+export async function listOpenReminders() {
+  const supabase = await createClient();
+  if (!supabase) return null;
+  const { data, error } = await supabase
+    .from("reminders")
+    .select("id, kind, due_at, item_id, items(code, title, current_price_cents)")
+    .eq("status", "a_faire")
+    .order("due_at")
+    .limit(200);
+  if (error) throw error;
+  return { rows: data ?? [], now: Date.now() };
+}
+
+export async function getSettings() {
+  const supabase = await createClient();
+  if (!supabase) return null;
+  const [settings, categories, mappings] = await Promise.all([
+    supabase.from("account_settings").select("*").limit(1).maybeSingle(),
+    supabase.from("categories").select("id, name, account_id, sort_order, measure_definitions(key, label, required, sort_order)").order("sort_order"),
+    supabase.from("excel_column_mappings").select("id, name, last_used_at").order("last_used_at", { ascending: false }),
+  ]);
+  return { settings: settings.data, categories: categories.data ?? [], mappings: mappings.data ?? [] };
+}
+
+export async function listCategories() {
+  const supabase = await createClient();
+  if (!supabase) return [];
+  const { data } = await supabase.from("categories").select("id, name").order("sort_order");
+  return data ?? [];
+}
