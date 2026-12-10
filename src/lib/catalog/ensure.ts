@@ -14,7 +14,9 @@ export async function ensureCategory(supabase: SupabaseClient<Database>, account
   const { data, error } = await supabase
     .from("categories")
     .upsert(
-      { account_id: accountId, key: c.key, name: c.labels.at(-1)!, vinted_path: c.path, sort_order: 0 },
+      // La clé reçue est gardée telle quelle : un article rangé sous une ancienne
+      // clé (catalogue précédent) retrouve ainsi sa ligne et ses mesures.
+      { account_id: accountId, key, name: c.labels.at(-1)!, vinted_path: c.path, sort_order: 0 },
       { onConflict: "account_id,key" },
     )
     .select("id")

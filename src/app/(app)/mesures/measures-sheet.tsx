@@ -2,14 +2,20 @@
 
 import { useRef, useState } from "react";
 import Link from "next/link";
+import { Button } from "@/components/ui/button";
 import { cn } from "@/components/ui/cn";
-import { saveMeasures } from "./actions";
+import { MEASURE_HELP, resolveCategory, type MeasureKey } from "@/lib/catalog/vinted";
+import { CategoryPicker } from "../articles/category-picker";
+import { saveMeasures, setItemCategory } from "./actions";
+import { MeasureDiagram, shapeFor } from "./measure-diagram";
 
 export interface MeasureRow {
   id: string;
   code: string;
   title: string | null;
   category: string | null;
+  /** La catégorie est dans le catalogue Vinted (sinon il faut la choisir). */
+  categoryKnown?: boolean;
   size: string | null;
   thumbUrl: string | null;
   /** Mesures attendues pour la catégorie, dans l'ordre. */
@@ -17,25 +23,31 @@ export interface MeasureRow {
   values: Record<string, number>;
 }
 
-type RowState = "idle" | "saving" | "saved" | { error: string };
+type RowState = "idle" | "saving" | "saved" | { size: string } | { error: string };
+
+const toText = (v: number | undefined) => (v != null ? String(v).replace(".", ",") : "");
 
 /**
- * Saisie des mesures au clavier : tapez le chiffre, Entrée passe à la case
- * suivante (puis à l'article suivant). Chaque article s'enregistre dès qu'on le quitte.
+ * Saisie des mesures, un article par carte : la photo et le numéro à gauche,
+ * puis une case par mesure, avec son nom en gros et un schéma qui montre où
+ * mesurer. Entrée passe à la case suivante (puis à l'article suivant).
+ * Chaque article s'enregistre tout seul dès qu'on le quitte.
  */
-export function MeasuresSheet({ rows }: { rows: MeasureRow[] }) {
+export function MeasuresSheet({ rows: initialRows }: { rows: MeasureRow[] }) {
+  const [rows, setRows] = useState(initialRows);
   const [draft, setDraft] = useState<Record<string, Record<string, string>>>(() =>
-    Object.fromEntries(rows.map((r) => [r.id, Object.fromEntries(r.fields.map((f) => [f.key, r.values[f.key] != null ? String(r.values[f.key]).replace(".", ",") : ""]))])),
+    Object.fromEntries(initialRows.map((r) => [r.id, Object.fromEntries(r.fields.map((f) => [f.key, toText(r.values[f.key])]))])),
   );
   const [dirty, setDirty] = useState<Set<string>>(new Set());
   const [state, setState] = useState<Record<string, RowState>>({});
-  const tableRef = useRef<HTMLTableElement>(null);
+  const [picking, setPicking] = useState<Record<string, string | null>>({});
+  const listRef = useRef<HTMLOListElement>(null);
 
   const save = async (id: string) => {
     if (!dirty.has(id)) return;
     setState((s) => ({ ...s, [id]: "saving" }));
     const r = await saveMeasures(id, draft[id]);
-    setState((s) => ({ ...s, [id]: r.error ? { error: r.error } : "saved" }));
+    setState((s) => ({ ...s, [id]: r.error ? { error: r.error } : r.size ? { size: r.size } : "saved" }));
     if (!r.error)
       setDirty((d) => {
         const n = new Set(d);
@@ -44,64 +56,89 @@ export function MeasuresSheet({ rows }: { rows: MeasureRow[] }) {
       });
   };
 
+  const chooseCategory = async (row: MeasureRow, key: string | null) => {
+    setPicking((p) => ({ ...p, [row.id]: key }));
+    // On n'enregistre qu'une catégorie finale (« Jeans slim »), pas un rayon.
+    if (!key || !resolveCategory(key)?.isLeaf) return;
+    setState((s) => ({ ...s, [row.id]: "saving" }));
+    const r = await setItemCategory(row.id, key);
+    if (r.error || !r.fields) return setState((s) => ({ ...s, [row.id]: { error: r.error ?? "Erreur" } }));
+    setState((s) => ({ ...s, [row.id]: "idle" }));
+    setRows((all) => all.map((x) => (x.id === row.id ? { ...x, category: r.category ?? x.category, categoryKnown: true, fields: r.fields! } : x)));
+    setDraft((d) => ({ ...d, [row.id]: Object.fromEntries(r.fields!.map((f) => [f.key, d[row.id]?.[f.key] ?? ""])) }));
+  };
+
   const focusNext = (from: HTMLInputElement, back = false) => {
-    const all = [...(tableRef.current?.querySelectorAll<HTMLInputElement>("input[data-measure]") ?? [])];
+    const all = [...(listRef.current?.querySelectorAll<HTMLInputElement>("input[data-measure]") ?? [])];
     const next = all[all.indexOf(from) + (back ? -1 : 1)];
     if (next) {
       next.focus();
       next.select();
+      next.scrollIntoView({ block: "nearest", behavior: "smooth" });
     } else from.blur();
   };
 
   return (
-    <div className="overflow-x-auto rounded-lg border border-line bg-surface">
-      <table ref={tableRef} className="w-full border-collapse text-sm">
-        <tbody>
-          {rows.map((r) => {
-            const st = state[r.id];
-            return (
-              <tr
-                key={r.id}
-                className="border-b border-line align-top last:border-0"
-                onBlur={(e) => {
-                  // On quitte l'article (pas juste une case) : enregistrement.
-                  if (!e.currentTarget.contains(e.relatedTarget as Node | null)) void save(r.id);
-                }}
-              >
-                <td className="w-[300px] px-4 py-3">
-                  <Link href={`/articles/${r.code}`} className="flex items-center gap-3 no-underline" tabIndex={-1}>
-                    {r.thumbUrl ? (
-                      // eslint-disable-next-line @next/next/no-img-element -- lien signé temporaire
-                      <img src={r.thumbUrl} alt="" className="size-14 shrink-0 rounded-sm object-cover" />
-                    ) : (
-                      <span className="size-14 shrink-0 rounded-sm bg-placeholder" />
-                    )}
-                    <span className="flex min-w-0 flex-col">
-                      <span className="truncate font-[550]">{r.title ?? "Sans titre"}</span>
-                      <span className="font-mono text-xs text-subtle">
-                        {r.code}
-                        {r.size ? ` · taille ${r.size}` : ""}
-                      </span>
-                      <span className="text-xs text-subtle">{r.category}</span>
-                    </span>
-                  </Link>
-                </td>
-                <td className="px-4 py-3">
-                  {r.fields.length === 0 ? (
-                    <span className="text-sm text-subtle">
-                      Pas de catégorie : <Link href={`/articles/${r.code}/modifier`}>la choisir</Link> pour savoir quoi mesurer.
-                    </span>
-                  ) : (
-                    <div className="flex flex-wrap gap-3">
-                      {r.fields.map((f) => (
-                        <label key={f.key} className="flex w-[118px] flex-col gap-1 text-xs font-[550] text-muted">
-                          {f.label}
-                          <span className="relative">
+    <ol ref={listRef} className="m-0 flex list-none flex-col gap-3 p-0">
+      {rows.map((r) => {
+        const st = state[r.id];
+        const shape = shapeFor(r.fields.map((f) => f.key));
+        const leafPending = r.fields.length === 0 && !r.categoryKnown;
+        return (
+          <li
+            key={r.id}
+            className="flex flex-col gap-4 rounded-lg border border-line bg-surface p-4 focus-within:border-pin md:flex-row"
+            onBlur={(e) => {
+              // On quitte l'article (pas juste une case) : enregistrement.
+              if (!e.currentTarget.contains(e.relatedTarget as Node | null)) void save(r.id);
+            }}
+          >
+            <Link href={`/articles/${r.code}`} className="flex shrink-0 items-start gap-3 no-underline md:w-[230px]" tabIndex={-1}>
+              {r.thumbUrl ? (
+                // eslint-disable-next-line @next/next/no-img-element -- lien signé temporaire
+                <img src={r.thumbUrl} alt="" className="size-20 shrink-0 rounded-md object-cover" />
+              ) : (
+                <span className="size-20 shrink-0 rounded-md bg-placeholder" />
+              )}
+              <span className="flex min-w-0 flex-col gap-0.5">
+                <span className="font-mono text-[17px] font-[650] tracking-[-0.01em] text-ink">{r.code}</span>
+                <span className="line-clamp-2 text-sm text-ink">{r.title ?? "Sans titre"}</span>
+                {r.size ? <span className="text-xs text-subtle">Taille {r.size}</span> : null}
+              </span>
+            </Link>
+
+            <div className="flex min-w-0 flex-1 flex-col gap-2">
+              {r.fields.length === 0 && r.categoryKnown ? (
+                <span className="text-sm text-subtle">
+                  {r.category} : pas de mesure utile pour cette catégorie. <Link href={`/articles/${r.code}/modifier`}>Changer la catégorie</Link>
+                </span>
+              ) : leafPending ? (
+                <div className="flex flex-col gap-2 rounded-md border border-warn-line bg-warn-soft p-3">
+                  <span className="text-sm text-warn-ink">
+                    <strong>D’abord, quel type d’article ?</strong> Choisissez Femme, Homme ou Enfant puis la catégorie : les cases de mesure apparaissent ici.
+                  </span>
+                  <CategoryPicker id={`cat-${r.id}`} compact value={picking[r.id] ?? null} onChange={(key) => void chooseCategory(r, key)} />
+                </div>
+              ) : (
+                <>
+                  <span className="text-xs text-subtle">
+                    {r.category} · mesures à plat, en cm. Une case vide ne s’affiche pas dans l’annonce.
+                  </span>
+                  <div className="grid gap-2.5 sm:grid-cols-2 xl:grid-cols-3">
+                    {r.fields.map((f) => (
+                      <label key={f.key} className="flex items-center gap-3 rounded-md border border-line p-2.5 focus-within:border-pin focus-within:bg-pin-soft">
+                        <MeasureDiagram measure={f.key as MeasureKey} shape={shape} />
+                        <span className="flex min-w-0 flex-1 flex-col gap-1">
+                          <span className="text-[14px] font-[650] text-ink">{f.label}</span>
+                          <span className="text-[11.5px] leading-tight text-subtle">{MEASURE_HELP[f.key as MeasureKey]}</span>
+                          <span className="relative mt-0.5">
                             <input
                               data-measure
                               inputMode="decimal"
                               autoComplete="off"
-                              value={draft[r.id][f.key]}
+                              placeholder="0"
+                              aria-label={`${f.label} de ${r.code}, en cm`}
+                              value={draft[r.id]?.[f.key] ?? ""}
                               onChange={(e) => {
                                 const v = e.target.value;
                                 setDraft((d) => ({ ...d, [r.id]: { ...d[r.id], [f.key]: v } }));
@@ -115,31 +152,47 @@ export function MeasuresSheet({ rows }: { rows: MeasureRow[] }) {
                                 }
                               }}
                               onFocus={(e) => e.currentTarget.select()}
-                              className="h-[38px] w-full rounded-md border border-line-strong bg-surface pr-8 pl-3 text-sm tabular-nums text-ink outline-none focus:border-pin focus:shadow-[0_0_0_3px_rgb(14_107_79/0.15)]"
+                              className="h-[40px] w-full rounded-md border border-line-strong bg-surface pr-9 pl-3 text-[16px] tabular-nums text-ink outline-none focus:border-pin focus:shadow-[0_0_0_3px_rgb(14_107_79/0.15)]"
                             />
-                            <span className="pointer-events-none absolute top-1/2 right-2.5 -translate-y-1/2 text-xs text-subtle">cm</span>
+                            <span className="pointer-events-none absolute top-1/2 right-3 -translate-y-1/2 text-sm text-subtle">cm</span>
                           </span>
-                        </label>
-                      ))}
-                    </div>
-                  )}
-                </td>
-                <td className="w-[150px] px-4 py-3 text-right text-xs">
-                  <span
-                    className={cn(
-                      st === "saved" && "text-pin-ink",
-                      typeof st === "object" && "text-warn-ink",
-                      (st === "saving" || st === "idle" || !st) && "text-subtle",
-                    )}
-                  >
-                    {st === "saving" ? "Enregistrement…" : st === "saved" ? "✓ Enregistré" : typeof st === "object" ? st.error : dirty.has(r.id) ? "à enregistrer" : ""}
-                  </span>
-                </td>
-              </tr>
-            );
-          })}
-        </tbody>
-      </table>
-    </div>
+                        </span>
+                      </label>
+                    ))}
+                  </div>
+                </>
+              )}
+            </div>
+
+            <div className="flex shrink-0 flex-col items-end justify-between gap-2 text-right text-xs md:w-[120px]">
+              <span
+                className={cn(
+                  (st === "saved" || (typeof st === "object" && "size" in st)) && "font-[550] text-pin-ink",
+                  typeof st === "object" && "error" in st && "text-warn-ink",
+                  (st === "saving" || st === "idle" || !st) && "text-subtle",
+                )}
+              >
+                {st === "saving"
+                  ? "Enregistrement…"
+                  : st === "saved"
+                    ? "✓ Enregistré"
+                    : typeof st === "object"
+                      ? "size" in st
+                        ? `✓ Enregistré · taille ${st.size}`
+                        : st.error
+                      : dirty.has(r.id)
+                        ? "s’enregistre en passant à l’article suivant"
+                        : ""}
+              </span>
+              {dirty.has(r.id) ? (
+                <Button type="button" variant="ghost" onClick={() => void save(r.id)}>
+                  Enregistrer
+                </Button>
+              ) : null}
+            </div>
+          </li>
+        );
+      })}
+    </ol>
   );
 }

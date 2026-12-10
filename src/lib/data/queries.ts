@@ -216,6 +216,7 @@ export async function listItemsForMeasures(onlyMissing: boolean) {
       title: r.title,
       size: r.size_label,
       category: cat?.path ?? r.categories?.name ?? null,
+      categoryKnown: !!cat,
       thumbUrl: r.main_photo?.thumb_path ? (signed.get(r.main_photo.thumb_path) ?? null) : null,
       fields: (cat?.measures ?? []).map((key) => ({ key, label: MEASURE_LABELS[key] })),
       values,

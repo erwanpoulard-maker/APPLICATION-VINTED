@@ -4,10 +4,13 @@ import { useActionState, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { Button, ButtonLink } from "@/components/ui/button";
 import { CONDITION_LABELS } from "@/lib/domain/status";
-import { childrenOf, matchSize, MEASURE_LABELS, resolveCategory, sizesFor } from "@/lib/catalog/vinted";
+import { chainOf, jeanSizeValue, matchSize, MEASURE_LABELS, parseJeanWritten, resolveCategory, sizeDisplay, sizesFor } from "@/lib/catalog/vinted";
+import { JEANS_W_FR } from "@/lib/catalog/data/sizes";
 import { itemTemplateValues, renderTemplate } from "@/lib/text/templates";
 import { proposeFromPhotos } from "./ai-actions";
-import { COLORS, MATERIALS } from "@/lib/catalog/attributes";
+import { MATERIALS, vintedColor } from "@/lib/catalog/attributes";
+import { ColorPicker } from "./color-picker";
+import { CategoryPicker } from "./category-picker";
 import { saveItem, type FormState } from "./actions";
 import { PriceFields } from "./price-fields";
 
@@ -48,14 +51,9 @@ export interface ItemFormValues {
   measures?: Record<string, number>;
 }
 
-/** Chaîne des clés du rayon jusqu'à la catégorie choisie (f → f.vet → f.vet.hauts → …). */
-function chainOf(key: string | null | undefined): string[] {
-  if (!key || !resolveCategory(key)) return [];
-  const parts = key.split(".");
-  return parts.map((_, i) => parts.slice(0, i + 1).join(".")).filter((k) => resolveCategory(k));
-}
-
 const OTHER = "__autre__";
+
+
 
 export function ItemForm({
   initial = {},
@@ -81,8 +79,11 @@ export function ItemForm({
   const categoryKey = chain.at(-1) ?? null;
   const category = resolveCategory(categoryKey);
   const sizes = sizesFor(categoryKey);
+  const isJeans = category?.sizes === "jeans";
   const [size, setSize] = useState(initial.size ?? "");
-  const [sizeOther, setSizeOther] = useState(() => !!initial.size && sizes.length > 0 && !sizes.includes(initial.size));
+  const [sizeOther, setSizeOther] = useState(() => !!initial.size && sizes.length > 0 && !sizes.includes(initial.size) && !parseJeanWritten(initial.size));
+  const jean = isJeans && size ? parseJeanWritten(size) : null;
+  const [color, setColor] = useState(initial.color ?? "");
 
   /** Réécrit la description à partir du modèle et de ce qui est saisi dans la fiche. */
   const regenerate = () => {
@@ -143,7 +144,7 @@ export function ItemForm({
       }
     });
     fill("brand", proposal.brand);
-    fill("color", proposal.color);
+    if (!color.trim() && proposal.color) flushSync(() => setColor(vintedColor(proposal.color) ?? proposal.color!));
     fill("material", proposal.material);
     fill("defects", proposal.defects.join("\n"));
     fill("presentation", proposal.details);
@@ -154,16 +155,8 @@ export function ItemForm({
     setAi({ running: false, title: titleDiffers ? proposal.title : undefined, message: "Fiche complétée d’après les photos : vérifiez avant d’enregistrer." });
   };
 
-  // Un sélecteur par niveau, tant que la catégorie choisie a des sous-catégories.
-  const levels: { parent: string | null; value: string }[] = [];
-  for (let i = 0; i <= chain.length; i++) {
-    const parent = i === 0 ? null : chain[i - 1];
-    if (childrenOf(parent).length === 0) break;
-    levels.push({ parent, value: chain[i] ?? "" });
-  }
-
   return (
-    <form ref={formRef} action={action} className="flex max-w-3xl flex-col gap-5 rounded-lg border border-line bg-surface p-6">
+    <form ref={formRef} action={action} className="flex w-full max-w-3xl min-w-0 flex-1 flex-col gap-5 rounded-lg border border-line bg-surface p-6">
       {initial.itemId ? <input type="hidden" name="item_id" value={initial.itemId} /> : null}
       <input type="hidden" name="category_key" value={categoryKey ?? ""} />
       {returnTo ? <input type="hidden" name="retour" value={returnTo} /> : null}
@@ -199,35 +192,13 @@ export function ItemForm({
 
       <fieldset className="m-0 flex flex-col gap-2 border-0 p-0">
         <legend className="mb-1.5 text-[13px] font-[550]">Catégorie Vinted</legend>
-        <div className="flex flex-wrap gap-2">
-          {levels.map((lvl, i) => (
-            <select
-              key={lvl.parent ?? "racine"}
-              aria-label={i === 0 ? "Rayon" : `Catégorie niveau ${i + 1}`}
-              value={lvl.value}
-              onChange={(e) => {
-                const next = chain.slice(0, i);
-                if (e.target.value) next.push(e.target.value);
-                setChain(next);
-                setSizeOther(false);
-              }}
-              className={`${INPUT} w-auto min-w-[170px]`}
-            >
-              <option value="">{i === 0 ? "Rayon…" : "Choisir…"}</option>
-              {childrenOf(lvl.parent).map((c) => (
-                <option key={c.key} value={c.key}>
-                  {c.label}
-                </option>
-              ))}
-            </select>
-          ))}
-        </div>
-        {category ? (
-          <span className={`text-xs ${category.isLeaf ? "text-pin-ink" : "text-warn-ink"}`}>
-            {category.path}
-            {category.isLeaf ? "" : " · précisez si possible"}
-          </span>
-        ) : null}
+        <CategoryPicker
+          value={categoryKey}
+          onChange={(key) => {
+            setChain(chainOf(key));
+            setSizeOther(false);
+          }}
+        />
       </fieldset>
 
       <Field label="Titre" hint="Repris dans l’annonce (la taille s’ajoute toute seule). Laissé vide, la catégorie sert de titre.">
@@ -235,8 +206,50 @@ export function ItemForm({
       </Field>
 
       <div className="grid gap-4 sm:grid-cols-2">
-        <Field label="Taille" hint={category?.sizes ? undefined : "Choisissez d’abord la catégorie pour avoir les tailles Vinted."}>
-          {sizes.length > 0 && !sizeOther ? (
+        <Field
+          label="Taille"
+          hint={
+            category?.sizes
+              ? isJeans
+                ? "Comme sur Vinted (W | FR). Le L, s’il est connu, s’ajoute au titre."
+                : undefined
+              : "Choisissez d’abord Femme, Homme ou Enfant puis la catégorie : les tailles Vinted s’affichent."
+          }
+        >
+          {isJeans && !sizeOther ? (
+            <span className="flex gap-2">
+              <input type="hidden" name="size" value={size} />
+              <select
+                aria-label="Taille W"
+                value={jean ? String(jean.w) : ""}
+                onChange={(e) => {
+                  if (e.target.value === OTHER) return setSizeOther(true);
+                  setSize(e.target.value ? jeanSizeValue(Number(e.target.value), jean?.l ?? null) : "");
+                }}
+                className={INPUT}
+              >
+                <option value="">À choisir</option>
+                {JEANS_W_FR.map((r) => (
+                  <option key={r.w} value={r.w}>
+                    W{r.w} | FR {r.fr}
+                  </option>
+                ))}
+                <option value={OTHER}>Autre (saisie libre)…</option>
+              </select>
+              <input
+                aria-label="Longueur L (facultatif)"
+                inputMode="numeric"
+                placeholder="L"
+                value={jean?.l ?? ""}
+                disabled={!jean}
+                onChange={(e) => {
+                  const l = Number(e.target.value.replace(/\D/g, "").slice(0, 2));
+                  if (jean) setSize(jeanSizeValue(jean.w, l >= 20 ? l : null));
+                }}
+                className={`${INPUT.replace("w-full", "")} w-[72px] shrink-0`}
+              />
+            </span>
+          ) : sizes.length > 0 && !sizeOther ? (
             <select
               name="size"
               value={sizes.includes(size) ? size : ""}
@@ -252,7 +265,7 @@ export function ItemForm({
               <option value="">À choisir</option>
               {sizes.map((s) => (
                 <option key={s} value={s}>
-                  {s}
+                  {sizeDisplay(category?.sizes, s)}
                 </option>
               ))}
               <option value={OTHER}>Autre (saisie libre)…</option>
@@ -264,9 +277,9 @@ export function ItemForm({
         <Field label="Marque">
           <input name="brand" defaultValue={initial.brand ?? ""} placeholder="Nike" className={INPUT} />
         </Field>
-        <Field label="Couleur">
-          <input name="color" list="couleurs" defaultValue={initial.color ?? ""} placeholder="Gris" className={INPUT} />
-        </Field>
+        <div className="sm:col-span-2">
+          <ColorPicker name="color" value={color} onChange={setColor} />
+        </div>
         <Field label="Matière">
           <input name="material" list="matieres" defaultValue={initial.material ?? ""} placeholder="Coton" className={INPUT} />
         </Field>
@@ -313,12 +326,12 @@ export function ItemForm({
       <Field label="Défauts" hint="Un par ligne. Laissez vide si l’article n’a pas de défaut.">
         <textarea name="defects" rows={2} defaultValue={(initial.defects ?? []).join("\n")} className={`${INPUT} h-auto py-2`} />
       </Field>
-      <Field label="Phrase de présentation" hint="Une phrase simple sur le vêtement, reprise en haut de la description. Proposée par l’IA, modifiable.">
+      <Field label="Phrase de présentation" hint="Une phrase qui décrit l’article (coupe, motif, détail), reprise en haut de la description. Proposée par l’IA, modifiable.">
         <textarea
           name="presentation"
           rows={2}
           defaultValue={initial.presentation ?? ""}
-          placeholder="Joli pull col zippé, confortable et facile à porter au quotidien."
+          placeholder="Pull col zippé en maille côtelée, logo brodé sur la poitrine."
           className={`${INPUT} h-auto py-2`}
         />
       </Field>
@@ -351,11 +364,6 @@ export function ItemForm({
         <textarea name="notes" rows={2} defaultValue={initial.notes ?? ""} className={`${INPUT} h-auto py-2`} />
       </Field>
 
-      <datalist id="couleurs">
-        {COLORS.map((c) => (
-          <option key={c} value={c} />
-        ))}
-      </datalist>
       <datalist id="matieres">
         {MATERIALS.map((m) => (
           <option key={m} value={m} />

@@ -1,3 +1,4 @@
+import { stripFiller } from "./filler";
 /**
  * Titres et descriptions générés par règles, sans IA.
  *
@@ -67,7 +68,7 @@ export function itemTemplateValues(item: ItemForText): TemplateValues {
     taille_courte: item.size?.split(" / ")[0],
     matiere: item.material,
     etat: item.conditionLabel,
-    presentation: item.presentation,
+    presentation: stripFiller(item.presentation),
     defauts: item.defects?.length ? item.defects.join(", ") : null,
     mesures: item.measures?.length ? item.measures.map((m) => `- ${m.label} : ${fmt.format(m.valueCm)} cm`).join("\n") : null,
   };
