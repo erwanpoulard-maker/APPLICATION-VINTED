@@ -288,6 +288,21 @@ export async function listUnsortedPhotos(limit = 200) {
   return (data ?? []).map((p) => ({ id: p.id, name: p.original_filename, takenAt: p.taken_at, thumbUrl: signed.get(p.thumb_path) ?? null }));
 }
 
+/** Photos à la corbeille, pas rattachées : restaurables ou supprimables pour de bon. */
+export async function listTrashedPhotos(limit = 300) {
+  const supabase = await createClient();
+  if (!supabase) return null;
+  const { data } = await supabase
+    .from("photos")
+    .select("id, thumb_path, original_filename, taken_at, trashed_at")
+    .eq("state", "corbeille")
+    .is("item_id", null)
+    .order("trashed_at", { ascending: false, nullsFirst: false })
+    .limit(limit);
+  const signed = await signPhotoPaths(supabase, (data ?? []).map((p) => p.thumb_path));
+  return (data ?? []).map((p) => ({ id: p.id, name: p.original_filename, takenAt: p.taken_at, thumbUrl: signed.get(p.thumb_path) ?? null }));
+}
+
 export type UnsortedPhoto = NonNullable<Awaited<ReturnType<typeof listUnsortedPhotos>>>[number];
 
 /** Modèles de titre et de description du compte (les anciens modèles par défaut sont remplacés). */
