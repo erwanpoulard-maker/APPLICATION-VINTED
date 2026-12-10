@@ -9,6 +9,7 @@ import { itemTemplateValues, renderTemplate } from "@/lib/text/templates";
 import { proposeFromPhotos } from "./ai-actions";
 import { COLORS, MATERIALS } from "@/lib/catalog/attributes";
 import { saveItem, type FormState } from "./actions";
+import { PriceFields } from "./price-fields";
 
 const INPUT =
   "h-[38px] w-full rounded-md border border-line-strong bg-surface px-3 text-sm text-ink outline-none transition-[border-color,box-shadow] focus:border-pin focus:shadow-[0_0_0_3px_rgb(14_107_79/0.15)]";
@@ -36,6 +37,8 @@ export interface ItemFormValues {
   storageLocation?: string | null;
   purchasePrice?: string | null;
   price?: string | null;
+  targetPrice?: string | null;
+  floorPrice?: string | null;
   notes?: string | null;
   presentation?: string | null;
   description?: string | null;
@@ -59,6 +62,7 @@ export function ItemForm({
   descriptionTemplate,
   hasPhotos = false,
   returnTo,
+  minMarginCents = 0,
 }: {
   initial?: ItemFormValues;
   /** Modèle de description du compte (réglages). */
@@ -66,6 +70,8 @@ export function ItemForm({
   hasPhotos?: boolean;
   /** Page où revenir après l'enregistrement (ex. la liste avec l'article ouvert). */
   returnTo?: string;
+  /** Marge minimale par article (réglages), pour le prix plancher. */
+  minMarginCents?: number;
 }) {
   const [state, action, pending] = useActionState<FormState, FormData>(saveItem, {});
   const formRef = useRef<HTMLFormElement>(null);
@@ -277,12 +283,10 @@ export function ItemForm({
         <Field label="Emplacement" hint="Bac, étagère…">
           <input name="storage_location" defaultValue={initial.storageLocation ?? ""} placeholder="Bac B" className={INPUT} />
         </Field>
-        <Field label="Prix d’achat">
-          <input name="purchase_price" inputMode="decimal" defaultValue={initial.purchasePrice ?? ""} placeholder="4,00 €" className={INPUT} />
-        </Field>
-        <Field label="Prix de vente">
-          <input name="price" inputMode="decimal" defaultValue={initial.price ?? ""} placeholder="22,00 €" className={INPUT} />
-        </Field>
+        <PriceFields
+          minMarginCents={minMarginCents}
+          initial={{ purchase: initial.purchasePrice, price: initial.price, target: initial.targetPrice, floor: initial.floorPrice }}
+        />
       </div>
 
       {category?.measures.length ? (

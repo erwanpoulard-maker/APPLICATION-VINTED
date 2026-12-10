@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { EmptyState, Skeleton } from "@/components/ui/empty-state";
 import { PageHeader } from "@/components/ui/page-header";
 import { getItemByCode, getTextTemplates } from "@/lib/data/queries";
+import { getMinMarginCents } from "@/lib/data/pricing-settings";
 import { listingTexts } from "@/lib/text/item-text";
 import { formatCentsInput } from "@/lib/money";
 import { ItemForm } from "../../item-form";
@@ -20,7 +21,7 @@ export default function EditItemPage({ params, searchParams }: PageProps<"/artic
 async function Edit({ params, searchParams }: Pick<PageProps<"/articles/[code]/modifier">, "params" | "searchParams">) {
   const [{ code }, query] = await Promise.all([params, searchParams]);
   const retour = typeof query.retour === "string" && query.retour.startsWith("/articles") ? query.retour : undefined;
-  const [data, templates] = await Promise.all([getItemByCode(decodeURIComponent(code)), getTextTemplates()]);
+  const [data, templates, minMarginCents] = await Promise.all([getItemByCode(decodeURIComponent(code)), getTextTemplates(), getMinMarginCents()]);
   if (data === null) return <EmptyState title="Base de données non branchée">La fiche sera modifiable dès que Supabase sera configuré.</EmptyState>;
   if (!data.item) notFound();
   const { item, measures, defects } = data;
@@ -31,6 +32,7 @@ async function Edit({ params, searchParams }: Pick<PageProps<"/articles/[code]/m
         descriptionTemplate={templates.description}
         hasPhotos={data.photos.length > 0}
         returnTo={retour}
+        minMarginCents={minMarginCents}
         initial={{
           ...(() => {
             const texts = listingTexts(data, templates);
@@ -48,6 +50,8 @@ async function Edit({ params, searchParams }: Pick<PageProps<"/articles/[code]/m
           storageLocation: item.storage_location,
           purchasePrice: formatCentsInput(item.purchase_price_cents),
           price: formatCentsInput(item.current_price_cents),
+          targetPrice: formatCentsInput(item.target_price_cents),
+          floorPrice: formatCentsInput(item.floor_price_cents),
           notes: item.notes,
           presentation: item.presentation,
           defects,

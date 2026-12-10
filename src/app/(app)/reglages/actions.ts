@@ -2,6 +2,7 @@
 
 import { refresh } from "next/cache";
 import { createClient, getCurrentAccountId } from "@/lib/supabase/server";
+import { parseEurosToCents } from "@/lib/money";
 
 export interface TemplateFormState {
   error?: string;
@@ -24,6 +25,25 @@ export async function saveTemplates(_prev: TemplateFormState, formData: FormData
       : await supabase.from("text_templates").insert({ account_id: accountId, kind, template, priority: 0 });
     if (error) return { error: "Modèle non enregistré, réessayez." };
   }
+  refresh();
+  return { saved: true };
+}
+
+export interface MarginFormState {
+  error?: string;
+  saved?: boolean;
+}
+
+/** Marge minimale par article : le prix plancher ne descend jamais sous prix d'achat + cette marge. */
+export async function saveMinMargin(_prev: MarginFormState, formData: FormData): Promise<MarginFormState> {
+  const supabase = await createClient();
+  const accountId = await getCurrentAccountId();
+  if (!supabase || !accountId) return { error: "La base de données n’est pas encore branchée." };
+  const raw = formData.get("min_margin");
+  const value = typeof raw === "string" && raw.trim() !== "" ? parseEurosToCents(raw) : 0;
+  if (value == null) return { error: `Montant illisible : « ${raw} »` };
+  const { error } = await supabase.from("account_settings").update({ min_margin_cents: value }).eq("account_id", accountId);
+  if (error) return { error: "Marge non enregistrée. Si c’est la première fois, la base doit d’abord être mise à jour (voir le message de la mise à jour)." };
   refresh();
   return { saved: true };
 }
