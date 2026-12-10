@@ -49,6 +49,7 @@ async function Edit({ params, searchParams }: Pick<PageProps<"/articles/[code]/m
           purchasePrice: formatCentsInput(item.purchase_price_cents),
           price: formatCentsInput(item.current_price_cents),
           notes: item.notes,
+          presentation: item.presentation,
           defects,
           measures: Object.fromEntries(measures.map((m) => [m.key, m.valueCm])),
         }}

@@ -1,5 +1,6 @@
 import "server-only";
 
+import { MEASURE_LABELS, resolveCategory } from "@/lib/catalog/vinted";
 import { createClient } from "@/lib/supabase/server";
 import type { Tables } from "@/lib/supabase/database.types";
 import type { ItemStatus } from "@/lib/domain/status";
@@ -185,6 +186,42 @@ export async function getItemNeighbours(itemNumber: number) {
     supabase.from("items").select("code").is("deleted_at", null).gt("item_number", itemNumber).order("item_number").limit(1).maybeSingle(),
   ]);
   return { prev: prev.data?.code ?? null, next: next.data?.code ?? null };
+}
+
+/**
+ * Articles à mesurer (page « Mesures à saisir ») : pas encore vendus, avec les
+ * mesures attendues pour leur catégorie et celles déjà saisies.
+ */
+export async function listItemsForMeasures(onlyMissing: boolean) {
+  const supabase = await createClient();
+  if (!supabase) return null;
+  const { data, error } = await supabase
+    .from("items")
+    .select(
+      "id, code, title, size_label, categories(key, name), main_photo:photos!items_main_photo_fk(thumb_path), item_measurements(value_cm, measure_definitions(key))",
+    )
+    .is("deleted_at", null)
+    .in("status", ["brouillon", "photos_a_valider", "pret", "publie", "reserve", "en_pause"])
+    .order("item_number")
+    .limit(300);
+  if (error) throw error;
+  const signed = await signPhotoPaths(supabase, (data ?? []).map((r) => r.main_photo?.thumb_path ?? null));
+  const rows = (data ?? []).map((r) => {
+    const cat = resolveCategory(r.categories?.key);
+    const values: Record<string, number> = {};
+    for (const m of r.item_measurements ?? []) if (m.measure_definitions?.key) values[m.measure_definitions.key] = Number(m.value_cm);
+    return {
+      id: r.id,
+      code: r.code,
+      title: r.title,
+      size: r.size_label,
+      category: cat?.path ?? r.categories?.name ?? null,
+      thumbUrl: r.main_photo?.thumb_path ? (signed.get(r.main_photo.thumb_path) ?? null) : null,
+      fields: (cat?.measures ?? []).map((key) => ({ key, label: MEASURE_LABELS[key] })),
+      values,
+    };
+  });
+  return onlyMissing ? rows.filter((r) => Object.keys(r.values).length === 0 && (r.fields.length > 0 || !r.category)) : rows;
 }
 
 /** Marques déjà utilisées : la liste grandit toute seule à chaque article. */

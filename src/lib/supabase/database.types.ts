@@ -576,6 +576,7 @@ export type Database = {
           current_price_cents: number | null;
           main_photo_id: string | null;
           notes: string | null;
+          presentation: string | null;
           created_at: string;
           updated_at: string;
           deleted_at: string | null;
@@ -604,6 +605,7 @@ export type Database = {
           current_price_cents?: number | null;
           main_photo_id?: string | null;
           notes?: string | null;
+          presentation?: string | null;
           created_at?: string;
           updated_at?: string;
           deleted_at?: string | null;
@@ -632,6 +634,7 @@ export type Database = {
           current_price_cents?: number | null;
           main_photo_id?: string | null;
           notes?: string | null;
+          presentation?: string | null;
           created_at?: string;
           updated_at?: string;
           deleted_at?: string | null;

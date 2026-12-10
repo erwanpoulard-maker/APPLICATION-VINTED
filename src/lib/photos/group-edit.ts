@@ -140,3 +140,40 @@ export function describeGarment(info: GarmentInfo | undefined): string | null {
 function capitalize(s: string) {
   return s ? s[0].toUpperCase() + s.slice(1) : s;
 }
+
+/** Fusionne un groupe dans un autre (pas forcément voisin) : photos ajoutées à la fin. */
+export function mergeInto(state: GroupingState, fromKey: string, intoKey: string): GroupingState {
+  const from = state.groups.find((g) => g.key === fromKey);
+  const into = state.groups.find((g) => g.key === intoKey);
+  if (!from || !into || from === into) return state;
+  const merged = touched({ ...into, photoIds: [...into.photoIds, ...from.photoIds], info: into.info ?? from.info, views: { ...from.views, ...into.views } });
+  return { ...state, groups: state.groups.filter((g) => g.key !== fromKey).map((g) => (g.key === intoKey ? merged : g)) };
+}
+
+const first = (s: string | null | undefined) => s?.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").split(/[\s-]+/)[0] ?? null;
+const same = (a: string | null | undefined, b: string | null | undefined) =>
+  !!a && !!b && a.toLowerCase().replace(/\s+/g, "") === b.toLowerCase().replace(/\s+/g, "");
+const conflict = (a: string | null | undefined, b: string | null | undefined) => !!a && !!b && !same(a, b);
+
+/**
+ * Photos prises dans le désordre : un même vêtement peut apparaître en deux
+ * groupes éloignés. Pour chaque groupe, l'éventuel groupe précédent (non voisin)
+ * qui lui ressemble : même type et même couleur, sans marque ni taille contraires.
+ * Ce n'est qu'une suggestion, la fusion se fait d'un clic.
+ */
+export function lookalikes(groups: EditableGroup[]): Map<string, string> {
+  const out = new Map<string, string>();
+  groups.forEach((g, i) => {
+    const a = g.info;
+    if (!a?.type) return;
+    for (let j = i - 2; j >= 0; j--) {
+      const b = groups[j].info;
+      if (!b?.type) continue;
+      if (first(a.type) !== first(b.type) || !a.color || first(a.color) !== first(b.color)) continue;
+      if (conflict(a.brand, b.brand) || conflict(a.size, b.size)) continue;
+      out.set(g.key, groups[j].key);
+      return;
+    }
+  });
+  return out;
+}

@@ -88,10 +88,31 @@ export const TEMPLATE_FIELDS: { key: string; label: string }[] = [
   { key: "mesures", label: "mesures, une par ligne (vide si aucune mesure saisie)" },
 ];
 
-export const DEFAULT_TITLE_TEMPLATE = "{titre} {taille_courte?taille }{taille_courte}";
+/** Titre façon Vinted : « Pull col zippé Tommy Hilfiger gris anthracite – Taille XL ». */
+export const DEFAULT_TITLE_TEMPLATE = "{titre}{taille_courte? - Taille }{taille_courte}";
 
-/** Description par défaut, reprise des mots de l'utilisateur (modifiable dans les réglages). */
-export const DEFAULT_DESCRIPTION_TEMPLATE = `{titre}{taille?, taille }{taille}.{presentation?
+/**
+ * Description par défaut, dans le style de l'utilisateur : une phrase simple
+ * sur le vêtement, les défauts dits franchement, puis état, taille et envoi.
+ * Sobre, quelques émojis discrets. Modifiable dans les réglages.
+ */
+export const DEFAULT_DESCRIPTION_TEMPLATE = `{presentation}{defauts?
+⚠ À noter : }{defauts}{defauts?. Regardez bien les photos.}
+
+➡ État : {etat}{etat?, }lavé avant envoi
+{taille?📏 Taille : }{taille}{matiere?
+Matière : }{matiere}{mesures?
+}{mesures}
+
+📦 Envoi rapide et soigné
+Prix négociable raisonnablement.
+🎁 Réduction si tu t’abonnes à ma boutique ou si tu prends un lot de plusieurs articles.`;
+
+/** Anciens modèles copiés dans les comptes à l'inscription : remplacés par les nouveaux. */
+const LEGACY_TEMPLATES = new Set([
+  "{titre} {taille_courte?taille }{taille_courte}",
+  // Modèle par défaut du 10 décembre (avant le style émojis).
+  `{titre}{taille?, taille }{taille}.{presentation?
 }{presentation}{matiere?
 Matière : }{matiere}
 
@@ -102,10 +123,7 @@ Prix négociable raisonnablement.
 Réduction possible si tu t’abonnes à ma boutique ou si tu prends un lot de plusieurs articles.
 {mesures?
 Dimensions (à plat) :
-}{mesures}`;
-
-/** Anciens modèles copiés dans les comptes à l'inscription : remplacés par les nouveaux. */
-const LEGACY_TEMPLATES = new Set([
+}{mesures}`,
   // Modèle par défaut du 9 décembre, avant l'ajout de {presentation}.
   `{titre}{taille?, taille }{taille}.{matiere?
 Matière : }{matiere}

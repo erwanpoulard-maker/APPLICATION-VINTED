@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { describeGarment, mergeWithPrevious, movePhoto, restorePhoto, setMain, shiftPhoto, splitAt, trashPhoto, type GroupingState } from "./group-edit";
+import { describeGarment, lookalikes, mergeInto, mergeWithPrevious, movePhoto, restorePhoto, setMain, shiftPhoto, splitAt, trashPhoto, type GroupingState } from "./group-edit";
 
 const state = (): GroupingState => ({
   groups: [
@@ -49,5 +49,30 @@ describe("corrections des groupes", () => {
     expect(
       describeGarment({ type: "t-shirt", audience: "homme", color: "vert", brand: "Bisbee", size: "M", material: null, distinctive: null, defects: [] }),
     ).toBe("T-shirt vert · Bisbee · taille M");
+  });
+});
+
+describe("vêtements photographiés dans le désordre", () => {
+  const info = (type: string, color: string, brand: string | null = null, size: string | null = null) => ({
+    type, color, brand, size, audience: null, material: null, distinctive: null, defects: [],
+  });
+  const g = (key: string, i?: ReturnType<typeof info>) => ({ key, photoIds: [`${key}1`, `${key}2`], confidence: 0.9, source: "vision" as const, info: i, notes: [] });
+
+  it("repère un groupe éloigné qui ressemble (même type, même couleur)", () => {
+    const groups = [g("a", info("jean", "bleu brut", "Levi's")), g("b", info("pull", "gris")), g("c", info("Jean", "bleu", "levi's"))];
+    expect(lookalikes(groups).get("c")).toBe("a");
+    expect(lookalikes(groups).has("b")).toBe(false);
+  });
+
+  it("ne propose rien si la marque ou la taille diffèrent", () => {
+    expect(lookalikes([g("a", info("jean", "bleu", "Levi's")), g("b", info("pull", "gris")), g("c", info("jean", "bleu", "Lee"))]).size).toBe(0);
+    expect(lookalikes([g("a", info("jean", "bleu", null, "W32")), g("b"), g("c", info("jean", "bleu", null, "W34"))]).size).toBe(0);
+  });
+
+  it("fusionne deux groupes non voisins", () => {
+    const state: GroupingState = { groups: [g("a"), g("b"), g("c")], trash: [] };
+    const next = mergeInto(state, "c", "a");
+    expect(next.groups.map((x) => x.key)).toEqual(["a", "b"]);
+    expect(next.groups[0].photoIds).toEqual(["a1", "a2", "c1", "c2"]);
   });
 });

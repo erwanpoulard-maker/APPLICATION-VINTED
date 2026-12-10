@@ -9,6 +9,7 @@ import {
   IconGroups,
   IconImport,
   IconList,
+  IconRuler,
   IconSettings,
   LogoMark,
 } from "@/components/ui/icons";
@@ -20,6 +21,7 @@ const ICONS: Record<NavIcon, typeof IconDashboard> = {
   import: IconImport,
   groups: IconGroups,
   list: IconList,
+  ruler: IconRuler,
   bell: IconBell,
   settings: IconSettings,
 };

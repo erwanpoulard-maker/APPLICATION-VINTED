@@ -37,6 +37,7 @@ export interface ItemFormValues {
   purchasePrice?: string | null;
   price?: string | null;
   notes?: string | null;
+  presentation?: string | null;
   description?: string | null;
   /** Texte écrit par le modèle, affiché tel quel : s'il n'est pas retouché, la description reste automatique. */
   descriptionAuto?: string | null;
@@ -69,7 +70,6 @@ export function ItemForm({
   const [state, action, pending] = useActionState<FormState, FormData>(saveItem, {});
   const formRef = useRef<HTMLFormElement>(null);
   const [description, setDescription] = useState(initial.description ?? "");
-  const [presentation, setPresentation] = useState<string | null>(null);
   const [ai, setAi] = useState<{ running: boolean; message?: string; title?: string }>({ running: false });
   const [chain, setChain] = useState<string[]>(() => chainOf(initial.categoryKey));
   const categoryKey = chain.at(-1) ?? null;
@@ -79,7 +79,7 @@ export function ItemForm({
   const [sizeOther, setSizeOther] = useState(() => !!initial.size && sizes.length > 0 && !sizes.includes(initial.size));
 
   /** Réécrit la description à partir du modèle et de ce qui est saisi dans la fiche. */
-  const regenerate = (pres: string | null = presentation) => {
+  const regenerate = () => {
     const form = formRef.current;
     if (!form) return;
     const fd = new FormData(form);
@@ -106,7 +106,7 @@ export function ItemForm({
           conditionLabel: condition && condition in CONDITION_LABELS ? CONDITION_LABELS[condition as keyof typeof CONDITION_LABELS] : null,
           defects: (get("defects") ?? "").split("\n").map((d) => d.trim()).filter(Boolean),
           measures,
-          presentation: pres,
+          presentation: get("presentation"),
         }),
       ),
     );
@@ -140,11 +140,11 @@ export function ItemForm({
     fill("color", proposal.color);
     fill("material", proposal.material);
     fill("defects", proposal.defects.join("\n"));
+    fill("presentation", proposal.details);
     const titleEl = field("title");
     const titleDiffers = !!titleEl?.value.trim() && titleEl.value.trim() !== proposal.title;
     fill("title", proposal.title);
-    setPresentation(proposal.details);
-    regenerate(proposal.details);
+    regenerate();
     setAi({ running: false, title: titleDiffers ? proposal.title : undefined, message: "Fiche complétée d’après les photos : vérifiez avant d’enregistrer." });
   };
 
@@ -309,6 +309,16 @@ export function ItemForm({
       <Field label="Défauts" hint="Un par ligne. Laissez vide si l’article n’a pas de défaut.">
         <textarea name="defects" rows={2} defaultValue={(initial.defects ?? []).join("\n")} className={`${INPUT} h-auto py-2`} />
       </Field>
+      <Field label="Phrase de présentation" hint="Une phrase simple sur le vêtement, reprise en haut de la description. Proposée par l’IA, modifiable.">
+        <textarea
+          name="presentation"
+          rows={2}
+          defaultValue={initial.presentation ?? ""}
+          placeholder="Joli pull col zippé, confortable et facile à porter au quotidien."
+          className={`${INPUT} h-auto py-2`}
+        />
+      </Field>
+
       <div className="flex flex-col gap-1.5">
         <div className="flex flex-wrap items-center gap-2">
           <label htmlFor="description" className="text-[13px] font-[550]">

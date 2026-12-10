@@ -3,6 +3,7 @@ export const NAV_ITEMS = [
   { href: "/importer", label: "Importer", icon: "import", section: "Atelier" },
   { href: "/regroupement", label: "Photos à trier", icon: "groups", section: "Atelier" },
   { href: "/articles", label: "Articles", icon: "list", section: "Stock" },
+  { href: "/mesures", label: "Mesures à saisir", icon: "ruler", section: "Stock" },
   { href: "/rappels", label: "Rappels", icon: "bell", section: "Suivi" },
   { href: "/reglages", label: "Réglages", icon: "settings", section: "Compte" },
 ] as const;
