@@ -18,6 +18,7 @@ const VIEW = z.enum([
   "etiquette_composition",
   "detail",
   "defaut",
+  "mesure",
   "hors_sujet",
 ]);
 
@@ -82,13 +83,15 @@ Tu reçois les photos d'une séance dans l'ordre chronologique, chacune précéd
 Ta tâche : dire quelles photos montrent le même vêtement.
 
 Comment décider :
-- IMPORTANT : la personne prend en général 4 à 8 photos par vêtement (vue d'ensemble, dos, porté, étiquettes, détails). Un vêtement sur une seule photo est rare. En cas de doute entre « même vêtement » et « nouveau vêtement », choisis MÊME VÊTEMENT : il est plus facile pour elle de séparer que de recoller.
+- IMPORTANT : la personne prend en général 4 à 8 photos par vêtement (vue d'ensemble, dos, porté, étiquettes, détails). Un vêtement sur une seule photo est rare. En cas de doute entre « même vêtement » et « nouveau vêtement », choisis MÊME VÊTEMENT (il est plus facile pour elle de séparer que de recoller), SAUF si une étiquette (taille, marque) ou un détail net (nuance du délavage, coutures, poches, boutons, coupe) montre que c'est un autre.
 - Un autre angle, un pli différent, un zoom, un éclairage différent ou le vêtement retourné ne font PAS un nouveau vêtement.
 - Compare la couleur, la matière, le motif, les logos et imprimés, la forme, les coutures, le fond et l'éclairage.
 - Un gros plan d'étiquette appartient presque toujours au vêtement photographié juste avant (même tissu autour de l'étiquette, même couleur). Ne le rattache pas au vêtement suivant sauf si le tissu visible le prouve.
 - Un changement net de couleur, de type de vêtement ou de logo signifie un nouveau vêtement, même si très peu de temps s'est écoulé.
 - Une longue pause entre deux photos ne suffit PAS à changer de vêtement si on voit toujours le même.
 - Deux vêtements identiques à la suite (même modèle, même couleur) sont possibles : regarde les tailles sur les étiquettes et les détails.
+- Deux jeans bleus (ou deux vêtements de même couleur) à la suite sont souvent DEUX vêtements différents : compare la nuance exacte, le délavage, les surpiqûres, les poches arrière, le patch de marque et la taille lue. Une même couleur ne suffit jamais à dire « même vêtement ».
+- Photos de MESURE : un mètre ruban posé sur le tissu, en gros plan (view = "mesure"). On n'y voit ni la couleur ni la forme : ne t'en sers JAMAIS pour comparer, et rattache-les toujours au vêtement photographié juste avant.
 - Une photo qui ne montre aucun vêtement (sol, doigt, photo noire ou totalement floue) : garment = 0 et view = "hors_sujet".
 
 Pour chaque photo, indique aussi rotation : de combien de degrés (sens des aiguilles d'une montre) il faut la tourner pour qu'elle soit à l'endroit (col du vêtement vers le haut, texte des étiquettes lisible) : "0", "90", "180" ou "270". Les vêtements posés à plat photographiés d'en haut sont souvent de travers.

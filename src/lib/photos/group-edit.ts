@@ -15,6 +15,11 @@ export interface EditableGroup {
   info?: GarmentInfo;
   views?: Record<string, PhotoView>;
   notes: string[];
+  /**
+   * Article déjà enregistré qui recevra ces photos (photo oubliée, vêtement
+   * rephotographié). undefined = choix par défaut, null = nouvel article.
+   */
+  targetItemId?: string | null;
 }
 
 export interface GroupingState {
@@ -176,4 +181,38 @@ export function lookalikes(groups: EditableGroup[]): Map<string, string> {
     }
   });
   return out;
+}
+
+/** Déplace plusieurs photos (dans l'ordre chronologique) vers un groupe. */
+export function moveMany(state: GroupingState, photoIds: string[], toKey: string): GroupingState {
+  if (!state.groups.some((g) => g.key === toKey)) return state;
+  return photoIds.reduce((s, id) => movePhoto(s, id, toKey), state);
+}
+
+/** Met plusieurs photos à la corbeille (restaurables). */
+export function trashMany(state: GroupingState, photoIds: string[]): GroupingState {
+  return photoIds.reduce((s, id) => trashPhoto(s, id), state);
+}
+
+/** Fait un nouveau vêtement des photos choisies, placé à la position de la première. */
+export function newGroupFrom(state: GroupingState, photoIds: string[]): GroupingState {
+  if (photoIds.length === 0) return state;
+  const at = state.groups.findIndex((g) => g.photoIds.includes(photoIds[0]));
+  let next = state;
+  for (const id of photoIds) next = withoutPhoto(next, id);
+  const group: EditableGroup = { key: newGroupKey(), photoIds: [...photoIds], confidence: 1, source: "manuel", notes: [] };
+  const groups = [...next.groups];
+  // Après le groupe d'origine s'il existe encore, sinon à sa place, sinon à la fin.
+  const origin = at >= 0 ? state.groups[at].key : null;
+  const pos = origin ? groups.findIndex((g) => g.key === origin) : -1;
+  groups.splice(pos >= 0 ? pos + 1 : at >= 0 ? Math.min(at, groups.length) : groups.length, 0, group);
+  return { ...next, groups };
+}
+
+/** « 11 », « vêtement 11 », « v11 » → index 10 ; null si illisible ou hors liste. */
+export function parseGroupNumber(text: string, count: number): number | null {
+  const m = text.trim().match(/(\d{1,4})\s*$/);
+  if (!m) return null;
+  const n = Number(m[1]);
+  return n >= 1 && n <= count ? n - 1 : null;
 }

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { describeGarment, lookalikes, mergeInto, mergeWithPrevious, movePhoto, restorePhoto, setMain, shiftPhoto, splitAt, trashPhoto, type GroupingState } from "./group-edit";
+import { describeGarment, lookalikes, mergeInto, moveMany, newGroupFrom, parseGroupNumber, trashMany, mergeWithPrevious, movePhoto, restorePhoto, setMain, shiftPhoto, splitAt, trashPhoto, type GroupingState } from "./group-edit";
 
 const state = (): GroupingState => ({
   groups: [
@@ -74,5 +74,32 @@ describe("vêtements photographiés dans le désordre", () => {
     const next = mergeInto(state, "c", "a");
     expect(next.groups.map((x) => x.key)).toEqual(["a", "b"]);
     expect(next.groups[0].photoIds).toEqual(["a1", "a2", "c1", "c2"]);
+  });
+});
+
+describe("plusieurs photos à la fois", () => {
+  const g = (key: string, ids: string[]) => ({ key, photoIds: ids, confidence: 0.9, source: "vision" as const, notes: [] });
+  const state: GroupingState = { groups: [g("a", ["1", "2", "3"]), g("b", ["4", "5"]), g("c", ["6"])], trash: [] };
+
+  it("déplace une sélection vers un vêtement", () => {
+    const next = moveMany(state, ["2", "6"], "b");
+    expect(next.groups.map((x) => x.photoIds)).toEqual([["1", "3"], ["4", "5", "2", "6"]]);
+  });
+
+  it("met une sélection à la corbeille", () => {
+    const next = trashMany(state, ["1", "4"]);
+    expect(next.trash).toEqual(["1", "4"]);
+    expect(next.groups[0].photoIds).toEqual(["2", "3"]);
+  });
+
+  it("fait un nouveau vêtement juste après celui d'origine", () => {
+    const next = newGroupFrom(state, ["2", "3"]);
+    expect(next.groups.map((x) => x.photoIds)).toEqual([["1"], ["2", "3"], ["4", "5"], ["6"]]);
+  });
+
+  it("comprend « vêtement 11 »", () => {
+    expect(parseGroupNumber("vêtement 11", 12)).toBe(10);
+    expect(parseGroupNumber("3", 2)).toBeNull();
+    expect(parseGroupNumber("abc", 5)).toBeNull();
   });
 });

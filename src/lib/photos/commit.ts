@@ -191,14 +191,20 @@ export async function commitSession(
       }
     }
 
+    // Article déjà enregistré avec des photos : les nouvelles s'ajoutent à la
+    // fin, sa photo principale ne change pas.
+    const { data: already } = await supabase.from("photos").select("id").eq("item_id", itemId).neq("state", "corbeille");
+    const others = (already ?? []).filter((p) => !photoIds.includes(p.id));
+    const offset = others.length;
+
     // Rattachement dans l'ordre choisi ; la première photo est la principale.
     for (const [i, photoId] of photoIds.entries()) {
-      const { error } = await supabase.from("photos").update({ item_id: itemId, state: "attribuee", sort_order: i }).eq("id", photoId);
+      const { error } = await supabase.from("photos").update({ item_id: itemId, state: "attribuee", sort_order: offset + i }).eq("id", photoId);
       if (error) throw new CommitError(`${label} : photos non rattachées.`);
     }
     const { data: item } = await supabase
       .from("items")
-      .update({ main_photo_id: photoIds[0] })
+      .update(offset === 0 ? { main_photo_id: photoIds[0] } : {})
       .eq("id", itemId)
       .select("id, code, title")
       .single();
