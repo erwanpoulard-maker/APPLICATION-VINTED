@@ -9,13 +9,9 @@ import { createClient } from "@/lib/supabase/client";
 import { guessCategory } from "@/lib/catalog/vinted";
 import type { PreparedPhoto } from "./import-analyzer";
 
-export interface AwaitingItem {
-  id: string;
-  code: string;
-  title: string | null;
-}
+import { NEW_ITEM as NEW, TargetSelect, targetsFor, type ItemChoice } from "./target-select";
 
-const NEW = "__nouveau__";
+export type AwaitingItem = ItemChoice;
 
 /**
  * Dernière étape de l'import : chaque vêtement devient un article (ou rejoint
@@ -26,8 +22,13 @@ export function CommitPanel({
   grouping,
   unplaced,
   awaiting,
+  existing,
+  onTarget,
   onDone,
 }: {
+  existing: ItemChoice[];
+  /** Change l'article visé (enregistré sur le vêtement, visible aussi sur sa carte). */
+  onTarget: (groupKey: string, itemId: string | null) => void;
   photos: PreparedPhoto[];
   grouping: GroupingState;
   unplaced: string[];
@@ -35,15 +36,11 @@ export function CommitPanel({
   onDone: (result: CommitResult) => void;
 }) {
   // Articles saisis avant la séance : attribués dans l'ordre, modifiable.
-  const defaults = useMemo(
-    () => Object.fromEntries(grouping.groups.map((g, i) => [g.key, awaiting[i]?.id ?? NEW])),
-    [grouping.groups, awaiting],
-  );
-  const [choice, setChoice] = useState<Record<string, string>>({});
+  const targets = useMemo(() => targetsFor(grouping.groups, awaiting), [grouping.groups, awaiting]);
   const [progress, setProgress] = useState<{ done: number; total: number; label: string } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const byId = useMemo(() => new Map(photos.map((p) => [p.id, p])), [photos]);
-  const target = (key: string) => choice[key] ?? defaults[key] ?? NEW;
+  const target = (key: string) => targets[key] ?? NEW;
 
   const chosen = grouping.groups.map((g) => target(g.key)).filter((v) => v !== NEW);
   const duplicateTarget = chosen.length !== new Set(chosen).size;
@@ -72,6 +69,9 @@ export function CommitPanel({
   return (
     <Card className="border-pin">
       <CardTitle aside="chaque vêtement devient un article avec ses photos">Créer les articles</CardTitle>
+      <p className="m-0 mb-3 text-sm text-muted">
+        Une photo oubliée ou un vêtement déjà en ligne ? Choisissez l’article dans la liste : les photos s’ajoutent à la fin de cet article.
+      </p>
       {awaiting.length > 0 ? (
         <p className="m-0 mb-3 text-sm text-muted">
           Vous aviez saisi {awaiting.length} article(s) sans photo : les vêtements leur sont attribués dans l’ordre de prise de vue. Changez-le si besoin.
@@ -92,20 +92,14 @@ export function CommitPanel({
                 <strong>Vêtement {i + 1}</strong> · {g.photoIds.length} photo(s)
                 {describeGarment(g.info) ? <span className="block truncate text-subtle">{describeGarment(g.info)}</span> : null}
               </span>
-              <select
-                aria-label={`Article pour le vêtement ${i + 1}`}
+              <TargetSelect
+                label={`Article pour le vêtement ${i + 1}`}
                 value={target(g.key)}
-                onChange={(e) => setChoice((c) => ({ ...c, [g.key]: e.target.value }))}
+                onChange={(v) => onTarget(g.key, v === NEW ? null : v)}
+                awaiting={awaiting}
+                existing={existing}
                 disabled={progress != null}
-                className="h-[34px] max-w-[280px] rounded-md border border-line-strong bg-surface px-2 text-sm"
-              >
-                <option value={NEW}>Nouvel article</option>
-                {awaiting.map((a) => (
-                  <option key={a.id} value={a.id}>
-                    {a.code} · {a.title ?? "sans titre"}
-                  </option>
-                ))}
-              </select>
+              />
             </li>
           );
         })}

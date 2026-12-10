@@ -34,7 +34,12 @@ export function PhotoTile({
   actions,
   onOpen,
   onRotate,
+  selected,
+  onSelect,
 }: {
+  /** Case à cocher pour agir sur plusieurs photos (déplacer, corbeille). */
+  selected?: boolean;
+  onSelect?: (additive: boolean) => void;
   photoId: string;
   url?: string;
   name: string;
@@ -54,7 +59,7 @@ export function PhotoTile({
         e.dataTransfer.effectAllowed = "move";
       }}
       data-photo-id={photoId}
-      className="group relative flex flex-col overflow-hidden rounded-md border border-line bg-sunken"
+      className={cn("group relative flex flex-col overflow-hidden rounded-md border bg-sunken", selected ? "border-pin ring-2 ring-pin" : "border-line")}
     >
       <button type="button" onClick={onOpen} className="block aspect-[3/4] w-full cursor-zoom-in bg-placeholder p-0" title={name}>
         {url ? (
@@ -82,6 +87,17 @@ export function PhotoTile({
         <span className="absolute top-1.5 right-1.5 rounded-sm bg-black/55 px-1.5 py-0.5 text-[11px] text-white">{VIEW_LABEL[view]}</span>
       ) : null}
       <div className="flex items-center gap-1 px-2 py-1.5 text-[11px]">
+        {onSelect ? (
+          <input
+            type="checkbox"
+            checked={!!selected}
+            aria-label={`Sélectionner ${name}`}
+            title="Sélectionner (Maj + clic pour une série)"
+            onChange={() => undefined}
+            onClick={(e) => onSelect(e.shiftKey)}
+            className="size-3.5 shrink-0 accent-pin"
+          />
+        ) : null}
         <span className="truncate font-mono text-subtle">{name}</span>
         {time ? <span className="ml-auto shrink-0 text-subtle tabular-nums">{time}</span> : null}
       </div>

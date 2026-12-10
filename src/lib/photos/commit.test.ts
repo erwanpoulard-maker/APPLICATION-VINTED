@@ -56,6 +56,7 @@ function fakeSupabase() {
       update: (p: Record<string, unknown>) => ((op = "update"), (payload = p), q),
       eq: (c: string, v: unknown) => (filters.push((r) => r[c] === v), q),
       in: (c: string, v: unknown[]) => (filters.push((r) => v.includes(r[c])), q),
+      neq: (c: string, v: unknown) => (filters.push((r) => r[c] !== v), q),
       limit: () => q,
       single: () => ((single = true), q),
       maybeSingle: () => ((single = true), q),
@@ -133,5 +134,16 @@ describe("commitSession", () => {
     await commitSession(client, i);
     expect(tables.items).toHaveLength(2);
     expect(tables.photos.find((p) => p.original_sha256 === ids[2])?.item_id).toBe("existing");
+  });
+
+  it("ajoute les photos à la fin d'un article déjà photographié sans changer sa photo principale", async () => {
+    const { client, tables } = fakeSupabase();
+    tables.items.push({ id: "old", code: "A-0001", title: "Jean", main_photo_id: "p0" });
+    tables.photos.push({ id: "p0", item_id: "old", state: "attribuee", sort_order: 0, original_sha256: "z".repeat(64) });
+    const i = input();
+    i.targets[1].itemId = "old";
+    await commitSession(client, i);
+    expect(tables.photos.find((p) => p.original_sha256 === ids[2])).toMatchObject({ item_id: "old", sort_order: 1 });
+    expect(tables.items.find((x) => x.id === "old")?.main_photo_id).toBe("p0");
   });
 });

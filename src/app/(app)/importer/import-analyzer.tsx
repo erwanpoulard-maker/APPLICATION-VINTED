@@ -14,18 +14,23 @@ import {
   lookalikes,
   mergeInto,
   mergeWithPrevious,
+  moveMany,
   movePhoto,
+  newGroupFrom,
   newGroupKey,
   restorePhoto,
   setMain,
   shiftPhoto,
   splitAt,
+  trashMany,
   trashPhoto,
   type EditableGroup,
   type GroupingState,
 } from "@/lib/photos/group-edit";
 import { runVision, VisionError } from "@/lib/vision/client";
 import { PhotoTile } from "./photo-tile";
+import { SelectionBar } from "./selection-bar";
+import { NEW_ITEM, TargetSelect, targetsFor, type ItemChoice } from "./target-select";
 
 /**
  * Import d'une séance, entièrement dans le navigateur à cette étape :
@@ -103,9 +108,19 @@ function withBrand(state: GroupingState, brand: string): GroupingState {
 export function ImportAnalyzer({
   onReady,
   brands = [],
+  awaiting = [],
+  existing = [],
 }: {
   brands?: string[];
-  onReady?: (input: { photos: PreparedPhoto[]; grouping: GroupingState; unplaced: string[] }) => React.ReactNode;
+  onReady?: (input: {
+    photos: PreparedPhoto[];
+    grouping: GroupingState;
+    unplaced: string[];
+    onTarget: (groupKey: string, itemId: string | null) => void;
+  }) => React.ReactNode;
+  /** Articles saisis sans photo, et articles déjà enregistrés (pour y ajouter des photos). */
+  awaiting?: ItemChoice[];
+  existing?: ItemChoice[];
 }) {
   const [photos, setPhotos] = useState<PreparedPhoto[]>([]);
   const [duplicates, setDuplicates] = useState<string[]>([]);
@@ -117,6 +132,9 @@ export function ImportAnalyzer({
   const [vision, setVision] = useState<VisionStatus>({ state: "idle" });
   const [preview, setPreview] = useState<{ id: string; url: string } | null>(null);
   const [dropTarget, setDropTarget] = useState<string | null>(null);
+  const [selected, setSelected] = useState<string[]>([]);
+  const lastPicked = useRef<string | null>(null);
+  const moveInputRef = useRef<HTMLInputElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   const abortRef = useRef<AbortController | null>(null);
 
@@ -187,6 +205,7 @@ export function ImportAnalyzer({
       photosRef.current.forEach((p) => p.thumbUrl && URL.revokeObjectURL(p.thumbUrl));
       setVision({ state: "idle" });
       setGrouping({ groups: [], trash: [] });
+      setSelected([]);
       setProgress({ done: 0, total: list.length });
       const seen = new Set<string>();
       const results: PreparedPhoto[] = [];
@@ -230,6 +249,31 @@ export function ImportAnalyzer({
   const placed = new Set(grouping.groups.flatMap((g) => g.photoIds));
   const unplaced = chronological.filter((id) => !placed.has(id) && !grouping.trash.includes(id));
   const similar = useMemo(() => lookalikes(grouping.groups), [grouping.groups]);
+  const targets = useMemo(() => targetsFor(grouping.groups, awaiting), [grouping.groups, awaiting]);
+  const setTarget = useCallback(
+    (groupKey: string, itemId: string | null) =>
+      setGrouping((s) => ({ ...s, groups: s.groups.map((g) => (g.key === groupKey ? { ...g, targetItemId: itemId } : g)) })),
+    [],
+  );
+  /** Ordre d'affichage (vêtements puis attente puis corbeille) : pour Maj + clic. */
+  const displayOrder = [...grouping.groups.flatMap((g) => g.photoIds), ...unplaced, ...grouping.trash];
+  const pick = (id: string, range: boolean) => {
+    const anchor = lastPicked.current;
+    setSelected((sel) => {
+      if (range && anchor) {
+        const a = displayOrder.indexOf(anchor);
+        const b = displayOrder.indexOf(id);
+        if (a >= 0 && b >= 0) {
+          const span = displayOrder.slice(Math.min(a, b), Math.max(a, b) + 1);
+          return [...new Set([...sel, ...span])];
+        }
+      }
+      return sel.includes(id) ? sel.filter((x) => x !== id) : [...sel, id];
+    });
+    lastPicked.current = id;
+  };
+  /** Sélection dans l'ordre chronologique, pour garder l'ordre des photos. */
+  const selectedInOrder = chronological.filter((id) => selected.includes(id));
   const toReview = grouping.groups.filter((g) => g.confidence < CONFIDENCE_REVIEW_THRESHOLD).length;
 
   const onDropFiles = (e: React.DragEvent) => {
@@ -274,11 +318,22 @@ export function ImportAnalyzer({
         warning={p.error ?? (p.date.status !== "ok" ? "date incertaine" : undefined)}
         onOpen={() => p.versions && setPreview({ id, url: URL.createObjectURL(p.versions.display) })}
         onRotate={p.versions ? () => void rotate(id, 90) : undefined}
+        selected={selected.includes(id)}
+        onSelect={(range) => pick(id, range)}
         actions={
           inTrash
             ? [{ label: "Restaurer", title: "Remettre la photo dans sa série", onClick: () => setGrouping((s) => restorePhoto(s, id, chronological)) }]
             : group
               ? [
+                  {
+                    label: "⇄",
+                    title: "Déplacer vers le vêtement n°… (tapez le numéro)",
+                    onClick: () => {
+                      setSelected((sel) => (sel.includes(id) ? sel : [id]));
+                      lastPicked.current = id;
+                      setTimeout(() => moveInputRef.current?.focus(), 0);
+                    },
+                  },
                   { label: "←", title: "Vers le vêtement précédent", disabled: groupIndex === 0, onClick: () => setGrouping((s) => shiftPhoto(s, id, -1)) },
                   { label: "✂", title: "Nouveau vêtement à partir de cette photo", disabled: index === 0, onClick: () => setGrouping((s) => splitAt(s, id)) },
                   { label: "★", title: "Photo principale", disabled: index === 0, onClick: () => setGrouping((s) => setMain(s, id)) },
@@ -310,7 +365,7 @@ export function ImportAnalyzer({
   const busy = progress != null && progress.done < progress.total;
 
   return (
-    <div className="flex flex-col gap-4">
+    <div className={cn("flex flex-col gap-4", selected.length > 0 && "pb-28")}>
       <div
         onDragOver={(e) => {
           if (e.dataTransfer.types.includes("text/x-photo-id")) return;
@@ -403,7 +458,7 @@ export function ImportAnalyzer({
             ) : null}
             <p className="m-0 mt-2 text-xs text-subtle">
               Pour corriger : glissez une photo d’un vêtement à l’autre, ou survolez-la pour la déplacer (← →), commencer un nouveau vêtement (✂), la
-              choisir comme photo principale (★), la tourner (↻) ou l’écarter (🗑). La marque du lot s’applique aux vêtements sans marque lue.
+              choisir comme photo principale (★), la tourner (↻) ou l’écarter (🗑). Plus rapide : cochez une ou plusieurs photos (Maj + clic pour une série), tapez le numéro du vêtement et Entrée. La marque du lot s’applique aux vêtements sans marque lue.
             </p>
           </Card>
 
@@ -452,6 +507,22 @@ export function ImportAnalyzer({
                       </Button>
                     ) : null}
                   </div>
+                  {onReady && (awaiting.length > 0 || existing.length > 0) ? (
+                    <div className="mt-2 flex flex-wrap items-center gap-2 text-xs text-muted">
+                      Destination :
+                      <TargetSelect
+                        label={`Article pour le vêtement ${gi + 1}`}
+                        value={targets[g.key] ?? NEW_ITEM}
+                        onChange={(v) => setTarget(g.key, v === NEW_ITEM ? null : v)}
+                        awaiting={awaiting}
+                        existing={existing}
+                        className="h-7 max-w-[320px] rounded-md border border-line-strong bg-surface px-1.5 text-xs"
+                      />
+                      {targets[g.key] && targets[g.key] !== NEW_ITEM && !awaiting.some((a) => a.id === targets[g.key]) ? (
+                        <span className="text-pin-ink">les photos s’ajouteront à cet article déjà enregistré</span>
+                      ) : null}
+                    </div>
+                  ) : null}
                   {g.info?.distinctive || g.info?.material || g.info?.defects.length ? (
                     <p className="m-0 mt-1 text-xs text-muted">
                       {[g.info.distinctive, g.info.material, g.info.defects.length ? `défauts : ${g.info.defects.join(", ")}` : null]
@@ -485,7 +556,7 @@ export function ImportAnalyzer({
             </Card>
           ) : null}
 
-          {onReady && grouping.groups.length > 0 && vision.state !== "running" ? onReady({ photos, grouping: withBrand(grouping, defaultBrand), unplaced }) : null}
+          {onReady && grouping.groups.length > 0 && vision.state !== "running" ? onReady({ photos, grouping: withBrand(grouping, defaultBrand), unplaced, onTarget: setTarget }) : null}
 
           <details className="rounded-lg border border-line bg-surface px-5 py-3 text-sm">
             <summary className="cursor-pointer font-[550]">Détail des dates lues</summary>
@@ -535,6 +606,27 @@ export function ImportAnalyzer({
         </Card>
       )}
 
+      {selected.length > 0 ? (
+        <SelectionBar
+          count={selected.length}
+          groupCount={grouping.groups.length}
+          inputRef={moveInputRef}
+          onMove={(index) => {
+            const key = grouping.groups[index]?.key;
+            if (key) setGrouping((st) => moveMany(st, selectedInOrder, key));
+            setSelected([]);
+          }}
+          onNewGroup={() => {
+            setGrouping((st) => newGroupFrom(st, selectedInOrder));
+            setSelected([]);
+          }}
+          onTrash={() => {
+            setGrouping((st) => trashMany(st, selectedInOrder));
+            setSelected([]);
+          }}
+          onClear={() => setSelected([])}
+        />
+      ) : null}
       {preview ? (
         <div
           role="dialog"
