@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { Card, CardTitle } from "@/components/ui/card";
 import { EmptyState, Skeleton } from "@/components/ui/empty-state";
 import { StatusBadge } from "@/components/ui/status-badge";
+import { ItemAdvice } from "./item-advice";
 import { getItemByCode, getItemNeighbours, getTextTemplates, listUnsortedPhotos } from "@/lib/data/queries";
 import { CONDITION_LABELS, displayStatus, STATUS_STYLES } from "@/lib/domain/status";
 import { formatCents } from "@/lib/money";
@@ -164,6 +165,19 @@ async function ItemSheet({ params }: { params: PageProps<"/articles/[code]">["pa
               ))}
             </ul>
           </Card>
+
+          <Suspense fallback={null}>
+            <ItemAdvice
+              input={{
+                category: item.categories?.vinted_path ?? item.categories?.name,
+                title: item.title,
+                material: item.material,
+                condition: item.condition,
+                defects,
+                hasPrice: item.current_price_cents != null,
+              }}
+            />
+          </Suspense>
         </div>
       </section>
     </>

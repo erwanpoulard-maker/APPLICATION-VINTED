@@ -95,6 +95,54 @@ export type Database = {
         };
         Relationships: [];
       };
+      advice_sheets: {
+        Row: {
+          id: string;
+          account_id: string;
+          slug: string;
+          theme: string;
+          title: string;
+          summary: string;
+          body: string;
+          tags: string[];
+          source: string | null;
+          builtin: boolean;
+          sort_order: number;
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: {
+          id?: string;
+          account_id: string;
+          slug: string;
+          theme: string;
+          title: string;
+          summary?: string;
+          body?: string;
+          tags?: string[];
+          source?: string | null;
+          builtin?: boolean;
+          sort_order?: number;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Update: {
+          id?: string;
+          account_id?: string;
+          slug?: string;
+          theme?: string;
+          title?: string;
+          summary?: string;
+          body?: string;
+          tags?: string[];
+          source?: string | null;
+          builtin?: boolean;
+          sort_order?: number;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Relationships: [];
+      };
       audit_log: {
         Row: {
           id: number;
