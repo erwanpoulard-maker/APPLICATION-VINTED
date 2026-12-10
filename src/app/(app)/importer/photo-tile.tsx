@@ -32,6 +32,7 @@ export function PhotoTile({
   warning,
   actions,
   onOpen,
+  onRotate,
 }: {
   photoId: string;
   url?: string;
@@ -42,6 +43,7 @@ export function PhotoTile({
   warning?: string;
   actions: TileAction[];
   onOpen?: () => void;
+  onRotate?: () => void;
 }) {
   return (
     <li
@@ -63,6 +65,17 @@ export function PhotoTile({
       </button>
       {main ? (
         <span className="absolute top-1.5 left-1.5 rounded-sm bg-pin px-1.5 py-0.5 text-[11px] font-[550] text-white">principale</span>
+      ) : null}
+      {onRotate ? (
+        <button
+          type="button"
+          title="Tourner d’un quart de tour"
+          aria-label="Tourner d’un quart de tour"
+          onClick={onRotate}
+          className="absolute top-8 right-1.5 flex size-7 items-center justify-center rounded-sm border border-line-strong bg-surface/95 text-sm opacity-0 shadow-sm transition-opacity group-focus-within:opacity-100 group-hover:opacity-100 hover:bg-pin-soft"
+        >
+          ↻
+        </button>
       ) : null}
       {view && VIEW_LABEL[view] ? (
         <span className="absolute top-1.5 right-1.5 rounded-sm bg-black/55 px-1.5 py-0.5 text-[11px] text-white">{VIEW_LABEL[view]}</span>

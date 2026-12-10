@@ -1,7 +1,7 @@
 import { blobToBase64 } from "@/lib/photos/decode";
 import { newGroupKey, type EditableGroup } from "@/lib/photos/group-edit";
-import { nextChunkStart, settledSegments, VISION_CHUNK_SIZE } from "./segments";
-import type { PhotoView, VisionErrorCode, VisionResponse, VisionSegment } from "./types";
+import { nextChunkStart, reconcileSegments, settledSegments, VISION_CHUNK_SIZE } from "./segments";
+import type { PhotoView, Rotation, VisionErrorCode, VisionResponse, VisionSegment } from "./types";
 
 /**
  * Côté navigateur : envoie la séance par lots à /api/vision/regrouper et
@@ -27,11 +27,13 @@ export class VisionError extends Error {
 export interface VisionResult {
   groups: EditableGroup[];
   offTopic: string[];
+  /** Photos à remettre à l'endroit, selon l'analyse (en degrés, sens horaire). */
+  rotations: Record<string, Exclude<Rotation, 0>>;
 }
 
 export async function runVision(
   photos: VisionPhoto[],
-  options: { expectedGarments?: number; onProgress?: (done: number, total: number) => void; signal?: AbortSignal } = {},
+  options: { expectedGarments?: number; defaultBrand?: string; onProgress?: (done: number, total: number) => void; signal?: AbortSignal } = {},
 ): Promise<VisionResult> {
   const segments: VisionSegment[] = [];
   const offTopic = new Set<number>();
@@ -46,6 +48,7 @@ export async function runVision(
       ),
       // Le nombre annoncé ne vaut que pour la séance entière, donc seulement s'il n'y a qu'un lot.
       expectedGarments: start === 0 && end === photos.length ? options.expectedGarments : undefined,
+      defaultBrand: options.defaultBrand?.trim() || undefined,
     };
     const response = await fetch("/api/vision/regrouper", {
       method: "POST",
@@ -64,8 +67,18 @@ export async function runVision(
   }
   options.onProgress?.(photos.length, photos.length);
 
+  // Recolle les vêtements coupés en deux (gros plans isolés, lots séparés),
+  // et ramène au nombre annoncé quand la personne l'a donné.
+  const times = photos.map((p) => (p.takenAt ? Date.parse(p.takenAt) : null)).map((t) => (t != null && Number.isFinite(t) ? t : null));
+  const merged = reconcileSegments(segments, times, options.expectedGarments);
+
+  const rotations: VisionResult["rotations"] = {};
+  for (const s of merged) s.rotations?.forEach((r, k) => r && (rotations[photos[s.indices[k]].id] = r));
+  const brand = options.defaultBrand?.trim() || null;
+
   return {
-    groups: segments.map((s) => {
+    rotations,
+    groups: merged.map((s) => {
       const views: Record<string, PhotoView> = {};
       s.indices.forEach((i, k) => (views[photos[i].id] = s.views[k] ?? "detail"));
       return {
@@ -73,7 +86,7 @@ export async function runVision(
         photoIds: s.indices.map((i) => photos[i].id),
         confidence: s.confidence,
         source: "vision" as const,
-        info: s.info,
+        info: brand && !s.info.brand ? { ...s.info, brand } : s.info,
         views,
         notes: s.warnings,
       };

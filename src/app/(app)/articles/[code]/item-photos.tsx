@@ -1,6 +1,9 @@
 "use client";
 
 import { useState, useTransition } from "react";
+import { useRouter } from "next/navigation";
+import { rotateBlob } from "@/lib/photos/decode";
+import { createClient } from "@/lib/supabase/client";
 import { Button, ButtonLink } from "@/components/ui/button";
 import { cn } from "@/components/ui/cn";
 import { IconImport } from "@/components/ui/icons";
@@ -11,6 +14,27 @@ export interface ItemPhoto {
   name: string;
   thumbUrl: string | null;
   displayUrl: string | null;
+  thumbPath: string | null;
+  displayPath: string | null;
+}
+
+/** Tourne une photo déjà en ligne d'un quart de tour : les deux versions sont remplacées. */
+async function rotateStored(photo: ItemPhoto): Promise<{ error?: string }> {
+  const supabase = createClient();
+  
+  const jobs: [string | null, string | null, number][] = [
+    [photo.displayPath, photo.displayUrl, 0.85],
+    [photo.thumbPath, photo.thumbUrl, 0.8],
+  ];
+  for (const [path, url, quality] of jobs) {
+    if (!path || !url) continue;
+    const source = await fetch(url).then((r) => (r.ok ? r.blob() : null));
+    if (!source) return { error: "Photo introuvable, rechargez la page." };
+    const rotated = await rotateBlob(source, 90, "image/webp", quality);
+    const { error } = await supabase.storage.from("photos").upload(path, rotated, { upsert: true, contentType: "image/webp", cacheControl: "0" });
+    if (error) return { error: "La photo tournée n’a pas pu être enregistrée." };
+  }
+  return {};
 }
 
 export interface LoosePhoto {
@@ -29,6 +53,7 @@ export function ItemPhotos({ itemId, photos, loose }: { itemId: string; photos: 
   const [picking, setPicking] = useState(false);
   const [selected, setSelected] = useState<string[]>([]);
   const [preview, setPreview] = useState<string | null>(null);
+  const router = useRouter();
 
   const act = (fn: () => Promise<{ error?: string }>) =>
     start(async () => {
@@ -66,6 +91,16 @@ export function ItemPhotos({ itemId, photos, loose }: { itemId: string; photos: 
                   { label: "←", title: "Avancer", disabled: i === 0, run: () => move(i, i - 1) },
                   { label: "★", title: "Photo principale", disabled: i === 0, run: () => move(i, 0) },
                   { label: "→", title: "Reculer", disabled: i === photos.length - 1, run: () => move(i, i + 1) },
+                  {
+                    label: "↻",
+                    title: "Tourner d’un quart de tour",
+                    run: () =>
+                      act(async () => {
+                        const r = await rotateStored(p);
+                        if (!r.error) router.refresh();
+                        return r;
+                      }),
+                  },
                   { label: "↩", title: "Retirer de l’article (retourne dans « à trier »)", run: () => act(() => detachPhoto(itemId, p.id)) },
                   { label: "🗑", title: "Mettre à la corbeille", run: () => act(() => detachPhoto(itemId, p.id, true)) },
                 ].map((a) => (

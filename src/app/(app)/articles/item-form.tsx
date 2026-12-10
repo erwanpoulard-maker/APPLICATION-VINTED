@@ -1,9 +1,12 @@
 "use client";
 
-import { useActionState, useState } from "react";
+import { useActionState, useRef, useState } from "react";
+import { flushSync } from "react-dom";
 import { Button, ButtonLink } from "@/components/ui/button";
 import { CONDITION_LABELS } from "@/lib/domain/status";
-import { childrenOf, MEASURE_LABELS, resolveCategory, sizesFor } from "@/lib/catalog/vinted";
+import { childrenOf, matchSize, MEASURE_LABELS, resolveCategory, sizesFor } from "@/lib/catalog/vinted";
+import { itemTemplateValues, renderTemplate } from "@/lib/text/templates";
+import { proposeFromPhotos } from "./ai-actions";
 import { COLORS, MATERIALS } from "@/lib/catalog/attributes";
 import { saveItem, type FormState } from "./actions";
 
@@ -34,6 +37,9 @@ export interface ItemFormValues {
   purchasePrice?: string | null;
   price?: string | null;
   notes?: string | null;
+  description?: string | null;
+  /** Texte écrit par le modèle, affiché tel quel : s'il n'est pas retouché, la description reste automatique. */
+  descriptionAuto?: string | null;
   defects?: string[];
   measures?: Record<string, number>;
 }
@@ -47,14 +53,100 @@ function chainOf(key: string | null | undefined): string[] {
 
 const OTHER = "__autre__";
 
-export function ItemForm({ initial = {} }: { initial?: ItemFormValues }) {
+export function ItemForm({
+  initial = {},
+  descriptionTemplate,
+  hasPhotos = false,
+  returnTo,
+}: {
+  initial?: ItemFormValues;
+  /** Modèle de description du compte (réglages). */
+  descriptionTemplate: string;
+  hasPhotos?: boolean;
+  /** Page où revenir après l'enregistrement (ex. la liste avec l'article ouvert). */
+  returnTo?: string;
+}) {
   const [state, action, pending] = useActionState<FormState, FormData>(saveItem, {});
+  const formRef = useRef<HTMLFormElement>(null);
+  const [description, setDescription] = useState(initial.description ?? "");
+  const [presentation, setPresentation] = useState<string | null>(null);
+  const [ai, setAi] = useState<{ running: boolean; message?: string; title?: string }>({ running: false });
   const [chain, setChain] = useState<string[]>(() => chainOf(initial.categoryKey));
   const categoryKey = chain.at(-1) ?? null;
   const category = resolveCategory(categoryKey);
   const sizes = sizesFor(categoryKey);
   const [size, setSize] = useState(initial.size ?? "");
   const [sizeOther, setSizeOther] = useState(() => !!initial.size && sizes.length > 0 && !sizes.includes(initial.size));
+
+  /** Réécrit la description à partir du modèle et de ce qui est saisi dans la fiche. */
+  const regenerate = (pres: string | null = presentation) => {
+    const form = formRef.current;
+    if (!form) return;
+    const fd = new FormData(form);
+    const get = (k: string) => {
+      const v = fd.get(k);
+      return typeof v === "string" && v.trim() ? v.trim() : null;
+    };
+    const cat = resolveCategory(get("category_key"));
+    const measures = (cat?.measures ?? []).flatMap((m) => {
+      const v = Number((get(`measure_${m}`) ?? "").replace(",", "."));
+      return Number.isFinite(v) && v > 0 ? [{ label: MEASURE_LABELS[m], valueCm: v }] : [];
+    });
+    const condition = get("condition");
+    setDescription(
+      renderTemplate(
+        descriptionTemplate,
+        itemTemplateValues({
+          title: get("title"),
+          type: cat?.labels.at(-1),
+          brand: get("brand"),
+          color: get("color"),
+          size: get("size"),
+          material: get("material"),
+          conditionLabel: condition && condition in CONDITION_LABELS ? CONDITION_LABELS[condition as keyof typeof CONDITION_LABELS] : null,
+          defects: (get("defects") ?? "").split("\n").map((d) => d.trim()).filter(Boolean),
+          measures,
+          presentation: pres,
+        }),
+      ),
+    );
+  };
+
+  /** L'IA relit les photos : elle complète les champs vides et propose titre et présentation. */
+  const askAi = async () => {
+    if (!initial.itemId) return;
+    setAi({ running: true });
+    const { proposal, error } = await proposeFromPhotos(initial.itemId);
+    if (!proposal) {
+      setAi({ running: false, message: error });
+      return;
+    }
+    const form = formRef.current!;
+    const field = (name: string) => form.elements.namedItem(name) as HTMLInputElement | HTMLTextAreaElement | null;
+    const fill = (name: string, value: string | null) => {
+      const el = field(name);
+      if (el && value && !el.value.trim()) el.value = value;
+    };
+    flushSync(() => {
+      const key = chain.at(-1) ?? proposal.categoryKey;
+      if (!chain.length && proposal.categoryKey) setChain(chainOf(proposal.categoryKey));
+      if (!size && proposal.size) {
+        const matched = matchSize(key, proposal.size);
+        setSize(matched ?? proposal.size);
+        setSizeOther(!matched && sizesFor(key).length > 0);
+      }
+    });
+    fill("brand", proposal.brand);
+    fill("color", proposal.color);
+    fill("material", proposal.material);
+    fill("defects", proposal.defects.join("\n"));
+    const titleEl = field("title");
+    const titleDiffers = !!titleEl?.value.trim() && titleEl.value.trim() !== proposal.title;
+    fill("title", proposal.title);
+    setPresentation(proposal.details);
+    regenerate(proposal.details);
+    setAi({ running: false, title: titleDiffers ? proposal.title : undefined, message: "Fiche complétée d’après les photos : vérifiez avant d’enregistrer." });
+  };
 
   // Un sélecteur par niveau, tant que la catégorie choisie a des sous-catégories.
   const levels: { parent: string | null; value: string }[] = [];
@@ -65,9 +157,39 @@ export function ItemForm({ initial = {} }: { initial?: ItemFormValues }) {
   }
 
   return (
-    <form action={action} className="flex max-w-3xl flex-col gap-5 rounded-lg border border-line bg-surface p-6">
+    <form ref={formRef} action={action} className="flex max-w-3xl flex-col gap-5 rounded-lg border border-line bg-surface p-6">
       {initial.itemId ? <input type="hidden" name="item_id" value={initial.itemId} /> : null}
       <input type="hidden" name="category_key" value={categoryKey ?? ""} />
+      {returnTo ? <input type="hidden" name="retour" value={returnTo} /> : null}
+      {initial.descriptionAuto ? <input type="hidden" name="description_auto" value={initial.descriptionAuto} /> : null}
+
+      {initial.itemId && hasPhotos ? (
+        <div className="flex flex-wrap items-center gap-3 rounded-md border border-pin/30 bg-pin-soft px-3 py-2.5">
+          <Button type="button" onClick={() => void askAi()} disabled={ai.running}>
+            {ai.running ? "Analyse des photos…" : "✨ Remplir avec l’IA d’après les photos"}
+          </Button>
+          <span className="text-xs text-muted">
+            {ai.message ?? "Complète les champs vides (marque, couleur, matière…) et propose un titre et une présentation."}
+          </span>
+          {ai.title ? (
+            <span className="flex w-full flex-wrap items-center gap-2 text-sm">
+              Titre proposé : <strong>{ai.title}</strong>
+              <Button
+                type="button"
+                variant="ghost"
+                onClick={() => {
+                  const el = formRef.current?.elements.namedItem("title") as HTMLInputElement | null;
+                  if (el) el.value = ai.title!;
+                  setAi((a) => ({ ...a, title: undefined }));
+                  regenerate();
+                }}
+              >
+                Utiliser ce titre
+              </Button>
+            </span>
+          ) : null}
+        </div>
+      ) : null}
 
       <fieldset className="m-0 flex flex-col gap-2 border-0 p-0">
         <legend className="mb-1.5 text-[13px] font-[550]">Catégorie Vinted</legend>
@@ -102,8 +224,8 @@ export function ItemForm({ initial = {} }: { initial?: ItemFormValues }) {
         ) : null}
       </fieldset>
 
-      <Field label="Titre court" hint="Pour vous repérer. Laissé vide, la catégorie sert de titre.">
-        <input name="title" defaultValue={initial.title ?? ""} placeholder="Sweat gris Nike" className={INPUT} />
+      <Field label="Titre" hint="Repris dans l’annonce (la taille s’ajoute toute seule). Laissé vide, la catégorie sert de titre.">
+        <input name="title" defaultValue={initial.title ?? ""} placeholder="Sweat à capuche Nike gris logo brodé" className={INPUT} />
       </Field>
 
       <div className="grid gap-4 sm:grid-cols-2">
@@ -187,6 +309,30 @@ export function ItemForm({ initial = {} }: { initial?: ItemFormValues }) {
       <Field label="Défauts" hint="Un par ligne. Laissez vide si l’article n’a pas de défaut.">
         <textarea name="defects" rows={2} defaultValue={(initial.defects ?? []).join("\n")} className={`${INPUT} h-auto py-2`} />
       </Field>
+      <div className="flex flex-col gap-1.5">
+        <div className="flex flex-wrap items-center gap-2">
+          <label htmlFor="description" className="text-[13px] font-[550]">
+            Description de l’annonce
+          </label>
+          <Button type="button" variant="ghost" className="ml-auto" onClick={() => regenerate()}>
+            ↻ Régénérer depuis le modèle
+          </Button>
+        </div>
+        <textarea
+          id="description"
+          name="description"
+          rows={12}
+          value={description}
+          onChange={(e) => setDescription(e.target.value)}
+          placeholder="Laissée vide, la description est écrite automatiquement avec votre modèle (Réglages)."
+          className={`${INPUT} h-auto py-2 leading-relaxed`}
+        />
+        <span className="text-xs text-subtle">
+          Modifiable librement. « Régénérer » réécrit le texte avec la fiche ci-dessus et votre modèle : pensez-y après avoir changé la taille, les mesures ou
+          l’état.
+        </span>
+      </div>
+
       <Field label="Notes personnelles" hint="Jamais reprises dans l’annonce.">
         <textarea name="notes" rows={2} defaultValue={initial.notes ?? ""} className={`${INPUT} h-auto py-2`} />
       </Field>
@@ -211,7 +357,7 @@ export function ItemForm({ initial = {} }: { initial?: ItemFormValues }) {
         <Button type="submit" variant="primary" disabled={pending}>
           {pending ? "Enregistrement…" : initial.itemId ? "Enregistrer" : "Créer l’article"}
         </Button>
-        {initial.code ? <ButtonLink href={`/articles/${initial.code}`}>Annuler</ButtonLink> : null}
+        {initial.code ? <ButtonLink href={returnTo ?? `/articles/${initial.code}`}>Annuler</ButtonLink> : null}
       </div>
     </form>
   );

@@ -17,6 +17,8 @@ export interface DashboardStats {
   onSale: number;
   soldThisMonth: number;
   revenueThisMonthCents: number;
+  /** Total des prix d'achat des articles en stock. */
+  purchaseInStockCents: number;
   dueReminders: number;
   photosToSort: number;
   readyToPublish: number;
@@ -34,7 +36,7 @@ export async function getDashboardStats(): Promise<DashboardStats | null> {
   monthStart.setHours(0, 0, 0, 0);
 
   const [items, sales, reminders, photos] = await Promise.all([
-    supabase.from("items").select("status").is("deleted_at", null).in("status", ACTIVE),
+    supabase.from("items").select("status, purchase_price_cents").is("deleted_at", null).in("status", ACTIVE),
     supabase.from("sales").select("sale_price_cents").gte("sold_at", monthStart.toISOString()),
     supabase
       .from("reminders")
@@ -54,6 +56,7 @@ export async function getDashboardStats(): Promise<DashboardStats | null> {
     readyToPublish: byStatus.pret ?? 0,
     soldThisMonth: sales.data?.length ?? 0,
     revenueThisMonthCents: (sales.data ?? []).reduce((s, r) => s + r.sale_price_cents, 0),
+    purchaseInStockCents: (items.data ?? []).reduce((s, r) => s + (r.purchase_price_cents ?? 0), 0),
     dueReminders: reminders.count ?? 0,
     photosToSort: photos.count ?? 0,
     byStatus,
@@ -143,6 +146,8 @@ export async function getItemByCode(code: string) {
       name: p.original_filename,
       thumbUrl: signed.get(p.thumb_path) ?? null,
       displayUrl: (p.display_path && signed.get(p.display_path)) ?? signed.get(p.thumb_path) ?? null,
+      thumbPath: p.thumb_path,
+      displayPath: p.display_path,
     })),
   } as const;
 }
@@ -169,6 +174,25 @@ export async function getSettings() {
     supabase.from("excel_column_mappings").select("id, name, last_used_at").order("last_used_at", { ascending: false }),
   ]);
   return { settings: settings.data, categories: categories.data ?? [], mappings: mappings.data ?? [] };
+}
+
+/** Articles voisins par numéro (A-0004 ← A-0005 → A-0006), pour enchaîner les fiches. */
+export async function getItemNeighbours(itemNumber: number) {
+  const supabase = await createClient();
+  if (!supabase) return { prev: null, next: null };
+  const [prev, next] = await Promise.all([
+    supabase.from("items").select("code").is("deleted_at", null).lt("item_number", itemNumber).order("item_number", { ascending: false }).limit(1).maybeSingle(),
+    supabase.from("items").select("code").is("deleted_at", null).gt("item_number", itemNumber).order("item_number").limit(1).maybeSingle(),
+  ]);
+  return { prev: prev.data?.code ?? null, next: next.data?.code ?? null };
+}
+
+/** Marques déjà utilisées : la liste grandit toute seule à chaque article. */
+export async function listBrands(): Promise<string[]> {
+  const supabase = await createClient();
+  if (!supabase) return [];
+  const { data } = await supabase.from("brands").select("name").order("name").limit(500);
+  return (data ?? []).map((b) => b.name);
 }
 
 export async function listCategories() {

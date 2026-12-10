@@ -3,14 +3,14 @@ import { notFound } from "next/navigation";
 import { Card, CardTitle } from "@/components/ui/card";
 import { EmptyState, Skeleton } from "@/components/ui/empty-state";
 import { StatusBadge } from "@/components/ui/status-badge";
-import { getItemByCode, getTextTemplates, listUnsortedPhotos } from "@/lib/data/queries";
+import { getItemByCode, getItemNeighbours, getTextTemplates, listUnsortedPhotos } from "@/lib/data/queries";
 import { CONDITION_LABELS, displayStatus, STATUS_STYLES } from "@/lib/domain/status";
 import { formatCents } from "@/lib/money";
 import Link from "next/link";
 import { ItemPhotos } from "./item-photos";
 import { CopyBlock } from "./copy-block";
 import { ButtonLink } from "@/components/ui/button";
-import { itemTemplateValues, renderTemplate } from "@/lib/text/templates";
+import { listingTexts } from "@/lib/text/item-text";
 
 export const metadata = { title: "Fiche article" };
 
@@ -48,19 +48,8 @@ async function ItemSheet({ params }: { params: PageProps<"/articles/[code]">["pa
 
   const { item, measures, prices, history, reminders, photos, defects } = data;
   const status = displayStatus(item.status, reminders.some((r) => new Date(r.due_at) <= new Date()));
-  const values = itemTemplateValues({
-    title: item.title,
-    type: item.categories?.name ?? null,
-    defects,
-    brand: item.brands?.name,
-    color: item.color,
-    size: item.size_label,
-    material: item.material,
-    conditionLabel: item.condition ? CONDITION_LABELS[item.condition] : null,
-    measures,
-  });
-  const title = renderTemplate(templates.titre, values);
-  const description = renderTemplate(templates.description, values);
+  const { title, description, generated } = listingTexts(data, templates);
+  const neighbours = await getItemNeighbours(item.item_number);
 
   return (
     <>
@@ -72,9 +61,13 @@ async function ItemSheet({ params }: { params: PageProps<"/articles/[code]">["pa
           <h1 className="m-0 text-[28px] font-[650] tracking-[-0.025em]">{item.title ?? "Sans titre"}</h1>
         </div>
         <StatusBadge status={status} className="mb-1.5" />
-        <ButtonLink href={`/articles/${item.code}/modifier`} variant="primary" className="mb-0.5 ml-auto">
-          Modifier la fiche
-        </ButtonLink>
+        <div className="mb-0.5 ml-auto flex gap-2">
+          {neighbours.prev ? <ButtonLink href={`/articles/${neighbours.prev}`}>← {neighbours.prev}</ButtonLink> : null}
+          {neighbours.next ? <ButtonLink href={`/articles/${neighbours.next}`}>{neighbours.next} →</ButtonLink> : null}
+          <ButtonLink href={`/articles/${item.code}/modifier`} variant="primary">
+            Modifier la fiche
+          </ButtonLink>
+        </div>
       </section>
 
       <section className="flex flex-wrap gap-4">
@@ -90,7 +83,7 @@ async function ItemSheet({ params }: { params: PageProps<"/articles/[code]">["pa
             <CardTitle aside={<Link href="/reglages#modeles">modifier le modèle</Link>}>Annonce prête à copier</CardTitle>
             <div className="flex flex-col gap-3">
               <CopyBlock label={`Titre · ${title.length} caractères`} text={title || "Complétez la fiche pour générer le titre."} />
-              <CopyBlock label="Description" text={description} multiline />
+              <CopyBlock label={generated ? "Description (écrite avec votre modèle)" : "Description"} text={description} multiline />
               {measures.length === 0 ? (
                 <p className="m-0 text-xs text-subtle">
                   Pas de mesures saisies : la partie dimensions n’apparaît pas.{" "}

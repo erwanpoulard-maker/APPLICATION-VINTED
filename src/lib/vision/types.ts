@@ -32,7 +32,14 @@ export interface GarmentInfo {
   distinctive: string | null;
   /** Défauts visibles (tache, trou, bouloches), vide si aucun. */
   defects: string[];
+  /** Titre d'annonce proposé (« T-shirt Bisbee vert logo brodé »). */
+  title?: string | null;
+  /** Une ou deux phrases de présentation pour la description (coupe, style, détails). */
+  details?: string | null;
 }
+
+/** Rotation à appliquer pour remettre la photo à l'endroit, en degrés horaires. */
+export type Rotation = 0 | 90 | 180 | 270;
 
 /** Photo envoyée à l'analyse : index dans la séance triée + image réduite. */
 export interface VisionPhotoInput {
@@ -47,6 +54,10 @@ export interface VisionRequest {
   photos: VisionPhotoInput[];
   /** Nombre d'articles annoncé par l'utilisateur pour ces photos, si connu. */
   expectedGarments?: number;
+  /** Marque de tout le lot (commande fournisseur d'une seule marque). */
+  defaultBrand?: string;
+  /** Marques déjà vendues par l'utilisateur : aide à lire les logos. */
+  knownBrands?: string[];
 }
 
 /** Un vêtement reconnu : une suite continue de photos de la séance. */
@@ -58,6 +69,8 @@ export interface VisionSegment {
   confidence: number;
   /** Vue de chaque photo, même ordre que indices. */
   views: PhotoView[];
+  /** Rotation proposée pour chaque photo, même ordre que indices. */
+  rotations?: Rotation[];
   /** Remarques sur ce groupe (photo réattribuée, vêtement revu plus loin…). */
   warnings: string[];
 }

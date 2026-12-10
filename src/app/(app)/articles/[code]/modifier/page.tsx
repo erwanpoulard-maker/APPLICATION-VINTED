@@ -2,23 +2,25 @@ import { Suspense } from "react";
 import { notFound } from "next/navigation";
 import { EmptyState, Skeleton } from "@/components/ui/empty-state";
 import { PageHeader } from "@/components/ui/page-header";
-import { getItemByCode } from "@/lib/data/queries";
+import { getItemByCode, getTextTemplates } from "@/lib/data/queries";
+import { listingTexts } from "@/lib/text/item-text";
 import { formatCentsInput } from "@/lib/money";
 import { ItemForm } from "../../item-form";
 
 export const metadata = { title: "Modifier l’article" };
 
-export default function EditItemPage({ params }: PageProps<"/articles/[code]/modifier">) {
+export default function EditItemPage({ params, searchParams }: PageProps<"/articles/[code]/modifier">) {
   return (
     <Suspense fallback={<Skeleton className="h-[520px]" />}>
-      <Edit params={params} />
+      <Edit params={params} searchParams={searchParams} />
     </Suspense>
   );
 }
 
-async function Edit({ params }: { params: PageProps<"/articles/[code]/modifier">["params"] }) {
-  const { code } = await params;
-  const data = await getItemByCode(decodeURIComponent(code));
+async function Edit({ params, searchParams }: Pick<PageProps<"/articles/[code]/modifier">, "params" | "searchParams">) {
+  const [{ code }, query] = await Promise.all([params, searchParams]);
+  const retour = typeof query.retour === "string" && query.retour.startsWith("/articles") ? query.retour : undefined;
+  const [data, templates] = await Promise.all([getItemByCode(decodeURIComponent(code)), getTextTemplates()]);
   if (data === null) return <EmptyState title="Base de données non branchée">La fiche sera modifiable dès que Supabase sera configuré.</EmptyState>;
   if (!data.item) notFound();
   const { item, measures, defects } = data;
@@ -26,7 +28,14 @@ async function Edit({ params }: { params: PageProps<"/articles/[code]/modifier">
     <>
       <PageHeader title={`Modifier ${item.code}`} description={item.title ?? undefined} />
       <ItemForm
+        descriptionTemplate={templates.description}
+        hasPhotos={data.photos.length > 0}
+        returnTo={retour}
         initial={{
+          ...(() => {
+            const texts = listingTexts(data, templates);
+            return { description: texts.description, descriptionAuto: texts.generated ? texts.description : null };
+          })(),
           itemId: item.id,
           code: item.code,
           title: item.title,

@@ -2,6 +2,9 @@ import "server-only";
 
 import { z } from "zod";
 
+/** Modèle économique par défaut ; VISION_MODEL permet d'essayer un modèle plus fort sans toucher au code. */
+export const VISION_MODEL = process.env.VISION_MODEL || "claude-haiku-5-5";
+
 /**
  * Format de réponse imposé au modèle (sorties structurées : le JSON est
  * garanti conforme, pas besoin de le « deviner » dans du texte).
@@ -24,6 +27,7 @@ export const VisionOutputSchema = z.object({
       index: z.number().int(),
       garment: z.number().int(),
       view: VIEW,
+      rotation: z.enum(["0", "90", "180", "270"]),
     }),
   ),
   garments: z.array(
@@ -37,6 +41,8 @@ export const VisionOutputSchema = z.object({
       material: z.string().nullable(),
       distinctive: z.string().nullable(),
       defects: z.array(z.string()),
+      title: z.string(),
+      details: z.string().nullable(),
       confidence: z.number(),
     }),
   ),
@@ -54,7 +60,20 @@ export const VisionRequestSchema = z.object({
     .min(1)
     .max(30),
   expectedGarments: z.number().int().min(1).max(500).optional(),
+  defaultBrand: z.string().trim().min(1).max(80).optional(),
 });
+
+/** Champs décrits pour chaque vêtement (séance et fiche article). */
+const GARMENT_FIELDS = `- type : le nom courant du vêtement, comme sur Vinted (« t-shirt », « sweat à capuche », « jean », « maillot de bain une pièce », « short de bain », « robe », « veste en jean »…).
+- audience : femme, homme, enfant ou mixte d'après la coupe et les étiquettes ; null si impossible à dire.
+- color : la couleur principale en un ou deux mots (« bleu marine », « gris chiné »).
+- brand : la marque si elle est lisible sur une étiquette, ou si un logo connu est clairement reconnaissable (Nike, Adidas, Lacoste, Ralph Lauren, The North Face…). Sinon null. Ne devine jamais une marque à partir du seul style.
+- size : la taille EXACTEMENT comme écrite sur l'étiquette (« M », « 38 », « W32 L34 », « 10 ans »), sinon null.
+- material : la composition lue sur l'étiquette (« 100 % coton »), sinon null.
+- distinctive : en quelques mots ce qui le distingue (logo, imprimé, broderie, coupe), sinon null.
+- defects : les défauts clairement visibles (tache, trou, bouloches, décoloration), liste vide sinon.
+- title : un titre d'annonce Vinted, court et concret, 40 à 70 caractères, sans la taille : type, marque si connue, couleur, puis un détail qui fait vendre (« Sweat à capuche Nike gris chiné logo brodé », « Maillot de bain une pièce fleuri dos nu »). Pas de majuscules partout, pas d'emoji, pas de superlatifs.
+- details : une ou deux phrases simples qui décrivent le vêtement pour l'acheteur (coupe, matière au toucher, motif, détails visibles), à la deuxième personne si besoin, sans parler de l'état, de la taille ni du prix. null si rien d'utile à dire.`;
 
 export const VISION_SYSTEM_PROMPT = `Tu aides une personne qui revend des vêtements d'occasion sur Vinted.
 Elle photographie ses vêtements avec un iPhone, UN VÊTEMENT APRÈS L'AUTRE : plusieurs photos du vêtement entier (devant, dos, porté), puis des gros plans (étiquette de marque, étiquette de taille, étiquette de composition, détails, défauts). Ensuite elle passe au vêtement suivant.
@@ -63,6 +82,8 @@ Tu reçois les photos d'une séance dans l'ordre chronologique, chacune précéd
 Ta tâche : dire quelles photos montrent le même vêtement.
 
 Comment décider :
+- IMPORTANT : la personne prend en général 4 à 8 photos par vêtement (vue d'ensemble, dos, porté, étiquettes, détails). Un vêtement sur une seule photo est rare. En cas de doute entre « même vêtement » et « nouveau vêtement », choisis MÊME VÊTEMENT : il est plus facile pour elle de séparer que de recoller.
+- Un autre angle, un pli différent, un zoom, un éclairage différent ou le vêtement retourné ne font PAS un nouveau vêtement.
 - Compare la couleur, la matière, le motif, les logos et imprimés, la forme, les coutures, le fond et l'éclairage.
 - Un gros plan d'étiquette appartient presque toujours au vêtement photographié juste avant (même tissu autour de l'étiquette, même couleur). Ne le rattache pas au vêtement suivant sauf si le tissu visible le prouve.
 - Un changement net de couleur, de type de vêtement ou de logo signifie un nouveau vêtement, même si très peu de temps s'est écoulé.
@@ -70,15 +91,30 @@ Comment décider :
 - Deux vêtements identiques à la suite (même modèle, même couleur) sont possibles : regarde les tailles sur les étiquettes et les détails.
 - Une photo qui ne montre aucun vêtement (sol, doigt, photo noire ou totalement floue) : garment = 0 et view = "hors_sujet".
 
+Pour chaque photo, indique aussi rotation : de combien de degrés (sens des aiguilles d'une montre) il faut la tourner pour qu'elle soit à l'endroit (col du vêtement vers le haut, texte des étiquettes lisible) : "0", "90", "180" ou "270". Les vêtements posés à plat photographiés d'en haut sont souvent de travers.
+
 Numérote les vêtements 1, 2, 3… dans l'ordre où ils apparaissent. Chaque photo reçoit exactement un numéro.
 
 Pour chaque vêtement, remplis en français :
-- type : le nom courant du vêtement, comme sur Vinted (« t-shirt », « sweat à capuche », « jean », « maillot de bain une pièce », « short de bain », « robe », « veste en jean »…).
-- audience : femme, homme, enfant ou mixte d'après la coupe et les étiquettes ; null si impossible à dire.
-- color : la couleur principale en un ou deux mots (« bleu marine », « gris chiné »).
-- brand : la marque UNIQUEMENT si elle est lisible sur une étiquette ou un logo, sinon null. Ne devine jamais une marque.
-- size : la taille EXACTEMENT comme écrite sur l'étiquette (« M », « 38 », « W32 L34 », « 10 ans »), sinon null.
-- material : la composition lue sur l'étiquette (« 100 % coton »), sinon null.
-- distinctive : en quelques mots ce qui le distingue (logo, imprimé, broderie, coupe), sinon null.
-- defects : les défauts clairement visibles (tache, trou, bouloches, décoloration), liste vide sinon.
+${GARMENT_FIELDS}
 - confidence : de 0 à 1, ta certitude que CE groupe de photos est exactement un vêtement complet, ni plus ni moins.`;
+
+
+/** Proposition pour UN article déjà créé, à partir de ses photos. */
+export const ItemProposalSchema = z.object({
+  type: z.string(),
+  audience: z.enum(["femme", "homme", "enfant", "mixte"]).nullable(),
+  color: z.string().nullable(),
+  brand: z.string().nullable(),
+  size: z.string().nullable(),
+  material: z.string().nullable(),
+  distinctive: z.string().nullable(),
+  defects: z.array(z.string()),
+  title: z.string(),
+  details: z.string().nullable(),
+});
+
+export const ITEM_PROPOSAL_PROMPT = `Tu aides une personne qui revend des vêtements d'occasion sur Vinted.
+Tu reçois toutes les photos d'UN SEUL vêtement (vue d'ensemble, dos, porté, étiquettes, détails).
+Décris-le pour son annonce. Remplis en français :
+${GARMENT_FIELDS}`;
