@@ -9,6 +9,7 @@ import { cn } from "@/components/ui/cn";
 import { listItems } from "@/lib/data/queries";
 import { displayStatus, ITEM_STATUSES, STATUS_STYLES, type ItemStatus } from "@/lib/domain/status";
 import { formatCents } from "@/lib/money";
+import { ItemPanel } from "./_panel/item-panel";
 
 export const metadata = { title: "Articles" };
 
@@ -52,6 +53,12 @@ async function ArticlesTable({ searchParams }: { searchParams: PageProps<"/artic
   const raw = typeof params.statut === "string" ? params.statut : undefined;
   const status = raw && (ITEM_STATUSES as readonly string[]).includes(raw) ? (raw as ItemStatus) : undefined;
   const items = await listItems({ status });
+  const open = typeof params.ouvert === "string" ? params.ouvert : undefined;
+
+  // L'adresse garde le filtre : on peut recharger ou revenir en arrière sans perdre sa place.
+  const base = status ? `/articles?statut=${status}` : "/articles";
+  const hrefFor = (code: string) => `${base}${status ? "&" : "?"}ouvert=${encodeURIComponent(code)}`;
+  const openIndex = open && items ? items.findIndex((it) => it.code === open) : -1;
 
   return (
     <div className="flex flex-col gap-3">
@@ -101,9 +108,13 @@ async function ArticlesTable({ searchParams }: { searchParams: PageProps<"/artic
             </thead>
             <tbody>
               {items.map((it) => (
-                <tr key={it.id} className="border-b border-line last:border-0 hover:bg-[#f8faf8]">
+                <tr
+                  key={it.id}
+                  aria-current={it.code === open ? "true" : undefined}
+                  className={cn("border-b border-line last:border-0 hover:bg-[#f8faf8]", it.code === open && "bg-pin-soft hover:bg-pin-soft")}
+                >
                   <td className="px-4 py-2.5">
-                    <Link href={`/articles/${it.code}`} className="flex items-center gap-3 no-underline">
+                    <Link href={hrefFor(it.code)} scroll={false} className="flex items-center gap-3 no-underline">
                       {it.thumbUrl ? (
                         // eslint-disable-next-line @next/next/no-img-element -- lien signé temporaire vers le stockage privé
                         <img src={it.thumbUrl} alt="" className="size-11 shrink-0 rounded-sm object-cover" />
@@ -131,6 +142,19 @@ async function ArticlesTable({ searchParams }: { searchParams: PageProps<"/artic
           </table>
         </div>
       )}
+
+      {items && openIndex >= 0 ? (
+        <Suspense fallback={null}>
+          <ItemPanel
+            code={items[openIndex].code}
+            hrefFor={hrefFor}
+            closeHref={base}
+            prev={items[openIndex - 1]?.code}
+            next={items[openIndex + 1]?.code}
+            position={`${openIndex + 1} / ${items.length}`}
+          />
+        </Suspense>
+      ) : null}
     </div>
   );
 }
