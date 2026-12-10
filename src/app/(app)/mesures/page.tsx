@@ -6,6 +6,7 @@ import { PageHeader } from "@/components/ui/page-header";
 import { cn } from "@/components/ui/cn";
 import { listItemsForMeasures } from "@/lib/data/queries";
 import { MeasuresSheet } from "./measures-sheet";
+import { MeasuresImport } from "./measures-import";
 
 export const metadata = { title: "Mesures à saisir" };
 
@@ -14,7 +15,7 @@ export default function MeasuresPage({ searchParams }: PageProps<"/mesures">) {
     <>
       <PageHeader
         title="Mesures à saisir"
-        description="Mesurez à plat et tapez les chiffres : Entrée passe à la case suivante, puis à l’article suivant. Tout s’enregistre seul et s’ajoute à la description."
+        description="Deux façons : remplir le fichier Excel et l’importer, ou taper ici (Entrée passe à la case suivante). Tout s’ajoute seul à la description."
       />
       <Suspense fallback={<Skeleton className="h-80" />}>
         <Sheet searchParams={searchParams} />
@@ -25,7 +26,8 @@ export default function MeasuresPage({ searchParams }: PageProps<"/mesures">) {
 
 async function Sheet({ searchParams }: { searchParams: PageProps<"/mesures">["searchParams"] }) {
   const all = (await searchParams).tous === "1";
-  const rows = await listItemsForMeasures(!all);
+  const everything = await listItemsForMeasures(false);
+  const rows = everything && (all ? everything : everything.filter((r) => Object.keys(r.values).length === 0 && (r.fields.length > 0 || !r.category)));
   const tab = (on: boolean) =>
     cn(
       "rounded-md border px-3 py-1.5 text-[13px] font-[550] no-underline transition-colors",
@@ -33,6 +35,7 @@ async function Sheet({ searchParams }: { searchParams: PageProps<"/mesures">["se
     );
   return (
     <div className="flex flex-col gap-3">
+      {everything?.length ? <MeasuresImport items={everything} /> : null}
       <nav aria-label="Filtre" className="flex gap-1.5">
         <Link href="/mesures" className={tab(!all)}>
           Sans mesures
