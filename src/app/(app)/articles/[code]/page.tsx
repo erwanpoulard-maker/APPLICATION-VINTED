@@ -17,6 +17,7 @@ import { listingTexts } from "@/lib/text/item-text";
 import { createClient } from "@/lib/supabase/server";
 import { jeanAudience, loadSizeGuides, sizingForItem } from "@/lib/sizing/for-item";
 import { SizeAdvice } from "./size-advice";
+import { StepButtons } from "../step-buttons";
 
 export const metadata = { title: "Fiche article" };
 
@@ -67,6 +68,9 @@ async function ItemSheet({ params }: { params: PageProps<"/articles/[code]">["pa
           <h1 className="m-0 text-[28px] font-[650] tracking-[-0.025em]">{item.title ?? "Sans titre"}</h1>
         </div>
         <StatusBadge status={status} className="mb-1.5" />
+        <span className="mb-0.5">
+          <StepButtons itemId={item.id} status={item.status} priceCents={item.current_price_cents} />
+        </span>
         <div className="mb-0.5 ml-auto flex gap-2">
           {neighbours.prev ? <ButtonLink href={`/articles/${neighbours.prev}`}>← {neighbours.prev}</ButtonLink> : null}
           {neighbours.next ? <ButtonLink href={`/articles/${neighbours.next}`}>{neighbours.next} →</ButtonLink> : null}

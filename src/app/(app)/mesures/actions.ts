@@ -2,7 +2,7 @@
 
 import { createClient, getCurrentAccountId } from "@/lib/supabase/server";
 import { ensureCategory } from "@/lib/catalog/ensure";
-import { MEASURE_LABELS, type MeasureKey } from "@/lib/catalog/vinted";
+import { MEASURE_LABELS, resolveCategory, type MeasureKey } from "@/lib/catalog/vinted";
 import { loadSizeGuides, sizingForItem } from "@/lib/sizing/for-item";
 
 /** Enregistre les mesures d'un article (en cm). Une case vide efface la mesure. */
@@ -64,4 +64,24 @@ export async function sizeFromMeasures(itemId: string): Promise<string | null> {
   if (!sizing?.proposed) return null;
   const { error } = await supabase.from("items").update({ size_label: sizing.proposed }).eq("id", itemId);
   return error ? null : sizing.proposed;
+}
+
+/**
+ * Choisit la catégorie d'un article depuis la page des mesures, pour savoir
+ * quoi mesurer. Renvoie les mesures à saisir pour cette catégorie.
+ */
+export async function setItemCategory(
+  itemId: string,
+  key: string,
+): Promise<{ error?: string; category?: string; fields?: { key: string; label: string }[] }> {
+  const supabase = await createClient();
+  const accountId = await getCurrentAccountId();
+  if (!supabase || !accountId) return { error: "Base de données non branchée." };
+  const cat = resolveCategory(key);
+  if (!cat) return { error: "Catégorie inconnue." };
+  const categoryId = await ensureCategory(supabase, accountId, key);
+  if (!categoryId) return { error: "Catégorie non enregistrée, réessayez." };
+  const { error } = await supabase.from("items").update({ category_id: categoryId }).eq("id", itemId);
+  if (error) return { error: "Catégorie non enregistrée, réessayez." };
+  return { category: cat.path, fields: cat.measures.map((m) => ({ key: m, label: MEASURE_LABELS[m] })) };
 }

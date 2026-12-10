@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { allCategories, guessCategory, matchSize, resolveCategory, sizesFor } from "./vinted";
+import { allCategories, chainOf, childrenOf, guessCategory, matchSize, resolveCategory, sizeDisplay, sizesFor } from "./vinted";
+import { splitColors, vintedColor } from "./attributes";
 
 describe("catalogue Vinted", () => {
   it("a des clés uniques et des chemins lisibles", () => {
@@ -8,36 +9,86 @@ describe("catalogue Vinted", () => {
     expect(resolveCategory("f.vet.maillots.une_piece")?.path).toBe("Femmes > Vêtements > Maillots de bain > Une pièce");
   });
 
+  it("reprend l'arbre homme des captures", () => {
+    expect(childrenOf("h").map((c) => c.label)).toEqual(
+      expect.arrayContaining(["Vêtements", "Chaussures", "Sacs et sacoches", "Chapeaux et casquettes", "Soins"]),
+    );
+    expect(childrenOf("h.vet.jeans").map((c) => c.label)).toEqual(["Jeans skinny", "Jeans slim", "Jeans coupe droite"]);
+    expect(childrenOf("h.vet.hauts").map((c) => c.label)).toEqual(["Chemises", "T-shirts", "Polos", "T-shirts sans manches"]);
+    expect(resolveCategory("h.vet.maillots")?.isLeaf).toBe(true);
+    expect(childrenOf("h.vet.sweats").map((c) => c.label)).toEqual(["Sweats", "Pulls et pulls à capuche", "Cardigans", "Vestes", "Autres"]);
+  });
+
+  it("redirige les anciennes clés", () => {
+    expect(resolveCategory("h.vet.maillots.shorts_de_bain")?.key).toBe("h.vet.maillots");
+    expect(resolveCategory("h.vet.jeans.jeans_droits")?.key).toBe("h.vet.jeans.jeans_coupe_droite");
+    expect(chainOf("h.vet.manteaux.doudounes")).toEqual(["h", "h.vet", "h.vet.manteaux", "h.vet.manteaux.vestes", "h.vet.manteaux.vestes.doudounes"]);
+  });
+
   it("hérite des tailles et des mesures", () => {
     const c = resolveCategory("f.vet.maillots.bikinis_et_tankinis")!;
     expect(c.sizes).toBe("femme_lettres");
     expect(c.measures).toContain("hanches");
-    expect(resolveCategory("h.vet.jeans.jeans_slim")?.sizes).toBe("homme_jeans");
+    expect(resolveCategory("h.vet.jeans.jeans_slim")?.sizes).toBe("jeans");
     expect(sizesFor("f.chaussures.baskets")).toContain("38,5");
+    expect(sizesFor("h.vet.hauts.t_shirts")).toContain("8XL");
+    expect(sizesFor("e.filles.robes")).toContain("3 mois / 62 cm");
+  });
+
+  it("donne les tailles de jeans comme Vinted", () => {
+    const s = sizesFor("h.vet.jeans.jeans_slim");
+    expect(s[0]).toBe("W23 - 32FR");
+    expect(s).toContain("W54 - 64FR");
+    expect(sizeDisplay("jeans", "W33 - 42FR")).toBe("W33 | FR 42");
   });
 
   it("devine la catégorie d'après la reconnaissance visuelle", () => {
     expect(guessCategory("maillot de bain une pièce", "femme")).toBe("f.vet.maillots.une_piece");
     expect(guessCategory("bikini", "femme")).toBe("f.vet.maillots.bikinis_et_tankinis");
-    expect(guessCategory("short de bain", "homme")).toBe("h.vet.maillots.shorts_de_bain");
+    expect(guessCategory("short de bain", "homme")).toBe("h.vet.maillots");
     expect(guessCategory("T-shirt", "homme")).toBe("h.vet.hauts.t_shirts");
     expect(guessCategory("t-shirt", null)).toBe("f.vet.hauts.t_shirts");
-    expect(guessCategory("sweat à capuche", "homme")).toBe("h.vet.sweats.sweats_a_capuche");
-    expect(guessCategory("veste en jean", "femme")).toBe("f.vet.manteaux.vestes_en_jean");
-    expect(guessCategory("jean slim", "homme")).toBe("h.vet.jeans.autres_jeans");
-    expect(guessCategory("pull jacquard", "homme")).toBe("h.vet.sweats.pulls");
+    expect(guessCategory("sweat à capuche", "homme")).toBe("h.vet.sweats.pulls_et_pulls_a_capuche");
+    expect(guessCategory("veste en jean", "femme")).toBe("f.vet.manteaux.vestes.vestes_en_jean");
+    expect(guessCategory("jean slim", "homme")).toBe("h.vet.jeans.jeans_slim");
+    expect(guessCategory("jean", "homme")).toBe("h.vet.jeans");
+    expect(guessCategory("pull jacquard", "homme")).toBe("h.vet.sweats.pulls_et_pulls_a_capuche");
+    expect(guessCategory("robe", "enfant")).toBe("e.filles.robes");
     expect(guessCategory("objet", "homme")).toBeNull();
+  });
+
+  it("toutes les règles de devinette pointent vers une vraie catégorie", () => {
+    const types = ["bikini", "doudoune", "parka", "blazer", "costume", "trench", "manteau", "blouson", "survetement", "casquette", "bonnet", "sac a dos", "botte", "bottine", "mocassin", "pyjama", "chaussette", "cravate"];
+    for (const t of types) for (const a of ["femme", "homme", "enfant"] as const) expect(guessCategory(t, a), `${t} ${a}`).not.toBeNull();
   });
 
   it("retrouve la taille Vinted à partir de l'étiquette", () => {
     expect(matchSize("f.vet.hauts.t_shirts", "M")).toBe("M / 38 / 10");
     expect(matchSize("f.vet.hauts.t_shirts", "38")).toBe("M / 38 / 10");
     expect(matchSize("h.vet.hauts.t_shirts", "xl")).toBe("XL");
-    expect(matchSize("h.vet.jeans.jeans_slim", "W32 L34")).toBe("W32/L34");
-    expect(matchSize("h.vet.jeans.jeans_slim", "32/34")).toBe("W32/L34");
-    expect(matchSize("h.vet.jeans.jeans_slim", "32")).toBe("W32");
+    expect(matchSize("h.vet.hauts.t_shirts", "2XL")).toBe("XXL");
+    expect(matchSize("h.vet.jeans.jeans_slim", "W32 L34")).toBe("W32/L34 - 42FR");
+    expect(matchSize("h.vet.jeans.jeans_slim", "32/34")).toBe("W32/L34 - 42FR");
+    expect(matchSize("h.vet.jeans.jeans_slim", "32")).toBe("W32 - 42FR");
     expect(matchSize("e.filles.robes", "8 ans")).toBe("8 ans / 128 cm");
     expect(matchSize("e.filles.robes", "128")).toBe("8 ans / 128 cm");
+    expect(matchSize("e.filles.robes", "18 mois")).toBe("18 mois / 86 cm");
     expect(matchSize("f.vet.hauts.t_shirts", "taille bizarre")).toBe("taille bizarre");
+  });
+});
+
+describe("couleurs Vinted", () => {
+  it("range une couleur décrite dans la liste Vinted", () => {
+    expect(vintedColor("bleu marine")).toBe("Marine");
+    expect(vintedColor("gris chiné")).toBe("Gris");
+    expect(vintedColor("gris anthracite")).toBe("Gris");
+    expect(vintedColor("Bleu")).toBe("Bleu");
+    expect(vintedColor("vert olive")).toBe("Kaki");
+    expect(vintedColor("écru")).toBe("Crème");
+    expect(vintedColor("bizarre")).toBeNull();
+  });
+  it("lit deux couleurs au plus", () => {
+    expect(splitColors("bleu marine et blanc")).toEqual(["Marine", "Blanc"]);
+    expect(splitColors("Noir, Rouge, Jaune")).toEqual(["Noir", "Rouge"]);
   });
 });

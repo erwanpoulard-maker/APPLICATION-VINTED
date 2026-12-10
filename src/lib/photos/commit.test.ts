@@ -104,7 +104,7 @@ describe("commitSession", () => {
     expect(r.items).toHaveLength(2);
     expect(uploads).toHaveLength(6); // display + vignette pour 3 photos
     const item = tables.items[0];
-    expect(item).toMatchObject({ title: "T-shirt Bisbee vert", size_label: "M / 38 / 10", color: "vert", material: "100 % coton" });
+    expect(item).toMatchObject({ title: "T-shirt Bisbee vert", size_label: "M / 38 / 10", color: "Vert", material: "100 % coton" });
     expect(tables.categories[0]).toMatchObject({ key: "f.vet.hauts.t_shirts", vinted_path: "Femmes > Vêtements > Hauts et t-shirts > T-shirts" });
     expect(item.category_id).toBe(tables.categories[0].id);
     expect(tables.item_defects).toEqual([expect.objectContaining({ description: "petite tache" })]);

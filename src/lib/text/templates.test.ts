@@ -21,9 +21,9 @@ describe("modèles par défaut (formulation de l'utilisateur)", () => {
   });
 
   it("description sobre : présentation, état, taille, envoi ; pas de dimensions sans mesure", () => {
-    expect(renderTemplate(DEFAULT_DESCRIPTION_TEMPLATE, itemTemplateValues({ ...base, presentation: "Joli t-shirt brodé, agréable à porter." }))).toBe(
+    expect(renderTemplate(DEFAULT_DESCRIPTION_TEMPLATE, itemTemplateValues({ ...base, presentation: "Joli t-shirt brodé, agréable à porter au quotidien." }))).toBe(
       [
-        "Joli t-shirt brodé, agréable à porter.",
+        "Joli t-shirt brodé.",
         "",
         "➡ État : Très bon état, lavé avant envoi",
         "📏 Taille : M / 38 / 10",
