@@ -11,6 +11,8 @@ import { makeVersions, rotateVersions, type PhotoVersions } from "@/lib/photos/d
 import { CONFIDENCE_REVIEW_THRESHOLD, describeReason, proposeGroups } from "@/lib/photos/grouping";
 import {
   describeGarment,
+  lookalikes,
+  mergeInto,
   mergeWithPrevious,
   movePhoto,
   newGroupKey,
@@ -227,6 +229,7 @@ export function ImportAnalyzer({
 
   const placed = new Set(grouping.groups.flatMap((g) => g.photoIds));
   const unplaced = chronological.filter((id) => !placed.has(id) && !grouping.trash.includes(id));
+  const similar = useMemo(() => lookalikes(grouping.groups), [grouping.groups]);
   const toReview = grouping.groups.filter((g) => g.confidence < CONFIDENCE_REVIEW_THRESHOLD).length;
 
   const onDropFiles = (e: React.DragEvent) => {
@@ -419,6 +422,8 @@ export function ImportAnalyzer({
 
           <section className="flex flex-col gap-3" aria-label="Vêtements proposés">
             {grouping.groups.map((g, gi) => {
+              const twinKey = similar.get(g.key);
+              const twinIndex = twinKey ? grouping.groups.findIndex((x) => x.key === twinKey) : -1;
               const review = g.confidence < CONFIDENCE_REVIEW_THRESHOLD;
               const summary = describeGarment(g.info);
               const first = byId.get(g.photoIds[0])?.date.takenAt;
@@ -455,6 +460,14 @@ export function ImportAnalyzer({
                     </p>
                   ) : null}
                   {g.notes.length ? <p className={cn("m-0 mt-1 text-xs", review ? "text-warn-ink" : "text-subtle")}>{g.notes.join(" · ")}</p> : null}
+                  {twinKey && twinIndex >= 0 ? (
+                    <p className="m-0 mt-2 flex flex-wrap items-center gap-2 rounded-md border border-warn-line bg-warn-soft px-3 py-1.5 text-sm">
+                      Ressemble beaucoup au vêtement {twinIndex + 1} (photos prises à un autre moment ?)
+                      <Button className="h-7 px-2 text-xs" onClick={() => setGrouping((s) => mergeInto(s, g.key, twinKey))}>
+                        Fusionner avec le vêtement {twinIndex + 1}
+                      </Button>
+                    </p>
+                  ) : null}
                   <ul className="m-0 mt-3 grid list-none grid-cols-[repeat(auto-fill,minmax(130px,1fr))] gap-2 p-0">
                     {g.photoIds.map((id, i) => tile(id, g, i, gi))}
                   </ul>
