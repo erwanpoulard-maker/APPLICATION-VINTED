@@ -71,9 +71,9 @@ const GARMENT_FIELDS = `- type : le nom courant du vêtement, comme sur Vinted (
 - size : la taille EXACTEMENT comme écrite sur l'étiquette (« M », « 38 », « W32 L34 », « 10 ans »), sinon null.
 - material : la composition lue sur l'étiquette (« 100 % coton »), sinon null.
 - distinctive : en quelques mots ce qui le distingue (logo, imprimé, broderie, coupe), sinon null.
-- defects : les défauts clairement visibles (tache, trou, bouloches, décoloration), liste vide sinon.
-- title : un titre d'annonce Vinted, court et concret, 40 à 70 caractères, sans la taille : type, marque si connue, couleur, puis un détail qui fait vendre (« Sweat à capuche Nike gris chiné logo brodé », « Maillot de bain une pièce fleuri dos nu »). Pas de majuscules partout, pas d'emoji, pas de superlatifs.
-- details : une ou deux phrases simples qui décrivent le vêtement pour l'acheteur (coupe, matière au toucher, motif, détails visibles), à la deuxième personne si besoin, sans parler de l'état, de la taille ni du prix. null si rien d'utile à dire.`;
+- defects : les défauts clairement visibles, en quelques mots chacun (« légère tache sur la manche », « jaunissement au col »), liste vide sinon.
+- title : un titre d'annonce Vinted SANS la taille (elle est ajoutée ensuite), dans cet ordre : type, marque, modèle s'il est lisible (501, Air Max…), coupe ou détail utile, couleur, matière si connue. 35 à 70 caractères. Exemples : « Jean Levi's 501 coupe droite gris effet vintage », « Pull col zippé Tommy Hilfiger gris anthracite 100 % coton », « Maillot de bain une pièce fleuri dos nu ». Pas de majuscules partout, pas d'emoji, pas de superlatifs.
+- details : UNE phrase courte, sobre, naturelle et humaine, comme un particulier qui vend ses affaires : ce qu'est le vêtement et un détail ou un usage (« Joli pull col zippé, confortable et facile à porter au quotidien. », « Jean coupe droite avec un bel effet délavé. »). Pas de grandiloquence, pas de « magnifique », « incontournable », « pièce iconique » : ce sont des articles à quelques euros. Ne parle ni de l'état, ni de la taille, ni du prix, ni de l'envoi. null si rien d'utile.
 
 export const VISION_SYSTEM_PROMPT = `Tu aides une personne qui revend des vêtements d'occasion sur Vinted.
 Elle photographie ses vêtements avec un iPhone, UN VÊTEMENT APRÈS L'AUTRE : plusieurs photos du vêtement entier (devant, dos, porté), puis des gros plans (étiquette de marque, étiquette de taille, étiquette de composition, détails, défauts). Ensuite elle passe au vêtement suivant.

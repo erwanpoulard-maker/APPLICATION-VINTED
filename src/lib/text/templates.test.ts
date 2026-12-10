@@ -16,25 +16,27 @@ describe("modèles par défaut (formulation de l'utilisateur)", () => {
     conditionLabel: "Très bon état",
   };
 
-  it("titre court avec la taille courte", () => {
-    expect(renderTemplate(DEFAULT_TITLE_TEMPLATE, itemTemplateValues(base))).toBe("T-shirt Bisbee vert taille M");
+  it("titre façon Vinted avec la taille courte", () => {
+    expect(renderTemplate(DEFAULT_TITLE_TEMPLATE, itemTemplateValues(base))).toBe("T-shirt Bisbee vert - Taille M");
   });
 
-  it("description détaillée avec la partie état, sans dimensions si aucune mesure", () => {
-    expect(renderTemplate(DEFAULT_DESCRIPTION_TEMPLATE, itemTemplateValues(base))).toBe(
+  it("description sobre : présentation, état, taille, envoi ; pas de dimensions sans mesure", () => {
+    expect(renderTemplate(DEFAULT_DESCRIPTION_TEMPLATE, itemTemplateValues({ ...base, presentation: "Joli t-shirt brodé, agréable à porter." }))).toBe(
       [
-        "T-shirt Bisbee vert, taille M / 38 / 10.",
+        "Joli t-shirt brodé, agréable à porter.",
+        "",
+        "➡ État : Très bon état, lavé avant envoi",
+        "📏 Taille : M / 38 / 10",
         "Matière : 100 % coton",
         "",
-        "État :",
-        "Très bon état, lavé avant envoi, envoi rapide.",
+        "📦 Envoi rapide et soigné",
         "Prix négociable raisonnablement.",
-        "Réduction possible si tu t’abonnes à ma boutique ou si tu prends un lot de plusieurs articles.",
+        "🎁 Réduction si tu t’abonnes à ma boutique ou si tu prends un lot de plusieurs articles.",
       ].join("\n"),
     );
   });
 
-  it("ajoute défauts et partie dimensions quand ils sont saisis", () => {
+  it("ajoute défauts et mesures quand ils sont saisis", () => {
     const text = renderTemplate(
       DEFAULT_DESCRIPTION_TEMPLATE,
       itemTemplateValues({
@@ -46,15 +48,14 @@ describe("modèles par défaut (formulation de l'utilisateur)", () => {
         ],
       }),
     );
-    expect(text).toContain("À noter : petite tache au dos");
-    expect(text.endsWith("Dimensions (à plat) :\n- Aisselle à aisselle : 52 cm\n- Longueur : 70,5 cm")).toBe(true);
-    expect(text).toContain("articles.\n\nDimensions");
+    expect(text.startsWith("⚠ À noter : petite tache au dos. Regardez bien les photos.")).toBe(true);
+    expect(text).toContain("Matière : 100 % coton\n- Aisselle à aisselle : 52 cm\n- Longueur : 70,5 cm\n\n📦");
   });
 
-  it("sans état renseigné, la phrase reste correcte", () => {
+  it("sans état ni taille, les lignes restent correctes", () => {
     const text = renderTemplate(DEFAULT_DESCRIPTION_TEMPLATE, itemTemplateValues({ title: "Jean Levi’s" }));
-    expect(text).toContain("État :\nLavé avant envoi, envoi rapide.");
-    expect(text.startsWith("Jean Levi’s.")).toBe(true);
+    expect(text.startsWith("➡ État : lavé avant envoi\n\n📦")).toBe(true);
+    expect(text).not.toContain("📏");
   });
 
   it("remplace les anciens modèles enregistrés à l'inscription", () => {
