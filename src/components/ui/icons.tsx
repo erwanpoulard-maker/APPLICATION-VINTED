@@ -38,6 +38,9 @@ export const IconList = (p: IconProps) => (
 export const IconSheet = (p: IconProps) => (
   <svg {...base(p)}><path d="M7 3h7l5 5v13H7z" /><path d="M14 3v5h5M10 13h6M10 17h6" /></svg>
 );
+export const IconRuler = (p: IconProps) => (
+  <svg {...base(p)}><path d="M3 17L17 3l4 4L7 21z" /><path d="M7 13l2 2M10 10l2 2M13 7l2 2" /></svg>
+);
 export const IconBell = (p: IconProps) => (
   <svg {...base(p)}><path d="M6 8a6 6 0 1112 0c0 7 3 8 3 8H3s3-1 3-8" /><path d="M10 20a2 2 0 004 0" /></svg>
 );

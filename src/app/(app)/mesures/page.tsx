@@ -1,0 +1,55 @@
+import { Suspense } from "react";
+import Link from "next/link";
+import { EmptyState, Skeleton } from "@/components/ui/empty-state";
+import { IconRuler } from "@/components/ui/icons";
+import { PageHeader } from "@/components/ui/page-header";
+import { cn } from "@/components/ui/cn";
+import { listItemsForMeasures } from "@/lib/data/queries";
+import { MeasuresSheet } from "./measures-sheet";
+
+export const metadata = { title: "Mesures à saisir" };
+
+export default function MeasuresPage({ searchParams }: PageProps<"/mesures">) {
+  return (
+    <>
+      <PageHeader
+        title="Mesures à saisir"
+        description="Mesurez à plat et tapez les chiffres : Entrée passe à la case suivante, puis à l’article suivant. Tout s’enregistre seul et s’ajoute à la description."
+      />
+      <Suspense fallback={<Skeleton className="h-80" />}>
+        <Sheet searchParams={searchParams} />
+      </Suspense>
+    </>
+  );
+}
+
+async function Sheet({ searchParams }: { searchParams: PageProps<"/mesures">["searchParams"] }) {
+  const all = (await searchParams).tous === "1";
+  const rows = await listItemsForMeasures(!all);
+  const tab = (on: boolean) =>
+    cn(
+      "rounded-md border px-3 py-1.5 text-[13px] font-[550] no-underline transition-colors",
+      on ? "border-ink bg-ink text-white" : "border-line-strong bg-surface text-muted hover:bg-sunken",
+    );
+  return (
+    <div className="flex flex-col gap-3">
+      <nav aria-label="Filtre" className="flex gap-1.5">
+        <Link href="/mesures" className={tab(!all)}>
+          Sans mesures
+        </Link>
+        <Link href="/mesures?tous=1" className={tab(all)}>
+          Tous les articles en stock
+        </Link>
+      </nav>
+      {rows === null ? (
+        <EmptyState title="Base de données non branchée">Les articles apparaîtront ici dès que Supabase sera configuré.</EmptyState>
+      ) : rows.length === 0 ? (
+        <EmptyState icon={<IconRuler />} title="Tout est mesuré">
+          Aucun article en stock n’attend de mesures.
+        </EmptyState>
+      ) : (
+        <MeasuresSheet rows={rows} />
+      )}
+    </div>
+  );
+}
