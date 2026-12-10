@@ -1,6 +1,7 @@
 "use server";
 
 import { redirect } from "next/navigation";
+import { sizeFromMeasures } from "../mesures/actions";
 import { createClient, getCurrentAccountId } from "@/lib/supabase/server";
 import { parseEurosToCents } from "@/lib/money";
 import { CONDITION_LABELS, type ItemCondition } from "@/lib/domain/status";
@@ -130,6 +131,9 @@ export async function saveItem(_prev: FormState, formData: FormData): Promise<Fo
       if (error) return { error: "Mesures non enregistrées, réessayez." };
     }
   }
+
+  // Jean sans taille : elle se déduit des mesures saisies (barème en base).
+  if (!text("size") && measures.length) await sizeFromMeasures(id).catch(() => null);
 
   // Défauts : un par ligne.
   const defects = (text("defects") ?? "")

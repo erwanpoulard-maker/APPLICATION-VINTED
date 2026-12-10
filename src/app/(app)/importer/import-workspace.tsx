@@ -7,6 +7,7 @@ import { Card, CardTitle } from "@/components/ui/card";
 import type { CommitResult } from "@/lib/photos/commit";
 import { CommitPanel, type AwaitingItem } from "./commit-panel";
 import { ImportAnalyzer } from "./import-analyzer";
+import { clearDraft } from "@/lib/photos/draft-store";
 
 /** Import complet : analyse, corrections, création des articles, puis suite du travail. */
 export function ImportWorkspace({
@@ -70,7 +71,11 @@ export function ImportWorkspace({
       key={session}
       onReady={(input) =>
         connected ? (
-          <CommitPanel {...input} awaiting={awaiting} existing={existing} onDone={setResult} />
+          <CommitPanel {...input} awaiting={awaiting} existing={existing} onDone={(r) => {
+            // Tout est en ligne : la copie gardée sur le PC ne sert plus.
+            void clearDraft();
+            setResult(r);
+          }} />
         ) : (
           <Card>
             <CardTitle>Créer les articles</CardTitle>

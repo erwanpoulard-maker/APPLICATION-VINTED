@@ -17,7 +17,7 @@ export interface MeasureRow {
   values: Record<string, number>;
 }
 
-type RowState = "idle" | "saving" | "saved" | { error: string };
+type RowState = "idle" | "saving" | "saved" | { size: string } | { error: string };
 
 /**
  * Saisie des mesures au clavier : tapez le chiffre, Entrée passe à la case
@@ -35,7 +35,7 @@ export function MeasuresSheet({ rows }: { rows: MeasureRow[] }) {
     if (!dirty.has(id)) return;
     setState((s) => ({ ...s, [id]: "saving" }));
     const r = await saveMeasures(id, draft[id]);
-    setState((s) => ({ ...s, [id]: r.error ? { error: r.error } : "saved" }));
+    setState((s) => ({ ...s, [id]: r.error ? { error: r.error } : r.size ? { size: r.size } : "saved" }));
     if (!r.error)
       setDirty((d) => {
         const n = new Set(d);
@@ -127,12 +127,12 @@ export function MeasuresSheet({ rows }: { rows: MeasureRow[] }) {
                 <td className="w-[150px] px-4 py-3 text-right text-xs">
                   <span
                     className={cn(
-                      st === "saved" && "text-pin-ink",
+                      (st === "saved" || (typeof st === "object" && "size" in st)) && "text-pin-ink",
                       typeof st === "object" && "text-warn-ink",
                       (st === "saving" || st === "idle" || !st) && "text-subtle",
                     )}
                   >
-                    {st === "saving" ? "Enregistrement…" : st === "saved" ? "✓ Enregistré" : typeof st === "object" ? st.error : dirty.has(r.id) ? "à enregistrer" : ""}
+                    {st === "saving" ? "Enregistrement…" : st === "saved" ? "✓ Enregistré" : typeof st === "object" ? ("size" in st ? `✓ Taille ${st.size}` : st.error) : dirty.has(r.id) ? "à enregistrer" : ""}
                   </span>
                 </td>
               </tr>

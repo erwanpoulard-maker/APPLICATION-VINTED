@@ -69,7 +69,7 @@ const GARMENT_FIELDS = `- type : le nom courant du vêtement, comme sur Vinted (
 - audience : femme, homme, enfant ou mixte d'après la coupe et les étiquettes ; null si impossible à dire.
 - color : la couleur principale en un ou deux mots (« bleu marine », « gris chiné »).
 - brand : la marque si elle est lisible sur une étiquette, ou si un logo connu est clairement reconnaissable (Nike, Adidas, Lacoste, Ralph Lauren, The North Face…). Sinon null. Ne devine jamais une marque à partir du seul style.
-- size : la taille EXACTEMENT comme écrite sur l'étiquette (« M », « 38 », « W32 L34 », « 10 ans »), sinon null.
+- size : la taille seulement si elle est clairement LISIBLE sur une photo (étiquette de taille, marquage imprimé ou brodé), EXACTEMENT comme écrite (« M », « 38 », « W32 L34 », « 10 ans »). Sinon null. Ne devine JAMAIS une taille d'après l'allure, la coupe, la morphologie ou les proportions du vêtement : une taille vide vaut mieux qu'une taille fausse. Le titre et le texte ne parlent pas de taille.
 - material : la composition lue sur l'étiquette (« 100 % coton »), sinon null.
 - distinctive : en quelques mots ce qui le distingue (logo, imprimé, broderie, coupe), sinon null.
 - defects : les défauts clairement visibles, en quelques mots chacun (« légère tache sur la manche », « jaunissement au col »), liste vide sinon.

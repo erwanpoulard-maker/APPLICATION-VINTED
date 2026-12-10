@@ -402,11 +402,11 @@ export function matchSize(key: string | null | undefined, written: string | null
     const parts = o.toUpperCase().split("/").map((p) => p.trim().replace(/\s+/g, ""));
     if (parts.includes(w) || o.toUpperCase().replace(/\s+/g, "") === w) return o;
   }
-  // Jeans : « 32 », « W32 L34 », « 32/34 » → W32.
-  const waist = /^W?(\d{2})(?:[/L].*)?$/.exec(w);
+  // Jeans : « 32 » → W32 ; « W32 L34 », « 32/34 » → W32/L34 (le L de l'étiquette est gardé pour l'annonce).
+  const waist = /^W?(\d{2})(?:\/?L?(\d{2}))?$/.exec(w);
   if (waist) {
     const hit = options.find((o) => o === `W${waist[1]}`);
-    if (hit) return hit;
+    if (hit) return waist[2] ? `${hit}/L${waist[2]}` : hit;
   }
   // Enfants : « 8 ANS », « 8A », « 128 » → « 8 ans / 128 cm ».
   const age = /^(\d{1,2})(?:ANS?|A|Y|YEARS?)$/.exec(w);
