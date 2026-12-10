@@ -164,7 +164,9 @@ export function ImportAnalyzer({
         dated.map((p) => ({ id: p.id, takenAt: p.date.takenAt, analysis: p.versions!.analysis })),
         { expectedGarments, defaultBrand: brand, signal: controller.signal, onProgress: (done, total) => setVision({ state: "running", done, total }) },
       );
-      setGrouping({ groups: result.groups, trash: result.offTopic });
+      // Une photo seule ne fait pas un vêtement crédible (souvent une photo oubliée
+      // d'un article déjà créé) : elle part en attente, jamais rangée d'office.
+      setGrouping({ groups: result.groups.filter((g) => g.photoIds.length > 1), trash: result.offTopic });
       setVision({ state: "done" });
       // Photos prises de travers : l'analyse indique comment les remettre droites.
       for (const [id, degrees] of Object.entries(result.rotations)) await rotate(id, degrees).catch(() => undefined);
@@ -404,7 +406,11 @@ export function ImportAnalyzer({
 
           {unplaced.length > 0 ? (
             <Card className="border-warn-line">
-              <CardTitle aside="sans date de prise de vue fiable, jamais classées d’office">À placer à la main</CardTitle>
+              <CardTitle aside="photos seules ou sans date fiable : jamais rangées d’office">En attente</CardTitle>
+              <p className="m-0 mb-3 text-sm text-muted">
+                Glissez-les dans un vêtement ci-dessous, ou faites-en un nouveau vêtement. Sinon elles partent dans « Photos à trier », où « Chercher
+                l’article » retrouve l’article déjà créé auquel elles appartiennent (vous validez).
+              </p>
               <ul className="m-0 grid list-none grid-cols-[repeat(auto-fill,minmax(130px,1fr))] gap-2 p-0">
                 {unplaced.map((id) => tile(id, null, 0, -1))}
               </ul>

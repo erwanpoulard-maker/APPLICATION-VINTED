@@ -112,7 +112,7 @@ export function CommitPanel({
       </ol>
       {unplaced.length > 0 ? (
         <p className="m-0 mt-3 text-sm text-warn-ink">
-          {unplaced.length} photo(s) sans vêtement seront envoyées « à trier » : vous pourrez les ajouter depuis la fiche d’un article.
+          {unplaced.length} photo(s) en attente seront envoyées dans « Photos à trier » : « Chercher l’article » vous proposera l’article correspondant.
         </p>
       ) : null}
       {grouping.trash.length > 0 ? (
