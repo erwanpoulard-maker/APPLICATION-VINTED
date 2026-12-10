@@ -6,6 +6,7 @@ import { usePathname } from "next/navigation";
 import {
   IconBell,
   IconBook,
+  IconBox,
   IconCalendar,
   IconDashboard,
   IconGroups,
@@ -13,6 +14,7 @@ import {
   IconList,
   IconRuler,
   IconSettings,
+  IconTag,
   LogoMark,
 } from "@/components/ui/icons";
 import { cn } from "@/components/ui/cn";
@@ -28,6 +30,8 @@ const ICONS: Record<NavIcon, typeof IconDashboard> = {
   book: IconBook,
   calendar: IconCalendar,
   settings: IconSettings,
+  box: IconBox,
+  tag: IconTag,
 };
 
 /** Lit l'adresse courante : rendu au moment de la visite (pages dynamiques). */

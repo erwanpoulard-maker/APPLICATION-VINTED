@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { buildSegments, nextChunkStart, reconcileSegments, settledSegments, type RawGarment, type RawVisionOutput } from "./segments";
+import type { PhotoView, VisionSegment } from "./types";
+import { attachMeasurePhotos, buildSegments, nextChunkStart, reconcileSegments, settledSegments, type RawGarment, type RawVisionOutput } from "./segments";
 
 const garment = (n: number, extra: Partial<RawGarment> = {}): RawGarment => ({
   garment: n,
@@ -146,5 +147,27 @@ describe("recollage des vêtements coupés en deux", () => {
       3,
     );
     expect(r.map((s) => s.indices)).toEqual([[0, 1, 2, 3], [4, 5, 6, 7], [8, 9]]);
+  });
+});
+
+describe("photos de mesure", () => {
+  const seg = (indices: number[], views: PhotoView[], type = "jean"): VisionSegment => ({
+    indices,
+    views,
+    info: { type, audience: null, color: "bleu", brand: null, size: null, material: null, distinctive: null, defects: [] },
+    confidence: 0.9,
+    warnings: [],
+  });
+
+  it("rend au vêtement précédent les gros plans de mesure en tête de groupe", () => {
+    const out = attachMeasurePhotos([seg([0, 1], ["ensemble", "dos"]), seg([2, 3, 4, 5], ["mesure", "mesure", "ensemble", "dos"], "pull")]);
+    expect(out.map((s) => s.indices)).toEqual([[0, 1, 2, 3], [4, 5]]);
+    expect(out[1].info.type).toBe("pull");
+  });
+
+  it("un groupe fait seulement de mesures disparaît dans le précédent", () => {
+    const out = attachMeasurePhotos([seg([0, 1], ["ensemble", "dos"]), seg([2, 3], ["mesure", "mesure"], "short")]);
+    expect(out).toHaveLength(1);
+    expect(out[0].indices).toEqual([0, 1, 2, 3]);
   });
 });

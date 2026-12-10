@@ -118,3 +118,53 @@ export async function trashUnsorted(photoId: string): Promise<{ error?: string }
   refresh();
   return {};
 }
+
+/** Écarte plusieurs photos « à trier » d'un coup (corbeille, restaurables). */
+export async function trashUnsortedMany(photoIds: string[]): Promise<{ error?: string }> {
+  const supabase = await createClient();
+  if (!supabase) return { error: "Base de données non branchée." };
+  const { error } = await supabase
+    .from("photos")
+    .update({ state: "corbeille", trashed_at: new Date().toISOString(), trash_reason: "écartée depuis « à trier »" })
+    .in("id", photoIds)
+    .is("item_id", null);
+  if (error) return { error: "Photos non écartées, réessayez." };
+  refresh();
+  return {};
+}
+
+/** Sort des photos de la corbeille : elles repartent « à trier ». */
+export async function restoreMany(photoIds: string[]): Promise<{ error?: string }> {
+  const supabase = await createClient();
+  if (!supabase) return { error: "Base de données non branchée." };
+  const { error } = await supabase
+    .from("photos")
+    .update({ state: "a_trier", trashed_at: null, trash_reason: null })
+    .in("id", photoIds)
+    .eq("state", "corbeille");
+  if (error) return { error: "Photos non restaurées, réessayez." };
+  refresh();
+  return {};
+}
+
+/**
+ * Suppression définitive (après confirmation à l'écran) : seulement des photos
+ * déjà à la corbeille. Les fichiers en ligne sont effacés ; les originaux
+ * restent sur le PC. Une photo supprimée pourra être réimportée.
+ */
+export async function deleteForever(photoIds: string[]): Promise<{ error?: string; deleted?: number }> {
+  const supabase = await createClient();
+  if (!supabase) return { error: "Base de données non branchée." };
+  const { data: rows } = await supabase.from("photos").select("id, display_path, thumb_path").in("id", photoIds).eq("state", "corbeille");
+  const list = rows ?? [];
+  if (list.length === 0) return { deleted: 0 };
+  const paths = list.flatMap((r) => [r.display_path, r.thumb_path]).filter((p): p is string => !!p);
+  if (paths.length) {
+    const { error } = await supabase.storage.from("photos").remove(paths);
+    if (error) return { error: "Fichiers non supprimés, réessayez." };
+  }
+  const { error } = await supabase.from("photos").delete().in("id", list.map((r) => r.id));
+  if (error) return { error: "Photos non supprimées, réessayez." };
+  refresh();
+  return { deleted: list.length };
+}

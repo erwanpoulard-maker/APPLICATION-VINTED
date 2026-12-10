@@ -1,7 +1,7 @@
 import { Suspense } from "react";
 import { PageHeader } from "@/components/ui/page-header";
 import { Skeleton } from "@/components/ui/empty-state";
-import { listBrands, listItemsAwaitingPhotos } from "@/lib/data/queries";
+import { listBrands, listItems, listItemsAwaitingPhotos } from "@/lib/data/queries";
 import { isSupabaseConfigured } from "@/lib/supabase/env";
 import { ImportWorkspace } from "./import-workspace";
 
@@ -22,6 +22,9 @@ export default function ImportPage() {
 }
 
 async function Workspace() {
-  const [awaiting, brands] = await Promise.all([listItemsAwaitingPhotos(), listBrands()]);
-  return <ImportWorkspace awaiting={awaiting} brands={brands} connected={isSupabaseConfigured} />;
+  const [awaiting, brands, items] = await Promise.all([listItemsAwaitingPhotos(), listBrands(), listItems()]);
+  // Articles encore en stock : on peut leur ajouter une photo oubliée.
+  const inStock = new Set(["brouillon", "photos_a_valider", "pret", "publie", "reserve", "en_pause"]);
+  const existing = (items ?? []).filter((i) => inStock.has(i.status)).map(({ id, code, title }) => ({ id, code, title }));
+  return <ImportWorkspace awaiting={awaiting} existing={existing} brands={brands} connected={isSupabaseConfigured} />;
 }

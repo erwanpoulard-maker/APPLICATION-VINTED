@@ -4,6 +4,8 @@ import { Skeleton } from "@/components/ui/empty-state";
 import { PageHeader } from "@/components/ui/page-header";
 import { getSettings, getTextTemplates } from "@/lib/data/queries";
 import { TemplateEditor } from "./template-editor";
+import { MarginForm } from "./margin-form";
+import { formatCentsInput } from "@/lib/money";
 
 export const metadata = { title: "Réglages" };
 
@@ -27,6 +29,11 @@ async function SettingsContent() {
       <Card id="modeles">
         <CardTitle aside="utilisés sur chaque fiche article, prêts à copier dans Vinted">Titre et description des annonces</CardTitle>
         <TemplateEditor title={templates.titre} description={templates.description} />
+      </Card>
+
+      <Card id="prix">
+        <CardTitle aside="sert au prix plancher et aux conseils face aux offres">Prix et offres</CardTitle>
+        <MarginForm initial={formatCentsInput(s?.min_margin_cents) ?? ""} />
       </Card>
 
       <Card>

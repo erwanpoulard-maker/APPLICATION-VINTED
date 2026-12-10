@@ -5,7 +5,7 @@ import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/components/ui/cn";
 import { attachPhotos } from "../articles/photo-actions";
-import { findMatchingItems, trashUnsorted, type MatchCandidate } from "./actions";
+import { findMatchingItems, trashUnsorted, trashUnsortedMany, type MatchCandidate } from "./actions";
 
 interface Photo {
   id: string;
@@ -21,16 +21,79 @@ const timeFmt = new Intl.DateTimeFormat("fr-FR", { day: "numeric", month: "short
  * articles existants, ou rangée à la main. Rien n'est rattaché sans un clic.
  */
 export function UnsortedBoard({ photos, items }: { photos: Photo[]; items: { id: string; code: string; title: string | null }[] }) {
+  const [selected, setSelected] = useState<string[]>([]);
+  const [target, setTarget] = useState("");
+  const [pending, start] = useTransition();
+  const [error, setError] = useState<string | null>(null);
+  const run = (fn: () => Promise<{ error?: string }>) =>
+    start(async () => {
+      const r = await fn();
+      if (r.error) setError(r.error);
+      else {
+        setError(null);
+        setSelected([]);
+      }
+    });
   return (
-    <ul className="m-0 grid list-none grid-cols-[repeat(auto-fill,minmax(260px,1fr))] gap-3 p-0">
-      {photos.map((p) => (
-        <UnsortedCard key={p.id} photo={p} items={items} />
-      ))}
-    </ul>
+    <div className="flex flex-col gap-3">
+      <div className="flex flex-wrap items-center gap-2 text-sm">
+        <Button className="h-8 px-2 text-xs" onClick={() => setSelected(selected.length === photos.length ? [] : photos.map((p) => p.id))}>
+          {selected.length === photos.length ? "Tout désélectionner" : "Tout sélectionner"}
+        </Button>
+        {selected.length > 0 ? (
+          <>
+            <strong>{selected.length} sélectionnée(s)</strong>
+            <select
+              aria-label="Ranger la sélection dans l’article"
+              value={target}
+              onChange={(e) => setTarget(e.target.value)}
+              className="h-8 max-w-[260px] rounded-md border border-line-strong bg-surface px-1.5 text-xs"
+            >
+              <option value="">Ranger dans…</option>
+              {items.map((i) => (
+                <option key={i.id} value={i.id}>
+                  {i.code} · {i.title ?? "sans titre"}
+                </option>
+              ))}
+            </select>
+            <Button className="h-8 px-2 text-xs" disabled={!target || pending} onClick={() => run(() => attachPhotos(target, selected))}>
+              Ranger
+            </Button>
+            <Button className="h-8 px-2 text-xs" disabled={pending} onClick={() => run(() => trashUnsortedMany(selected))}>
+              🗑 Mettre à la corbeille
+            </Button>
+          </>
+        ) : (
+          <span className="text-xs text-subtle">Cochez des photos pour les ranger ou les écarter d’un coup.</span>
+        )}
+        {error ? <span className="text-xs text-warn-ink">{error}</span> : null}
+      </div>
+      <ul className={cn("m-0 grid list-none grid-cols-[repeat(auto-fill,minmax(260px,1fr))] gap-3 p-0", pending && "opacity-60")}>
+        {photos.map((p) => (
+          <UnsortedCard
+            key={p.id}
+            photo={p}
+            items={items}
+            selected={selected.includes(p.id)}
+            onToggle={() => setSelected((sel) => (sel.includes(p.id) ? sel.filter((x) => x !== p.id) : [...sel, p.id]))}
+          />
+        ))}
+      </ul>
+    </div>
   );
 }
 
-function UnsortedCard({ photo, items }: { photo: Photo; items: { id: string; code: string; title: string | null }[] }) {
+function UnsortedCard({
+  photo,
+  items,
+  selected,
+  onToggle,
+}: {
+  photo: Photo;
+  items: { id: string; code: string; title: string | null }[];
+  selected: boolean;
+  onToggle: () => void;
+}) {
   const [pending, start] = useTransition();
   const [search, setSearch] = useState<{ running: boolean; matches?: MatchCandidate[]; error?: string }>({ running: false });
   const [manual, setManual] = useState("");
@@ -43,7 +106,7 @@ function UnsortedCard({ photo, items }: { photo: Photo; items: { id: string; cod
     });
 
   return (
-    <li className={cn("flex flex-col gap-2 rounded-lg border border-line bg-surface p-2.5", pending && "opacity-60")}>
+    <li className={cn("flex flex-col gap-2 rounded-lg border bg-surface p-2.5", selected ? "border-pin ring-2 ring-pin" : "border-line", pending && "opacity-60")}>
       <div className="flex gap-2.5">
         {photo.thumbUrl ? (
           // eslint-disable-next-line @next/next/no-img-element -- lien signé temporaire vers le stockage privé
@@ -52,7 +115,10 @@ function UnsortedCard({ photo, items }: { photo: Photo; items: { id: string; cod
           <span className="aspect-[3/4] w-28 shrink-0 rounded-md bg-placeholder" />
         )}
         <div className="flex min-w-0 flex-col gap-2">
-          <span className="truncate text-xs text-subtle">{photo.takenAt ? timeFmt.format(new Date(photo.takenAt)) : photo.name}</span>
+          <label className="flex items-center gap-1.5 truncate text-xs text-subtle">
+            <input type="checkbox" checked={selected} onChange={onToggle} className="size-3.5 accent-pin" />
+            {photo.takenAt ? timeFmt.format(new Date(photo.takenAt)) : photo.name}
+          </label>
           <Button
             onClick={async () => {
               setSearch({ running: true });

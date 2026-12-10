@@ -11,10 +11,12 @@ import { ImportAnalyzer } from "./import-analyzer";
 /** Import complet : analyse, corrections, création des articles, puis suite du travail. */
 export function ImportWorkspace({
   awaiting,
+  existing,
   brands,
   connected,
 }: {
   awaiting: AwaitingItem[];
+  existing: AwaitingItem[];
   brands: string[];
   connected: boolean;
 }) {
@@ -63,10 +65,12 @@ export function ImportWorkspace({
   return (
     <ImportAnalyzer
       brands={brands}
+      awaiting={connected ? awaiting : []}
+      existing={connected ? existing : []}
       key={session}
       onReady={(input) =>
         connected ? (
-          <CommitPanel {...input} awaiting={awaiting} onDone={setResult} />
+          <CommitPanel {...input} awaiting={awaiting} existing={existing} onDone={setResult} />
         ) : (
           <Card>
             <CardTitle>Créer les articles</CardTitle>

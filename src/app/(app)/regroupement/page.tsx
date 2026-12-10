@@ -5,7 +5,8 @@ import { Card, CardTitle } from "@/components/ui/card";
 import { EmptyState, Skeleton } from "@/components/ui/empty-state";
 import { IconGroups, IconImport } from "@/components/ui/icons";
 import { PageHeader } from "@/components/ui/page-header";
-import { listItems, listItemsAwaitingPhotos, listUnsortedPhotos } from "@/lib/data/queries";
+import { listItems, listItemsAwaitingPhotos, listTrashedPhotos, listUnsortedPhotos } from "@/lib/data/queries";
+import { TrashBoard } from "./trash-board";
 import { UnsortedBoard } from "./unsorted-board";
 
 export const metadata = { title: "Photos à trier" };
@@ -15,7 +16,7 @@ export default function UnsortedPage() {
     <>
       <PageHeader
         title="Photos à trier"
-        description="Les photos en attente : photo oubliée, photo seule, sans date fiable, retirée d’un article… « Chercher l’article » propose les articles qui ressemblent le plus, vous choisissez. Rien n’est rangé sans votre clic."
+        description="Les photos en attente : photo oubliée, photo seule, sans date fiable, retirée d’un article… « Chercher l’article » propose les articles qui ressemblent le plus, vous choisissez. Rien n’est rangé sans votre clic. En bas, la corbeille : restaurer ou supprimer définitivement."
         actions={
           <ButtonLink href="/importer" variant="primary">
             <IconImport size={16} />
@@ -31,7 +32,7 @@ export default function UnsortedPage() {
 }
 
 async function Content() {
-  const [photos, awaiting, items] = await Promise.all([listUnsortedPhotos(), listItemsAwaitingPhotos(), listItems()]);
+  const [photos, awaiting, items, trashed] = await Promise.all([listUnsortedPhotos(), listItemsAwaitingPhotos(), listItems(), listTrashedPhotos()]);
   if (photos === null) {
     return <EmptyState title="Base de données non branchée">Les photos envoyées apparaîtront ici.</EmptyState>;
   }
@@ -47,6 +48,12 @@ async function Content() {
           <UnsortedBoard photos={photos} items={(items ?? []).map((i) => ({ id: i.id, code: i.code, title: i.title }))} />
         </Card>
       )}
+      {trashed?.length ? (
+        <Card>
+          <CardTitle aside="restaurables ; « Supprimer définitivement » demande confirmation">Corbeille · {trashed.length} photo(s)</CardTitle>
+          <TrashBoard photos={trashed} />
+        </Card>
+      ) : null}
       {awaiting.length > 0 ? (
         <Card>
           <CardTitle aside="saisis récemment, en attente de leurs photos">Articles sans photo</CardTitle>

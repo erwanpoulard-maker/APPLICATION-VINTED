@@ -174,7 +174,7 @@ export function settledSegments(segments: VisionSegment[], next: number | null):
 // contradictoires, peu de temps entre les deux.
 // ---------------------------------------------------------------------------
 
-const CLOSE_UP: PhotoView[] = ["etiquette_marque", "etiquette_taille", "etiquette_composition", "detail", "defaut"];
+const CLOSE_UP: PhotoView[] = ["etiquette_marque", "etiquette_taille", "etiquette_composition", "detail", "defaut", "mesure"];
 const firstWord = (s: string | null | undefined) => (s ?? "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").split(/[\s-]+/)[0] ?? "";
 const norm = (s: string | null | undefined) => (s ?? "").toLowerCase().replace(/[^a-z0-9]/g, "");
 
@@ -222,6 +222,36 @@ function mergeTwo(a: VisionSegment, b: VisionSegment): VisionSegment {
 export const AUTO_MERGE_SCORE = 4;
 
 /**
+ * Gros plans de mesure (mètre ruban sur le tissu) : on n'y voit ni couleur ni
+ * forme, la ressemblance ne veut rien dire. Ils vont au vêtement photographié
+ * juste avant, par la chronologie seule : un groupe qui COMMENCE par des
+ * photos de mesure les rend au groupe précédent.
+ */
+export function attachMeasurePhotos(segments: VisionSegment[]): VisionSegment[] {
+  const out: VisionSegment[] = [];
+  for (const seg of segments) {
+    const prev = out.at(-1);
+    let lead = 0;
+    while (lead < seg.views.length && seg.views[lead] === "mesure") lead++;
+    if (!prev || lead === 0) {
+      out.push(seg);
+      continue;
+    }
+    const rot = (s: VisionSegment) => s.rotations ?? s.indices.map(() => 0 as Rotation);
+    out[out.length - 1] = {
+      ...prev,
+      indices: [...prev.indices, ...seg.indices.slice(0, lead)],
+      views: [...prev.views, ...seg.views.slice(0, lead)],
+      rotations: [...rot(prev), ...rot(seg).slice(0, lead)],
+    };
+    if (lead < seg.indices.length) {
+      out.push({ ...seg, indices: seg.indices.slice(lead), views: seg.views.slice(lead), rotations: rot(seg).slice(lead) });
+    }
+  }
+  return out;
+}
+
+/**
  * Recolle les vêtements voisins coupés à tort.
  * - Sans nombre annoncé : fusion des paires au score ≥ AUTO_MERGE_SCORE.
  * - Avec le nombre de vêtements annoncé : fusion des paires les plus
@@ -229,7 +259,7 @@ export const AUTO_MERGE_SCORE = 4;
  * `times` donne l'heure (ms) de chaque photo par index, pour les écarts.
  */
 export function reconcileSegments(segments: VisionSegment[], times: (number | null)[], expected?: number): VisionSegment[] {
-  let list = [...segments];
+  let list = attachMeasurePhotos(segments);
   const gap = (a: VisionSegment, b: VisionSegment) => {
     const t1 = times[a.indices.at(-1)!];
     const t2 = times[b.indices[0]];
