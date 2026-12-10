@@ -66,7 +66,7 @@ export async function getDashboardStats(): Promise<DashboardStats | null> {
 
 export type ItemListRow = Pick<
   Tables<"items">,
-  "id" | "code" | "title" | "status" | "size_label" | "current_price_cents" | "created_at"
+  "id" | "code" | "title" | "status" | "size_label" | "current_price_cents" | "created_at" | "storage_location"
 > & { brand: string | null; category: string | null; dueReminder: boolean; thumbUrl: string | null };
 
 export async function listItems(filter?: { status?: ItemStatus }): Promise<ItemListRow[] | null> {
@@ -76,7 +76,7 @@ export async function listItems(filter?: { status?: ItemStatus }): Promise<ItemL
   let query = supabase
     .from("items")
     .select(
-      "id, code, title, status, size_label, current_price_cents, created_at, brands(name), categories(name), main_photo:photos!items_main_photo_fk(thumb_path)",
+      "id, code, title, status, size_label, current_price_cents, created_at, storage_location, brands(name), categories(name), main_photo:photos!items_main_photo_fk(thumb_path)",
     )
     .is("deleted_at", null)
     .order("item_number", { ascending: false })
@@ -264,7 +264,7 @@ export async function listItemsAwaitingPhotos() {
 type ServerClient = NonNullable<Awaited<ReturnType<typeof createClient>>>;
 
 /** Liens temporaires (1 h) vers les photos : le stockage est privé. */
-async function signPhotoPaths(supabase: ServerClient, paths: (string | null)[]): Promise<Map<string, string>> {
+export async function signPhotoPaths(supabase: ServerClient, paths: (string | null)[]): Promise<Map<string, string>> {
   const list = [...new Set(paths.filter((p): p is string => !!p))];
   const out = new Map<string, string>();
   if (list.length === 0) return out;

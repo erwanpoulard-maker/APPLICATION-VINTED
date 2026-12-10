@@ -102,6 +102,7 @@ async function ArticlesTable({ searchParams }: { searchParams: PageProps<"/artic
                 <th className="px-4 py-2.5 font-[550]">Article</th>
                 <th className="px-4 py-2.5 font-[550]">Marque</th>
                 <th className="px-4 py-2.5 font-[550]">Taille</th>
+                <th className="px-4 py-2.5 font-[550]">Rangement</th>
                 <th className="px-4 py-2.5 text-right font-[550]">Prix</th>
                 <th className="px-4 py-2.5 font-[550]">Statut</th>
               </tr>
@@ -132,6 +133,7 @@ async function ArticlesTable({ searchParams }: { searchParams: PageProps<"/artic
                   </td>
                   <td className="px-4 py-2.5">{it.brand ?? "—"}</td>
                   <td className="px-4 py-2.5">{it.size_label ?? "—"}</td>
+                  <td className="px-4 py-2.5">{it.storage_location ?? <span className="text-subtle">—</span>}</td>
                   <td className="px-4 py-2.5 text-right tabular-nums">{formatCents(it.current_price_cents)}</td>
                   <td className="px-4 py-2.5">
                     <StatusBadge status={displayStatus(it.status, it.dueReminder)} />

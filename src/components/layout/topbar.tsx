@@ -1,6 +1,7 @@
 "use client";
 
-import { Suspense } from "react";
+import { Suspense, useEffect, useRef } from "react";
+import Form from "next/form";
 import { usePathname } from "next/navigation";
 import { IconSearch } from "@/components/ui/icons";
 import { activeNav } from "./nav-items";
@@ -35,15 +36,39 @@ export function Topbar({ notice }: { notice?: React.ReactNode }) {
         <Breadcrumb />
       </Suspense>
       {notice}
-      <label className="flex w-[300px] max-w-full items-center gap-2 rounded-md border border-line bg-sunken px-2.5 py-[7px] text-[13px] text-subtle md:ml-auto">
+      <SearchBox />
+    </header>
+  );
+}
+
+/** Recherche rapide (Ctrl K) : numéro d'article, bac, marque… ouvre la page Rangement. */
+function SearchBox() {
+  const ref = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
+        e.preventDefault();
+        ref.current?.focus();
+        ref.current?.select();
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
+  return (
+    <Form action="/rangement" className="w-[300px] max-w-full md:ml-auto">
+      <label className="flex items-center gap-2 rounded-md border border-line bg-sunken px-2.5 py-[7px] text-[13px] text-subtle focus-within:border-pin">
         <IconSearch />
-        <span className="sr-only">Rechercher</span>
+        <span className="sr-only">Retrouver un article</span>
         <input
-          placeholder="Rechercher un article, une marque, un n°…"
+          ref={ref}
+          name="q"
+          autoComplete="off"
+          placeholder="N° d’article, bac, marque…"
           className="min-w-0 flex-1 border-0 bg-transparent text-ink outline-none"
         />
         <kbd className="rounded border border-line-strong bg-surface px-[5px] font-mono text-[11px]">Ctrl K</kbd>
       </label>
-    </header>
+    </Form>
   );
 }

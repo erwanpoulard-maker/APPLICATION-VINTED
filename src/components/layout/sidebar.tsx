@@ -5,12 +5,14 @@ import { Suspense } from "react";
 import { usePathname } from "next/navigation";
 import {
   IconBell,
+  IconBox,
   IconDashboard,
   IconGroups,
   IconImport,
   IconList,
   IconRuler,
   IconSettings,
+  IconTag,
   LogoMark,
 } from "@/components/ui/icons";
 import { cn } from "@/components/ui/cn";
@@ -24,6 +26,8 @@ const ICONS: Record<NavIcon, typeof IconDashboard> = {
   ruler: IconRuler,
   bell: IconBell,
   settings: IconSettings,
+  box: IconBox,
+  tag: IconTag,
 };
 
 /** Lit l'adresse courante : rendu au moment de la visite (pages dynamiques). */
