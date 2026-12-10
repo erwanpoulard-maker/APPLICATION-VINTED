@@ -23,7 +23,8 @@ export async function saveItem(_prev: FormState, formData: FormData): Promise<Fo
 
   const text = (key: string) => {
     const v = formData.get(key);
-    return typeof v === "string" && v.trim() !== "" ? v.trim() : null;
+    // Les navigateurs envoient les retours à la ligne en \r\n.
+    return typeof v === "string" && v.trim() !== "" ? v.replace(/\r\n?/g, "\n").trim() : null;
   };
   const itemId = text("item_id");
 
@@ -78,6 +79,8 @@ export async function saveItem(_prev: FormState, formData: FormData): Promise<Fo
     storage_location: text("storage_location"),
     purchase_price_cents: purchase,
     notes: text("notes"),
+    // Description non retouchée : on ne la fige pas, elle suivra la fiche et le modèle.
+    description: text("description") === text("description_auto") ? null : text("description"),
   };
 
   let id = itemId;
@@ -123,5 +126,7 @@ export async function saveItem(_prev: FormState, formData: FormData): Promise<Fo
   await supabase.from("item_defects").delete().eq("item_id", id);
   if (defects.length) await supabase.from("item_defects").insert(defects.map((description) => ({ item_id: id, description })));
 
-  redirect(`/articles/${code}`);
+  // Retour vers la liste (article ouvert dans le panneau) si on venait de là.
+  const back = text("retour");
+  redirect(back && back.startsWith("/articles") && !back.startsWith("//") ? back : `/articles/${code}`);
 }

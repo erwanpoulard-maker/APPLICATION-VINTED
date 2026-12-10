@@ -2,6 +2,9 @@ import "server-only";
 
 import { z } from "zod";
 
+/** Modèle économique par défaut ; VISION_MODEL permet d'essayer un modèle plus fort sans toucher au code. */
+export const VISION_MODEL = process.env.VISION_MODEL || "claude-haiku-5-5";
+
 /**
  * Format de réponse imposé au modèle (sorties structurées : le JSON est
  * garanti conforme, pas besoin de le « deviner » dans du texte).
@@ -60,6 +63,18 @@ export const VisionRequestSchema = z.object({
   defaultBrand: z.string().trim().min(1).max(80).optional(),
 });
 
+/** Champs décrits pour chaque vêtement (séance et fiche article). */
+const GARMENT_FIELDS = `- type : le nom courant du vêtement, comme sur Vinted (« t-shirt », « sweat à capuche », « jean », « maillot de bain une pièce », « short de bain », « robe », « veste en jean »…).
+- audience : femme, homme, enfant ou mixte d'après la coupe et les étiquettes ; null si impossible à dire.
+- color : la couleur principale en un ou deux mots (« bleu marine », « gris chiné »).
+- brand : la marque si elle est lisible sur une étiquette, ou si un logo connu est clairement reconnaissable (Nike, Adidas, Lacoste, Ralph Lauren, The North Face…). Sinon null. Ne devine jamais une marque à partir du seul style.
+- size : la taille EXACTEMENT comme écrite sur l'étiquette (« M », « 38 », « W32 L34 », « 10 ans »), sinon null.
+- material : la composition lue sur l'étiquette (« 100 % coton »), sinon null.
+- distinctive : en quelques mots ce qui le distingue (logo, imprimé, broderie, coupe), sinon null.
+- defects : les défauts clairement visibles (tache, trou, bouloches, décoloration), liste vide sinon.
+- title : un titre d'annonce Vinted, court et concret, 40 à 70 caractères, sans la taille : type, marque si connue, couleur, puis un détail qui fait vendre (« Sweat à capuche Nike gris chiné logo brodé », « Maillot de bain une pièce fleuri dos nu »). Pas de majuscules partout, pas d'emoji, pas de superlatifs.
+- details : une ou deux phrases simples qui décrivent le vêtement pour l'acheteur (coupe, matière au toucher, motif, détails visibles), à la deuxième personne si besoin, sans parler de l'état, de la taille ni du prix. null si rien d'utile à dire.`;
+
 export const VISION_SYSTEM_PROMPT = `Tu aides une personne qui revend des vêtements d'occasion sur Vinted.
 Elle photographie ses vêtements avec un iPhone, UN VÊTEMENT APRÈS L'AUTRE : plusieurs photos du vêtement entier (devant, dos, porté), puis des gros plans (étiquette de marque, étiquette de taille, étiquette de composition, détails, défauts). Ensuite elle passe au vêtement suivant.
 
@@ -81,14 +96,25 @@ Pour chaque photo, indique aussi rotation : de combien de degrés (sens des aigu
 Numérote les vêtements 1, 2, 3… dans l'ordre où ils apparaissent. Chaque photo reçoit exactement un numéro.
 
 Pour chaque vêtement, remplis en français :
-- type : le nom courant du vêtement, comme sur Vinted (« t-shirt », « sweat à capuche », « jean », « maillot de bain une pièce », « short de bain », « robe », « veste en jean »…).
-- audience : femme, homme, enfant ou mixte d'après la coupe et les étiquettes ; null si impossible à dire.
-- color : la couleur principale en un ou deux mots (« bleu marine », « gris chiné »).
-- brand : la marque si elle est lisible sur une étiquette, ou si un logo connu est clairement reconnaissable (Nike, Adidas, Lacoste, Ralph Lauren, The North Face…). Sinon null. Ne devine jamais une marque à partir du seul style.
-- size : la taille EXACTEMENT comme écrite sur l'étiquette (« M », « 38 », « W32 L34 », « 10 ans »), sinon null.
-- material : la composition lue sur l'étiquette (« 100 % coton »), sinon null.
-- distinctive : en quelques mots ce qui le distingue (logo, imprimé, broderie, coupe), sinon null.
-- defects : les défauts clairement visibles (tache, trou, bouloches, décoloration), liste vide sinon.
-- title : un titre d'annonce Vinted, court et concret, 40 à 70 caractères, sans la taille : type, marque si connue, couleur, puis un détail qui fait vendre (« Sweat à capuche Nike gris chiné logo brodé », « Maillot de bain une pièce fleuri dos nu »). Pas de majuscules partout, pas d'emoji, pas de superlatifs.
-- details : une ou deux phrases simples qui décrivent le vêtement pour l'acheteur (coupe, matière au toucher, motif, détails visibles), à la deuxième personne si besoin, sans parler de l'état, de la taille ni du prix. null si rien d'utile à dire.
+${GARMENT_FIELDS}
 - confidence : de 0 à 1, ta certitude que CE groupe de photos est exactement un vêtement complet, ni plus ni moins.`;
+
+
+/** Proposition pour UN article déjà créé, à partir de ses photos. */
+export const ItemProposalSchema = z.object({
+  type: z.string(),
+  audience: z.enum(["femme", "homme", "enfant", "mixte"]).nullable(),
+  color: z.string().nullable(),
+  brand: z.string().nullable(),
+  size: z.string().nullable(),
+  material: z.string().nullable(),
+  distinctive: z.string().nullable(),
+  defects: z.array(z.string()),
+  title: z.string(),
+  details: z.string().nullable(),
+});
+
+export const ITEM_PROPOSAL_PROMPT = `Tu aides une personne qui revend des vêtements d'occasion sur Vinted.
+Tu reçois toutes les photos d'UN SEUL vêtement (vue d'ensemble, dos, porté, étiquettes, détails).
+Décris-le pour son annonce. Remplis en français :
+${GARMENT_FIELDS}`;

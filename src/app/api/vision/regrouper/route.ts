@@ -2,7 +2,7 @@ import Anthropic from "@anthropic-ai/sdk";
 import { zodOutputFormat } from "@anthropic-ai/sdk/helpers/zod";
 import { createClient } from "@/lib/supabase/server";
 import { isSupabaseConfigured } from "@/lib/supabase/env";
-import { VISION_SYSTEM_PROMPT, VisionOutputSchema, VisionRequestSchema } from "@/lib/vision/schema";
+import { VISION_MODEL as MODEL, VISION_SYSTEM_PROMPT, VisionOutputSchema, VisionRequestSchema } from "@/lib/vision/schema";
 import { buildSegments } from "@/lib/vision/segments";
 import type { VisionErrorCode } from "@/lib/vision/types";
 
@@ -15,8 +15,6 @@ import type { VisionErrorCode } from "@/lib/vision/types";
  */
 export const maxDuration = 120;
 
-/** Modèle économique par défaut ; VISION_MODEL permet d'essayer un modèle plus fort sans toucher au code. */
-const MODEL = process.env.VISION_MODEL || "claude-haiku-5-5";
 
 const timeFmt = new Intl.DateTimeFormat("fr-FR", { hour: "2-digit", minute: "2-digit", second: "2-digit", timeZone: "Europe/Paris" });
 

@@ -10,7 +10,7 @@ import Link from "next/link";
 import { ItemPhotos } from "./item-photos";
 import { CopyBlock } from "./copy-block";
 import { ButtonLink } from "@/components/ui/button";
-import { itemTemplateValues, renderTemplate } from "@/lib/text/templates";
+import { listingTexts } from "@/lib/text/item-text";
 
 export const metadata = { title: "Fiche article" };
 
@@ -48,19 +48,7 @@ async function ItemSheet({ params }: { params: PageProps<"/articles/[code]">["pa
 
   const { item, measures, prices, history, reminders, photos, defects } = data;
   const status = displayStatus(item.status, reminders.some((r) => new Date(r.due_at) <= new Date()));
-  const values = itemTemplateValues({
-    title: item.title,
-    type: item.categories?.name ?? null,
-    defects,
-    brand: item.brands?.name,
-    color: item.color,
-    size: item.size_label,
-    material: item.material,
-    conditionLabel: item.condition ? CONDITION_LABELS[item.condition] : null,
-    measures,
-  });
-  const title = renderTemplate(templates.titre, values);
-  const description = renderTemplate(templates.description, values);
+  const { title, description, generated } = listingTexts(data, templates);
 
   return (
     <>
@@ -90,7 +78,7 @@ async function ItemSheet({ params }: { params: PageProps<"/articles/[code]">["pa
             <CardTitle aside={<Link href="/reglages#modeles">modifier le modèle</Link>}>Annonce prête à copier</CardTitle>
             <div className="flex flex-col gap-3">
               <CopyBlock label={`Titre · ${title.length} caractères`} text={title || "Complétez la fiche pour générer le titre."} />
-              <CopyBlock label="Description" text={description} multiline />
+              <CopyBlock label={generated ? "Description (écrite avec votre modèle)" : "Description"} text={description} multiline />
               {measures.length === 0 ? (
                 <p className="m-0 text-xs text-subtle">
                   Pas de mesures saisies : la partie dimensions n’apparaît pas.{" "}
