@@ -2,6 +2,7 @@ import { PageHeader } from "@/components/ui/page-header";
 import { Suspense } from "react";
 import { Skeleton } from "@/components/ui/empty-state";
 import { getTextTemplates } from "@/lib/data/queries";
+import { getMinMarginCents } from "@/lib/data/pricing-settings";
 import { ItemForm } from "../item-form";
 
 export const metadata = { title: "Nouvel article" };
@@ -21,6 +22,6 @@ export default function NewItemPage() {
 }
 
 async function NewForm() {
-  const templates = await getTextTemplates();
-  return <ItemForm descriptionTemplate={templates.description} />;
+  const [templates, minMarginCents] = await Promise.all([getTextTemplates(), getMinMarginCents()]);
+  return <ItemForm descriptionTemplate={templates.description} minMarginCents={minMarginCents} />;
 }

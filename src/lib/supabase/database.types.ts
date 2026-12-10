@@ -42,6 +42,7 @@ export type Database = {
           auto_release_photos_after_days: number | null;
           grouping_gap_seconds: number;
           timezone: string;
+          min_margin_cents: number;
         };
         Insert: {
           account_id: string;
@@ -51,6 +52,7 @@ export type Database = {
           auto_release_photos_after_days?: number | null;
           grouping_gap_seconds?: number;
           timezone?: string;
+          min_margin_cents?: number;
         };
         Update: {
           account_id?: string;
@@ -60,6 +62,7 @@ export type Database = {
           auto_release_photos_after_days?: number | null;
           grouping_gap_seconds?: number;
           timezone?: string;
+          min_margin_cents?: number;
         };
         Relationships: [
           {
@@ -577,6 +580,8 @@ export type Database = {
           main_photo_id: string | null;
           notes: string | null;
           presentation: string | null;
+          target_price_cents: number | null;
+          floor_price_cents: number | null;
           created_at: string;
           updated_at: string;
           deleted_at: string | null;
@@ -606,6 +611,8 @@ export type Database = {
           main_photo_id?: string | null;
           notes?: string | null;
           presentation?: string | null;
+          target_price_cents?: number | null;
+          floor_price_cents?: number | null;
           created_at?: string;
           updated_at?: string;
           deleted_at?: string | null;
@@ -635,6 +642,8 @@ export type Database = {
           main_photo_id?: string | null;
           notes?: string | null;
           presentation?: string | null;
+          target_price_cents?: number | null;
+          floor_price_cents?: number | null;
           created_at?: string;
           updated_at?: string;
           deleted_at?: string | null;

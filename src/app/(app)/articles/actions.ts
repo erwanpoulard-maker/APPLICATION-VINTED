@@ -39,6 +39,12 @@ export async function saveItem(_prev: FormState, formData: FormData): Promise<Fo
   const purchaseRaw = text("purchase_price");
   const purchase = purchaseRaw ? parseEurosToCents(purchaseRaw) : null;
   if (purchaseRaw && purchase == null) return { error: `Prix d’achat illisible : « ${purchaseRaw} »` };
+  const targetRaw = text("target_price");
+  const target = targetRaw ? parseEurosToCents(targetRaw) : null;
+  if (targetRaw && target == null) return { error: `Prix visé illisible : « ${targetRaw} »` };
+  const floorRaw = text("floor_price");
+  const floor = floorRaw ? parseEurosToCents(floorRaw) : null;
+  if (floorRaw && floor == null) return { error: `Prix plancher illisible : « ${floorRaw} »` };
 
   const conditionRaw = text("condition");
   const condition = conditionRaw && conditionRaw in CONDITION_LABELS ? (conditionRaw as ItemCondition) : null;
@@ -83,6 +89,7 @@ export async function saveItem(_prev: FormState, formData: FormData): Promise<Fo
     // Description non retouchée : on ne la fige pas, elle suivra la fiche et le modèle.
     description: text("description") === text("description_auto") ? null : text("description"),
   };
+  const priceLevels = { target_price_cents: target, floor_price_cents: floor };
 
   let id = itemId;
   let code: string;
@@ -90,11 +97,16 @@ export async function saveItem(_prev: FormState, formData: FormData): Promise<Fo
   if (itemId) {
     const { data: before } = await supabase.from("items").select("current_price_cents").eq("id", itemId).single();
     previousPrice = before?.current_price_cents ?? null;
-    const { data, error } = await supabase.from("items").update(fields).eq("id", itemId).select("code").single();
+    const save = (values: typeof fields & Partial<typeof priceLevels>) => supabase.from("items").update(values).eq("id", itemId).select("code").single();
+    let { data, error } = await save({ ...fields, ...priceLevels });
+    // Base pas encore mise à jour (colonnes des trois prix absentes) : on enregistre le reste.
+    if (error && isMissingColumn(error)) ({ data, error } = await save(fields));
     if (error || !data) return { error: "Les modifications n’ont pas pu être enregistrées. Réessayez." };
     code = data.code;
   } else {
-    const { data, error } = await supabase.from("items").insert({ account_id: accountId, ...fields }).select("id, code").single();
+    const create = (values: typeof fields & Partial<typeof priceLevels>) => supabase.from("items").insert({ account_id: accountId, ...values }).select("id, code").single();
+    let { data, error } = await create({ ...fields, ...priceLevels });
+    if (error && isMissingColumn(error)) ({ data, error } = await create(fields));
     if (error || !data) return { error: "L’article n’a pas pu être créé. Réessayez." };
     id = data.id;
     code = data.code;
@@ -130,4 +142,9 @@ export async function saveItem(_prev: FormState, formData: FormData): Promise<Fo
   // Retour vers la liste (article ouvert dans le panneau) si on venait de là.
   const back = text("retour");
   redirect(back && back.startsWith("/articles") && !back.startsWith("//") ? back : `/articles/${code}`);
+}
+
+/** Colonne inconnue de la base (migration pas encore passée dans Supabase). */
+function isMissingColumn(error: { code?: string; message?: string }): boolean {
+  return error.code === "PGRST204" || error.code === "42703" || /column/i.test(error.message ?? "");
 }

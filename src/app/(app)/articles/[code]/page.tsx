@@ -9,6 +9,8 @@ import { formatCents } from "@/lib/money";
 import Link from "next/link";
 import { ItemPhotos } from "./item-photos";
 import { CopyBlock } from "./copy-block";
+import { OfferCalculator } from "./offer-calculator";
+import { getMinMarginCents } from "@/lib/data/pricing-settings";
 import { ButtonLink } from "@/components/ui/button";
 import { listingTexts } from "@/lib/text/item-text";
 
@@ -49,7 +51,7 @@ async function ItemSheet({ params }: { params: PageProps<"/articles/[code]">["pa
   const { item, measures, prices, history, reminders, photos, defects } = data;
   const status = displayStatus(item.status, reminders.some((r) => new Date(r.due_at) <= new Date()));
   const { title, description, generated } = listingTexts(data, templates);
-  const neighbours = await getItemNeighbours(item.item_number);
+  const [neighbours, minMargin] = await Promise.all([getItemNeighbours(item.item_number), getMinMarginCents()]);
 
   return (
     <>
@@ -123,9 +125,23 @@ async function ItemSheet({ params }: { params: PageProps<"/articles/[code]">["pa
           </Card>
 
           <Card>
-            <CardTitle>Prix</CardTitle>
-            <span className="text-[26px] font-[650] tracking-[-0.03em] tabular-nums">{formatCents(item.current_price_cents)}</span>
-            <ul className="m-0 mt-3 flex list-none flex-col gap-1.5 p-0 text-sm text-muted">
+            <CardTitle>Prix et offres</CardTitle>
+            {item.current_price_cents ? (
+              <OfferCalculator
+                levels={{
+                  listed: item.current_price_cents,
+                  target: item.target_price_cents ?? null,
+                  floor: item.floor_price_cents ?? null,
+                  purchase: item.purchase_price_cents,
+                  minMargin,
+                }}
+              />
+            ) : (
+              <p className="m-0 text-sm text-subtle">
+                Pas encore de prix. <Link href={`/articles/${item.code}/modifier`}>Fixer les prix</Link>
+              </p>
+            )}
+            <ul className="m-0 mt-4 flex list-none flex-col gap-1.5 p-0 text-sm text-muted">
               {prices.map((p) => (
                 <li key={p.id}>
                   {dateFmt.format(new Date(p.effective_at))} · {PRICE_KIND[p.kind] ?? p.kind} {formatCents(p.price_cents)}
