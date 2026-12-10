@@ -10,7 +10,7 @@ import type { Row } from "write-excel-file/browser";
 import { saveMeasures } from "./actions";
 import type { MeasureRow } from "./measures-sheet";
 
-type Status = "pret" | "enregistre" | { error: string };
+type Status = "pret" | "enregistre" | { size: string } | { error: string };
 
 /**
  * Import des mesures depuis Excel : le fichier modèle liste les articles sans
@@ -70,7 +70,7 @@ export function MeasuresImport({ items }: { items: MeasureRow[] }) {
       const item = byCode.get(e.code)!;
       const values = Object.fromEntries(Object.entries(e.values).map(([k, v]) => [k, String(v)]));
       const r = await saveMeasures(item.id, values);
-      setStatus((s) => ({ ...s, [e.row]: r.error ? { error: r.error } : "enregistre" }));
+      setStatus((s) => ({ ...s, [e.row]: r.error ? { error: r.error } : r.size ? { size: r.size } : "enregistre" }));
     }
     setBusy(false);
   };
@@ -127,8 +127,8 @@ export function MeasuresImport({ items }: { items: MeasureRow[] }) {
                           {unused.length ? <span className="text-warn-ink"> · pas utile pour cette catégorie : {unused.map((k) => MEASURE_LABELS[k as MeasureKey]).join(", ")}</span> : null}
                           {e.problems.length ? <span className="text-warn-ink"> · {e.problems.join(" · ")}</span> : null}
                         </td>
-                        <td className={cn("px-3 py-1.5 text-right text-xs", st === "enregistre" ? "text-pin-ink" : "text-warn-ink")}>
-                          {st === "enregistre" ? "✓" : typeof st === "object" ? st.error : ""}
+                        <td className={cn("px-3 py-1.5 text-right text-xs", st === "enregistre" || (typeof st === "object" && "size" in st) ? "text-pin-ink" : "text-warn-ink")}>
+                          {st === "enregistre" ? "✓" : typeof st === "object" ? ("size" in st ? `✓ ${st.size}` : st.error) : ""}
                         </td>
                       </tr>
                     );

@@ -33,8 +33,9 @@ describe("catalogue Vinted", () => {
     expect(matchSize("f.vet.hauts.t_shirts", "M")).toBe("M / 38 / 10");
     expect(matchSize("f.vet.hauts.t_shirts", "38")).toBe("M / 38 / 10");
     expect(matchSize("h.vet.hauts.t_shirts", "xl")).toBe("XL");
-    expect(matchSize("h.vet.jeans.jeans_slim", "W32 L34")).toBe("W32");
-    expect(matchSize("h.vet.jeans.jeans_slim", "32/34")).toBe("W32");
+    expect(matchSize("h.vet.jeans.jeans_slim", "W32 L34")).toBe("W32/L34");
+    expect(matchSize("h.vet.jeans.jeans_slim", "32/34")).toBe("W32/L34");
+    expect(matchSize("h.vet.jeans.jeans_slim", "32")).toBe("W32");
     expect(matchSize("e.filles.robes", "8 ans")).toBe("8 ans / 128 cm");
     expect(matchSize("e.filles.robes", "128")).toBe("8 ans / 128 cm");
     expect(matchSize("f.vet.hauts.t_shirts", "taille bizarre")).toBe("taille bizarre");

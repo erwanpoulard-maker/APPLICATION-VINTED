@@ -14,6 +14,9 @@ import { OfferCalculator } from "./offer-calculator";
 import { getMinMarginCents } from "@/lib/data/pricing-settings";
 import { ButtonLink } from "@/components/ui/button";
 import { listingTexts } from "@/lib/text/item-text";
+import { createClient } from "@/lib/supabase/server";
+import { jeanAudience, loadSizeGuides, sizingForItem } from "@/lib/sizing/for-item";
+import { SizeAdvice } from "./size-advice";
 
 export const metadata = { title: "Fiche article" };
 
@@ -52,7 +55,7 @@ async function ItemSheet({ params }: { params: PageProps<"/articles/[code]">["pa
   const { item, measures, prices, history, reminders, photos, defects } = data;
   const status = displayStatus(item.status, reminders.some((r) => new Date(r.due_at) <= new Date()));
   const { title, description, generated } = listingTexts(data, templates);
-  const [neighbours, minMargin] = await Promise.all([getItemNeighbours(item.item_number), getMinMarginCents()]);
+  const [neighbours, minMargin, sizing] = await Promise.all([getItemNeighbours(item.item_number), getMinMarginCents(), jeanSizing(item, measures)]);
 
   return (
     <>
@@ -111,6 +114,13 @@ async function ItemSheet({ params }: { params: PageProps<"/articles/[code]">["pa
               <Row label="Défauts" value={defects.length ? defects.join(", ") : "aucun"} />
             </dl>
           </Card>
+
+          {sizing ? (
+            <Card>
+              <CardTitle aside="barème des jeans, rangé en base">Taille d’après les mesures</CardTitle>
+              <SizeAdvice itemId={item.id} sizing={sizing} modelInTitle={!!sizing.estimate.model && new RegExp(`\\b${sizing.estimate.model.model}\\b`).test(item.title ?? "")} />
+            </Card>
+          ) : null}
 
           <Card>
             <CardTitle>Mesures</CardTitle>
@@ -190,5 +200,21 @@ function Row({ label, value }: { label: string; value: string | null | undefined
       <dt className="text-subtle">{label}</dt>
       <dd className="m-0 font-[550]">{value || <span className="font-normal text-subtle">à compléter</span>}</dd>
     </>
+  );
+}
+
+/** Jeans uniquement : taille W/L/FR déduite des mesures, si le barème est installé. */
+async function jeanSizing(
+  item: { size_label: string | null; brands: { name: string } | null; categories: { key: string | null } | null },
+  measures: { key: string; valueCm: number }[],
+) {
+  if (!jeanAudience(item.categories?.key) || measures.length === 0) return null;
+  const supabase = await createClient();
+  const guides = supabase ? await loadSizeGuides(supabase) : null;
+  if (!guides?.length) return null;
+  return sizingForItem(
+    guides,
+    { categoryKey: item.categories?.key, brand: item.brands?.name, sizeLabel: item.size_label },
+    Object.fromEntries(measures.map((m) => [m.key, m.valueCm])),
   );
 }

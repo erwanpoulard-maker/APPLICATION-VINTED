@@ -62,6 +62,10 @@ select pg_temp.check((select count(*) from audit_log) = 0, 'B ne voit pas le jou
 select pg_temp.check((select count(*) from advice_sheets) = 0, 'B ne voit pas les fiches de A');
 insert into advice_sheets (account_id, slug, theme, title, body) select account_id, 'grade-b', 'prix', 'Grade B', 'texte' from account_members;
 select pg_temp.check((select count(*) from advice_sheets) = 1, 'même identifiant de fiche possible dans un autre compte');
+select pg_temp.check((select count(*) from size_guides where brand = 'Levi''s') = 2, 'barèmes Levi''s fournis lisibles par tous');
+select pg_temp.check((select (data->'waist'->8->>'w')::int = 32 and data->'waist'->8->>'fr' = '42' from size_guides where audience = 'homme'), 'W32 = 42 FR indicatif');
+insert into size_guides (account_id, brand, garment, audience, data) select account_id, 'Diesel', 'jean', 'homme', '{"waist":[],"inseam":[]}' from account_members;
+select pg_temp.check((select count(*) from size_guides) = 3, 'un compte peut ajouter son barème');
 insert into items (account_id, title) select account_id, 'B premier' from account_members;
 select pg_temp.check((select code from items) = 'A-0001', 'numérotation propre à chaque compte');
 reset role;
