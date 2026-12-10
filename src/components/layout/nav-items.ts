@@ -5,6 +5,8 @@ export const NAV_ITEMS = [
   { href: "/articles", label: "Articles", icon: "list", section: "Stock" },
   { href: "/mesures", label: "Mesures à saisir", icon: "ruler", section: "Stock" },
   { href: "/rappels", label: "Rappels", icon: "bell", section: "Suivi" },
+  { href: "/conseils", label: "Conseils", icon: "book", section: "Savoir" },
+  { href: "/saisons", label: "Saisons", icon: "calendar", section: "Savoir" },
   { href: "/reglages", label: "Réglages", icon: "settings", section: "Compte" },
 ] as const;
 

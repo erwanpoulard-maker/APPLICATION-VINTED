@@ -50,11 +50,18 @@ select pg_temp.check(true, 'compteur et numéro protégés');
 
 insert into listings (item_id, listed_at) select id, now() - interval '20 days' from items where item_number = 1;
 
+insert into advice_sheets (account_id, slug, theme, title, body) select account_id, 'grade-b', 'prix', 'Grade B', 'texte' from account_members;
+update advice_sheets set body = 'texte modifié' where slug = 'grade-b';
+select pg_temp.check((select updated_at >= created_at from advice_sheets), 'fiche conseil modifiable');
+
 -- Utilisateur B : ne voit rien de A, numérotation indépendante
 select set_config('request.jwt.claim.sub', '22222222-2222-2222-2222-222222222222', false);
 select pg_temp.check((select count(*) from items) = 0, 'B ne voit pas les articles de A');
 select pg_temp.check((select count(*) from price_history) = 0, 'B ne voit pas les prix de A');
 select pg_temp.check((select count(*) from audit_log) = 0, 'B ne voit pas le journal de A');
+select pg_temp.check((select count(*) from advice_sheets) = 0, 'B ne voit pas les fiches de A');
+insert into advice_sheets (account_id, slug, theme, title, body) select account_id, 'grade-b', 'prix', 'Grade B', 'texte' from account_members;
+select pg_temp.check((select count(*) from advice_sheets) = 1, 'même identifiant de fiche possible dans un autre compte');
 insert into items (account_id, title) select account_id, 'B premier' from account_members;
 select pg_temp.check((select code from items) = 'A-0001', 'numérotation propre à chaque compte');
 reset role;

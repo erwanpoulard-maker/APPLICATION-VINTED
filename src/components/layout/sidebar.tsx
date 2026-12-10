@@ -5,6 +5,8 @@ import { Suspense } from "react";
 import { usePathname } from "next/navigation";
 import {
   IconBell,
+  IconBook,
+  IconCalendar,
   IconDashboard,
   IconGroups,
   IconImport,
@@ -23,6 +25,8 @@ const ICONS: Record<NavIcon, typeof IconDashboard> = {
   list: IconList,
   ruler: IconRuler,
   bell: IconBell,
+  book: IconBook,
+  calendar: IconCalendar,
   settings: IconSettings,
 };
 

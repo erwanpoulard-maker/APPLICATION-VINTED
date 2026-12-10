@@ -79,6 +79,12 @@ export const IconTrash = (p: IconProps) => (
 export const IconFile = (p: IconProps) => (
   <svg {...base(p)}><path d="M7 3h7l5 5v13H7z" /><path d="M14 3v5h5" /></svg>
 );
+export const IconBook = (p: IconProps) => (
+  <svg {...base(p)}><path d="M5 6a2 2 0 0 1 2-2h12v13H7a2 2 0 0 0-2 2z" /><path d="M5 19a2 2 0 0 0 2 2h12v-4M9 8h6" /></svg>
+);
+export const IconCalendar = (p: IconProps) => (
+  <svg {...base(p)}><rect x="3.5" y="5" width="17" height="15" rx="2" /><path d="M3.5 10h17M8 3v4M16 3v4" /></svg>
+);
 export const IconChevronRight = (p: IconProps) => (
   <svg {...base({ size: 14, ...p })}><path d="M9 6l6 6-6 6" /></svg>
 );

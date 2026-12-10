@@ -4,7 +4,8 @@ import { connection } from "next/server";
 import { ButtonLink } from "@/components/ui/button";
 import { Card, CardTitle, Kpi } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/empty-state";
-import { IconCheckCircle, IconChevronRight, IconClock, IconGroups, IconImport, IconList, IconPlus } from "@/components/ui/icons";
+import { IconCalendar, IconCheckCircle, IconChevronRight, IconClock, IconGroups, IconImport, IconList, IconPlus } from "@/components/ui/icons";
+import { currentMonth, monthName, monthPlan } from "@/lib/advice/seasons";
 import { PageHeader } from "@/components/ui/page-header";
 import { StatusBadge } from "@/components/ui/status-badge";
 import { getDashboardStats } from "@/lib/data/queries";
@@ -90,6 +91,8 @@ async function DashboardData() {
     readyToPublish: 0,
     byStatus: {},
   };
+  const month = currentMonth();
+  const season = monthPlan(month);
 
   return (
     <>
@@ -141,6 +144,13 @@ async function DashboardData() {
           <TodoLink href="/regroupement" tone="green" icon={<IconGroups />} title={`${s.photosToSort} photo(s) à trier`} hint="à rattacher à un article" />
           <TodoLink href="/articles?statut=pret" tone="blue" icon={<IconCheckCircle />} title={`${s.readyToPublish} article(s) prêts à publier`} hint="titres et descriptions générés" />
           <TodoLink href="/articles?statut=brouillon" tone="neutral" icon={<IconList />} title={`${s.toPrepare} fiche(s) à compléter`} hint="mesures, prix ou photos manquants" />
+          <TodoLink
+            href="/saisons"
+            tone="neutral"
+            icon={<IconCalendar />}
+            title={`En ${monthName(month)} : ${season.publish.slice(0, 2).map((g) => g.label.toLowerCase()).join(", ")}`}
+            hint="ce qui se vend le mieux en ce moment"
+          />
         </Card>
       </section>
     </>
