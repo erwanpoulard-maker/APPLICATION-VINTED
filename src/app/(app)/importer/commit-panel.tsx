@@ -26,10 +26,8 @@ export function CommitPanel({
   grouping,
   unplaced,
   awaiting,
-  descriptionTemplate,
   onDone,
 }: {
-  descriptionTemplate?: string;
   photos: PreparedPhoto[];
   grouping: GroupingState;
   unplaced: string[];
@@ -62,7 +60,6 @@ export function CommitPanel({
         unplaced,
         targets: grouping.groups.map((g) => ({ group: g, itemId: target(g.key) === NEW ? null : target(g.key) })),
         categoryKeyFor: (g) => guessCategory(g.info?.type, g.info?.audience),
-        descriptionTemplate,
         onProgress: (done, total, label) => setProgress({ done, total, label }),
       });
       onDone(result);

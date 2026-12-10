@@ -21,6 +21,7 @@ export function listingTexts(data: ItemData, templates: { titre: string; descrip
     material: item.material,
     conditionLabel: item.condition ? CONDITION_LABELS[item.condition] : null,
     measures,
+    presentation: item.presentation,
   });
   const saved = item.description?.trim();
   return {

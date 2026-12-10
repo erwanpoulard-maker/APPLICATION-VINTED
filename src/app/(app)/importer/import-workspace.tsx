@@ -12,12 +12,10 @@ import { ImportAnalyzer } from "./import-analyzer";
 export function ImportWorkspace({
   awaiting,
   brands,
-  descriptionTemplate,
   connected,
 }: {
   awaiting: AwaitingItem[];
   brands: string[];
-  descriptionTemplate: string;
   connected: boolean;
 }) {
   const [result, setResult] = useState<CommitResult | null>(null);
@@ -68,7 +66,7 @@ export function ImportWorkspace({
       key={session}
       onReady={(input) =>
         connected ? (
-          <CommitPanel {...input} awaiting={awaiting} descriptionTemplate={descriptionTemplate} onDone={setResult} />
+          <CommitPanel {...input} awaiting={awaiting} onDone={setResult} />
         ) : (
           <Card>
             <CardTitle>Créer les articles</CardTitle>
