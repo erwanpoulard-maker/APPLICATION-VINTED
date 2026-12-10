@@ -83,6 +83,7 @@ export async function ItemPanel({
               Modifier
             </ButtonLink>
             <ButtonLink href={`/articles/${item.code}`}>Fiche complète (photos, prix…)</ButtonLink>
+            <ButtonLink href={`/etiquettes/imprimer?codes=${encodeURIComponent(item.code)}`}>Étiquette</ButtonLink>
           </div>
 
           <CopyBlock label={`Titre · ${title.length} caractères`} text={title || "Complétez la fiche pour générer le titre."} />
@@ -92,6 +93,7 @@ export async function ItemPanel({
             <Row label="Catégorie" value={item.categories?.vinted_path ?? item.categories?.name} />
             <Row label="Marque" value={item.brands?.name} />
             <Row label="Taille" value={item.size_label} />
+            <Row label="Rangement" value={item.storage_location} />
             <Row label="Couleur" value={item.color} />
             <Row label="Matière" value={item.material} />
             <Row label="État" value={item.condition ? CONDITION_LABELS[item.condition] : null} />
