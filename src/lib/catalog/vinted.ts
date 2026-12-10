@@ -75,12 +75,23 @@ const NODES = new Map<string, CatalogNode>();
   }
 })(CATALOG, [], null, []);
 
-/** Clé actuelle d'une catégorie (les anciennes clés sont redirigées). */
+/**
+ * Clé actuelle d'une catégorie. Les anciennes clés sont redirigées ; une
+ * sous-catégorie qui n'existe plus remonte à sa catégorie parente
+ * (« h.vet.pantalons.chinos » → « h.vet.pantalons »), jamais plus haut que la
+ * famille (« h.vet »).
+ */
 export function currentKey(key: string | null | undefined): string | null {
   if (!key) return null;
   if (INDEX.has(key)) return key;
   const next = LEGACY_KEYS[key];
-  return next && INDEX.has(next) ? next : null;
+  if (next && INDEX.has(next)) return next;
+  const parts = key.split(".");
+  for (let n = parts.length - 1; n >= 2; n--) {
+    const parent = parts.slice(0, n).join(".");
+    if (INDEX.has(parent)) return parent;
+  }
+  return null;
 }
 
 export function resolveCategory(key: string | null | undefined): ResolvedCategory | null {
@@ -173,82 +184,94 @@ export function guessCategory(type: string | null | undefined, audience: "femme"
   if (!type) return null;
   const t = slug(type).replace(/_/g, " ");
   const side = audience === "homme" ? "h" : audience === "enfant" ? "e" : "f";
+  // Clés visées au plus précis : une sous-catégorie pas encore capturée remonte seule à sa parente.
   const rules: [RegExp, string, string, string][] = [
     // [motif, femme, homme, enfant]
-    [/bikini|tankini|deux pieces/, "f.vet.maillots.bikinis_et_tankinis", "h.vet.maillots", "e.filles.maillots_de_bain"],
+    [/bikini|tankini|deux pieces/, "f.vet.maillots.deux_pieces", "h.vet.maillots", "e.filles.maillots_de_bain"],
     [/maillot de bain|une piece|maillot une/, "f.vet.maillots.une_piece", "h.vet.maillots", "e.filles.maillots_de_bain"],
-    [/short de bain|boxer de bain|slip de bain/, "f.vet.maillots.autres_maillots_de_bain", "h.vet.maillots", "e.garcons.maillots_de_bain"],
-    [/soutien gorge/, "f.vet.lingerie.soutiens_gorge", "h.vet.sous_vetements.sous_vetements", "e.filles.autres"],
-    [/chaussette/, "f.vet.lingerie.chaussettes", "h.vet.sous_vetements.chaussettes", "e.filles.autres"],
-    [/pyjama/, "f.vet.lingerie.pyjamas", "h.vet.pyjamas.ensembles_pyjama", "e.filles.pyjamas"],
-    [/basket|sneaker/, "f.chaussures.baskets", "h.chaussures.baskets", "e.filles.chaussures"],
-    [/bottine/, "f.chaussures.bottes.bottines", "h.chaussures.bottes.bottines_a_lacets", "e.filles.chaussures"],
-    [/botte/, "f.chaussures.bottes.autres_bottes", "h.chaussures.bottes.autres_bottes", "e.filles.chaussures"],
-    [/sandale/, "f.chaussures.sandales", "h.chaussures.sandales", "e.filles.chaussures"],
-    [/escarpin/, "f.chaussures.escarpins", "h.chaussures.chaussures_habillees", "e.filles.chaussures"],
-    [/mocassin|bateau/, "f.chaussures.mocassins_et_chaussures_bateau", "h.chaussures.mocassins", "e.filles.chaussures"],
-    [/tong|claquette/, "f.chaussures.claquettes_et_tongs", "h.chaussures.tongs", "e.filles.chaussures"],
-    [/chaussure|derby|richelieu/, "f.chaussures.autres_chaussures", "h.chaussures.autres_chaussures", "e.filles.chaussures"],
-    [/doudoune/, "f.vet.manteaux.vestes.doudounes", "h.vet.manteaux.vestes.doudounes", "e.filles.manteaux_et_vestes"],
-    [/parka/, "f.vet.manteaux.manteaux.parkas", "h.vet.manteaux.manteaux.parkas", "e.filles.manteaux_et_vestes"],
-    [/veste en jean/, "f.vet.manteaux.vestes.vestes_en_jean", "h.vet.manteaux.vestes.vestes_en_jean", "e.filles.manteaux_et_vestes"],
-    [/polaire/, "f.vet.manteaux.vestes.vestes_polaires", "h.vet.manteaux.vestes.vestes_polaires", "e.filles.manteaux_et_vestes"],
-    [/cuir|perfecto/, "f.vet.manteaux.vestes.vestes_en_cuir", "h.vet.manteaux.vestes.vestes_en_cuir", "e.filles.manteaux_et_vestes"],
+    [/short de bain|boxer de bain|slip de bain/, "f.vet.maillots.autres", "h.vet.maillots", "e.garcons.maillots_de_bain"],
+    [/pareo|sarong/, "f.vet.maillots.pareos_et_sarongs", "h.vet.maillots", "e.filles.maillots_de_bain"],
+    [/soutien gorge/, "f.vet.lingerie.soutiens_gorge", "h.vet.sous_vetements", "e.filles.autres"],
+    [/chaussette/, "f.vet.lingerie.chaussettes", "h.vet.sous_vetements", "e.filles.autres"],
+    [/collant/, "f.vet.lingerie.collants", "h.vet.sous_vetements", "e.filles.autres"],
+    [/pyjama|nuisette/, "f.vet.lingerie.pyjamas_et_tenues_de_nuit", "h.vet.pyjamas", "e.filles.pyjamas"],
+    [/basket|sneaker/, "f.chaussures", "h.chaussures.baskets", "e.filles.chaussures"],
+    [/botte|bottine/, "f.chaussures", "h.chaussures.bottes", "e.filles.chaussures"],
+    [/sandale/, "f.chaussures", "h.chaussures.sandales", "e.filles.chaussures"],
+    [/mocassin|bateau/, "f.chaussures", "h.chaussures.mocassins", "e.filles.chaussures"],
+    [/tong|claquette/, "f.chaussures", "h.chaussures.tongs", "e.filles.chaussures"],
+    [/chausson|pantoufle/, "f.chaussures", "h.chaussures.chaussons_et_pantoufles", "e.filles.chaussures"],
+    [/chaussure|derby|richelieu|escarpin/, "f.chaussures", "h.chaussures.chaussures_habillees", "e.filles.chaussures"],
     [/sans manche/, "f.vet.manteaux.gilets_sans_manches", "h.vet.manteaux.gilets_sans_manches", "e.filles.manteaux_et_vestes"],
+    [/poncho|cape/, "f.vet.manteaux.capes_et_ponchos", "h.vet.manteaux.ponchos", "e.filles.manteaux_et_vestes"],
     [/blazer/, "f.vet.blazers.blazers", "h.vet.costumes.blazers", "e.filles.manteaux_et_vestes"],
-    [/costume/, "f.vet.blazers.autres_ensembles", "h.vet.costumes.costumes", "e.garcons.ensembles"],
-    [/trench/, "f.vet.manteaux.manteaux.trenchs", "h.vet.manteaux.manteaux.trenchs", "e.filles.manteaux_et_vestes"],
-    [/manteau|caban/, "f.vet.manteaux.manteaux.autres_manteaux", "h.vet.manteaux.manteaux.autres_manteaux", "e.filles.manteaux_et_vestes"],
-    [/coupe vent|k way/, "f.vet.manteaux.vestes.vestes_coupe_vent", "h.vet.manteaux.vestes.vestes_coupe_vent", "e.filles.manteaux_et_vestes"],
-    [/blouson|veste/, "f.vet.manteaux.vestes.autres_vestes", "h.vet.manteaux.vestes.autres_vestes", "e.filles.manteaux_et_vestes"],
+    [/tailleur/, "f.vet.blazers.autres_ensembles_tailleurs", "h.vet.costumes.costumes", "e.filles.ensembles"],
+    [/costume/, "f.vet.blazers.autres_ensembles_tailleurs", "h.vet.costumes.costumes", "e.garcons.ensembles"],
+    [/manteau|parka|trench|caban|duffle/, "f.vet.manteaux.manteaux", "h.vet.manteaux.manteaux", "e.filles.manteaux_et_vestes"],
+    [/kimono/, "f.vet.sweats.kimonos", "h.vet.manteaux.vestes", "e.filles.manteaux_et_vestes"],
+    [/bolero/, "f.vet.sweats.boleros", "h.vet.sweats.autres", "e.filles.sweats_et_pulls"],
+    [/doudoune|blouson|veste|coupe vent|k way|perfecto/, "f.vet.manteaux.vestes", "h.vet.manteaux.vestes", "e.filles.manteaux_et_vestes"],
     [/robe/, "f.vet.robes.autres_robes", "f.vet.robes.autres_robes", "e.filles.robes"],
-    [/jupe/, "f.vet.jupes.autres_jupes", "f.vet.jupes.autres_jupes", "e.filles.jupes"],
-    [/combishort/, "f.vet.combinaisons.combishorts", "h.vet.autres", "e.filles.ensembles"],
-    [/combinaison|salopette/, "f.vet.combinaisons.combinaisons", "h.vet.autres", "e.filles.ensembles"],
-    [/survetement/, "f.vet.sport.survetements", "h.vet.sport.survetements", "e.filles.vetements_de_sport"],
-    [/maillot de foot|maillot de football/, "f.vet.sport.hauts_et_t_shirts_de_sport", "h.vet.sport.maillots_de_football", "e.garcons.vetements_de_sport"],
-    [/legging/, "f.vet.pantalons.leggings", "h.vet.pantalons.autres_pantalons", "e.filles.pantalons_et_jeans"],
-    [/jogging/, "f.vet.pantalons.joggings", "h.vet.pantalons.joggings", "e.filles.pantalons_et_jeans"],
-    [/bermuda/, "f.vet.shorts.bermudas", "h.vet.shorts.autres_shorts", "e.filles.shorts"],
-    [/short en jean/, "f.vet.shorts.shorts_en_jean", "h.vet.shorts.shorts_en_jean", "e.filles.shorts"],
-    [/short/, "f.vet.shorts.autres_shorts", "h.vet.shorts.autres_shorts", "e.filles.shorts"],
+    [/jupe/, "f.vet.jupes", "f.vet.jupes", "e.filles.jupes"],
+    [/combishort|combi short/, "f.vet.combinaisons.combi_shorts", "h.vet.autres", "e.filles.ensembles"],
+    [/combinaison/, "f.vet.combinaisons.combinaisons", "h.vet.autres", "e.filles.ensembles"],
+    [/salopette/, "f.vet.combinaisons.autres_combinaisons_combishorts", "h.vet.autres", "e.filles.ensembles"],
+    [/survetement/, "f.vet.sport.survetements", "h.vet.sport", "e.filles.vetements_de_sport"],
+    [/brassiere/, "f.vet.sport.brassieres", "h.vet.sport", "e.filles.vetements_de_sport"],
+    [/maillot de foot|maillot de football/, "f.vet.sport.maillots", "h.vet.sport", "e.garcons.vetements_de_sport"],
+    [/legging/, "f.vet.pantalons.leggings", "h.vet.pantalons", "e.filles.pantalons_et_jeans"],
+    [/sarouel/, "f.vet.pantalons.sarouels", "h.vet.pantalons", "e.filles.pantalons_et_jeans"],
+    [/jogging/, "f.vet.pantalons.autres_pantalons", "h.vet.pantalons", "e.filles.pantalons_et_jeans"],
+    [/short en jean/, "f.vet.shorts.short_en_jean", "h.vet.shorts", "e.filles.shorts"],
+    [/short cargo/, "f.vet.shorts.shorts_cargo", "h.vet.shorts", "e.filles.shorts"],
+    [/short|bermuda/, "f.vet.shorts.autres_shorts", "h.vet.shorts", "e.filles.shorts"],
     [/jean.*skinny|skinny.*jean/, "f.vet.jeans.jeans_skinny", "h.vet.jeans.jeans_skinny", "e.filles.pantalons_et_jeans"],
-    [/jean.*slim|slim.*jean/, "f.vet.jeans.jeans_slim", "h.vet.jeans.jeans_slim", "e.filles.pantalons_et_jeans"],
+    [/jean.*slim|slim.*jean/, "f.vet.jeans.autre", "h.vet.jeans.jeans_slim", "e.filles.pantalons_et_jeans"],
+    [/jean.*(boyfriend)/, "f.vet.jeans.jeans_boyfriend", "h.vet.jeans", "e.filles.pantalons_et_jeans"],
+    [/jean.*(evase|flare|patte)/, "f.vet.jeans.jeans_evases", "h.vet.jeans", "e.filles.pantalons_et_jeans"],
+    [/jean.*taille haute|jean.*mom/, "f.vet.jeans.jeans_taille_haute", "h.vet.jeans", "e.filles.pantalons_et_jeans"],
     [/jean.*(droit|straight|501)/, "f.vet.jeans.jeans_droits", "h.vet.jeans.jeans_coupe_droite", "e.filles.pantalons_et_jeans"],
-    [/jean/, "f.vet.jeans.autres_jeans", "h.vet.jeans", "e.filles.pantalons_et_jeans"],
-    [/chino/, "f.vet.pantalons.pantalons_chino", "h.vet.pantalons.chinos", "e.filles.pantalons_et_jeans"],
-    [/cargo/, "f.vet.pantalons.autres_pantalons", "h.vet.pantalons.pantalons_cargo", "e.filles.pantalons_et_jeans"],
-    [/pantalon/, "f.vet.pantalons.autres_pantalons", "h.vet.pantalons.autres_pantalons", "e.filles.pantalons_et_jeans"],
+    [/jean/, "f.vet.jeans.autre", "h.vet.jeans", "e.filles.pantalons_et_jeans"],
+    [/chino|pantacourt/, "f.vet.pantalons.pantalons_courts_chinos", "h.vet.pantalons", "e.filles.pantalons_et_jeans"],
+    [/pantalon.*(large|palazzo)/, "f.vet.pantalons.pantalons_a_jambes_larges", "h.vet.pantalons", "e.filles.pantalons_et_jeans"],
+    [/pantalon.*droit/, "f.vet.pantalons.pantalons_droits", "h.vet.pantalons", "e.filles.pantalons_et_jeans"],
+    [/pantalon/, "f.vet.pantalons.autres_pantalons", "h.vet.pantalons", "e.filles.pantalons_et_jeans"],
     [/capuche|hoodie/, "f.vet.sweats.sweats_a_capuche", "h.vet.sweats.pulls_et_pulls_a_capuche", "e.filles.sweats_et_pulls"],
-    [/sweat/, "f.vet.sweats.sweats", "h.vet.sweats.sweats", "e.filles.sweats_et_pulls"],
-    [/col roule/, "f.vet.sweats.pulls_col_roule", "h.vet.sweats.pulls_et_pulls_a_capuche", "e.filles.sweats_et_pulls"],
+    [/col v/, "f.vet.sweats.sweats.pulls_col_v", "h.vet.sweats.pulls_et_pulls_a_capuche", "e.filles.sweats_et_pulls"],
+    [/col roule/, "f.vet.sweats.sweats.pulls_col_roule", "h.vet.sweats.pulls_et_pulls_a_capuche", "e.filles.sweats_et_pulls"],
+    [/sweat/, "f.vet.sweats.sweats_a_capuche", "h.vet.sweats.sweats", "e.filles.sweats_et_pulls"],
     [/cardigan|gilet/, "f.vet.sweats.cardigans", "h.vet.sweats.cardigans", "e.filles.sweats_et_pulls"],
-    [/pull/, "f.vet.sweats.pulls", "h.vet.sweats.pulls_et_pulls_a_capuche", "e.filles.sweats_et_pulls"],
+    [/pull/, "f.vet.sweats.sweats.autres_sweats", "h.vet.sweats.pulls_et_pulls_a_capuche", "e.filles.sweats_et_pulls"],
     [/chemise/, "f.vet.hauts.chemises", "h.vet.hauts.chemises", "e.garcons.chemises"],
     [/blouse/, "f.vet.hauts.blouses", "h.vet.hauts.chemises", "e.filles.hauts_et_t_shirts"],
-    [/polo/, "f.vet.hauts.polos", "h.vet.hauts.polos", "e.filles.hauts_et_t_shirts"],
+    [/tunique/, "f.vet.hauts.tuniques", "h.vet.hauts.t_shirts", "e.filles.hauts_et_t_shirts"],
+    [/polo/, "f.vet.hauts.autres_hauts", "h.vet.hauts.polos", "e.filles.hauts_et_t_shirts"],
     [/debardeur|sans manches/, "f.vet.hauts.debardeurs", "h.vet.hauts.debardeurs", "e.filles.hauts_et_t_shirts"],
     [/crop|top court/, "f.vet.hauts.tops_courts", "h.vet.hauts.t_shirts", "e.filles.hauts_et_t_shirts"],
     [/body/, "f.vet.hauts.bodies", "h.vet.hauts.t_shirts", "e.filles.hauts_et_t_shirts"],
     [/t shirt|tee shirt|tshirt|^tee/, "f.vet.hauts.t_shirts", "h.vet.hauts.t_shirts", "e.filles.hauts_et_t_shirts"],
     [/top|haut/, "f.vet.hauts.autres_hauts", "h.vet.hauts.t_shirts", "e.filles.hauts_et_t_shirts"],
-    [/sac a dos/, "f.sacs.sacs_a_dos", "h.sacs.sacs_a_dos", "e.filles.accessoires"],
-    [/banane/, "f.sacs.sacs_banane", "h.sacs.sacs_banane", "e.filles.accessoires"],
-    [/sacoche|besace/, "f.sacs.sacs_bandouliere", "h.sacs.sacoches_et_besaces", "e.filles.accessoires"],
-    [/portefeuille/, "f.sacs.portefeuilles", "h.sacs.portefeuilles", "e.filles.accessoires"],
-    [/sac/, "f.sacs.autres_sacs", "h.sacs.autres_sacs", "e.filles.accessoires"],
-    [/ceinture/, "f.accessoires.ceintures", "h.accessoires.ceintures", "e.filles.accessoires"],
-    [/casquette/, "f.accessoires.chapeaux_et_casquettes", "h.chapeaux.casquettes", "e.filles.accessoires"],
-    [/bonnet/, "f.accessoires.chapeaux_et_casquettes", "h.chapeaux.bonnets", "e.filles.accessoires"],
-    [/bob/, "f.accessoires.chapeaux_et_casquettes", "h.chapeaux.bobs", "e.filles.accessoires"],
-    [/chapeau/, "f.accessoires.chapeaux_et_casquettes", "h.chapeaux.chapeaux", "e.filles.accessoires"],
-    [/echarpe|foulard/, "f.accessoires.echarpes_et_foulards", "h.accessoires.echarpes", "e.filles.accessoires"],
-    [/cravate|noeud papillon/, "f.accessoires.autres_accessoires", "h.accessoires.cravates_et_noeuds_papillon", "e.garcons.accessoires"],
+    [/sac a dos/, "f.sacs.sacs_a_dos", "h.sacs", "e.filles.accessoires"],
+    [/banane/, "f.sacs.sacs_banane", "h.sacs", "e.filles.accessoires"],
+    [/besace|sacoche/, "f.sacs.besaces", "h.sacs", "e.filles.accessoires"],
+    [/bandouliere/, "f.sacs.sacs_a_bandouliere", "h.sacs", "e.filles.accessoires"],
+    [/pochette/, "f.sacs.pochettes", "h.sacs", "e.filles.accessoires"],
+    [/porte monnaie|portefeuille/, "f.sacs.porte_monnaie", "h.sacs", "e.filles.accessoires"],
+    [/sac a main/, "f.sacs.sacs_a_main", "h.sacs", "e.filles.accessoires"],
+    [/cabas|tote|fourre tout/, "f.sacs.sacs_fourre_tout", "h.sacs", "e.filles.accessoires"],
+    [/sac/, "f.sacs", "h.sacs", "e.filles.accessoires"],
+    [/casquette/, "f.chapeaux.casquettes", "h.chapeaux", "e.filles.accessoires"],
+    [/bonnet/, "f.chapeaux.bonnets", "h.chapeaux", "e.filles.accessoires"],
+    [/cagoule/, "f.chapeaux.cagoules", "h.chapeaux", "e.filles.accessoires"],
+    [/bandeau/, "f.chapeaux.bandeaux", "h.chapeaux", "e.filles.accessoires"],
+    [/chapeau|bob/, "f.chapeaux.chapeaux", "h.chapeaux", "e.filles.accessoires"],
+    [/ceinture|echarpe|foulard|cravate|montre|bijou|lunette|gant/, "f.accessoires", "h.accessoires", "e.filles.accessoires"],
   ];
   for (const [re, f, h, e] of rules) {
     if (!re.test(t)) continue;
     const key = side === "h" ? h : side === "f" ? f : e;
-    return INDEX.has(key) ? key : null;
+    // Une sous-catégorie pas encore capturée remonte à sa catégorie parente.
+    return currentKey(key);
   }
   return null;
 }

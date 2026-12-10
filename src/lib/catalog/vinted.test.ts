@@ -7,6 +7,7 @@ describe("catalogue Vinted", () => {
     const all = allCategories();
     expect(new Set(all.map((c) => c.key)).size).toBe(all.length);
     expect(resolveCategory("f.vet.maillots.une_piece")?.path).toBe("Femmes > Vêtements > Maillots de bain > Une pièce");
+    expect(resolveCategory("f.vet.sweats.sweats.sweats_manche")?.path).toBe("Femmes > Vêtements > Sweats et sweats à capuche > Sweats > Sweats manche ¾");
   });
 
   it("reprend l'arbre homme des captures", () => {
@@ -19,18 +20,36 @@ describe("catalogue Vinted", () => {
     expect(childrenOf("h.vet.sweats").map((c) => c.label)).toEqual(["Sweats", "Pulls et pulls à capuche", "Cardigans", "Vestes", "Autres"]);
   });
 
+  it("reprend l'arbre femme des captures", () => {
+    expect(childrenOf("f.vet.sweats").map((c) => c.label)).toEqual([
+      "Sweats & sweats à capuche",
+      "Sweats",
+      "Kimonos",
+      "Cardigans",
+      "Boléros",
+      "Vestes",
+      "Autres pull-overs & sweat-shirts",
+    ]);
+    expect(childrenOf("f.vet.combinaisons").map((c) => c.label)).toEqual(["Combinaisons", "Combi Shorts", "Autres combinaisons & combishorts"]);
+    expect(childrenOf("f.sacs").map((c) => c.label)).toContain("Fourre-tout et sacs marins");
+    expect(childrenOf("f.vet.jeans").map((c) => c.label)).toEqual(["Jeans boyfriend", "Jeans évasés", "Jeans taille haute", "Jeans skinny", "Jeans droits", "Autre"]);
+  });
+
   it("redirige les anciennes clés", () => {
     expect(resolveCategory("h.vet.maillots.shorts_de_bain")?.key).toBe("h.vet.maillots");
     expect(resolveCategory("h.vet.jeans.jeans_droits")?.key).toBe("h.vet.jeans.jeans_coupe_droite");
-    expect(chainOf("h.vet.manteaux.doudounes")).toEqual(["h", "h.vet", "h.vet.manteaux", "h.vet.manteaux.vestes", "h.vet.manteaux.vestes.doudounes"]);
+    expect(chainOf("h.vet.manteaux.doudounes")).toEqual(["h", "h.vet", "h.vet.manteaux", "h.vet.manteaux.vestes"]);
+    // Sous-catégorie disparue : remonte à la parente, jamais au-dessus de la famille.
+    expect(resolveCategory("h.vet.pantalons.chinos")?.key).toBe("h.vet.pantalons");
+    expect(resolveCategory("h.inconnu")).toBeNull();
   });
 
   it("hérite des tailles et des mesures", () => {
-    const c = resolveCategory("f.vet.maillots.bikinis_et_tankinis")!;
+    const c = resolveCategory("f.vet.maillots.deux_pieces")!;
     expect(c.sizes).toBe("femme_lettres");
     expect(c.measures).toContain("hanches");
     expect(resolveCategory("h.vet.jeans.jeans_slim")?.sizes).toBe("jeans");
-    expect(sizesFor("f.chaussures.baskets")).toContain("38,5");
+    expect(sizesFor("f.chaussures")).toContain("38,5");
     expect(sizesFor("h.vet.hauts.t_shirts")).toContain("8XL");
     expect(sizesFor("e.filles.robes")).toContain("3 mois / 62 cm");
   });
@@ -44,12 +63,12 @@ describe("catalogue Vinted", () => {
 
   it("devine la catégorie d'après la reconnaissance visuelle", () => {
     expect(guessCategory("maillot de bain une pièce", "femme")).toBe("f.vet.maillots.une_piece");
-    expect(guessCategory("bikini", "femme")).toBe("f.vet.maillots.bikinis_et_tankinis");
+    expect(guessCategory("bikini", "femme")).toBe("f.vet.maillots.deux_pieces");
     expect(guessCategory("short de bain", "homme")).toBe("h.vet.maillots");
     expect(guessCategory("T-shirt", "homme")).toBe("h.vet.hauts.t_shirts");
     expect(guessCategory("t-shirt", null)).toBe("f.vet.hauts.t_shirts");
     expect(guessCategory("sweat à capuche", "homme")).toBe("h.vet.sweats.pulls_et_pulls_a_capuche");
-    expect(guessCategory("veste en jean", "femme")).toBe("f.vet.manteaux.vestes.vestes_en_jean");
+    expect(guessCategory("veste en jean", "femme")).toBe("f.vet.manteaux.vestes");
     expect(guessCategory("jean slim", "homme")).toBe("h.vet.jeans.jeans_slim");
     expect(guessCategory("jean", "homme")).toBe("h.vet.jeans");
     expect(guessCategory("pull jacquard", "homme")).toBe("h.vet.sweats.pulls_et_pulls_a_capuche");
