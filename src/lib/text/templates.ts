@@ -51,6 +51,8 @@ export interface ItemForText {
   conditionLabel?: string | null;
   defects?: string[];
   measures?: { label: string; valueCm: number }[];
+  /** Une ou deux phrases proposées par l'IA d'après les photos. */
+  presentation?: string | null;
 }
 
 export function itemTemplateValues(item: ItemForText): TemplateValues {
@@ -65,6 +67,7 @@ export function itemTemplateValues(item: ItemForText): TemplateValues {
     taille_courte: item.size?.split(" / ")[0],
     matiere: item.material,
     etat: item.conditionLabel,
+    presentation: item.presentation,
     defauts: item.defects?.length ? item.defects.join(", ") : null,
     mesures: item.measures?.length ? item.measures.map((m) => `- ${m.label} : ${fmt.format(m.valueCm)} cm`).join("\n") : null,
   };
@@ -78,6 +81,7 @@ export const TEMPLATE_FIELDS: { key: string; label: string }[] = [
   { key: "couleur", label: "couleur" },
   { key: "taille", label: "taille complète (« M / 38 / 10 »)" },
   { key: "taille_courte", label: "taille courte (« M »)" },
+  { key: "presentation", label: "présentation proposée par l’IA d’après les photos (vide sinon)" },
   { key: "matiere", label: "matière" },
   { key: "etat", label: "état (« Très bon état »)" },
   { key: "defauts", label: "défauts, séparés par des virgules" },
@@ -87,7 +91,8 @@ export const TEMPLATE_FIELDS: { key: string; label: string }[] = [
 export const DEFAULT_TITLE_TEMPLATE = "{titre} {taille_courte?taille }{taille_courte}";
 
 /** Description par défaut, reprise des mots de l'utilisateur (modifiable dans les réglages). */
-export const DEFAULT_DESCRIPTION_TEMPLATE = `{titre}{taille?, taille }{taille}.{matiere?
+export const DEFAULT_DESCRIPTION_TEMPLATE = `{titre}{taille?, taille }{taille}.{presentation?
+}{presentation}{matiere?
 Matière : }{matiere}
 
 État :
@@ -101,6 +106,18 @@ Dimensions (à plat) :
 
 /** Anciens modèles copiés dans les comptes à l'inscription : remplacés par les nouveaux. */
 const LEGACY_TEMPLATES = new Set([
+  // Modèle par défaut du 9 décembre, avant l'ajout de {presentation}.
+  `{titre}{taille?, taille }{taille}.{matiere?
+Matière : }{matiere}
+
+État :
+{etat}{etat?, }lavé avant envoi, envoi rapide.{defauts?
+À noter : }{defauts}
+Prix négociable raisonnablement.
+Réduction possible si tu t’abonnes à ma boutique ou si tu prends un lot de plusieurs articles.
+{mesures?
+Dimensions (à plat) :
+}{mesures}`,
   "{type} {marque} {couleur} taille {taille}",
   "{type} {marque} {couleur}{matiere?, }{matiere}. Taille {taille}.\n{etat}{defauts?\nDéfauts : }{defauts}.\n{mesures?Mesures à plat : }{mesures}\nEnvoi rapide et soigné.",
 ]);

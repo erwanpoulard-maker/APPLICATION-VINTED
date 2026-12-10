@@ -174,6 +174,14 @@ export async function getSettings() {
   return { settings: settings.data, categories: categories.data ?? [], mappings: mappings.data ?? [] };
 }
 
+/** Marques déjà utilisées : la liste grandit toute seule à chaque article. */
+export async function listBrands(): Promise<string[]> {
+  const supabase = await createClient();
+  if (!supabase) return [];
+  const { data } = await supabase.from("brands").select("name").order("name").limit(500);
+  return (data ?? []).map((b) => b.name);
+}
+
 export async function listCategories() {
   const supabase = await createClient();
   if (!supabase) return [];

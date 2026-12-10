@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildSegments, nextChunkStart, settledSegments, type RawGarment, type RawVisionOutput } from "./segments";
+import { buildSegments, nextChunkStart, reconcileSegments, settledSegments, type RawGarment, type RawVisionOutput } from "./segments";
 
 const garment = (n: number, extra: Partial<RawGarment> = {}): RawGarment => ({
   garment: n,
@@ -107,5 +107,44 @@ describe("découpage des grandes séances", () => {
 
   it("avance même si un seul vêtement couvre tout le lot", () => {
     expect(nextChunkStart(0, 8, 20, [seg([0, 1, 2, 3, 4, 5, 6, 7])])).toBe(8);
+  });
+});
+
+describe("recollage des vêtements coupés en deux", () => {
+  const info = (over: Record<string, unknown> = {}) => ({ type: "t-shirt", audience: null, color: "vert", brand: null, size: null, material: null, distinctive: null, defects: [], ...over });
+  const seg = (indices: number[], views: string[], over: Record<string, unknown> = {}) =>
+    ({ indices, views, info: info(over), confidence: 0.9, warnings: [] }) as never;
+  const times = Array.from({ length: 20 }, (_, i) => i * 15_000);
+
+  it("recolle un groupe d'étiquettes seules au vêtement d'avant", () => {
+    const r = reconcileSegments([seg([0, 1, 2], ["ensemble", "dos", "porte"]), seg([3, 4], ["etiquette_marque", "etiquette_taille"], { color: null, brand: "Bisbee" })], times);
+    expect(r.map((s) => s.indices)).toEqual([[0, 1, 2, 3, 4]]);
+    expect(r[0].info.brand).toBe("Bisbee");
+    expect(r[0].warnings).toContain("regroupé automatiquement : vérifiez");
+  });
+
+  it("laisse séparés deux vêtements semblables bien photographiés", () => {
+    const r = reconcileSegments([seg([0, 1, 2], ["ensemble", "dos", "etiquette_taille"]), seg([3, 4, 5], ["ensemble", "dos", "etiquette_taille"])], times);
+    expect(r).toHaveLength(2);
+  });
+
+  it("ne recolle jamais deux marques ou deux tailles différentes", () => {
+    const r = reconcileSegments([seg([0, 1], ["ensemble", "dos"], { size: "M" }), seg([2], ["etiquette_taille"], { size: "L" })], times);
+    expect(r).toHaveLength(2);
+  });
+
+  it("avec le nombre de vêtements annoncé, recolle les plus ressemblants jusqu'à ce nombre", () => {
+    const r = reconcileSegments(
+      [
+        seg([0, 1], ["ensemble", "dos"], { type: "t-shirt", color: "vert" }),
+        seg([2, 3], ["ensemble", "dos"], { type: "t-shirt", color: "vert" }),
+        seg([4, 5], ["ensemble", "dos"], { type: "maillot de bain", color: "rose" }),
+        seg([6, 7], ["ensemble", "detail"], { type: "maillot de bain", color: "rose" }),
+        seg([8, 9], ["ensemble", "dos"], { type: "jean", color: "bleu" }),
+      ],
+      times,
+      3,
+    );
+    expect(r.map((s) => s.indices)).toEqual([[0, 1, 2, 3], [4, 5, 6, 7], [8, 9]]);
   });
 });

@@ -15,7 +15,8 @@ import type { VisionErrorCode } from "@/lib/vision/types";
  */
 export const maxDuration = 120;
 
-const MODEL = "claude-haiku-5-5";
+/** Modèle économique par défaut ; VISION_MODEL permet d'essayer un modèle plus fort sans toucher au code. */
+const MODEL = process.env.VISION_MODEL || "claude-haiku-5-5";
 
 const timeFmt = new Intl.DateTimeFormat("fr-FR", { hour: "2-digit", minute: "2-digit", second: "2-digit", timeZone: "Europe/Paris" });
 
@@ -27,15 +28,19 @@ export async function POST(request: Request) {
   const apiKey = process.env.ANTHROPIC_API_KEY;
   if (!apiKey) return fail("non_configure", "La reconnaissance visuelle n’est pas encore activée (clé manquante).", 503);
 
+  let knownBrands: string[] = [];
   if (isSupabaseConfigured) {
     const supabase = await createClient();
     const { data } = (await supabase?.auth.getUser()) ?? { data: null };
     if (!data?.user) return fail("non_connecte", "Reconnectez-vous pour lancer l’analyse.", 401);
+    // Marques déjà vendues : la liste s'enrichit à chaque article enregistré.
+    const { data: brands } = (await supabase?.from("brands").select("name").limit(200)) ?? { data: null };
+    knownBrands = (brands ?? []).map((b) => b.name);
   }
 
   const parsed = VisionRequestSchema.safeParse(await request.json().catch(() => null));
   if (!parsed.success) return fail("requete_invalide", "Photos illisibles pour l’analyse.", 400);
-  const { photos, expectedGarments } = parsed.data;
+  const { photos, expectedGarments, defaultBrand } = parsed.data;
 
   const content: Anthropic.ContentBlockParam[] = [];
   for (const p of photos) {
@@ -50,6 +55,8 @@ export async function POST(request: Request) {
       (expectedGarments
         ? `La personne pense avoir photographié ${expectedGarments} vêtement(s) ; si tu vois clairement un autre nombre, suis ce que tu vois. `
         : "") +
+      (defaultBrand ? `Tous ces vêtements sont normalement de la marque ${defaultBrand}, sauf si une étiquette dit clairement autre chose. ` : "") +
+      (knownBrands.length ? `Marques que cette personne vend souvent : ${knownBrands.join(", ")}. ` : "") +
       "Regroupe-les par vêtement.",
   });
 
@@ -58,7 +65,7 @@ export async function POST(request: Request) {
     const response = await client.messages.parse({
       model: MODEL,
       max_tokens: 16000,
-      output_config: { effort: "medium", format: zodOutputFormat(VisionOutputSchema) },
+      output_config: { effort: "high", format: zodOutputFormat(VisionOutputSchema) },
       system: VISION_SYSTEM_PROMPT,
       messages: [{ role: "user", content }],
     });

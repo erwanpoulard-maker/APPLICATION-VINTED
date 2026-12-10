@@ -7,7 +7,7 @@ import { IconImport } from "@/components/ui/icons";
 import { cn } from "@/components/ui/cn";
 import { resolveTakenAt, type RawExifDates, type ResolvedDate } from "@/lib/photos/exif-date";
 import { readRawExif, sha256Hex } from "@/lib/photos/exif-read";
-import { makeVersions, type PhotoVersions } from "@/lib/photos/decode";
+import { makeVersions, rotateVersions, type PhotoVersions } from "@/lib/photos/decode";
 import { CONFIDENCE_REVIEW_THRESHOLD, describeReason, proposeGroups } from "@/lib/photos/grouping";
 import {
   describeGarment,
@@ -84,15 +84,32 @@ function dateGroups(photos: PreparedPhoto[], expected: number | undefined): Grou
   };
 }
 
+/** La marque du lot complète les vêtements dont aucune étiquette n'a été lue. */
+function withBrand(state: GroupingState, brand: string): GroupingState {
+  const b = brand.trim();
+  if (!b) return state;
+  return {
+    ...state,
+    groups: state.groups.map((g) =>
+      g.info?.brand
+        ? g
+        : { ...g, info: { type: "", audience: null, color: null, size: null, material: null, distinctive: null, defects: [], ...g.info, brand: b } },
+    ),
+  };
+}
+
 export function ImportAnalyzer({
   onReady,
+  brands = [],
 }: {
+  brands?: string[];
   onReady?: (input: { photos: PreparedPhoto[]; grouping: GroupingState; unplaced: string[] }) => React.ReactNode;
 }) {
   const [photos, setPhotos] = useState<PreparedPhoto[]>([]);
   const [duplicates, setDuplicates] = useState<string[]>([]);
   const [progress, setProgress] = useState<{ done: number; total: number } | null>(null);
   const [expected, setExpected] = useState<string>("");
+  const [defaultBrand, setDefaultBrand] = useState<string>("");
   const [dragOver, setDragOver] = useState(false);
   const [grouping, setGrouping] = useState<GroupingState>({ groups: [], trash: [] });
   const [vision, setVision] = useState<VisionStatus>({ state: "idle" });
@@ -102,7 +119,28 @@ export function ImportAnalyzer({
   const abortRef = useRef<AbortController | null>(null);
 
   // Libère les images en mémoire quand on quitte la page ou recommence.
-  useEffect(() => () => photos.forEach((p) => p.thumbUrl && URL.revokeObjectURL(p.thumbUrl)), [photos]);
+  const photosRef = useRef<PreparedPhoto[]>([]);
+  useEffect(() => {
+    photosRef.current = photos;
+  }, [photos]);
+  useEffect(() => () => photosRef.current.forEach((p) => p.thumbUrl && URL.revokeObjectURL(p.thumbUrl)), []);
+
+  /** Remet une photo à l'endroit : les trois versions sont réencodées, rien n'est encore envoyé. */
+  const rotate = useCallback(async (id: string, degrees: 90 | 180 | 270) => {
+    const current = photosRef.current.find((p) => p.id === id);
+    if (!current?.versions) return;
+    const versions = await rotateVersions(current.versions, degrees);
+    const thumbUrl = URL.createObjectURL(versions.thumb);
+    setPhotos((list) =>
+      list.map((p) => {
+        if (p.id !== id) return p;
+        if (p.thumbUrl) URL.revokeObjectURL(p.thumbUrl);
+        return { ...p, versions, thumbUrl };
+      }),
+    );
+    // Garde la référence à jour tout de suite (rotations en série).
+    photosRef.current = photosRef.current.map((p) => (p.id === id ? { ...p, versions, thumbUrl } : p));
+  }, []);
 
   const byId = useMemo(() => new Map(photos.map((p) => [p.id, p])), [photos]);
   /** Ordre chronologique, photos sans date à la fin. */
@@ -112,7 +150,7 @@ export function ImportAnalyzer({
   );
   const expectedNumber = Number.parseInt(expected, 10) > 0 ? Number.parseInt(expected, 10) : undefined;
 
-  const launchVision = useCallback(async (list: PreparedPhoto[], expectedGarments: number | undefined) => {
+  const launchVision = useCallback(async (list: PreparedPhoto[], expectedGarments: number | undefined, brand?: string) => {
     const dated = [...list]
       .filter((p) => p.date.takenAt && p.date.status !== "absente" && p.date.status !== "invalide" && p.versions)
       .sort((a, b) => a.date.takenAt!.localeCompare(b.date.takenAt!));
@@ -124,22 +162,25 @@ export function ImportAnalyzer({
     try {
       const result = await runVision(
         dated.map((p) => ({ id: p.id, takenAt: p.date.takenAt, analysis: p.versions!.analysis })),
-        { expectedGarments, signal: controller.signal, onProgress: (done, total) => setVision({ state: "running", done, total }) },
+        { expectedGarments, defaultBrand: brand, signal: controller.signal, onProgress: (done, total) => setVision({ state: "running", done, total }) },
       );
       setGrouping({ groups: result.groups, trash: result.offTopic });
       setVision({ state: "done" });
+      // Photos prises de travers : l'analyse indique comment les remettre droites.
+      for (const [id, degrees] of Object.entries(result.rotations)) await rotate(id, degrees).catch(() => undefined);
     } catch (error) {
       if (controller.signal.aborted) return;
       if (error instanceof VisionError && error.code === "non_configure") setVision({ state: "off", message: error.message });
       else setVision({ state: "error", message: error instanceof Error ? error.message : "Analyse interrompue." });
     }
-  }, []);
+  }, [rotate]);
 
   const analyze = useCallback(
     async (files: File[]) => {
       const list = files.filter((f) => ACCEPTED.test(f.name));
       if (list.length === 0) return;
       abortRef.current?.abort();
+      photosRef.current.forEach((p) => p.thumbUrl && URL.revokeObjectURL(p.thumbUrl));
       setVision({ state: "idle" });
       setGrouping({ groups: [], trash: [] });
       setProgress({ done: 0, total: list.length });
@@ -174,11 +215,12 @@ export function ImportAnalyzer({
         setProgress({ done: Math.min(i + 2, list.length), total: list.length });
       }
       setPhotos(results);
+      photosRef.current = results;
       setDuplicates(dups);
       setGrouping(dateGroups(results, expectedNumber));
-      void launchVision(results, expectedNumber);
+      void launchVision(results, expectedNumber, defaultBrand);
     },
-    [expectedNumber, launchVision],
+    [expectedNumber, defaultBrand, launchVision],
   );
 
   const placed = new Set(grouping.groups.flatMap((g) => g.photoIds));
@@ -226,6 +268,7 @@ export function ImportAnalyzer({
         main={group != null && index === 0}
         warning={p.error ?? (p.date.status !== "ok" ? "date incertaine" : undefined)}
         onOpen={() => p.versions && setPreview({ id, url: URL.createObjectURL(p.versions.display) })}
+        onRotate={p.versions ? () => void rotate(id, 90) : undefined}
         actions={
           inTrash
             ? [{ label: "Restaurer", title: "Remettre la photo dans sa série", onClick: () => setGrouping((s) => restorePhoto(s, id, chronological)) }]
@@ -304,6 +347,7 @@ export function ImportAnalyzer({
         <>
           <Card>
             <CardTitle aside={`${photos.length} photo(s) · triées par date de prise de vue`}>Séance analysée</CardTitle>
+            <WeightLine photos={photos} />
             <div className="flex flex-wrap items-end gap-4">
               <label className="flex flex-col gap-1.5 text-[13px] font-[550]">
                 Nombre de vêtements (facultatif)
@@ -315,7 +359,22 @@ export function ImportAnalyzer({
                   className="h-[38px] w-40 rounded-md border border-line-strong bg-surface px-3 text-sm"
                 />
               </label>
-              <Button onClick={() => void launchVision(photos, expectedNumber)} disabled={vision.state === "running"}>
+              <label className="flex flex-col gap-1.5 text-[13px] font-[550]">
+                Marque de tout le lot (facultatif)
+                <input
+                  value={defaultBrand}
+                  onChange={(e) => setDefaultBrand(e.target.value)}
+                  placeholder="ex. Zara"
+                  list="marques-lot"
+                  className="h-[38px] w-48 rounded-md border border-line-strong bg-surface px-3 text-sm"
+                />
+                <datalist id="marques-lot">
+                  {brands.map((b) => (
+                    <option key={b} value={b} />
+                  ))}
+                </datalist>
+              </label>
+              <Button onClick={() => void launchVision(photos, expectedNumber, defaultBrand)} disabled={vision.state === "running"}>
                 Relancer la reconnaissance
               </Button>
               <Button variant="ghost" onClick={() => setGrouping(dateGroups(photos, expectedNumber))}>
@@ -339,7 +398,7 @@ export function ImportAnalyzer({
             ) : null}
             <p className="m-0 mt-2 text-xs text-subtle">
               Pour corriger : glissez une photo d’un vêtement à l’autre, ou survolez-la pour la déplacer (← →), commencer un nouveau vêtement (✂), la
-              choisir comme photo principale (★) ou l’écarter (🗑).
+              choisir comme photo principale (★), la tourner (↻) ou l’écarter (🗑). La marque du lot s’applique aux vêtements sans marque lue.
             </p>
           </Card>
 
@@ -407,7 +466,7 @@ export function ImportAnalyzer({
             </Card>
           ) : null}
 
-          {onReady && grouping.groups.length > 0 && vision.state !== "running" ? onReady({ photos, grouping, unplaced }) : null}
+          {onReady && grouping.groups.length > 0 && vision.state !== "running" ? onReady({ photos, grouping: withBrand(grouping, defaultBrand), unplaced }) : null}
 
           <details className="rounded-lg border border-line bg-surface px-5 py-3 text-sm">
             <summary className="cursor-pointer font-[550]">Détail des dates lues</summary>
@@ -418,7 +477,8 @@ export function ImportAnalyzer({
                   <th className="py-1.5 pr-3 font-[550]">Prise de vue</th>
                   <th className="py-1.5 pr-3 font-[550]">Source de la date</th>
                   <th className="py-1.5 pr-3 font-[550]">Appareil</th>
-                  <th className="py-1.5 font-[550]">Taille</th>
+                  <th className="py-1.5 pr-3 font-[550]">Original (reste sur le PC)</th>
+                  <th className="py-1.5 font-[550]">Envoyé en ligne</th>
                 </tr>
               </thead>
               <tbody>
@@ -433,7 +493,10 @@ export function ImportAnalyzer({
                         {p.date.note ? <span className="text-warn-ink"> · {p.date.note}</span> : null}
                       </td>
                       <td className="py-1.5 pr-3">{p.model ?? "—"}</td>
-                      <td className="py-1.5 tabular-nums">{(p.bytes / 1_048_576).toLocaleString("fr-FR", { maximumFractionDigits: 1 })} Mo</td>
+                      <td className="py-1.5 pr-3 tabular-nums">{mo(p.bytes)}</td>
+                      <td className="py-1.5 tabular-nums">
+                        {p.versions ? `${Math.round((p.versions.display.size + p.versions.thumb.size) / 1024)} Ko` : "—"}
+                      </td>
                     </tr>
                   );
                 })}
@@ -490,6 +553,22 @@ function VisionBanner({ status }: { status: VisionStatus }) {
   return (
     <p className="m-0 mt-3 rounded-md border border-warn-line bg-warn-soft px-3 py-2 text-sm text-warn-ink">
       {status.message} Regroupement par date seulement : vérifiez bien chaque vêtement.
+    </p>
+  );
+}
+
+const mo = (bytes: number) => `${(bytes / 1_048_576).toLocaleString("fr-FR", { maximumFractionDigits: 1 })} Mo`;
+
+/** Poids des originaux (restent sur le PC) face au poids réellement envoyé en ligne. */
+function WeightLine({ photos }: { photos: PreparedPhoto[] }) {
+  const original = photos.reduce((n, p) => n + p.bytes, 0);
+  const ready = photos.filter((p) => p.versions);
+  const sent = ready.reduce((n, p) => n + p.versions!.display.size + p.versions!.thumb.size, 0);
+  if (ready.length === 0) return null;
+  return (
+    <p className="m-0 mb-3 text-sm text-muted" data-testid="poids">
+      Originaux : <strong>{mo(original)}</strong> (ils restent sur votre PC) · envoyé en ligne : <strong>{mo(sent)}</strong>, soit environ{" "}
+      {Math.round(sent / ready.length / 1024)} Ko par photo, vignette comprise ({Math.round(original / Math.max(sent, 1))} fois plus léger).
     </p>
   );
 }

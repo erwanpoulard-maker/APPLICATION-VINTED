@@ -7,7 +7,8 @@ import type { ResolvedDate, RawExifDates } from "./exif-date";
 import type { EditableGroup, GroupingState } from "./group-edit";
 import { garmentTitle } from "@/lib/vision/garment-text";
 import { ensureCategory } from "@/lib/catalog/ensure";
-import { matchSize } from "@/lib/catalog/vinted";
+import { matchSize, resolveCategory } from "@/lib/catalog/vinted";
+import { itemTemplateValues, renderTemplate } from "@/lib/text/templates";
 
 /**
  * Validation d'une séance : envoi des photos et création des articles.
@@ -63,6 +64,8 @@ export async function commitSession(
     unplaced: string[];
     /** Clé du catalogue Vinted probable pour ce vêtement (ex. f.vet.maillots.une_piece). */
     categoryKeyFor: (group: EditableGroup) => string | null;
+    /** Modèle de description du compte : la description est écrite dès la création. */
+    descriptionTemplate?: string;
     onProgress?: (done: number, total: number, label: string) => void;
   },
 ): Promise<CommitResult> {
@@ -163,16 +166,34 @@ export async function commitSession(
       }
       const categoryKey = input.categoryKeyFor(group);
       const categoryId = categoryKey ? await ensureCategory(supabase, accountId, categoryKey) : null;
+      const title = info?.title?.trim() || garmentTitle(info) || `Vêtement du ${new Date().toLocaleDateString("fr-FR")}`;
+      const sizeLabel = matchSize(categoryKey, info?.size);
+      const description = input.descriptionTemplate
+        ? renderTemplate(
+            input.descriptionTemplate,
+            itemTemplateValues({
+              title,
+              type: resolveCategory(categoryKey)?.labels.at(-1) ?? info?.type,
+              brand: info?.brand,
+              color: info?.color,
+              size: sizeLabel,
+              material: info?.material,
+              defects: info?.defects,
+              presentation: info?.details,
+            }),
+          ) || null
+        : null;
       const { data: item, error } = await supabase
         .from("items")
         .insert({
           account_id: accountId,
           status: "brouillon",
-          title: garmentTitle(info) ?? `Vêtement du ${new Date().toLocaleDateString("fr-FR")}`,
+          title,
+          description,
           brand_id: brandId,
           category_id: categoryId,
           // « M » lu sur l'étiquette → « M / 38 / 10 » comme sur Vinted.
-          size_label: matchSize(categoryKey, info?.size),
+          size_label: sizeLabel,
           color: info?.color ?? null,
           material: info?.material ?? null,
           notes: info?.distinctive ? `Repéré sur les photos : ${info.distinctive}` : null,

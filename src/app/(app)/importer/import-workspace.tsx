@@ -9,7 +9,17 @@ import { CommitPanel, type AwaitingItem } from "./commit-panel";
 import { ImportAnalyzer } from "./import-analyzer";
 
 /** Import complet : analyse, corrections, création des articles, puis suite du travail. */
-export function ImportWorkspace({ awaiting, connected }: { awaiting: AwaitingItem[]; connected: boolean }) {
+export function ImportWorkspace({
+  awaiting,
+  brands,
+  descriptionTemplate,
+  connected,
+}: {
+  awaiting: AwaitingItem[];
+  brands: string[];
+  descriptionTemplate: string;
+  connected: boolean;
+}) {
   const [result, setResult] = useState<CommitResult | null>(null);
   const [session, setSession] = useState(0);
 
@@ -54,10 +64,11 @@ export function ImportWorkspace({ awaiting, connected }: { awaiting: AwaitingIte
 
   return (
     <ImportAnalyzer
+      brands={brands}
       key={session}
       onReady={(input) =>
         connected ? (
-          <CommitPanel {...input} awaiting={awaiting} onDone={setResult} />
+          <CommitPanel {...input} awaiting={awaiting} descriptionTemplate={descriptionTemplate} onDone={setResult} />
         ) : (
           <Card>
             <CardTitle>Créer les articles</CardTitle>
