@@ -11,6 +11,7 @@ export const VIEW_LABEL: Partial<Record<PhotoView, string>> = {
   etiquette_composition: "composition",
   detail: "détail",
   defaut: "défaut",
+  mesure: "mesure",
   hors_sujet: "hors sujet",
 };
 

@@ -13,6 +13,8 @@ export type PhotoView =
   | "etiquette_composition"
   | "detail"
   | "defaut"
+  /** Gros plan d'un mètre ruban posé sur le tissu : illisible pour reconnaître le vêtement. */
+  | "mesure"
   | "hors_sujet";
 
 /** Ce que l'IA a lu sur un vêtement. Tout est indicatif, rien n'est enregistré sans validation. */
