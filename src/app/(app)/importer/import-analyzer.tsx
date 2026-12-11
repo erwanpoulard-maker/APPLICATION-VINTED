@@ -12,7 +12,9 @@ import { blobToBase64, makeVersions, rotateVersions, shrinkToJpeg, type PhotoVer
 import type { TwinSuggestion } from "@/lib/vision/twins";
 
 interface TwinFound {
-  groupKey: string;
+  /** Vêtement de la séance concerné, ou photo seule (en attente). */
+  groupKey?: string;
+  photoId?: string;
   target: { kind: "group"; key: string } | { kind: "item"; itemId: string; code: string; title: string | null };
   confidence: number;
   reason: string;
@@ -236,7 +238,7 @@ export function ImportAnalyzer({
   const expectedNumber = Number.parseInt(expected, 10) > 0 ? Number.parseInt(expected, 10) : undefined;
 
   /** Demande à l'IA quels vêtements de la séance ont déjà été vus. Rien n'est fusionné ni rattaché sans clic. */
-  const findTwins = useCallback(async (groups: EditableGroup[]) => {
+  const findTwins = useCallback(async (groups: EditableGroup[], singles: string[] = []) => {
     if (groups.length < 1) return;
     setTwins({ state: "running", list: [] });
     try {
@@ -261,19 +263,29 @@ export function ImportAnalyzer({
           return { n: i + 1, takenAt: find(main)?.date.takenAt ?? null, label: describeGarment(g.info), photos: images };
         }),
       );
+      // Photos seules : souvent l'ensemble d'un vêtement dont les autres photos sont ailleurs.
+      const loose = singles.slice(0, Math.max(0, 40 - shown.length));
+      const singlesPayload = await Promise.all(
+        loose.map(async (id, k) => {
+          const blob = find(id)?.versions?.analysis;
+          return { n: shown.length + k + 1, takenAt: find(id)?.date.takenAt ?? null, label: null, single: true, photos: blob ? [await blobToBase64(await shrinkToJpeg(blob, 512))] : [] };
+        }),
+      );
       const response = await fetch("/api/vision/doublons", {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ groups: payload.filter((g) => g.photos.length > 0) }),
+        body: JSON.stringify({ groups: [...payload, ...singlesPayload].filter((g) => g.photos.length > 0) }),
       });
       const json = (await response.json().catch(() => null)) as { twins?: TwinSuggestion[]; error?: string } | null;
       if (!response.ok || !json?.twins) throw new Error(json?.error ?? "Recherche des doublons impossible.");
       const list = json.twins.flatMap((t): TwinFound[] => {
         const g = shown[t.group - 1];
-        if (!g) return [];
-        if (t.target.kind === "item") return [{ groupKey: g.key, target: t.target, confidence: t.confidence, reason: t.reason }];
+        const single = g ? undefined : loose[t.group - 1 - shown.length];
+        if (!g && !single) return [];
+        const who = g ? { groupKey: g.key } : { photoId: single };
+        if (t.target.kind === "item") return [{ ...who, target: t.target, confidence: t.confidence, reason: t.reason }];
         const into = shown[t.target.n - 1];
-        return into ? [{ groupKey: g.key, target: { kind: "group" as const, key: into.key }, confidence: t.confidence, reason: t.reason }] : [];
+        return into ? [{ ...who, target: { kind: "group" as const, key: into.key }, confidence: t.confidence, reason: t.reason }] : [];
       });
       setTwins({ state: "done", list });
     } catch (error) {
@@ -300,7 +312,8 @@ export function ImportAnalyzer({
       const kept = result.groups.filter((g) => g.photoIds.length > 1);
       setGrouping({ groups: kept, trash: result.offTopic });
       setVision({ state: "done" });
-      void findTwins(kept);
+      const inKept = new Set([...kept.flatMap((g) => g.photoIds), ...result.offTopic]);
+      void findTwins(kept, list.filter((p) => !inKept.has(p.id) && p.versions).map((p) => p.id));
       // Photos prises de travers : l'analyse indique comment les remettre droites.
       for (const [id, degrees] of Object.entries(result.rotations)) await rotate(id, degrees).catch(() => undefined);
     } catch (error) {
@@ -578,7 +591,7 @@ export function ImportAnalyzer({
               <Button variant="ghost" onClick={() => setGrouping(dateGroups(photos, expectedNumber))}>
                 Regrouper par date seulement
               </Button>
-              <Button variant="ghost" onClick={() => void findTwins(grouping.groups)} disabled={twins.state === "running" || grouping.groups.length === 0}>
+              <Button variant="ghost" onClick={() => void findTwins(grouping.groups, unplaced)} disabled={twins.state === "running" || grouping.groups.length === 0}>
                 {twins.state === "running" ? "Recherche des doublons…" : "Chercher les vêtements déjà vus"}
               </Button>
             </div>
@@ -627,6 +640,40 @@ export function ImportAnalyzer({
               <ul className="m-0 grid list-none grid-cols-[repeat(auto-fill,minmax(130px,1fr))] gap-2 p-0">
                 {unplaced.map((id) => tile(id, null, 0, -1))}
               </ul>
+              {twins.list
+                .filter((t) => t.photoId && unplaced.includes(t.photoId))
+                .map((t) => {
+                  const id = t.photoId!;
+                  const name = byId.get(id)?.name ?? "Photo";
+                  const intoIndex = t.target.kind === "group" ? grouping.groups.findIndex((x) => x.key === (t.target as { key: string }).key) : -1;
+                  if (t.target.kind === "group" && intoIndex < 0) return null;
+                  return (
+                    <div key={id} className="mt-2 flex flex-wrap items-center gap-2 rounded-md border border-warn-line bg-warn-soft px-3 py-1.5 text-sm">
+                      <span>
+                        {name} : sans doute {t.target.kind === "group" ? `le vêtement ${intoIndex + 1}` : `l’article ${t.target.code}${t.target.title ? ` · ${t.target.title}` : ""}`}
+                        <span className="block text-xs text-muted">{t.reason} · {Math.round(t.confidence * 100)} %</span>
+                      </span>
+                      {t.target.kind === "group" ? (
+                        <Button className="h-7 px-2 text-xs" onClick={() => setGrouping((s) => moveMany(s, [id], (t.target as { key: string }).key))}>
+                          La ranger dans le vêtement {intoIndex + 1}
+                        </Button>
+                      ) : (
+                        <Button
+                          className="h-7 px-2 text-xs"
+                          onClick={() => {
+                            const itemId = (t.target as { itemId: string }).itemId;
+                            setGrouping((s) => {
+                              const next = newGroupFrom(s, [id]);
+                              return { ...next, groups: next.groups.map((g) => (g.photoIds.length === 1 && g.photoIds[0] === id ? { ...g, targetItemId: itemId } : g)) };
+                            });
+                          }}
+                        >
+                          L’ajouter à {t.target.code}
+                        </Button>
+                      )}
+                    </div>
+                  );
+                })}
             </Card>
           ) : null}
 
