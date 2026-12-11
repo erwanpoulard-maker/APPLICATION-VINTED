@@ -1,16 +1,17 @@
 "use client";
 
+import { AddPhotosButton } from "../add-photos-button";
 import { plural } from "@/lib/text/plural";
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { rotateBlob } from "@/lib/photos/decode";
+import { rotateStoredPhoto } from "@/lib/photos/rotate-stored";
 import { createClient } from "@/lib/supabase/client";
 import { Button, ButtonLink } from "@/components/ui/button";
 import { cn } from "@/components/ui/cn";
 import { IconImport } from "@/components/ui/icons";
-import { attachPhotos, detachPhoto, savePhotoOrder } from "../photo-actions";
+import { attachPhotos, detachPhoto, savePhotoOrder, trashItemPhoto, undoTrashItemPhoto } from "../photo-actions";
 import type { Json } from "@/lib/supabase/database.types";
-import { autoRetouch, retouchPaths, saveRetouch } from "@/lib/photos/retouch-render";
+import { autoRetouch, saveRetouch } from "@/lib/photos/retouch-render";
 import { PhotoRetouch } from "./photo-retouch";
 import { retouchState } from "@/lib/photos/retouch";
 
@@ -25,34 +26,6 @@ export interface ItemPhoto {
   originalUrl: string | null;
   originalThumbUrl: string | null;
   retouch: Json | null;
-}
-
-/**
- * Tourne une photo déjà en ligne d'un quart de tour : l'original et, s'il y
- * en a une, sa version retouchée tournent ensemble.
- */
-async function rotateStored(photo: ItemPhoto): Promise<{ error?: string }> {
-  const supabase = createClient();
-  const retouched = retouchState(photo.retouch) === "done" && photo.displayPath ? retouchPaths(photo.displayPath) : null;
-  const jobs: [string | null, string | null, number][] = [
-    [photo.displayPath, photo.originalUrl, 0.85],
-    [photo.thumbPath, photo.originalThumbUrl, 0.8],
-    ...(retouched
-      ? ([
-          [retouched.display, photo.displayUrl, 0.85],
-          [retouched.thumb, photo.thumbUrl, 0.8],
-        ] as [string, string | null, number][])
-      : []),
-  ];
-  for (const [path, url, quality] of jobs) {
-    if (!path || !url) continue;
-    const source = await fetch(url).then((r) => (r.ok ? r.blob() : null));
-    if (!source) return { error: "Photo introuvable, rechargez la page." };
-    const rotated = await rotateBlob(source, 90, "image/webp", quality);
-    const { error } = await supabase.storage.from("photos").upload(path, rotated, { upsert: true, contentType: "image/webp", cacheControl: "0" });
-    if (error) return { error: "La photo tournée n’a pas pu être enregistrée." };
-  }
-  return {};
 }
 
 export interface LoosePhoto {
@@ -73,6 +46,7 @@ export function ItemPhotos({ itemId, photos, loose, retouchReady = true }: { ite
   const [picking, setPicking] = useState(false);
   const [selected, setSelected] = useState<string[]>([]);
   const [preview, setPreview] = useState<string | null>(null);
+  const [undo, setUndo] = useState<{ id: string; position: number } | null>(null);
   const router = useRouter();
 
   const act = (fn: () => Promise<{ error?: string }>) =>
@@ -116,19 +90,29 @@ export function ItemPhotos({ itemId, photos, loose, retouchReady = true }: { ite
                   { label: "←", title: "Avancer", disabled: i === 0, run: () => move(i, i - 1) },
                   { label: "★", title: "Photo principale", disabled: i === 0, run: () => move(i, 0) },
                   { label: "→", title: "Reculer", disabled: i === photos.length - 1, run: () => move(i, i + 1) },
-                  {
-                    label: "↻",
-                    title: "Tourner d’un quart de tour",
+                  ...([270, 90] as const).map((deg) => ({
+                    label: deg === 90 ? "↻" : "↺",
+                    title: deg === 90 ? "Tourner d’un quart de tour vers la droite" : "Tourner d’un quart de tour vers la gauche",
+                    disabled: false,
                     run: () =>
                       act(async () => {
-                        const r = await rotateStored(p);
+                        const r = await rotateStoredPhoto(p, deg);
                         if (!r.error) router.refresh();
                         return r;
                       }),
-                  },
+                  })),
                   ...(retouchReady && p.displayPath ? [{ label: "✨", title: "Retoucher (lumière, cadrage…)", run: () => setRetouching(p.id) }] : []),
                   { label: "↩", title: "Retirer de l’article (retourne dans « à trier »)", run: () => act(() => detachPhoto(itemId, p.id)) },
-                  { label: "🗑", title: "Mettre à la corbeille", run: () => act(() => detachPhoto(itemId, p.id, true)) },
+                  {
+                    label: "🗑",
+                    title: "Jeter (corbeille, annulable)",
+                    run: () =>
+                      act(async () => {
+                        const r = await trashItemPhoto(itemId, p.id);
+                        if (!r.error) setUndo({ id: p.id, position: r.position ?? i });
+                        return r;
+                      }),
+                  },
                 ].map((a) => (
                   <button
                     key={a.title}
@@ -147,6 +131,27 @@ export function ItemPhotos({ itemId, photos, loose, retouchReady = true }: { ite
           ))}
         </ul>
       )}
+
+      {undo ? (
+        <div role="status" className="flex items-center gap-2 rounded-md border border-line bg-sunken px-2.5 py-2 text-sm">
+          <span className="flex-1">Photo jetée (dans la corbeille).</span>
+          <Button
+            disabled={pending}
+            onClick={() =>
+              act(async () => {
+                const r = await undoTrashItemPhoto(itemId, undo.id, undo.position);
+                if (!r.error) setUndo(null);
+                return r;
+              })
+            }
+          >
+            Annuler
+          </Button>
+          <button type="button" onClick={() => setUndo(null)} aria-label="Fermer" className="px-1 text-subtle hover:text-ink">
+            ✕
+          </button>
+        </div>
+      ) : null}
 
       <div className="flex flex-wrap items-center gap-2">
         <Button onClick={() => setPicking((v) => !v)} disabled={loose.length === 0}>
@@ -180,6 +185,7 @@ export function ItemPhotos({ itemId, photos, loose, retouchReady = true }: { ite
             ✨ {bulk ?? "Retoucher toutes les photos"}
           </Button>
         ) : null}
+        <AddPhotosButton itemId={itemId} onDone={() => router.refresh()} />
         <ButtonLink href="/importer">
           <IconImport size={16} />
           Importer une séance

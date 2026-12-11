@@ -18,10 +18,23 @@ export const NAV_ITEMS = [
 
 export type NavIcon = (typeof NAV_ITEMS)[number]["icon"];
 
+/** Pages hors menu : elles ont leur propre fil d'Ariane, et aucune entrée du menu n'est allumée. */
+const OTHER_PAGES = [
+  { href: "/extension", label: "Extension Vinted", section: "Atelier" },
+  { href: "/style", label: "Guide de style", section: "Compte" },
+] as const;
+
+function matches(href: string, pathname: string) {
+  return href === "/" ? pathname === "/" : pathname === href || pathname.startsWith(href + "/");
+}
+
+/** Entrée du menu de la page ouverte, ou null pour une page hors menu. */
 export function activeNav(pathname: string) {
-  return (
-    [...NAV_ITEMS]
-      .sort((a, b) => b.href.length - a.href.length)
-      .find((n) => (n.href === "/" ? pathname === "/" : pathname === n.href || pathname.startsWith(n.href + "/"))) ?? NAV_ITEMS[0]
-  );
+  if (OTHER_PAGES.some((p) => matches(p.href, pathname))) return null;
+  return [...NAV_ITEMS].sort((a, b) => b.href.length - a.href.length).find((n) => matches(n.href, pathname)) ?? NAV_ITEMS[0];
+}
+
+/** Rubrique et nom de la page ouverte, pour le fil d'Ariane. */
+export function breadcrumbFor(pathname: string): { href: string; label: string; section: string } {
+  return OTHER_PAGES.find((p) => matches(p.href, pathname)) ?? activeNav(pathname) ?? NAV_ITEMS[0];
 }
