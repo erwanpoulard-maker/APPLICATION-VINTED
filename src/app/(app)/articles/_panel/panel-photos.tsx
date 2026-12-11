@@ -4,8 +4,9 @@ import { useEffect, useRef, useState, useTransition } from "react";
 import { cn } from "@/components/ui/cn";
 import { savePhotoOrder, trashItemPhoto, undoTrashItemPhoto } from "../photo-actions";
 import { AddPhotosButton } from "../add-photos-button";
+import { rotateStoredPhoto, type StoredPhoto } from "@/lib/photos/rotate-stored";
 
-interface Photo {
+interface Photo extends Partial<StoredPhoto> {
   id: string;
   name: string | null;
   thumbUrl: string | null;
@@ -41,10 +42,17 @@ export function PanelPhotos({
     setSeenKey(incomingKey);
     setOrder(null);
   }
+  // Photo tournée : on l'affiche tout de suite depuis le fichier tourné, en attendant les nouveaux liens.
+  const [turned, setTurned] = useState<Record<string, { from: string | null; display?: string; thumb?: string }>>({});
+  const withTurns = incoming.map((p) => {
+    const t = turned[p.id];
+    if (!t || t.from !== p.displayUrl) return p;
+    return { ...p, displayUrl: t.display ?? p.displayUrl, thumbUrl: t.thumb ?? p.thumbUrl };
+  });
   const photos =
     order && order.length === incoming.length && order.every((id) => incoming.some((p) => p.id === id))
-      ? order.map((id) => incoming.find((p) => p.id === id)!)
-      : incoming;
+      ? order.map((id) => withTurns.find((p) => p.id === id)!)
+      : withTurns;
   const [pending, start] = useTransition();
   const [error, setError] = useState<string | null>(null);
   const [undo, setUndo] = useState<{ id: string; position: number; thumbUrl: string | null } | null>(null);
@@ -85,6 +93,39 @@ export function PanelPhotos({
     setOrder(ids);
     setCurrent(to);
     run(() => savePhotoOrder(itemId, ids));
+  };
+
+  const canTurn = !!itemId && !!shown?.displayPath;
+  const turn = (deg: 90 | 270) => {
+    if (!shown || !canTurn) return;
+    const original = incoming.find((p) => p.id === shown.id);
+    if (!original) return;
+    // Les liens pointent toujours vers les fichiers enregistrés, relus sans cache : des quarts de tour en série s'enchaînent.
+    start(async () => {
+      setError(null);
+      const r = await rotateStoredPhoto(
+        {
+          displayPath: original.displayPath ?? null,
+          thumbPath: original.thumbPath ?? null,
+          originalUrl: original.originalUrl ?? null,
+          originalThumbUrl: original.originalThumbUrl ?? null,
+          displayUrl: original.displayUrl,
+          thumbUrl: original.thumbUrl,
+          retouch: original.retouch ?? null,
+        },
+        deg,
+      );
+      if (r.error) return setError(r.error);
+      setTurned((prev) => ({
+        ...prev,
+        [original.id]: {
+          from: original.displayUrl,
+          display: r.display ? URL.createObjectURL(r.display) : prev[original.id]?.display,
+          thumb: r.thumb ? URL.createObjectURL(r.thumb) : prev[original.id]?.thumb,
+        },
+      }));
+      onChange?.();
+    });
   };
 
   const trash = () => {
@@ -199,6 +240,28 @@ export function PanelPhotos({
           >
             ★ {index === 0 ? "Photo principale" : "En faire la photo principale"}
           </button>
+          {canTurn ? (
+            <>
+              <button
+                type="button"
+                disabled={pending}
+                onClick={() => turn(270)}
+                title="Tourner d’un quart de tour vers la gauche"
+                className="h-9 rounded-md border border-line-strong bg-surface px-3 text-[13px] font-[550] hover:bg-pin-soft disabled:opacity-40"
+              >
+                ↺ Tourner
+              </button>
+              <button
+                type="button"
+                disabled={pending}
+                onClick={() => turn(90)}
+                title="Tourner d’un quart de tour vers la droite"
+                className="h-9 rounded-md border border-line-strong bg-surface px-3 text-[13px] font-[550] hover:bg-pin-soft disabled:opacity-40"
+              >
+                Tourner ↻
+              </button>
+            </>
+          ) : null}
           <button
             type="button"
             disabled={pending}

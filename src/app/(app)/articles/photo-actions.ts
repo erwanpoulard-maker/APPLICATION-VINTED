@@ -1,5 +1,7 @@
 "use server";
 
+import type { ItemPhoto } from "./[code]/item-photos";
+
 import { refresh } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { getItemByCode } from "@/lib/data/queries";
@@ -118,8 +120,8 @@ export async function makeMainPhoto(itemId: string, photoId: string): Promise<Ph
 }
 
 /** Photos d'un article (liens signés), pour les modifier depuis « À publier ». */
-export async function loadItemPhotos(code: string): Promise<{ itemId: string; photos: { id: string; name: string | null; thumbUrl: string | null; displayUrl: string | null }[] } | null> {
+export async function loadItemPhotos(code: string): Promise<{ itemId: string; photos: ItemPhoto[] } | null> {
   const data = await getItemByCode(code);
   if (!data?.item) return null;
-  return { itemId: data.item.id, photos: data.photos.map((p) => ({ id: p.id, name: p.name, thumbUrl: p.thumbUrl, displayUrl: p.displayUrl })) };
+  return { itemId: data.item.id, photos: data.photos };
 }
