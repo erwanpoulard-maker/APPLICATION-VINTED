@@ -92,7 +92,7 @@ async function ItemSheet({ params }: { params: PageProps<"/articles/[code]">["pa
   return (
     <>
       <section className="flex flex-wrap items-end gap-4">
-        <div className="flex min-w-0 flex-1 flex-col gap-1.5">
+        <div className="flex min-w-0 flex-[1_1_320px] flex-col gap-1.5">
           <span className="font-mono text-[13px] text-subtle">
             N° {item.code} · ajouté le {dateFmt.format(new Date(item.created_at))}
           </span>

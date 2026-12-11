@@ -5,11 +5,11 @@ import Form from "next/form";
 import { usePathname } from "next/navigation";
 import Link from "next/link";
 import { IconSearch, LogoMark } from "@/components/ui/icons";
-import { activeNav } from "./nav-items";
+import { breadcrumbFor } from "./nav-items";
 
 function Breadcrumb() {
   const pathname = usePathname();
-  const current = activeNav(pathname);
+  const current = breadcrumbFor(pathname);
   const isSheet = current.href === "/articles" && pathname !== "/articles";
   return (
       <div className="flex min-w-0 items-center gap-2 text-[13px] text-subtle">
