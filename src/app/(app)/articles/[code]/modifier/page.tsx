@@ -66,7 +66,7 @@ async function Edit({ params, searchParams }: Pick<PageProps<"/articles/[code]/m
           <h2 className="m-0 text-[13px] font-[550]">
             Photos <span className="font-normal text-subtle">· {data.photos.length ? "cliquez pour agrandir, vérifiez les défauts annoncés" : "aucune pour l’instant"}</span>
           </h2>
-          <PanelPhotos photos={data.photos} tall />
+          <PanelPhotos photos={data.photos} tall itemId={item.id} />
         </aside>
       </div>
     </>

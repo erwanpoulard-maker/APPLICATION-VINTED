@@ -2,6 +2,7 @@
 
 import { refresh } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
+import { getItemByCode } from "@/lib/data/queries";
 
 /**
  * Gestion des photos depuis la fiche article. Toutes les écritures passent
@@ -79,4 +80,46 @@ export async function restorePhoto(photoId: string): Promise<PhotoActionResult> 
   if (error) return { error: "Photo non restaurée." };
   refresh();
   return {};
+}
+
+/**
+ * Jeter une photo depuis la modification de l'article ou « À publier » :
+ * elle part à la corbeille (rien n'est effacé), et sa place est renvoyée
+ * pour pouvoir annuler. Si c'était la principale, la suivante le devient.
+ */
+export async function trashItemPhoto(itemId: string, photoId: string): Promise<PhotoActionResult & { position?: number }> {
+  const supabase = await client();
+  const { data: list } = await supabase.from("photos").select("id").eq("item_id", itemId).neq("state", "corbeille").order("sort_order");
+  const position = Math.max(0, (list ?? []).findIndex((p) => p.id === photoId));
+  const r = await detachPhoto(itemId, photoId, true);
+  return r.error ? r : { position };
+}
+
+/** Annule « jeter » : la photo revient à sa place dans l'article. */
+export async function undoTrashItemPhoto(itemId: string, photoId: string, position: number): Promise<PhotoActionResult> {
+  const supabase = await client();
+  const { error } = await supabase
+    .from("photos")
+    .update({ item_id: itemId, state: "attribuee", trashed_at: null, trash_reason: null })
+    .eq("id", photoId);
+  if (error) return { error: "Photo non remise, réessayez." };
+  const { data: rest } = await supabase.from("photos").select("id").eq("item_id", itemId).neq("state", "corbeille").neq("id", photoId).order("sort_order");
+  const ids = (rest ?? []).map((p) => p.id);
+  ids.splice(Math.min(Math.max(0, position), ids.length), 0, photoId);
+  return savePhotoOrder(itemId, ids);
+}
+
+/** Met une photo en premier : elle devient la photo principale de l'annonce. */
+export async function makeMainPhoto(itemId: string, photoId: string): Promise<PhotoActionResult> {
+  const supabase = await client();
+  const { data: list } = await supabase.from("photos").select("id").eq("item_id", itemId).neq("state", "corbeille").order("sort_order");
+  const ids = (list ?? []).map((p) => p.id).filter((id) => id !== photoId);
+  return savePhotoOrder(itemId, [photoId, ...ids]);
+}
+
+/** Photos d'un article (liens signés), pour les modifier depuis « À publier ». */
+export async function loadItemPhotos(code: string): Promise<{ itemId: string; photos: { id: string; name: string | null; thumbUrl: string | null; displayUrl: string | null }[] } | null> {
+  const data = await getItemByCode(code);
+  if (!data?.item) return null;
+  return { itemId: data.item.id, photos: data.photos.map((p) => ({ id: p.id, name: p.name, thumbUrl: p.thumbUrl, displayUrl: p.displayUrl })) };
 }
