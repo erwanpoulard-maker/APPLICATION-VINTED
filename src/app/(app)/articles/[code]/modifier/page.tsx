@@ -2,7 +2,7 @@ import { Suspense } from "react";
 import { notFound } from "next/navigation";
 import { EmptyState, Skeleton } from "@/components/ui/empty-state";
 import { PageHeader } from "@/components/ui/page-header";
-import { getItemByCode, getTextTemplates } from "@/lib/data/queries";
+import { getItemByCode, getItemNeighbours, getTextTemplates } from "@/lib/data/queries";
 import { getMinMarginCents } from "@/lib/data/pricing-settings";
 import { listingTexts } from "@/lib/text/item-text";
 import { formatCentsInput } from "@/lib/money";
@@ -26,6 +26,7 @@ async function Edit({ params, searchParams }: Pick<PageProps<"/articles/[code]/m
   if (data === null) return <EmptyState title="Base de données non branchée">La fiche sera modifiable dès que Supabase sera configuré.</EmptyState>;
   if (!data.item) notFound();
   const { item, measures, defects } = data;
+  const { next } = await getItemNeighbours(item.item_number);
   return (
     <>
       <PageHeader title={`Modifier ${item.code}`} description={item.title ?? undefined} />
@@ -34,6 +35,7 @@ async function Edit({ params, searchParams }: Pick<PageProps<"/articles/[code]/m
         descriptionTemplate={templates.description}
         hasPhotos={data.photos.length > 0}
         returnTo={retour}
+        nextCode={next}
         minMarginCents={minMarginCents}
         initial={{
           ...(() => {

@@ -32,6 +32,7 @@ import { similarMessage } from "@/lib/domain/similar";
 import { CREATION_STATUSES, getReadiness, readyStatus } from "@/lib/data/readiness";
 import type { ItemStatus } from "@/lib/domain/status";
 import { PhotoCheckNote } from "../photo-check-note";
+import { SheetKeys } from "./sheet-keys";
 
 export const metadata = { title: "Fiche article" };
 
@@ -107,6 +108,7 @@ async function ItemSheet({ params }: { params: PageProps<"/articles/[code]">["pa
           </Link>
         ) : null}
         <div className="mb-0.5 ml-auto flex gap-2">
+          <SheetKeys prev={neighbours.prev} next={neighbours.next} />
           {neighbours.prev ? <ButtonLink href={`/articles/${neighbours.prev}`}>← {neighbours.prev}</ButtonLink> : null}
           {neighbours.next ? <ButtonLink href={`/articles/${neighbours.next}`}>{neighbours.next} →</ButtonLink> : null}
           <ButtonLink href={`/articles/${item.code}/modifier`} variant="primary">
