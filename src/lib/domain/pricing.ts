@@ -186,7 +186,7 @@ export function adviseOffer(offer: number, levels: PriceLevels): OfferAdvice {
       ...base,
       action: "refuser",
       reason: "Votre plancher est égal au prix affiché : vous ne baissez pas ce prix.",
-      message: `Bonjour, merci pour votre offre, mais le prix est déjà au plus juste. Je reste à ${eur(r.listed)}.`,
+      message: `Bonjour, merci pour ton offre, mais le prix est déjà au plus juste. Je reste à ${eur(r.listed)}.`,
     };
   }
   counter = Math.max(counter, r.floor);
@@ -200,7 +200,7 @@ export function adviseOffer(offer: number, levels: PriceLevels): OfferAdvice {
 }
 
 function counterMessage(counter: number): string {
-  return `Bonjour, merci pour votre offre. Je peux vous le faire à ${eur(counter)}, je vous envoie l’offre.`;
+  return `Bonjour, merci pour ton offre. Je peux te le faire à ${eur(counter)}, je t’envoie l’offre.`;
 }
 
 /** « 12 € », « 12,50 € » (sans espace insécable, pour les messages à copier). */
