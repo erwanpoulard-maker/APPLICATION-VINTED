@@ -82,7 +82,7 @@ async function Books({ searchParams }: { searchParams: PageProps<"/recettes">["s
 
       {months.length === 0 ? (
         <Card>
-          <p className="m-0 text-sm text-subtle">Aucune vente en {year}. Une vente s’ajoute ici quand vous cliquez « Vendu » sur un article.</p>
+          <p className="m-0 text-sm text-subtle">Aucune vente en {year}. Une vente s’ajoute ici quand vous cliquez « Marquer vendu » sur un article.</p>
         </Card>
       ) : (
         months.map((m) => {
