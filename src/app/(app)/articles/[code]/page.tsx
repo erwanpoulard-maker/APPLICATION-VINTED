@@ -20,6 +20,10 @@ import { SizeAdvice } from "./size-advice";
 import { StepButtons } from "../step-buttons";
 import { TemplateChooser } from "./template-chooser";
 import { SimilarItems } from "./similar-items";
+import { ReplyBox } from "./reply-box";
+import { getSimilarItems } from "@/lib/data/publishing";
+import { fillReplies } from "@/lib/data/item-replies";
+import { similarMessage } from "@/lib/domain/similar";
 
 export const metadata = { title: "Fiche article" };
 
@@ -58,7 +62,13 @@ async function ItemSheet({ params }: { params: PageProps<"/articles/[code]">["pa
   const { item, measures, prices, history, reminders, photos, defects } = data;
   const status = displayStatus(item.status, reminders.some((r) => new Date(r.due_at) <= new Date()));
   const { title, description, generated, template } = listingTexts(data, templates);
-  const [neighbours, minMargin, sizing] = await Promise.all([getItemNeighbours(item.item_number), getMinMarginCents(), jeanSizing(item, measures)]);
+  const [neighbours, minMargin, sizing, similar] = await Promise.all([
+    getItemNeighbours(item.item_number),
+    getMinMarginCents(),
+    jeanSizing(item, measures),
+    getSimilarItems(item.id),
+  ]);
+  const replies = await fillReplies(data, similarMessage(similar));
 
   return (
     <>
@@ -112,9 +122,12 @@ async function ItemSheet({ params }: { params: PageProps<"/articles/[code]">["pa
             </div>
           </Card>
 
-          <Suspense fallback={null}>
-            <SimilarItems itemId={item.id} />
-          </Suspense>
+          <Card>
+            <CardTitle aside={<Link href="/messages#reponses">modifier les réponses</Link>}>Répondre à un acheteur</CardTitle>
+            <ReplyBox itemId={item.id} replies={replies.map(({ key, label, text }) => ({ key, label, text }))} />
+          </Card>
+
+          <SimilarItems items={similar} />
         </div>
 
         <div className="flex min-w-0 flex-[2_1_320px] flex-col gap-4">

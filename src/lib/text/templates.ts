@@ -6,20 +6,22 @@ import { stripFiller } from "./filler";
  *   {champ}           → la valeur du champ (vide si inconnue)
  *   {champ?texte}     → « texte » seulement si le champ a une valeur
  *                       (pratique pour « Défauts : » ou une virgule)
+ *   {!champ?texte}    → « texte » seulement si le champ est VIDE
+ *                       (« Aucun défaut » quand il n'y en a pas)
  * Les espaces en trop et la ponctuation orpheline sont nettoyés.
  */
 
 export type TemplateValues = Record<string, string | number | null | undefined>;
 
-const TOKEN = /\{([a-z_]+)(\?([^}]*))?\}/g;
+const TOKEN = /\{(!?)([a-z_]+)(\?([^}]*))?\}/g;
 
 export function renderTemplate(template: string, values: TemplateValues): string {
   const has = (k: string) => {
     const v = values[k];
     return v != null && String(v).trim() !== "";
   };
-  const out = template.replace(TOKEN, (_m, key: string, cond: string | undefined, text: string | undefined) => {
-    if (cond !== undefined) return has(key) ? (text ?? "") : "";
+  const out = template.replace(TOKEN, (_m, not: string, key: string, cond: string | undefined, text: string | undefined) => {
+    if (cond !== undefined) return has(key) !== (not === "!") ? (text ?? "") : "";
     return has(key) ? String(values[key]).trim() : "";
   });
   return out

@@ -8,6 +8,7 @@ import {
   IconBook,
   IconBox,
   IconSend,
+  IconChat,
   IconCalendar,
   IconDashboard,
   IconGroups,
@@ -32,6 +33,7 @@ const ICONS: Record<NavIcon, typeof IconDashboard> = {
   settings: IconSettings,
   box: IconBox,
   send: IconSend,
+  chat: IconChat,
 };
 
 /** Lit l'adresse courante : rendu au moment de la visite (pages dynamiques). */

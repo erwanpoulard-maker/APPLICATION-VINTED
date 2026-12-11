@@ -1,7 +1,6 @@
 import Link from "next/link";
 import { Card, CardTitle } from "@/components/ui/card";
-import { getSimilarItems } from "@/lib/data/publishing";
-import { similarMessage } from "@/lib/domain/similar";
+import { similarMessage, type SimilarItem } from "@/lib/domain/similar";
 import { formatCents } from "@/lib/money";
 import { CopyBlock } from "./copy-block";
 
@@ -11,8 +10,7 @@ const RELATION: Record<string, string> = { plus_grand: "plus grand", plus_petit:
  * Quand un acheteur écrit « trop petit » ou « vous l'avez en bleu ? » :
  * les articles proches du stock, et un message prêt à coller.
  */
-export async function SimilarItems({ itemId }: { itemId: string }) {
-  const items = await getSimilarItems(itemId);
+export function SimilarItems({ items }: { items: SimilarItem[] }) {
   if (!items.length) return null;
   const message = similarMessage(items);
   return (

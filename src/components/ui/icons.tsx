@@ -104,3 +104,6 @@ export const IconBox = (p: IconProps) => (
 export const IconSend = (p: IconProps) => (
   <svg {...base(p)}><path d="M21 3L10 14" /><path d="M21 3l-7 18-4-7-7-4z" /></svg>
 );
+export const IconChat = (p: IconProps) => (
+  <svg {...base(p)}><path d="M4 5h16v11H9l-5 4z" /></svg>
+);
