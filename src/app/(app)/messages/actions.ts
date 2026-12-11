@@ -61,8 +61,9 @@ export async function countReply(key: string, kind: "use" | "sale"): Promise<{ e
       .update(kind === "use" ? { uses: row.uses + 1 } : { sales: row.sales + 1 })
       .eq("id", row.id);
   } else {
+    // Texte vide : la ligne ne garde que les compteurs, le texte de départ reste celui du code (et ses corrections).
     const d = mergeReplies([]).find((r) => r.key === key) ?? DEFAULT_REPLIES[0];
-    await c.supabase.from("reply_templates").insert({ account_id: c.accountId, key, label: d.label, body: d.body, uses: kind === "use" ? 1 : 0, sales: kind === "sale" ? 1 : 0 });
+    await c.supabase.from("reply_templates").insert({ account_id: c.accountId, key, label: d.label, body: "", uses: kind === "use" ? 1 : 0, sales: kind === "sale" ? 1 : 0 });
   }
   if (kind === "sale") refresh();
   return {};

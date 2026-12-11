@@ -1,3 +1,4 @@
+import { plural } from "@/lib/text/plural";
 import { Suspense } from "react";
 import Link from "next/link";
 import { ButtonLink } from "@/components/ui/button";
@@ -44,13 +45,13 @@ async function Content() {
         </EmptyState>
       ) : (
         <Card>
-          <CardTitle aside={`${photos.length} photo(s)`}>En attente</CardTitle>
+          <CardTitle aside={`${plural(photos.length, "photo(s)")}`}>En attente</CardTitle>
           <UnsortedBoard photos={photos} items={(items ?? []).map((i) => ({ id: i.id, code: i.code, title: i.title }))} />
         </Card>
       )}
       {trashed?.length ? (
         <Card>
-          <CardTitle aside="restaurables ; « Supprimer définitivement » demande confirmation">Corbeille · {trashed.length} photo(s)</CardTitle>
+          <CardTitle aside="restaurables ; « Supprimer définitivement » demande confirmation">Corbeille · {plural(trashed.length, "photo(s)")}</CardTitle>
           <TrashBoard photos={trashed} />
         </Card>
       ) : null}

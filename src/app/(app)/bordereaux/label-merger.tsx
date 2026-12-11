@@ -1,5 +1,6 @@
 "use client";
 
+import { plural } from "@/lib/text/plural";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 
@@ -56,7 +57,7 @@ export function LabelMerger({ items }: { items: ShipItem[] }) {
       a.download = `bordereaux-${new Date().toISOString().slice(0, 10)}.pdf`;
       a.click();
       setTimeout(() => URL.revokeObjectURL(url), 10_000);
-      setReport([`PDF créé : ${r.pages} page(s).`, ...r.errors]);
+      setReport([`PDF créé : ${plural(r.pages, "page(s)")}.`, ...r.errors]);
     } catch {
       setReport(["Le PDF n’a pas pu être créé. Réessayez, ou imprimez les bordereaux un par un."]);
     } finally {

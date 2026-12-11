@@ -1,5 +1,6 @@
 "use client";
 
+import { plural } from "@/lib/text/plural";
 import { useState, useTransition } from "react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/components/ui/cn";
@@ -22,7 +23,7 @@ export function TrashBoard({ photos }: { photos: Photo[] }) {
   const run = (fn: () => Promise<{ error?: string; deleted?: number }>) =>
     start(async () => {
       const r = await fn();
-      setMessage(r.error ?? (r.deleted != null ? `${r.deleted} photo(s) supprimée(s) définitivement.` : null));
+      setMessage(r.error ?? (r.deleted != null ? `${plural(r.deleted, "photo(s) supprimée(s)")} définitivement.` : null));
       if (!r.error) setSelected([]);
       setConfirming(false);
     });
@@ -35,7 +36,7 @@ export function TrashBoard({ photos }: { photos: Photo[] }) {
         </Button>
         {selected.length > 0 && !confirming ? (
           <>
-            <strong>{selected.length} sélectionnée(s)</strong>
+            <strong>{plural(selected.length, "sélectionnée(s)")}</strong>
             <Button className="h-8 px-2 text-xs" disabled={pending} onClick={() => run(() => restoreMany(selected))}>
               Restaurer
             </Button>
@@ -46,7 +47,7 @@ export function TrashBoard({ photos }: { photos: Photo[] }) {
         ) : null}
         {confirming ? (
           <span role="alert" className="flex flex-wrap items-center gap-2 rounded-md border border-warn-line bg-warn-soft px-3 py-1.5 text-warn-ink">
-            Supprimer définitivement {selected.length} photo(s) ? Elles disparaissent du site (vos originaux restent sur le PC).
+            Supprimer définitivement {plural(selected.length, "photo(s)")} ? Elles disparaissent du site (vos originaux restent sur le PC).
             <Button className="h-7 px-2 text-xs" disabled={pending} onClick={() => run(() => deleteForever(selected))}>
               Oui, supprimer
             </Button>

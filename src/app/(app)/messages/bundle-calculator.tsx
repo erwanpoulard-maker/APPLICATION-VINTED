@@ -1,5 +1,6 @@
 "use client";
 
+import { plural } from "@/lib/text/plural";
 import { useState } from "react";
 import { cn } from "@/components/ui/cn";
 import { parseEurosToCents } from "@/lib/money";
@@ -62,12 +63,12 @@ export function BundleCalculator({ items, discounts }: { items: { code: string; 
           ))}
         </ul>
       ) : null}
-      {items.length === 0 ? <p className="m-0 text-xs text-subtle">Aucun article en vente avec un prix.</p> : null}
+      {items.length === 0 ? <p className="m-0 text-xs text-subtle">Aucun article en vente pour l’instant : le calcul de lot marchera dès que des articles seront « En vente ».</p> : null}
 
       {chosen.length >= 1 ? (
         <div className="grid gap-3 md:grid-cols-2">
           <dl className="m-0 grid grid-cols-[1fr_auto] gap-x-4 gap-y-1 rounded-md border border-line bg-sunken p-3 text-sm">
-            <dt className="text-subtle">{q.count} article(s), prix affichés</dt>
+            <dt className="text-subtle">{plural(q.count, "article(s)")}, prix affichés</dt>
             <dd className="m-0 tabular-nums">{formatEuroShort(q.subtotal)}</dd>
             <dt className="text-subtle">Remise lot Vinted</dt>
             <dd className="m-0 tabular-nums">{q.vintedPercent ? `−${q.vintedPercent} %` : "aucune"}</dd>
@@ -101,9 +102,9 @@ export function BundleCalculator({ items, discounts }: { items: { code: string; 
             ) : null}
           </div>
         </div>
-      ) : (
+      ) : items.length ? (
         <p className="m-0 text-xs text-subtle">Ajoutez les articles que l’acheteur a mis dans son lot.</p>
-      )}
+      ) : null}
     </div>
   );
 }

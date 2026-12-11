@@ -1,3 +1,4 @@
+import { plural } from "@/lib/text/plural";
 import { Suspense } from "react";
 import Link from "next/link";
 import { Card, CardTitle } from "@/components/ui/card";
@@ -39,7 +40,7 @@ async function Plan() {
   return (
     <div className="flex flex-col gap-4">
       <Card>
-        <CardTitle aside={`${readyCount} annonce(s) prête(s) · ${publishedToday} publiée(s) aujourd’hui`}>Mon rythme</CardTitle>
+        <CardTitle aside={`${plural(readyCount, "annonce(s) prête(s)")} · ${plural(publishedToday, "publiée(s)")} aujourd’hui`}>Mon rythme</CardTitle>
         <PublishSettingsForm initial={settings.publish} dbReady={settings.dbReady} />
       </Card>
 
@@ -53,7 +54,7 @@ async function Plan() {
             .filter((d) => d.items.length > 0 || d.isToday)
             .map((d) => (
               <Card key={d.date} className={d.isToday ? "border-pin" : undefined}>
-                <CardTitle aside={d.items.length ? `${d.items.length} à ${hour}` : undefined}>
+                <CardTitle aside={d.items.length ? `${plural(d.items.length, "annonce(s)")} à ${hour}` : undefined}>
                   {d.isToday ? "Aujourd’hui" : WEEKDAYS[d.weekday].replace(/^./, (c) => c.toUpperCase())}{" "}
                   <span className="font-normal text-subtle">{dayFmt.format(new Date(`${d.date}T12:00:00Z`))}</span>
                 </CardTitle>
@@ -66,7 +67,7 @@ async function Plan() {
             ))}
           {plan.later.length ? (
             <Card>
-              <CardTitle aside={`${plan.later.length} annonce(s)`}>Plus tard</CardTitle>
+              <CardTitle aside={`${plural(plan.later.length, "annonce(s)")}`}>Plus tard</CardTitle>
               <PlanList items={plan.later} />
             </Card>
           ) : null}

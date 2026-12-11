@@ -36,7 +36,8 @@ describe("réponses", () => {
   });
   it("mesures présentes ou non", () => {
     expect(renderTemplate(body("mesures"), { ...item, ...extra() })).toBe("Bonjour, voici les mesures à plat :\n- Longueur : 70 cm");
-    expect(renderTemplate(body("mesures"), { ...item, mesures: null, ...extra() })).toContain("Je le mesure");
+    expect(renderTemplate(body("mesures"), { ...item, mesures: null, ...extra() })).toBe("Bonjour, je le mesure et je reviens vers vous très vite.");
+    expect(renderTemplate(body("porte"), { ...item, mesures: null, ...extra() })).toBe("Bonjour, je ne fais pas de photo portée, désolé. Je peux vous donner les mesures si vous voulez.");
   });
   it("disponible + jour d'envoi", () => {
     expect(renderTemplate(body("dispo"), { ...item, ...extra() })).toContain("Je peux l’envoyer aujourd’hui.");
@@ -46,6 +47,10 @@ describe("réponses", () => {
     expect(all.find((r) => r.key === "dispo")!.body).toBe("Oui !");
     expect(all.at(-1)!.key).toBe("perso_1");
     expect(all.some((r) => r.key === "apres_avis")).toBe(true);
+    // Ligne de compteurs seulement (texte vide) : le texte de départ reste, les compteurs aussi.
+    const counted = mergeReplies([{ key: "mesures", label: "x", body: "", uses: 4, sales: 1 }]).find((r) => r.key === "mesures")!;
+    expect(counted.body).toContain("mesures à plat");
+    expect(counted).toMatchObject({ uses: 4, sales: 1 });
   });
 });
 

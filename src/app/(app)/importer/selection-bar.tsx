@@ -1,5 +1,6 @@
 "use client";
 
+import { plural } from "@/lib/text/plural";
 import { useState, type RefObject } from "react";
 import { Button } from "@/components/ui/button";
 import { parseGroupNumber } from "@/lib/photos/group-edit";
@@ -44,7 +45,7 @@ export function SelectionBar({
       aria-label="Photos sélectionnées"
       className="fixed bottom-4 left-1/2 z-40 flex w-[min(820px,calc(100vw-2rem))] -translate-x-1/2 flex-wrap items-center gap-2 rounded-xl border border-pin bg-surface px-4 py-3 shadow-2xl"
     >
-      <strong className="text-sm">{count} photo(s) sélectionnée(s)</strong>
+      <strong className="text-sm">{plural(count, "photo(s) sélectionnée(s)")}</strong>
       <label className="flex items-center gap-1.5 text-sm">
         Déplacer vers le vêtement
         <input

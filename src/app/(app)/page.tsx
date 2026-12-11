@@ -1,3 +1,4 @@
+import { plural } from "@/lib/text/plural";
 import { Suspense } from "react";
 import Link from "next/link";
 import { connection } from "next/server";
@@ -99,7 +100,7 @@ async function DashboardData() {
     <>
       <section aria-label="Indicateurs" className="grid grid-cols-[repeat(auto-fit,minmax(210px,1fr))] gap-3">
         <Kpi label="Articles en stock" value={s.inStock} hint={`dont ${s.toPrepare} à préparer`} />
-        <Kpi label="En vente sur Vinted" value={s.onSale} hint={`${s.readyToPublish} prêts à publier`} />
+        <Kpi label="En vente sur Vinted" value={s.onSale} hint={`${plural(pub.ready, "annonce(s) prête(s)")} à publier`} />
         <Kpi label="Achats en stock" value={formatCents(s.purchaseInStockCents, { round: true })} hint="somme des prix d’achat saisis" />
         <Kpi
           dark
@@ -107,7 +108,7 @@ async function DashboardData() {
           value={formatCents(s.revenueThisMonthCents, { round: true })}
           hint={
             s.soldThisMonth
-              ? `${s.soldThisMonth} vente(s), panier moyen ${formatCents(Math.round(s.revenueThisMonthCents / s.soldThisMonth))}`
+              ? `${plural(s.soldThisMonth, "vente(s)")}, panier moyen ${formatCents(Math.round(s.revenueThisMonthCents / s.soldThisMonth))}`
               : "aucune vente enregistrée ce mois"
           }
         />
@@ -145,18 +146,18 @@ async function DashboardData() {
             href="/publication"
             tone="blue"
             icon={<IconSend size={16} />}
-            title={`${pub.toPublishToday} annonce(s) à publier aujourd’hui`}
+            title={`${plural(pub.toPublishToday, "annonce(s)")} à publier aujourd’hui`}
             hint={`vers ${pub.time.replace(":", " h ").replace(/ 00$/, "")}, d’après votre planning`}
           />
           <TodoLink
             href="/rappels"
             tone="orange"
             icon={<IconClock />}
-            title={`${pub.lifecycle + s.dueReminders} annonce(s) à réexaminer`}
-            hint={pub.lifecycle ? `dont ${pub.lifecycle} baisse(s) ou republication(s) proposée(s)` : "baisse ou republication proposée"}
+            title={`${plural(pub.lifecycle + s.dueReminders, "annonce(s)")} à réexaminer`}
+            hint={pub.lifecycle ? `dont ${plural(pub.lifecycle, "proposition(s)")} de baisse ou de republication` : "baisse ou republication proposée"}
           />
-          <TodoLink href="/regroupement" tone="green" icon={<IconGroups />} title={`${s.photosToSort} photo(s) à trier`} hint="à rattacher à un article" />
-          <TodoLink href="/articles?statut=brouillon" tone="neutral" icon={<IconList />} title={`${s.toPrepare} fiche(s) à compléter`} hint="mesures, prix ou photos manquants" />
+          <TodoLink href="/regroupement" tone="green" icon={<IconGroups />} title={`${plural(s.photosToSort, "photo(s)")} à trier`} hint="à rattacher à un article" />
+          <TodoLink href="/articles?statut=brouillon" tone="neutral" icon={<IconList />} title={`${plural(s.toPrepare, "fiche(s)")} à compléter`} hint="mesures, prix ou photos manquants" />
           <TodoLink
             href="/saisons"
             tone="neutral"

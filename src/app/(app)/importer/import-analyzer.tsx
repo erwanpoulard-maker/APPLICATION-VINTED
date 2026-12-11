@@ -1,5 +1,6 @@
 "use client";
 
+import { plural } from "@/lib/text/plural";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Card, CardTitle } from "@/components/ui/card";
@@ -425,7 +426,7 @@ export function ImportAnalyzer({
         <Card className="border-pin">
           <CardTitle aside="rien n’a encore été envoyé en ligne">Séance non terminée retrouvée sur ce PC</CardTitle>
           <p className="m-0 mb-3 text-sm">
-            {restorable.photos.length} photo(s), {restorable.grouping.groups.length} vêtement(s), gardée le{" "}
+            {plural(restorable.photos.length, "photo(s)")}, {plural(restorable.grouping.groups.length, "vêtement(s)")}, gardée le{" "}
             {dateTimeFmt.format(new Date(restorable.savedAt))}. Vous pouvez la reprendre là où vous l’aviez laissée.
           </p>
           <div className="flex flex-wrap gap-2">
@@ -484,7 +485,7 @@ export function ImportAnalyzer({
       {photos.length > 0 ? (
         <>
           <Card>
-            <CardTitle aside={`${photos.length} photo(s) · triées par date de prise de vue`}>Séance analysée</CardTitle>
+            <CardTitle aside={`${plural(photos.length, "photo(s)")} · triées par date de prise de vue`}>Séance analysée</CardTitle>
             <WeightLine photos={photos} />
             <div className="flex flex-wrap items-end gap-4">
               <label className="flex flex-col gap-1.5 text-[13px] font-[550]">
@@ -527,12 +528,12 @@ export function ImportAnalyzer({
             ) : null}
             {duplicates.length > 0 ? (
               <p className="m-0 mt-3 rounded-md border border-line bg-sunken px-3 py-2 text-sm">
-                {duplicates.length} doublon(s) ignoré(s) : {duplicates.join(", ")}
+                {plural(duplicates.length, "doublon(s) ignoré(s)")} : {duplicates.join(", ")}
               </p>
             ) : null}
             {grouping.groups.length > 0 ? (
               <p className="m-0 mt-3 text-sm">
-                <strong>{grouping.groups.length} vêtement(s)</strong>
+                <strong>{plural(grouping.groups.length, "vêtement(s)")}</strong>
                 {toReview ? <span className="text-warn-ink"> · {toReview} à vérifier (en orange)</span> : <span className="text-pin-ink"> · tout semble cohérent</span>}
                 {expectedNumber && expectedNumber !== grouping.groups.length ? (
                   <span className="text-warn-ink"> · vous en annonciez {expectedNumber}</span>
@@ -576,7 +577,7 @@ export function ImportAnalyzer({
                     <h3 className="m-0 text-[15px] font-semibold">Vêtement {gi + 1}</h3>
                     {summary ? <span className="text-sm font-[550] text-ink">{summary}</span> : null}
                     <span className="text-xs text-subtle">
-                      {g.photoIds.length} photo(s)
+                      {plural(g.photoIds.length, "photo(s)")}
                       {first && last ? ` · ${timeFmt.format(new Date(first))} → ${timeFmt.format(new Date(last))}` : ""}
                     </span>
                     <span className={cn("ml-auto rounded-sm border px-2 py-0.5 text-xs font-[550]", review ? "tone-orange" : "tone-green")}>
@@ -632,7 +633,7 @@ export function ImportAnalyzer({
 
           {grouping.trash.length > 0 ? (
             <Card {...dropOnGroup(TRASH_KEY)}>
-              <CardTitle aside="rien n’est supprimé : restaurez une photo d’un clic">Corbeille · {grouping.trash.length} photo(s)</CardTitle>
+              <CardTitle aside="rien n’est supprimé : restaurez une photo d’un clic">Corbeille · {plural(grouping.trash.length, "photo(s)")}</CardTitle>
               <ul className="m-0 grid list-none grid-cols-[repeat(auto-fill,minmax(110px,1fr))] gap-2 p-0 opacity-80">
                 {grouping.trash.map((id) => tile(id, null, 0, -1))}
               </ul>

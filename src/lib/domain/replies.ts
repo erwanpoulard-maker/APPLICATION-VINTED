@@ -23,7 +23,7 @@ export const DEFAULT_REPLIES: ReplyTemplate[] = [
   {
     key: "mesures",
     label: "Les mesures ?",
-    body: "Bonjour, voici les mesures à plat :\n{mesures}{!mesures?Je le mesure et je reviens vers vous très vite.}",
+    body: "Bonjour, {mesures?voici les mesures à plat :\n}{mesures}{!mesures?je le mesure et je reviens vers vous très vite.}",
   },
   {
     key: "defauts",
@@ -38,12 +38,12 @@ export const DEFAULT_REPLIES: ReplyTemplate[] = [
   {
     key: "porte",
     label: "Une photo portée ?",
-    body: "Bonjour, je ne fais pas de photo portée, désolé. Pour vous aider, voici les mesures à plat :\n{mesures}{!mesures?Je peux vous donner les mesures si vous voulez.}",
+    body: "Bonjour, je ne fais pas de photo portée, désolé. {mesures?Pour vous aider, voici les mesures à plat :\n}{mesures}{!mesures?Je peux vous donner les mesures si vous voulez.}",
   },
   {
     key: "authentique",
     label: "C’est un vrai ?",
-    body: "Bonjour, oui c’est un authentique {marque}, l’étiquette est sur les photos. Je peux vous en envoyer une de plus près si vous voulez.",
+    body: "Bonjour, oui c’est un authentique{marque? }{marque}, l’étiquette est sur les photos. Je peux vous en envoyer une de plus près si vous voulez.",
   },
   {
     key: "envoi",
@@ -99,11 +99,19 @@ export const AFTERSALE_STEPS: { key: string; label: string; when: "vendu" | "exp
   },
 ];
 
+const DEFAULT_KEYS = new Set([...DEFAULT_REPLIES.map((r) => r.key), ...AFTERSALE_STEPS.map((s) => `apres_${s.key}`)]);
+
 /** Liste complète : les réponses enregistrées remplacent celles de départ, les personnelles s'ajoutent. */
 export function mergeReplies(stored: ReplyTemplate[]): ReplyTemplate[] {
-  const byKey = new Map(stored.map((r) => [r.key, r]));
-  const base = [...DEFAULT_REPLIES, ...AFTERSALE_STEPS.map((s) => ({ key: `apres_${s.key}`, label: s.label, body: s.body }))].map((d) => byKey.get(d.key) ?? d);
-  const extra = stored.filter((r) => !base.some((b) => b.key === r.key));
+  // Une ligne au texte vide ne sert qu'aux compteurs : le texte de départ reste utilisé.
+  const byKey = new Map(stored.filter((r) => r.body.trim() || !DEFAULT_KEYS.has(r.key)).map((r) => [r.key, r]));
+  const counters = new Map(stored.map((r) => [r.key, { uses: r.uses, sales: r.sales }]));
+  const base = [...DEFAULT_REPLIES, ...AFTERSALE_STEPS.map((s) => ({ key: `apres_${s.key}`, label: s.label, body: s.body }))].map((d) => ({
+    ...d,
+    ...counters.get(d.key),
+    ...byKey.get(d.key),
+  }));
+  const extra = stored.filter((r) => !base.some((b) => b.key === r.key) && r.body.trim());
   return [...base, ...extra];
 }
 

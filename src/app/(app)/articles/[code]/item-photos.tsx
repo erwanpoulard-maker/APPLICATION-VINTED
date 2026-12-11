@@ -1,5 +1,6 @@
 "use client";
 
+import { plural } from "@/lib/text/plural";
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { rotateBlob } from "@/lib/photos/decode";
@@ -173,7 +174,7 @@ export function ItemPhotos({ itemId, photos, loose }: { itemId: string; photos: 
                 })
               }
             >
-              Ajouter {selected.length || ""} photo(s)
+              {selected.length ? `Ajouter ${plural(selected.length, "photo(s)")}` : "Ajouter les photos"}
             </Button>
             <Button variant="ghost" onClick={() => setPicking(false)}>
               Fermer

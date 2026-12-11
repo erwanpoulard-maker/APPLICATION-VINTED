@@ -1,3 +1,4 @@
+import { plural } from "@/lib/text/plural";
 import { Suspense } from "react";
 import { notFound } from "next/navigation";
 import { Card, CardTitle } from "@/components/ui/card";
@@ -97,7 +98,7 @@ async function ItemSheet({ params }: { params: PageProps<"/articles/[code]">["pa
       <section className="flex flex-wrap gap-4">
         <div className="flex min-w-0 flex-[3_1_520px] flex-col gap-4">
           <Card>
-            <CardTitle aside={photos.length ? `${photos.length} photo(s) · la première est la photo principale · survolez une photo pour la déplacer` : undefined}>
+            <CardTitle aside={photos.length ? `${plural(photos.length, "photo(s)")} · la première est la photo principale · survolez une photo pour la déplacer` : undefined}>
               Photos
             </CardTitle>
             <ItemPhotos itemId={item.id} photos={photos} loose={loose ?? []} />

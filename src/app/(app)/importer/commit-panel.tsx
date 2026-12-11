@@ -1,5 +1,6 @@
 "use client";
 
+import { plural } from "@/lib/text/plural";
 import { useMemo, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Card, CardTitle } from "@/components/ui/card";
@@ -74,7 +75,7 @@ export function CommitPanel({
       </p>
       {awaiting.length > 0 ? (
         <p className="m-0 mb-3 text-sm text-muted">
-          Vous aviez saisi {awaiting.length} article(s) sans photo : les vêtements leur sont attribués dans l’ordre de prise de vue. Changez-le si besoin.
+          Vous aviez saisi {plural(awaiting.length, "article(s)")} sans photo : les vêtements leur sont attribués dans l’ordre de prise de vue. Changez-le si besoin.
         </p>
       ) : null}
       <ol className="m-0 flex list-none flex-col gap-2 p-0">
@@ -89,7 +90,7 @@ export function CommitPanel({
                 <span className="size-12 rounded-sm bg-placeholder" />
               )}
               <span className="min-w-0 flex-1 text-sm">
-                <strong>Vêtement {i + 1}</strong> · {g.photoIds.length} photo(s)
+                <strong>Vêtement {i + 1}</strong> · {plural(g.photoIds.length, "photo(s)")}
                 {describeGarment(g.info) ? <span className="block truncate text-subtle">{describeGarment(g.info)}</span> : null}
               </span>
               <TargetSelect
@@ -106,11 +107,11 @@ export function CommitPanel({
       </ol>
       {unplaced.length > 0 ? (
         <p className="m-0 mt-3 text-sm text-warn-ink">
-          {unplaced.length} photo(s) en attente seront envoyées dans « Photos à trier » : « Chercher l’article » vous proposera l’article correspondant.
+          {plural(unplaced.length, "photo(s)")} en attente seront envoyées dans « Photos à trier » : « Chercher l’article » vous proposera l’article correspondant.
         </p>
       ) : null}
       {grouping.trash.length > 0 ? (
-        <p className="m-0 mt-2 text-sm text-subtle">{grouping.trash.length} photo(s) à la corbeille ne seront pas envoyées (elles restent sur votre PC).</p>
+        <p className="m-0 mt-2 text-sm text-subtle">{plural(grouping.trash.length, "photo(s)")} à la corbeille ne seront pas envoyées (elles restent sur votre PC).</p>
       ) : null}
       {duplicateTarget ? (
         <p role="alert" className="m-0 mt-3 rounded-md border border-warn-line bg-warn-soft px-3 py-2 text-sm text-warn-ink">
@@ -124,7 +125,7 @@ export function CommitPanel({
       ) : null}
       <div className="mt-4 flex flex-wrap items-center gap-3">
         <Button variant="primary" onClick={() => void run()} disabled={progress != null || duplicateTarget}>
-          {newCount > 0 ? `Créer ${newCount} article(s)` : "Rattacher les photos"} et envoyer {photoCount} photo(s)
+          {newCount > 0 ? `Créer ${plural(newCount, "article(s)")}` : "Rattacher les photos"} et envoyer {plural(photoCount, "photo(s)")}
         </Button>
         {progress ? (
           <span className="text-sm text-subtle tabular-nums" aria-live="polite">

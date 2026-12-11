@@ -1,8 +1,7 @@
 import { Suspense } from "react";
 import Link from "next/link";
 import { Card } from "@/components/ui/card";
-import { EmptyState, Skeleton } from "@/components/ui/empty-state";
-import { IconBell } from "@/components/ui/icons";
+import { Skeleton } from "@/components/ui/empty-state";
 import { PageHeader } from "@/components/ui/page-header";
 import { listOpenReminders } from "@/lib/data/queries";
 import { dueBucket } from "@/lib/domain/reminders";
@@ -40,13 +39,8 @@ export default function RemindersPage() {
 
 async function ReminderList() {
   const result = await listOpenReminders();
-  if (!result || result.rows.length === 0) {
-    return (
-      <EmptyState icon={<IconBell />} title="Rien à réexaminer">
-        Dès qu’un article est publié, son rappel apparaîtra ici une semaine avant l’échéance.
-      </EmptyState>
-    );
-  }
+  // Rien d'autre à réexaminer : la carte « Cycle de vie » au-dessus suffit (pas de deuxième carte vide).
+  if (!result || result.rows.length === 0) return null;
 
   const { rows, now } = result;
   const sections = [
@@ -57,7 +51,8 @@ async function ReminderList() {
 
   return (
     <div className="flex flex-col gap-4">
-      {sections.map((s) => (
+      <h2 className="m-0 text-[15px] font-semibold">Délai de réexamen atteint</h2>
+      {sections.filter((s) => s.rows.length > 0).map((s) => (
         <Card key={s.title}>
           <h2 className="m-0 mb-3 text-[15px] font-semibold">
             {s.title} <span className="font-normal text-subtle">{s.rows.length}</span>
