@@ -13,7 +13,7 @@ export interface ReplyTemplate {
   sales?: number;
 }
 
-/** Réponses de départ, modifiables dans « Messages ». Sobres, au vouvoiement. */
+/** Réponses de départ, modifiables dans « Messages ». Sobres, au tutoiement ; le vouvoiement est gardé pour les litiges. */
 export const DEFAULT_REPLIES: ReplyTemplate[] = [
   {
     key: "dispo",
@@ -23,27 +23,27 @@ export const DEFAULT_REPLIES: ReplyTemplate[] = [
   {
     key: "mesures",
     label: "Les mesures ?",
-    body: "Bonjour, {mesures?voici les mesures à plat :\n}{mesures}{!mesures?je le mesure et je reviens vers vous très vite.}",
+    body: "Bonjour, {mesures?voici les mesures à plat :\n}{mesures}{!mesures?je le mesure et je reviens vers toi très vite.}",
   },
   {
     key: "defauts",
     label: "Des défauts ?",
-    body: "Bonjour, {defauts?oui, à noter : }{defauts}{defauts?. C’est visible sur les photos.}{sans_defaut} N’hésitez pas si vous voulez une photo d’un détail.",
+    body: "Bonjour, {defauts?oui, à noter : }{defauts}{defauts?. C’est visible sur les photos.}{sans_defaut} N’hésite pas si tu veux une photo d’un détail.",
   },
   {
     key: "taille",
     label: "Il taille comment ?",
-    body: "Bonjour, c’est une taille {taille}.{mesures? Voici les mesures à plat pour comparer avec un vêtement à vous :\n}{mesures}",
+    body: "Bonjour, c’est une taille {taille}.{mesures? Voici les mesures à plat pour comparer avec un de tes vêtements :\n}{mesures}",
   },
   {
     key: "porte",
     label: "Une photo portée ?",
-    body: "Bonjour, je ne fais pas de photo portée, désolé. {mesures?Pour vous aider, voici les mesures à plat :\n}{mesures}{!mesures?Je peux vous donner les mesures si vous voulez.}",
+    body: "Bonjour, je ne fais pas de photo portée, désolé. {mesures?Pour t’aider, voici les mesures à plat :\n}{mesures}{!mesures?Je peux te donner les mesures si tu veux.}",
   },
   {
     key: "authentique",
     label: "C’est un vrai ?",
-    body: "Bonjour, oui c’est un authentique{marque? }{marque}, l’étiquette est sur les photos. Je peux vous en envoyer une de plus près si vous voulez.",
+    body: "Bonjour, oui c’est un authentique{marque? }{marque}, l’étiquette est sur les photos. Je peux t’en envoyer une de plus près si tu veux.",
   },
   {
     key: "envoi",
@@ -53,12 +53,12 @@ export const DEFAULT_REPLIES: ReplyTemplate[] = [
   {
     key: "trop_petit",
     label: "Trop petit / autre couleur",
-    body: "{similaires}{!similaires?Bonjour, je n’ai pas d’autre taille pour le moment, désolé. Je vous préviens si j’en trouve une.}",
+    body: "{similaires}{!similaires?Bonjour, je n’ai pas d’autre taille pour le moment, désolé. Je te préviens si j’en trouve une.}",
   },
   {
     key: "lot",
     label: "Une remise sur un lot ?",
-    body: "Bonjour, oui avec plaisir. {remise_lot}Ajoutez les articles au lot, et faites-moi une offre si vous voulez.",
+    body: "Bonjour, oui avec plaisir. {remise_lot}Ajoute les articles au lot, et fais-moi une offre si tu veux.",
   },
   {
     key: "echange",
@@ -73,7 +73,12 @@ export const DEFAULT_REPLIES: ReplyTemplate[] = [
   {
     key: "relance",
     label: "Relance (offre sans réponse)",
-    body: "Bonjour, je me permets de revenir vers vous : mon offre tient toujours si l’article vous intéresse 🙂",
+    body: "Bonjour, je reviens vers toi : mon offre tient toujours si l’article t’intéresse 🙂",
+  },
+  {
+    key: "litige",
+    label: "Problème ou litige (vouvoiement)",
+    body: "Bonjour, je suis désolé pour ce souci. Pouvez-vous m’envoyer une photo du problème ? Je regarde avec vous la meilleure solution, et si besoin nous passons par l’assistance Vinted pour le retour.",
   },
 ];
 
@@ -83,19 +88,19 @@ export const AFTERSALE_STEPS: { key: string; label: string; when: "vendu" | "exp
     key: "merci",
     label: "Merci, je prépare le colis",
     when: "vendu",
-    body: "Merci pour votre achat ! Je prépare le colis et je l’envoie {jour_envoi}.",
+    body: "Merci pour ton achat ! Je prépare le colis et je l’envoie {jour_envoi}.",
   },
   {
     key: "depose",
     label: "Colis déposé",
     when: "expedie",
-    body: "Bonjour, votre colis est déposé, vous pouvez le suivre depuis Vinted. Bonne journée !",
+    body: "Bonjour, ton colis est déposé, tu peux le suivre depuis Vinted. Bonne journée !",
   },
   {
     key: "avis",
     label: "Pensez à laisser un avis",
     when: "apres",
-    body: "Bonjour, j’espère que l’article vous plaît ! Si tout va bien, un petit avis m’aiderait beaucoup. Merci 🙂",
+    body: "Bonjour, j’espère que l’article te plaît ! Si tout va bien, un petit avis m’aiderait beaucoup. Merci 🙂",
   },
 ];
 

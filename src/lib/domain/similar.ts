@@ -125,5 +125,5 @@ export function similarMessage(items: SimilarItem[]): string | null {
     if (i.priceCents != null) parts.push(eur(i.priceCents));
     return `- ${parts.join(" · ")}${i.url ? `\n  ${i.url}` : ""}`;
   });
-  return `J’ai aussi ${online.length > 1 ? "ces articles" : "cet article"} en ce moment dans mon dressing, si ça peut vous aller :\n${lines.join("\n")}\nN’hésitez pas si vous voulez les mesures 🙂`;
+  return `J’ai aussi ${online.length > 1 ? "ces articles" : "cet article"} en ce moment dans mon dressing, si ça peut t’aller :\n${lines.join("\n")}\nN’hésite pas si tu veux les mesures 🙂`;
 }

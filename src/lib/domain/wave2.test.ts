@@ -28,16 +28,16 @@ describe("réponses", () => {
   const extra = (o: Partial<Parameters<typeof extraReplyValues>[0]> = {}) =>
     extraReplyValues({ nowMs: Date.parse("2026-12-10T09:00:00Z"), shippingDays: [1, 2, 3, 4, 5, 6], cutoff: "14:00", priceLabel: "25 €", conditionLabel: "Très bon état", hasDefects: false, similar: null, discounts: [], ...o });
   it("sans défaut", () => {
-    expect(renderTemplate(body("defauts"), { ...item, ...extra() })).toBe("Bonjour, aucun défaut, il est en très bon état. N’hésitez pas si vous voulez une photo d’un détail.");
+    expect(renderTemplate(body("defauts"), { ...item, ...extra() })).toBe("Bonjour, aucun défaut, il est en très bon état. N’hésite pas si tu veux une photo d’un détail.");
   });
   it("avec défaut", () => {
     const t = renderTemplate(body("defauts"), { ...item, defauts: "petite tache au dos", ...extra({ hasDefects: true }) });
-    expect(t).toBe("Bonjour, oui, à noter : petite tache au dos. C’est visible sur les photos. N’hésitez pas si vous voulez une photo d’un détail.");
+    expect(t).toBe("Bonjour, oui, à noter : petite tache au dos. C’est visible sur les photos. N’hésite pas si tu veux une photo d’un détail.");
   });
   it("mesures présentes ou non", () => {
     expect(renderTemplate(body("mesures"), { ...item, ...extra() })).toBe("Bonjour, voici les mesures à plat :\n- Longueur : 70 cm");
-    expect(renderTemplate(body("mesures"), { ...item, mesures: null, ...extra() })).toBe("Bonjour, je le mesure et je reviens vers vous très vite.");
-    expect(renderTemplate(body("porte"), { ...item, mesures: null, ...extra() })).toBe("Bonjour, je ne fais pas de photo portée, désolé. Je peux vous donner les mesures si vous voulez.");
+    expect(renderTemplate(body("mesures"), { ...item, mesures: null, ...extra() })).toBe("Bonjour, je le mesure et je reviens vers toi très vite.");
+    expect(renderTemplate(body("porte"), { ...item, mesures: null, ...extra() })).toBe("Bonjour, je ne fais pas de photo portée, désolé. Je peux te donner les mesures si tu veux.");
   });
   it("disponible + jour d'envoi", () => {
     expect(renderTemplate(body("dispo"), { ...item, ...extra() })).toContain("Je peux l’envoyer aujourd’hui.");
