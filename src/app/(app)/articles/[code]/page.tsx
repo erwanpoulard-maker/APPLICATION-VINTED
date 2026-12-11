@@ -17,6 +17,7 @@ import { ButtonLink } from "@/components/ui/button";
 import { listingTexts } from "@/lib/text/item-text";
 import { toExtensionListing } from "@/lib/extension/listing";
 import { SendToVinted } from "./send-to-vinted";
+import { MainPhotoOffer } from "../main-photo-offer";
 import { createClient } from "@/lib/supabase/server";
 import { jeanAudience, loadSizeGuides, sizingForItem } from "@/lib/sizing/for-item";
 import { SizeAdvice } from "./size-advice";
@@ -129,6 +130,11 @@ async function ItemSheet({ params }: { params: PageProps<"/articles/[code]">["pa
           <Card>
             <CardTitle aside={<Link href="/reglages#modeles">modifier le modèle</Link>}>Annonce prête à copier</CardTitle>
             <div className="flex flex-col gap-3">
+              {data.retouchReady && photos[0]?.displayPath ? (
+                <MainPhotoOffer
+                  photo={{ id: photos[0].id, name: photos[0].name, displayPath: photos[0].displayPath, originalUrl: photos[0].originalUrl, retouch: photos[0].retouch }}
+                />
+              ) : null}
               <SendToVinted
                 listing={toExtensionListing({
                   code: item.code,

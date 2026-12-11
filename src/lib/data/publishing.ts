@@ -1,7 +1,9 @@
 import "server-only";
 
 import { createClient } from "@/lib/supabase/server";
-import { signPhotoPaths } from "./queries";
+import { retouchPathsOf, signPhotoPaths } from "./queries";
+import { retouchState } from "@/lib/photos/retouch";
+import type { Json } from "@/lib/supabase/database.types";
 import { missingForPublish, normalizePublishSettings, planPublishing, type PublishSettings } from "@/lib/domain/publish-plan";
 import { lifecycleKey, lifecycleProposal, parseLifecycleRules, type LifecycleProposal, type LifecycleRule } from "@/lib/domain/lifecycle";
 import { resolveLevels } from "@/lib/domain/pricing";
@@ -64,6 +66,8 @@ export interface PlanItem {
   missing: string[];
   /** « Il manque le dos… » quand des photos sont à compléter, sinon null. */
   photoNote: string | null;
+  /** Photo principale, pour proposer sa retouche ; null tant que la base n'a pas la colonne « retouch ». */
+  mainPhoto: { id: string; name: string; displayPath: string | null; originalUrl: string | null; retouch: Json | null } | null;
 }
 
 export async function getPublishPlan() {
@@ -74,7 +78,7 @@ export async function getPublishPlan() {
     getPublishingSettings(),
     supabase
       .from("items")
-      .select("id, code, title, status, current_price_cents, item_number, categories(key), main_photo:photos!items_main_photo_fk(thumb_path), photos!photos_item_id_fkey(count)")
+      .select("id, code, title, status, current_price_cents, item_number, categories(key), main_photo:photos!items_main_photo_fk(id, thumb_path, display_path, original_filename), photos!photos_item_id_fkey(count)")
       .is("deleted_at", null)
       .in("status", CREATION)
       .order("item_number")
@@ -82,8 +86,18 @@ export async function getPublishPlan() {
     supabase.from("listings").select("id", { count: "exact", head: true }).gte("listed_at", startOfTodayIso(nowMs)),
   ]);
   if (items.error) throw items.error;
+  const mainIds = (items.data ?? []).flatMap((r) => (r.main_photo?.id ? [r.main_photo.id] : []));
+  // Colonne « retouch » absente tant que ajout-retouche.sql n'a pas été lancé : on fait sans.
+  const retouchRows = mainIds.length ? await supabase.from("photos").select("id, retouch").in("id", mainIds) : { data: [], error: null };
+  const retouchReady = !retouchRows.error;
+  const retouchById = new Map((retouchRows.data ?? []).map((p) => [p.id, p.retouch]));
+  const retouchedThumb = (photo: { id: string; display_path: string | null } | null) =>
+    photo?.display_path && retouchState(retouchById.get(photo.id)) === "done" ? retouchPathsOf(photo.display_path).thumb : null;
   const [signed, checks] = await Promise.all([
-    signPhotoPaths(supabase, (items.data ?? []).map((r) => r.main_photo?.thumb_path ?? null)),
+    signPhotoPaths(
+      supabase,
+      (items.data ?? []).flatMap((r) => [r.main_photo?.thumb_path ?? null, r.main_photo?.display_path ?? null, retouchedThumb(r.main_photo)]),
+    ),
     getPhotoChecks(supabase, (items.data ?? []).map((r) => r.id)),
   ]);
   const rows: PlanItem[] = (items.data ?? []).map((r) => {
@@ -97,9 +111,19 @@ export async function getPublishPlan() {
       title: r.title,
       priceCents: r.current_price_cents,
       status: r.status,
-      thumbUrl: r.main_photo?.thumb_path ? (signed.get(r.main_photo.thumb_path) ?? null) : null,
+      thumbUrl: (retouchedThumb(r.main_photo) && signed.get(retouchedThumb(r.main_photo)!)) || (r.main_photo?.thumb_path ? (signed.get(r.main_photo.thumb_path) ?? null) : null),
       missing,
       photoNote,
+      mainPhoto:
+        retouchReady && r.main_photo?.display_path
+          ? {
+              id: r.main_photo.id,
+              name: r.main_photo.original_filename,
+              displayPath: r.main_photo.display_path,
+              originalUrl: signed.get(r.main_photo.display_path) ?? null,
+              retouch: (retouchById.get(r.main_photo.id) ?? null) as Json | null,
+            }
+          : null,
     };
   });
   const ready = rows.filter((r) => r.missing.length === 0);

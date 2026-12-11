@@ -11,6 +11,7 @@ import { WEEKDAYS } from "@/lib/domain/publish-plan";
 import { formatCents } from "@/lib/money";
 import { PhotoCheckNote } from "../articles/photo-check-note";
 import { StepButtons } from "../articles/step-buttons";
+import { MainPhotoOffer } from "../articles/main-photo-offer";
 import { PublishSettingsForm } from "./publish-settings-form";
 
 export const metadata = { title: "À publier" };
@@ -111,7 +112,7 @@ function PlanList({ items }: { items: PlanItem[] }) {
   return (
     <ul className="m-0 flex list-none flex-col p-0">
       {items.map((i) => (
-        <li key={i.id} className="flex items-center gap-3 border-b border-line py-2 last:border-0">
+        <li key={i.id} className="flex flex-wrap items-center gap-3 border-b border-line py-2 last:border-0">
           {i.thumbUrl ? (
             // eslint-disable-next-line @next/next/no-img-element
             <img src={i.thumbUrl} alt="" className="h-11 w-11 shrink-0 rounded-sm object-cover" />
@@ -124,6 +125,7 @@ function PlanList({ items }: { items: PlanItem[] }) {
               {i.code} · {formatCents(i.priceCents)}
             </span>
           </Link>
+          {i.mainPhoto ? <MainPhotoOffer photo={i.mainPhoto} compact /> : null}
           <StepButtons itemId={i.id} status={i.status} priceCents={i.priceCents} compact />
         </li>
       ))}

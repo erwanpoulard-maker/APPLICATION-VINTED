@@ -110,3 +110,18 @@ export async function dropRetouch(supabase: Client, photo: { id: string; display
   await supabase.storage.from("photos").remove([paths.display, paths.thumb]);
   return {};
 }
+
+/**
+ * « Garder l'original » : la retouche n'est plus proposée pour cette photo.
+ * Une éventuelle version retouchée est supprimée, l'original ne bouge pas.
+ */
+export async function declineRetouch(supabase: Client, photo: { id: string; displayPath: string }): Promise<{ error?: string }> {
+  const { error } = await supabase
+    .from("photos")
+    .update({ retouch: { declined: true, at: new Date().toISOString() } })
+    .eq("id", photo.id);
+  if (error) return { error: "Choix non enregistré. Réessayez." };
+  const paths = retouchPaths(photo.displayPath);
+  await supabase.storage.from("photos").remove([paths.display, paths.thumb]);
+  return {};
+}

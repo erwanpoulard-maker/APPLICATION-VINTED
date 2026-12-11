@@ -12,6 +12,7 @@ import { attachPhotos, detachPhoto, savePhotoOrder } from "../photo-actions";
 import type { Json } from "@/lib/supabase/database.types";
 import { autoRetouch, retouchPaths, saveRetouch } from "@/lib/photos/retouch-render";
 import { PhotoRetouch } from "./photo-retouch";
+import { retouchState } from "@/lib/photos/retouch";
 
 export interface ItemPhoto {
   id: string;
@@ -32,7 +33,7 @@ export interface ItemPhoto {
  */
 async function rotateStored(photo: ItemPhoto): Promise<{ error?: string }> {
   const supabase = createClient();
-  const retouched = photo.retouch && photo.displayPath ? retouchPaths(photo.displayPath) : null;
+  const retouched = retouchState(photo.retouch) === "done" && photo.displayPath ? retouchPaths(photo.displayPath) : null;
   const jobs: [string | null, string | null, number][] = [
     [photo.displayPath, photo.originalUrl, 0.85],
     [photo.thumbPath, photo.originalThumbUrl, 0.8],
@@ -105,7 +106,7 @@ export function ItemPhotos({ itemId, photos, loose, retouchReady = true }: { ite
               {i === 0 ? (
                 <span className="absolute top-1.5 left-1.5 rounded-sm bg-pin px-1.5 py-0.5 text-[11px] font-[550] text-white">principale</span>
               ) : null}
-              {p.retouch ? (
+              {retouchState(p.retouch) === "done" ? (
                 <span title="Version retouchée : c’est elle qui part sur Vinted. L’original est gardé." className="absolute top-1.5 right-1.5 rounded-sm bg-surface/95 px-1.5 py-0.5 text-[11px] font-[550] text-ink">
                   retouchée
                 </span>
@@ -151,13 +152,14 @@ export function ItemPhotos({ itemId, photos, loose, retouchReady = true }: { ite
         <Button onClick={() => setPicking((v) => !v)} disabled={loose.length === 0}>
           {loose.length ? `Ajouter des photos à trier (${loose.length})` : "Aucune photo à trier"}
         </Button>
-        {retouchReady && photos.some((p) => !p.retouch && p.displayPath) ? (
+        {retouchReady && photos.some((p) => retouchState(p.retouch) !== "done" && p.displayPath) ? (
           <Button
+            variant="ghost"
             disabled={bulk != null || pending}
             title="Retouche douce automatique de chaque photo pas encore retouchée. Les originaux sont gardés."
             onClick={async () => {
               setError(null);
-              const todo = photos.filter((p) => !p.retouch && p.displayPath && p.originalUrl);
+              const todo = photos.filter((p) => retouchState(p.retouch) !== "done" && p.displayPath && p.originalUrl);
               const supabase = createClient();
               try {
                 for (const [i, p] of todo.entries()) {
