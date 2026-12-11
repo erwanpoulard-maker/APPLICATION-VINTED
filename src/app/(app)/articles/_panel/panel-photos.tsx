@@ -31,7 +31,7 @@ export function PanelPhotos({ photos, tall = false }: { photos: Photo[]; tall?: 
         <img
           src={shown.displayUrl ?? shown.thumbUrl ?? ""}
           alt={shown.name ?? ""}
-          className={cn("w-full rounded-md bg-sunken object-contain", tall ? "max-h-[62vh]" : "max-h-[52vh]")}
+          className={cn("w-full rounded-md bg-sunken object-contain", "max-h-[40dvh]", tall ? "md:max-h-[62vh]" : "md:max-h-[52vh]")}
         />
       </button>
       {zoom ? (

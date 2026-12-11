@@ -60,7 +60,7 @@ async function TodayLabel() {
 function DashboardSkeleton() {
   return (
     <>
-      <div className="grid grid-cols-[repeat(auto-fit,minmax(210px,1fr))] gap-3">
+      <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-[repeat(auto-fit,minmax(210px,1fr))] sm:gap-3">
         {[0, 1, 2, 3].map((i) => (
           <Skeleton key={i} className="h-[110px]" />
         ))}
@@ -98,7 +98,7 @@ async function DashboardData() {
 
   return (
     <>
-      <section aria-label="Indicateurs" className="grid grid-cols-[repeat(auto-fit,minmax(210px,1fr))] gap-3">
+      <section aria-label="Indicateurs" className="grid grid-cols-2 gap-2.5 sm:grid-cols-[repeat(auto-fit,minmax(210px,1fr))] sm:gap-3">
         <Kpi label="Articles en stock" value={s.inStock} hint={`dont ${s.toPrepare} à préparer`} />
         <Kpi label="En vente sur Vinted" value={s.onSale} hint={`${plural(pub.ready, "annonce(s) prête(s)")} à publier`} />
         <Kpi label="Achats en stock" value={formatCents(s.purchaseInStockCents, { round: true })} hint="somme des prix d’achat saisis" />

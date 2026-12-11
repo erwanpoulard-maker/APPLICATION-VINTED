@@ -43,14 +43,14 @@ async function Storage({ searchParams }: { searchParams: PageProps<"/rangement">
 
   const tab = (on: boolean) =>
     cn(
-      "flex items-center gap-2 rounded-md border px-3.5 py-2 text-[14px] font-[550] no-underline transition-colors",
+      "flex shrink-0 items-center gap-2 rounded-md border px-3.5 py-2 text-[14px] font-[550] whitespace-nowrap no-underline transition-colors",
       on ? "border-ink bg-ink text-white" : "border-line-strong bg-surface text-muted hover:bg-sunken",
     );
 
   return (
     <div className="flex flex-col gap-3">
       {q ? null : (
-        <nav aria-label="Parties du stock" className="flex flex-wrap gap-1.5">
+        <nav aria-label="Parties du stock" className="-mx-4 flex gap-1.5 overflow-x-auto px-4 pb-1 sm:mx-0 sm:flex-wrap sm:px-0">
           {STOCK_VIEWS.map((v) => (
             <Link key={v.id} href={href(v.id)} className={tab(v.id === view)}>
               {v.label}
@@ -61,8 +61,8 @@ async function Storage({ searchParams }: { searchParams: PageProps<"/rangement">
       )}
 
       <div className="flex flex-wrap items-center gap-2">
-        <Form action="/rangement" className="flex flex-wrap items-center gap-2">
-          <label className="flex h-[42px] w-[420px] max-w-full items-center gap-2 rounded-md border border-line-strong bg-surface px-3 focus-within:border-pin">
+        <Form action="/rangement" className="flex w-full flex-wrap items-center gap-2 md:w-auto">
+          <label className="flex h-11 min-w-0 flex-1 items-center md:h-[42px] md:w-[420px] md:flex-none gap-2 rounded-md border border-line-strong bg-surface px-3 focus-within:border-pin">
             <IconSearch />
             <span className="sr-only">Retrouver un article</span>
             <input

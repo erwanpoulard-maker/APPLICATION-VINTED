@@ -3,7 +3,8 @@
 import { Suspense, useEffect, useRef } from "react";
 import Form from "next/form";
 import { usePathname } from "next/navigation";
-import { IconSearch } from "@/components/ui/icons";
+import Link from "next/link";
+import { IconSearch, LogoMark } from "@/components/ui/icons";
 import { activeNav } from "./nav-items";
 
 function Breadcrumb() {
@@ -11,9 +12,9 @@ function Breadcrumb() {
   const current = activeNav(pathname);
   const isSheet = current.href === "/articles" && pathname !== "/articles";
   return (
-      <div className="flex items-center gap-2 text-[13px] text-subtle">
-        <span>{current.section}</span>
-        <span aria-hidden="true">/</span>
+      <div className="flex min-w-0 items-center gap-2 text-[13px] text-subtle">
+        <span className="hidden sm:inline">{current.section}</span>
+        <span aria-hidden="true" className="hidden sm:inline">/</span>
         <span className="font-[550] text-ink">{current.label}</span>
         {isSheet ? (
           <>
@@ -31,7 +32,10 @@ function Breadcrumb() {
 
 export function Topbar({ notice }: { notice?: React.ReactNode }) {
   return (
-    <header className="flex flex-wrap items-center gap-x-4 gap-y-3 border-b border-line bg-surface px-5 py-3.5 md:px-8">
+    <header className="flex flex-wrap items-center gap-x-3 gap-y-2.5 border-b border-line bg-surface px-4 pt-[calc(0.75rem+env(safe-area-inset-top))] pb-3 sm:px-5 md:gap-x-4 md:px-8 md:py-3.5">
+      <Link href="/" aria-label="Pli, tableau de bord" className="shrink-0 md:hidden">
+        <LogoMark size={26} />
+      </Link>
       <Suspense fallback={<div className="h-5 w-40" />}>
         <Breadcrumb />
       </Suspense>
@@ -56,8 +60,8 @@ function SearchBox() {
     return () => window.removeEventListener("keydown", onKey);
   }, []);
   return (
-    <Form action="/rangement" className="w-[300px] max-w-full md:ml-auto">
-      <label className="flex items-center gap-2 rounded-md border border-line bg-sunken px-2.5 py-[7px] text-[13px] text-subtle focus-within:border-pin">
+    <Form action="/rangement" className="w-full md:ml-auto md:w-[300px]">
+      <label className="flex items-center gap-2 rounded-md border border-line bg-sunken px-2.5 py-[7px] text-[13px] text-subtle focus-within:border-pin max-md:h-11">
         <IconSearch />
         <span className="sr-only">Retrouver un article</span>
         <input
@@ -67,7 +71,7 @@ function SearchBox() {
           placeholder="N° d’article, bac, marque…"
           className="min-w-0 flex-1 border-0 bg-transparent text-ink outline-none"
         />
-        <kbd className="rounded border border-line-strong bg-surface px-[5px] font-mono text-[11px]">Ctrl K</kbd>
+        <kbd className="hidden rounded border border-line-strong bg-surface px-[5px] font-mono text-[11px] md:inline">Ctrl K</kbd>
       </label>
     </Form>
   );

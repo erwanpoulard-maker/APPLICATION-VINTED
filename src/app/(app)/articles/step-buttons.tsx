@@ -51,7 +51,7 @@ export function StepButtons({ itemId, status, priceCents, compact = false }: { i
               value={price}
               onChange={(e) => setPrice(e.target.value)}
               aria-label="Prix de vente en euros"
-              className="h-8 w-[72px] rounded-md border border-line-strong bg-surface px-2 text-sm tabular-nums outline-none focus:border-pin"
+              className="h-10 w-[84px] rounded-md border border-line-strong bg-surface px-2 text-sm tabular-nums md:h-8 md:w-[72px] outline-none focus:border-pin"
             />
             €
           </label>
