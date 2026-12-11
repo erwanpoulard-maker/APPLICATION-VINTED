@@ -13,7 +13,7 @@ export const TwinsRequestSchema = z.object({
         n: z.number().int().min(1),
         takenAt: z.string().nullable(),
         label: z.string().max(200).nullable(),
-        photos: z.array(z.string().min(100).max(400_000)).min(1).max(2),
+        photos: z.array(z.string().min(100).max(400_000)).min(1).max(3),
       }),
     )
     .min(1)
@@ -43,7 +43,7 @@ export interface TwinSuggestion {
 }
 
 export const TWINS_PROMPT = `Tu aides une personne qui revend des vêtements d'occasion. Elle photographie parfois le même vêtement en plusieurs séances : par exemple d'abord le vêtement entier avec ses étiquettes, puis un autre jour le même vêtement avec un mètre ruban pour les mesures. Elle a aussi parfois rephotographié un vêtement déjà enregistré comme article.
-Tu reçois les vêtements d'une séance d'import, numérotés dans l'ordre de prise de vue (« Vêtement 1 », « Vêtement 2 »…), avec une ou deux photos chacun, puis éventuellement les articles déjà en stock (code + photo principale).
+Tu reçois les vêtements d'une séance d'import, numérotés dans l'ordre de prise de vue (« Vêtement 1 », « Vêtement 2 »…), avec une à trois photos chacun (photo d'ensemble, puis détails ou mesures : sur les photos de mesure, regarde le tissu, le délavage, les coutures), puis éventuellement les articles déjà en stock (code + photo principale).
 Pour chaque vêtement qui est le MÊME vêtement physique qu'un vêtement plus haut dans la liste (numéro plus petit) ou qu'un article en stock, renvoie :
 - group : son numéro,
 - sameAsGroup : le numéro du vêtement plus haut identique, sinon null,

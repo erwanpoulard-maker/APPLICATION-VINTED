@@ -1,7 +1,6 @@
 import Anthropic from "@anthropic-ai/sdk";
 import { zodOutputFormat } from "@anthropic-ai/sdk/helpers/zod";
 import { createClient } from "@/lib/supabase/server";
-import { VISION_MODEL } from "@/lib/vision/schema";
 import { TWINS_PROMPT, TwinsOutputSchema, TwinsRequestSchema, type TwinSuggestion } from "@/lib/vision/twins";
 
 /**
@@ -10,6 +9,12 @@ import { TWINS_PROMPT, TwinsOutputSchema, TwinsRequestSchema, type TwinSuggestio
  * Ne fusionne et ne rattache rien : la personne choisit.
  */
 export const maxDuration = 120;
+
+/**
+ * Reconnaître le MÊME jean parmi dix jeans bleus demande un modèle plus fin que
+ * le regroupement : un seul appel par séance, le coût reste de quelques centimes.
+ */
+const TWINS_MODEL = process.env.VISION_TWINS_MODEL || "claude-sonnet-5-5";
 
 const timeFmt = new Intl.DateTimeFormat("fr-FR", { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", timeZone: "Europe/Paris" });
 
@@ -57,7 +62,7 @@ export async function POST(request: Request) {
 
   try {
     const response = await new Anthropic({ apiKey }).messages.parse({
-      model: VISION_MODEL,
+      model: TWINS_MODEL,
       max_tokens: 4000,
       output_config: { effort: "high", format: zodOutputFormat(TwinsOutputSchema) },
       system: TWINS_PROMPT,
