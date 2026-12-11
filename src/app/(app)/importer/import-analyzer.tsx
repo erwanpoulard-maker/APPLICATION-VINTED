@@ -43,6 +43,8 @@ import { clearDraft, loadDraft, saveDraft, type ImportDraft } from "@/lib/photos
 import { PhotoTile } from "./photo-tile";
 import { SelectionBar } from "./selection-bar";
 import { NEW_ITEM, TargetSelect, targetsFor, type ItemChoice } from "./target-select";
+import { checkPhotos, photoCheckSentence } from "@/lib/domain/photo-check";
+import { guessCategoryWithTitle } from "@/lib/catalog/vinted";
 
 /**
  * Import d'une séance, entièrement dans le navigateur à cette étape :
@@ -775,6 +777,11 @@ export function ImportAnalyzer({
                     </p>
                   ) : null}
                   {g.notes.length ? <p className={cn("m-0 mt-1 text-xs", review ? "text-warn-ink" : "text-subtle")}>{g.notes.join(" · ")}</p> : null}
+                  {photoGap(g, targets[g.key]) ? (
+                    <p className="m-0 mt-1 text-xs text-warn-ink">
+                      📷 Photos à compléter · {photoGap(g, targets[g.key])}. L’article sera créé quand même, et signalé jusqu’à ce que vous ajoutiez les photos ou cliquiez « C’est bon comme ça ».
+                    </p>
+                  ) : null}
                   {twinKey && twinIndex >= 0 ? (
                     <div className="m-0 mt-2 flex flex-wrap items-center gap-2 rounded-md border border-warn-line bg-warn-soft px-3 py-1.5 text-sm">
                       <span>
@@ -969,6 +976,19 @@ function WeightLine({ photos }: { photos: PreparedPhoto[] }) {
  * photo sans faire défiler la page, ou on clique pour y envoyer la sélection
  * (sans sélection, le clic amène au vêtement).
  */
+/** Vues manquantes d'un vêtement qui deviendra un nouvel article (null si rien à dire). */
+function photoGap(g: EditableGroup, target: string | undefined): string | null {
+  if (target && target !== NEW_ITEM) return null;
+  const check = checkPhotos({
+    views: g.photoIds.map((id) => g.views?.[id] ?? null),
+    defects: g.info?.defects.length ?? 0,
+    sizeLabel: g.info?.size ?? null,
+    categoryKey: guessCategoryWithTitle(g.info?.type, g.info?.title, g.info?.audience),
+    complete: false,
+  });
+  return check.needsWork ? photoCheckSentence(check) : null;
+}
+
 function GroupRail({
   groups,
   thumb,

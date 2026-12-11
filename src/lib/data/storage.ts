@@ -5,8 +5,16 @@ import { parseItemSearch } from "@/lib/domain/item-search";
 import type { ItemStatus } from "@/lib/domain/status";
 import { STOCK_VIEWS, type StockView } from "@/lib/domain/stages";
 import { signPhotoPaths } from "./queries";
+import { getPhotoChecks } from "./photo-checks";
+import { photoCheckSentence, type PhotoCheck } from "@/lib/domain/photo-check";
 
 /** Articles physiquement chez soi, pas encore vendus. */
+const PRE_SALE = STOCK_VIEWS.find((v) => v.id === "creation")!.statuses as ItemStatus[];
+
+function noteOf(check: PhotoCheck | undefined): string | null {
+  return check?.needsWork ? photoCheckSentence(check) : null;
+}
+
 export const IN_STOCK: ItemStatus[] = ["brouillon", "photos_a_valider", "pret", "publie", "reserve", "en_pause"];
 
 
@@ -21,6 +29,8 @@ export interface StorageRow {
   location: string | null;
   thumbUrl: string | null;
   priceCents: number | null;
+  /** « Il manque le dos… » si des photos sont à compléter (articles pas encore en vente). */
+  photoNote: string | null;
 }
 
 /**
@@ -54,7 +64,12 @@ export async function listItemsForStorage(view: StockView, search?: string, only
 
   const { data, error } = await query;
   if (error) throw error;
-  const signed = await signPhotoPaths(supabase, (data ?? []).map((r) => r.main_photo?.thumb_path ?? null));
+  // Le signalement ne sert qu'avant la mise en vente.
+  const toCheck = (data ?? []).filter((r) => PRE_SALE.includes(r.status as ItemStatus)).map((r) => r.id);
+  const [signed, checks] = await Promise.all([
+    signPhotoPaths(supabase, (data ?? []).map((r) => r.main_photo?.thumb_path ?? null)),
+    getPhotoChecks(supabase, toCheck),
+  ]);
   return (data ?? []).map((r) => ({
     id: r.id,
     code: r.code,
@@ -66,6 +81,7 @@ export async function listItemsForStorage(view: StockView, search?: string, only
     location: r.storage_location,
     priceCents: r.current_price_cents,
     thumbUrl: r.main_photo?.thumb_path ? (signed.get(r.main_photo.thumb_path) ?? null) : null,
+    photoNote: noteOf(checks.get(r.id)),
   }));
 }
 

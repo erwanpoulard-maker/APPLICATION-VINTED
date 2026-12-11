@@ -27,8 +27,19 @@ import { ReplyBox } from "./reply-box";
 import { getSimilarItems } from "@/lib/data/publishing";
 import { fillReplies } from "@/lib/data/item-replies";
 import { similarMessage } from "@/lib/domain/similar";
+import { getPhotoChecks } from "@/lib/data/photo-checks";
+import { photoCheckSentence } from "@/lib/domain/photo-check";
+import { PhotoCheckNote } from "../photo-check-note";
 
 export const metadata = { title: "Fiche article" };
+
+/** Photos à compléter : seulement tant que l'article n'est pas en vente. */
+async function itemPhotoCheck(itemId: string, status: string) {
+  if (!["brouillon", "photos_a_valider", "pret"].includes(status)) return null;
+  const supabase = await createClient();
+  if (!supabase) return null;
+  return (await getPhotoChecks(supabase, [itemId])).get(itemId) ?? null;
+}
 
 const PRICE_KIND: Record<string, string> = {
   achat: "achat",
@@ -65,11 +76,12 @@ async function ItemSheet({ params }: { params: PageProps<"/articles/[code]">["pa
   const { item, measures, prices, history, reminders, photos, defects } = data;
   const status = displayStatus(item.status, reminders.some((r) => new Date(r.due_at) <= new Date()));
   const { title, description, generated, template } = listingTexts(data, templates);
-  const [neighbours, minMargin, sizing, similar] = await Promise.all([
+  const [neighbours, minMargin, sizing, similar, photoCheck] = await Promise.all([
     getItemNeighbours(item.item_number),
     getMinMarginCents(),
     jeanSizing(item, measures),
     getSimilarItems(item.id),
+    itemPhotoCheck(item.id, item.status),
   ]);
   const replies = await fillReplies(data, similarMessage(similar));
 
@@ -101,7 +113,17 @@ async function ItemSheet({ params }: { params: PageProps<"/articles/[code]">["pa
             <CardTitle aside={photos.length ? `${plural(photos.length, "photo(s)")} · la première est la photo principale · survolez une photo pour la déplacer` : undefined}>
               Photos
             </CardTitle>
+            {photoCheck?.needsWork ? (
+              <div className="mb-3">
+                <PhotoCheckNote itemId={item.id} sentence={photoCheckSentence(photoCheck)} />
+              </div>
+            ) : null}
             <ItemPhotos itemId={item.id} photos={photos} loose={loose ?? []} />
+            {photoCheck?.forced ? (
+              <div className="mt-2">
+                <PhotoCheckNote itemId={item.id} sentence="" forced />
+              </div>
+            ) : null}
           </Card>
 
           <Card>
