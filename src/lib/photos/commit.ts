@@ -65,6 +65,8 @@ export async function commitSession(
     /** Clé du catalogue Vinted probable pour ce vêtement (ex. f.vet.maillots.une_piece). */
     categoryKeyFor: (group: EditableGroup) => string | null;
     onProgress?: (done: number, total: number, label: string) => void;
+    /** Retouche douce automatique de chaque nouvelle photo (l'original est aussi envoyé, intact). */
+    retouch?: (display: Blob, photo: { id: string; displayPath: string }) => Promise<void>;
   },
 ): Promise<CommitResult> {
   const { data: member } = await supabase.from("account_members").select("account_id").limit(1).maybeSingle();
@@ -132,6 +134,8 @@ export async function commitSession(
     });
     if (error) throw new CommitError(`Enregistrement de ${p.name} impossible.`);
     existing.set(sha, { id: photoId, item_id: null });
+    // Une retouche ratée ne bloque jamais l'import : la photo reste en original.
+    if (input.retouch) await input.retouch(p.versions.display, { id: photoId, displayPath }).catch(() => undefined);
     return photoId;
   };
 

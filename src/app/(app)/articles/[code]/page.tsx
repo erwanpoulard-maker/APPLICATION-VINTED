@@ -101,7 +101,7 @@ async function ItemSheet({ params }: { params: PageProps<"/articles/[code]">["pa
             <CardTitle aside={photos.length ? `${plural(photos.length, "photo(s)")} · la première est la photo principale · survolez une photo pour la déplacer` : undefined}>
               Photos
             </CardTitle>
-            <ItemPhotos itemId={item.id} photos={photos} loose={loose ?? []} />
+            <ItemPhotos itemId={item.id} photos={photos} loose={loose ?? []} retouchReady={data.retouchReady} />
           </Card>
 
           <Card>
