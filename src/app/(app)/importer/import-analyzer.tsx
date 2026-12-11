@@ -28,6 +28,7 @@ import {
   type GroupingState,
 } from "@/lib/photos/group-edit";
 import { runVision, VisionError } from "@/lib/vision/client";
+import { clearDraft, loadDraft, saveDraft, type ImportDraft } from "@/lib/photos/draft-store";
 import { PhotoTile } from "./photo-tile";
 import { SelectionBar } from "./selection-bar";
 import { NEW_ITEM, TargetSelect, targetsFor, type ItemChoice } from "./target-select";
@@ -137,6 +138,9 @@ export function ImportAnalyzer({
   const moveInputRef = useRef<HTMLInputElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   const abortRef = useRef<AbortController | null>(null);
+  /** Séance non envoyée retrouvée sur ce PC, proposée à la reprise. */
+  const [restorable, setRestorable] = useState<ImportDraft | null>(null);
+  const [saved, setSaved] = useState<"idle" | "ok" | "echec">("idle");
 
   // Libère les images en mémoire quand on quitte la page ou recommence.
   const photosRef = useRef<PreparedPhoto[]>([]);
@@ -160,6 +164,56 @@ export function ImportAnalyzer({
     );
     // Garde la référence à jour tout de suite (rotations en série).
     photosRef.current = photosRef.current.map((p) => (p.id === id ? { ...p, versions, thumbUrl } : p));
+  }, []);
+
+  // Une séance non envoyée est restée sur ce PC (onglet fermé, coupure) ?
+  useEffect(() => {
+    let cancelled = false;
+    void loadDraft().then((d) => {
+      if (!cancelled && d && photosRef.current.length === 0) setRestorable(d);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  // Sauvegarde automatique sur ce PC tant que rien n'est envoyé.
+  const visionDone = vision.state === "done";
+  useEffect(() => {
+    if (photos.length === 0) return;
+    const timer = setTimeout(() => {
+      void saveDraft({
+        savedAt: new Date().toISOString(),
+        photos: photos.map((p) => ({ id: p.id, name: p.name, bytes: p.bytes, date: p.date, model: p.model, exif: p.exif, versions: p.versions, error: p.error })),
+        grouping,
+        expected,
+        defaultBrand,
+        visionDone,
+      }).then((ok) => setSaved(ok ? "ok" : "echec"));
+    }, 800);
+    return () => clearTimeout(timer);
+  }, [photos, grouping, expected, defaultBrand, visionDone]);
+
+  // Avertit avant de fermer l'onglet avec des photos pas encore envoyées.
+  useEffect(() => {
+    if (photos.length === 0) return;
+    const warn = (e: BeforeUnloadEvent) => {
+      e.preventDefault();
+      e.returnValue = "";
+    };
+    window.addEventListener("beforeunload", warn);
+    return () => window.removeEventListener("beforeunload", warn);
+  }, [photos.length]);
+
+  const resume = useCallback((draft: ImportDraft) => {
+    const list = draft.photos.map((p) => ({ ...p, thumbUrl: p.versions ? URL.createObjectURL(p.versions.thumb) : undefined }));
+    setPhotos(list);
+    photosRef.current = list;
+    setGrouping(draft.grouping);
+    setExpected(draft.expected);
+    setDefaultBrand(draft.defaultBrand);
+    setVision(draft.visionDone ? { state: "done" } : { state: "idle" });
+    setRestorable(null);
   }, []);
 
   const byId = useMemo(() => new Map(photos.map((p) => [p.id, p])), [photos]);
@@ -202,6 +256,7 @@ export function ImportAnalyzer({
       const list = files.filter((f) => ACCEPTED.test(f.name));
       if (list.length === 0) return;
       abortRef.current?.abort();
+      setRestorable(null);
       photosRef.current.forEach((p) => p.thumbUrl && URL.revokeObjectURL(p.thumbUrl));
       setVision({ state: "idle" });
       setGrouping({ groups: [], trash: [] });
@@ -366,6 +421,29 @@ export function ImportAnalyzer({
 
   return (
     <div className={cn("flex flex-col gap-4", selected.length > 0 && "pb-28")}>
+      {restorable && photos.length === 0 ? (
+        <Card className="border-pin">
+          <CardTitle aside="rien n’a encore été envoyé en ligne">Séance non terminée retrouvée sur ce PC</CardTitle>
+          <p className="m-0 mb-3 text-sm">
+            {restorable.photos.length} photo(s), {restorable.grouping.groups.length} vêtement(s), gardée le{" "}
+            {dateTimeFmt.format(new Date(restorable.savedAt))}. Vous pouvez la reprendre là où vous l’aviez laissée.
+          </p>
+          <div className="flex flex-wrap gap-2">
+            <Button variant="primary" onClick={() => resume(restorable)}>
+              Reprendre cette séance
+            </Button>
+            <Button
+              variant="ghost"
+              onClick={() => {
+                void clearDraft();
+                setRestorable(null);
+              }}
+            >
+              L’abandonner
+            </Button>
+          </div>
+        </Card>
+      ) : null}
       <div
         onDragOver={(e) => {
           if (e.dataTransfer.types.includes("text/x-photo-id")) return;
@@ -442,6 +520,11 @@ export function ImportAnalyzer({
               </Button>
             </div>
             <VisionBanner status={vision} />
+            {saved === "ok" ? (
+              <p className="m-0 mt-2 text-xs text-subtle">Séance gardée sur ce PC : si l’onglet se ferme, vous la retrouverez ici. Rien n’est en ligne avant l’envoi.</p>
+            ) : saved === "echec" ? (
+              <p className="m-0 mt-2 text-xs text-warn-ink">Le navigateur refuse de garder la séance sur ce PC : ne fermez pas l’onglet avant d’avoir envoyé.</p>
+            ) : null}
             {duplicates.length > 0 ? (
               <p className="m-0 mt-3 rounded-md border border-line bg-sunken px-3 py-2 text-sm">
                 {duplicates.length} doublon(s) ignoré(s) : {duplicates.join(", ")}

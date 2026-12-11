@@ -7,6 +7,11 @@ import {
   IconBell,
   IconBook,
   IconBox,
+  IconSend,
+  IconChat,
+  IconPrint,
+  IconEuro,
+  IconLayers,
   IconCalendar,
   IconDashboard,
   IconGroups,
@@ -14,7 +19,6 @@ import {
   IconList,
   IconRuler,
   IconSettings,
-  IconTag,
   LogoMark,
 } from "@/components/ui/icons";
 import { cn } from "@/components/ui/cn";
@@ -31,7 +35,11 @@ const ICONS: Record<NavIcon, typeof IconDashboard> = {
   calendar: IconCalendar,
   settings: IconSettings,
   box: IconBox,
-  tag: IconTag,
+  send: IconSend,
+  chat: IconChat,
+  print: IconPrint,
+  euro: IconEuro,
+  layers: IconLayers,
 };
 
 /** Lit l'adresse courante : rendu au moment de la visite (pages dynamiques). */
@@ -42,7 +50,7 @@ function CurrentNavLinks() {
 function NavLinks({ pathname }: { pathname: string | null }) {
   const current = pathname == null ? null : activeNav(pathname);
   return (
-    <div className="-mx-1 flex gap-1 overflow-x-auto px-1 pb-1 md:mx-0 md:flex-col md:overflow-visible md:px-0">
+    <div className="-mx-1 flex gap-1 overflow-x-auto px-1 pb-1 md:mx-0 md:min-h-0 md:flex-col md:overflow-y-auto md:px-0">
       {NAV_ITEMS.map((item) => {
         const Icon = ICONS[item.icon];
         const on = item.href === current?.href;

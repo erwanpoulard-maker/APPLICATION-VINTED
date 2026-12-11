@@ -15,7 +15,7 @@ export default function MeasuresPage({ searchParams }: PageProps<"/mesures">) {
     <>
       <PageHeader
         title="Mesures à saisir"
-        description="Deux façons : remplir le fichier Excel et l’importer, ou taper ici (Entrée passe à la case suivante). Tout s’ajoute seul à la description."
+        description="Deux façons : le fichier Excel (le plus rapide pour un gros lot), ou taper ici le chiffre en cm dans la case qui porte le nom de la mesure. Tout s’enregistre seul et s’ajoute à la description."
       />
       <Suspense fallback={<Skeleton className="h-80" />}>
         <Sheet searchParams={searchParams} />
@@ -36,6 +36,7 @@ async function Sheet({ searchParams }: { searchParams: PageProps<"/mesures">["se
   return (
     <div className="flex flex-col gap-3">
       {everything?.length ? <MeasuresImport items={everything} /> : null}
+      <h2 className="m-0 mt-2 text-[15px] font-[650]">Ou tapez les mesures ici, article par article</h2>
       <nav aria-label="Filtre" className="flex gap-1.5">
         <Link href="/mesures" className={tab(!all)}>
           Sans mesures

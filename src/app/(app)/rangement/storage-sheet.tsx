@@ -2,7 +2,8 @@
 
 import { useRef, useState } from "react";
 import Link from "next/link";
-import { Button, ButtonLink } from "@/components/ui/button";
+import { Button } from "@/components/ui/button";
+import { StepButtons } from "../articles/step-buttons";
 import { StatusBadge } from "@/components/ui/status-badge";
 import { cn } from "@/components/ui/cn";
 import type { StorageRow } from "@/lib/data/storage";
@@ -16,7 +17,7 @@ const INPUT =
 /**
  * Saisie des emplacements au clavier : tapez « Bac 3 », Entrée enregistre et
  * passe à l'article suivant. Ctrl+D recopie l'emplacement de l'article du dessus.
- * Cochez plusieurs articles pour les ranger d'un coup ou imprimer leurs étiquettes.
+ * Cochez plusieurs articles pour les ranger d'un coup.
  */
 export function StorageSheet({ rows, known }: { rows: StorageRow[]; known: string[] }) {
   const [values, setValues] = useState<Record<string, string>>(() => Object.fromEntries(rows.map((r) => [r.id, r.location ?? ""])));
@@ -69,8 +70,6 @@ export function StorageSheet({ rows, known }: { rows: StorageRow[]; known: strin
 
   const allChecked = checked.size === rows.length && rows.length > 0;
   const toggleAll = () => setChecked(allChecked ? new Set() : new Set(rows.map((r) => r.id)));
-  const selectedCodes = rows.filter((r) => checked.has(r.id)).map((r) => r.code);
-  const labelsHref = (codes: string[]) => `/etiquettes/imprimer?codes=${encodeURIComponent(codes.join(","))}`;
 
   return (
     <div className="flex flex-col gap-3">
@@ -82,12 +81,7 @@ export function StorageSheet({ rows, known }: { rows: StorageRow[]; known: strin
 
       <div className="flex flex-wrap items-center gap-2 rounded-lg border border-line bg-surface px-4 py-3">
         {checked.size === 0 ? (
-          <>
-            <span className="text-sm text-subtle">Cochez des articles pour les ranger au même endroit d’un coup ou imprimer leurs étiquettes.</span>
-            <ButtonLink href={labelsHref(rows.map((r) => r.code))} className="ml-auto">
-              Étiquettes de toute la liste ({rows.length})
-            </ButtonLink>
-          </>
+          <span className="text-sm text-subtle">Tapez l’emplacement dans la colonne de droite (Entrée passe à la ligne suivante), ou cochez plusieurs articles pour les ranger au même endroit d’un coup.</span>
         ) : (
           <>
             <span className="text-sm font-[550]">
@@ -116,10 +110,7 @@ export function StorageSheet({ rows, known }: { rows: StorageRow[]; known: strin
               </Button>
             </form>
             {bulkMsg ? <span className="text-xs text-pin-ink">{bulkMsg}</span> : null}
-            <ButtonLink href={labelsHref(selectedCodes)} className="ml-auto">
-              Imprimer leurs étiquettes
-            </ButtonLink>
-            <Button variant="ghost" onClick={() => setChecked(new Set())}>
+            <Button variant="ghost" className="ml-auto" onClick={() => setChecked(new Set())}>
               Tout décocher
             </Button>
           </>
@@ -135,8 +126,9 @@ export function StorageSheet({ rows, known }: { rows: StorageRow[]; known: strin
               </th>
               <th className="px-3 py-2.5 font-[550]">Article</th>
               <th className="px-3 py-2.5 font-[550]">Statut</th>
+              <th className="px-3 py-2.5 font-[550]">Étape suivante</th>
               <th className="px-3 py-2.5 font-[550]">Emplacement</th>
-              <th className="w-[120px] px-3 py-2.5" />
+              <th className="w-[110px] px-3 py-2.5" />
             </tr>
           </thead>
           <tbody ref={listRef}>
@@ -180,6 +172,9 @@ export function StorageSheet({ rows, known }: { rows: StorageRow[]; known: strin
                   </td>
                   <td className="px-3 py-2">
                     <StatusBadge status={r.status} />
+                  </td>
+                  <td className="px-3 py-2">
+                    <StepButtons itemId={r.id} status={r.status} priceCents={r.priceCents} />
                   </td>
                   <td className="w-[240px] px-3 py-2">
                     <input

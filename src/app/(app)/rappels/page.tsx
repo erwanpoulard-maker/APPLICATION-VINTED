@@ -7,6 +7,10 @@ import { PageHeader } from "@/components/ui/page-header";
 import { listOpenReminders } from "@/lib/data/queries";
 import { dueBucket } from "@/lib/domain/reminders";
 import { formatCents } from "@/lib/money";
+import { getLifecycleToDo } from "@/lib/data/publishing";
+import { ruleLabel } from "@/lib/domain/lifecycle";
+import { LifecycleRow } from "./lifecycle-row";
+import { LifecycleRulesForm } from "./lifecycle-rules-form";
 
 export const metadata = { title: "Rappels" };
 
@@ -17,6 +21,9 @@ export default function RemindersPage() {
         title="Articles à réexaminer"
         description="Un article en ligne depuis trop longtemps revient ici. Baissez le prix, reportez ou republiez : chaque action est notée dans son historique."
       />
+      <Suspense fallback={<Skeleton className="h-48" />}>
+        <Lifecycle />
+      </Suspense>
       <Suspense fallback={<Skeleton className="h-72" />}>
         <ReminderList />
       </Suspense>
@@ -77,5 +84,59 @@ async function ReminderList() {
         </Card>
       ))}
     </div>
+  );
+}
+
+/** Cycle de vie : Pli propose une baisse ou une republication, vous la faites sur Vinted, puis vous cliquez. */
+async function Lifecycle() {
+  const data = await getLifecycleToDo();
+  if (!data) return null;
+  return (
+    <Card>
+      <CardTitleLine title="Cycle de vie des annonces" count={data.rows.length} />
+      {data.rows.length === 0 ? (
+        <p className="m-0 text-sm text-subtle">Rien à proposer aujourd’hui. Étapes : {data.rules.map(ruleLabel).join(" · ")}.</p>
+      ) : (
+        <ul className="m-0 flex list-none flex-col p-0">
+          {data.rows.map((r) => (
+            <LifecycleRow
+              key={`${r.listingId}:${r.proposal.rule.day}`}
+              r={{
+                itemId: r.itemId,
+                code: r.code,
+                title: r.title,
+                priceCents: r.priceCents,
+                listingId: r.listingId,
+                thumbUrl: r.thumbUrl,
+                age: r.proposal.age,
+                day: r.proposal.rule.day,
+                action: r.proposal.rule.action,
+                percent: r.proposal.rule.percent,
+                suggestedCents: r.proposal.suggestedCents,
+                atFloor: r.proposal.atFloor,
+              }}
+            />
+          ))}
+        </ul>
+      )}
+      <details className="mt-3 text-sm">
+        <summary className="cursor-pointer text-xs font-[550] text-subtle">Régler les étapes</summary>
+        <div className="mt-3">
+          <LifecycleRulesForm rules={data.rules} dbReady={data.dbReady} />
+        </div>
+      </details>
+      <p className="m-0 mt-3 text-xs text-subtle">
+        Pli ne change rien sur Vinted : la baisse est proposée, jamais sous votre prix plancher. Vous changez le prix vous-même, puis vous confirmez ici pour garder
+        l’historique juste.
+      </p>
+    </Card>
+  );
+}
+
+function CardTitleLine({ title, count }: { title: string; count: number }) {
+  return (
+    <h2 className="m-0 mb-3 text-[15px] font-semibold">
+      {title} <span className="font-normal text-subtle">{count}</span>
+    </h2>
   );
 }

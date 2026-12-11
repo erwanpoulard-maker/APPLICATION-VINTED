@@ -1,3 +1,4 @@
+import { stripFiller } from "./filler";
 /**
  * Titres et descriptions générés par règles, sans IA.
  *
@@ -5,20 +6,22 @@
  *   {champ}           → la valeur du champ (vide si inconnue)
  *   {champ?texte}     → « texte » seulement si le champ a une valeur
  *                       (pratique pour « Défauts : » ou une virgule)
+ *   {!champ?texte}    → « texte » seulement si le champ est VIDE
+ *                       (« Aucun défaut » quand il n'y en a pas)
  * Les espaces en trop et la ponctuation orpheline sont nettoyés.
  */
 
 export type TemplateValues = Record<string, string | number | null | undefined>;
 
-const TOKEN = /\{([a-z_]+)(\?([^}]*))?\}/g;
+const TOKEN = /\{(!?)([a-z_]+)(\?([^}]*))?\}/g;
 
 export function renderTemplate(template: string, values: TemplateValues): string {
   const has = (k: string) => {
     const v = values[k];
     return v != null && String(v).trim() !== "";
   };
-  const out = template.replace(TOKEN, (_m, key: string, cond: string | undefined, text: string | undefined) => {
-    if (cond !== undefined) return has(key) ? (text ?? "") : "";
+  const out = template.replace(TOKEN, (_m, not: string, key: string, cond: string | undefined, text: string | undefined) => {
+    if (cond !== undefined) return has(key) !== (not === "!") ? (text ?? "") : "";
     return has(key) ? String(values[key]).trim() : "";
   });
   return out
@@ -41,6 +44,8 @@ export function renderTemplate(template: string, values: TemplateValues): string
 
 /** Valeurs disponibles pour les modèles, à partir d'un article. */
 export interface ItemForText {
+  /** Numéro de l'article (« A-0012 »). */
+  code?: string | null;
   /** Titre court de la fiche (« T-shirt Bisbee vert »). */
   title?: string | null;
   type?: string | null;
@@ -59,6 +64,7 @@ export function itemTemplateValues(item: ItemForText): TemplateValues {
   const fmt = new Intl.NumberFormat("fr-FR", { maximumFractionDigits: 1 });
   return {
     titre: item.title,
+    numero: item.code,
     type: item.type,
     marque: item.brand,
     couleur: item.color?.toLowerCase(),
@@ -67,7 +73,7 @@ export function itemTemplateValues(item: ItemForText): TemplateValues {
     taille_courte: item.size?.split(" / ")[0],
     matiere: item.material,
     etat: item.conditionLabel,
-    presentation: item.presentation,
+    presentation: stripFiller(item.presentation),
     defauts: item.defects?.length ? item.defects.join(", ") : null,
     mesures: item.measures?.length ? item.measures.map((m) => `- ${m.label} : ${fmt.format(m.valueCm)} cm`).join("\n") : null,
   };
@@ -76,6 +82,7 @@ export function itemTemplateValues(item: ItemForText): TemplateValues {
 /** Champs utilisables dans les modèles, affichés dans les réglages. */
 export const TEMPLATE_FIELDS: { key: string; label: string }[] = [
   { key: "titre", label: "titre court de la fiche (« T-shirt Bisbee vert »)" },
+  { key: "numero", label: "numéro de l’article (« A-0012 »), pour retrouver le bac" },
   { key: "type", label: "catégorie (« T-shirts »)" },
   { key: "marque", label: "marque" },
   { key: "couleur", label: "couleur" },
