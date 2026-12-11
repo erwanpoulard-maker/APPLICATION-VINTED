@@ -1,8 +1,9 @@
 // Pli · remplissage de la page « Vendre » de Vinted.
 //
 // Ce que fait ce script, et rien d'autre :
-// - il n'agit que lorsque VOUS cliquez sur « Remplir l'annonce » ;
-// - il pose les photos et tape le titre, la description, le prix (et la marque) dans le formulaire ;
+// - il remplit le formulaire quand VOUS avez cliqué « Poster sur Vinted » dans Pli
+//   (ou « Remplir l'annonce » dans le cadre Pli) ;
+// - photos, titre, description, catégorie, marque, taille, état, couleur, matière, prix ;
 // - il ne clique JAMAIS sur le bouton de publication : c'est vous qui relisez et publiez ;
 // - il n'envoie rien à Vinted lui-même, ne lit pas vos cookies, ne tourne pas en arrière-plan.
 (() => {
@@ -10,56 +11,51 @@
   window.__pliFill = true;
 
   const KEY = "pliListing";
+  const AUTO_FILL_WINDOW_MS = 3 * 60 * 1000;
   const isSellPage = () => /\/items\/new\b/.test(location.pathname);
 
-  // ---------- Trouver les champs du formulaire ----------
+  // ---------- Outils ----------
 
-  const tagOk = (el, tags) => el && tags.includes(el.tagName.toLowerCase());
-
-  function byLabel(re, tags) {
-    for (const lab of document.querySelectorAll("label")) {
-      if (!re.test(lab.textContent.trim())) continue;
-      if (lab.htmlFor) {
-        const target = document.getElementById(lab.htmlFor);
-        if (tagOk(target, tags)) return target;
-      }
-      let scope = lab;
-      for (let i = 0; i < 4 && scope; i++, scope = scope.parentElement) {
-        const c = scope.querySelector(tags.join(","));
-        if (c) return c;
-      }
-    }
-    return null;
-  }
-
-  function findField(selectors, re, tags) {
-    for (const s of selectors) {
-      const el = document.querySelector(s);
-      if (tagOk(el, tags)) return el;
-    }
-    const labelled = byLabel(re, tags);
-    if (labelled) return labelled;
-    for (const c of document.querySelectorAll(tags.join(","))) {
-      if (c.type === "file" || c.type === "hidden") continue;
-      const hint = [c.placeholder, c.getAttribute("aria-label"), c.name, c.id].filter(Boolean).join(" ");
-      if (re.test(hint)) return c;
-    }
-    return null;
-  }
-
-  const FIELDS = {
-    title: () => findField(["#title", 'input[name="title"]', '[data-testid="title--input"]'], /^titre\b|\btitle\b/i, ["input"]),
-    description: () =>
-      findField(["#description", 'textarea[name="description"]', '[data-testid="description--input"]'], /d[ée]cri|description/i, ["textarea"]),
-    price: () => findField(["#price", 'input[name="price"]', '[data-testid="price-input--input"]'], /^prix\b|\bprice\b/i, ["input"]),
-    brand: () => findField(["#brand", 'input[name="brand"]', '[data-testid*="brand"] input'], /marque|\bbrand\b/i, ["input"]),
+  const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+  const norm = (s) =>
+    String(s ?? "")
+      .normalize("NFD")
+      .replace(/[̀-ͯ]/g, "")
+      .replace(/[’`]/g, "'")
+      .replace(/\s+/g, " ")
+      .trim()
+      .toLowerCase();
+  const inPanel = (el) => !!(el && el.closest && el.closest("#pli-fill-panel"));
+  const visible = (el) => {
+    if (!el || !el.getBoundingClientRect) return false;
+    const r = el.getBoundingClientRect();
+    if (r.width === 0 && r.height === 0) return false;
+    const st = getComputedStyle(el);
+    return st.visibility !== "hidden" && st.display !== "none";
   };
-
-  function photoInput() {
-    const inputs = [...document.querySelectorAll('input[type="file"]')];
-    return inputs.find((i) => /image|jpe?g|png/i.test(i.accept || "")) || inputs[0] || null;
+  async function waitFor(fn, timeout = 3000, step = 120) {
+    const end = Date.now() + timeout;
+    for (;;) {
+      const v = fn();
+      if (v) return v;
+      if (Date.now() > end) return null;
+      await sleep(step);
+    }
   }
-
+  function press(el) {
+    el.scrollIntoView({ block: "center", inline: "nearest" });
+    const Ptr = window.PointerEvent || MouseEvent;
+    el.dispatchEvent(new Ptr("pointerdown", { bubbles: true, cancelable: true }));
+    el.dispatchEvent(new MouseEvent("mousedown", { bubbles: true, cancelable: true }));
+    el.dispatchEvent(new Ptr("pointerup", { bubbles: true, cancelable: true }));
+    el.dispatchEvent(new MouseEvent("mouseup", { bubbles: true, cancelable: true }));
+    el.click();
+  }
+  function escape() {
+    const target = document.activeElement || document.body;
+    target.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", code: "Escape", bubbles: true }));
+    target.dispatchEvent(new KeyboardEvent("keyup", { key: "Escape", code: "Escape", bubbles: true }));
+  }
   // Les formulaires React ignorent « el.value = … » : on passe par le setter natif puis un événement input.
   function typeInto(el, value) {
     const proto = el instanceof HTMLTextAreaElement ? HTMLTextAreaElement.prototype : HTMLInputElement.prototype;
@@ -68,8 +64,169 @@
     setter.call(el, value);
     el.dispatchEvent(new Event("input", { bubbles: true }));
     el.dispatchEvent(new Event("change", { bubbles: true }));
-    el.blur();
   }
+
+  // ---------- Trouver les champs ----------
+
+  const CONTROL = 'input:not([type="file"]):not([type="hidden"]), textarea, select, [role="combobox"], [aria-haspopup], [role="button"], button';
+  const tagOk = (el, tags) => el && tags.includes(el.tagName.toLowerCase());
+
+  function bySelectors(selectors, tags) {
+    for (const s of selectors) {
+      let el = null;
+      try {
+        el = document.querySelector(s);
+      } catch {
+        el = null;
+      }
+      if (el && !inPanel(el) && (!tags || tagOk(el, tags) || el.matches(CONTROL))) return el;
+    }
+    return null;
+  }
+
+  /** Le contrôle placé près d'un libellé visible (« Catégorie », « Taille »…). */
+  function byVisibleLabel(re, tags) {
+    const sel = tags ? tags.join(",") : CONTROL;
+    const nodes = document.querySelectorAll("label, legend, span, p, div, h2, h3, h4, dt");
+    for (const el of nodes) {
+      if (inPanel(el) || el.children.length > 3) continue;
+      const t = norm(el.textContent);
+      if (!t || t.length > 40 || !re.test(t)) continue;
+      if (el.tagName === "LABEL" && el.htmlFor) {
+        const target = document.getElementById(el.htmlFor);
+        if (target && (!tags || tagOk(target, tags))) return target;
+      }
+      let scope = el;
+      for (let i = 0; i < 5 && scope; i++, scope = scope.parentElement) {
+        const c = [...scope.querySelectorAll(sel)].find((x) => !inPanel(x) && x !== el && !x.contains(el));
+        if (c) return c;
+      }
+    }
+    return null;
+  }
+
+  function byHint(re, tags) {
+    for (const c of document.querySelectorAll(tags ? tags.join(",") : CONTROL)) {
+      if (inPanel(c) || c.type === "file" || c.type === "hidden") continue;
+      const hint = [c.placeholder, c.getAttribute("aria-label"), c.getAttribute("name"), c.id, c.getAttribute("data-testid")].filter(Boolean).join(" ");
+      if (re.test(norm(hint))) return c;
+    }
+    return null;
+  }
+
+  const find = (spec) => bySelectors(spec.selectors, spec.tags) || byVisibleLabel(spec.label, spec.tags) || byHint(spec.hint || spec.label, spec.tags);
+
+  const SPECS = {
+    title: { selectors: ["#title", 'input[name="title"]', '[data-testid="title--input"]'], label: /^titre\b/, hint: /\btitle\b|titre/, tags: ["input"] },
+    description: {
+      selectors: ["#description", 'textarea[name="description"]', '[data-testid="description--input"]'],
+      label: /^decri|^description/,
+      hint: /descri/,
+      tags: ["textarea"],
+    },
+    price: { selectors: ["#price", 'input[name="price"]', '[data-testid="price-input--input"]'], label: /^prix\b/, hint: /\bprice\b|prix/, tags: ["input"] },
+    category: {
+      selectors: ['[data-testid="catalog-select-dropdown-input"]', 'input[name="catalog_id"]', "#catalog_id", "#category"],
+      label: /^categorie\b/,
+      hint: /catalog|categor/,
+    },
+    brand: { selectors: ['[data-testid="brand-select-dropdown-input"]', 'input[name="brand"]', "#brand_id", "#brand"], label: /^marque\b/, hint: /brand|marque/ },
+    size: { selectors: ['[data-testid="size-select-dropdown-input"]', 'input[name="size_id"]', "#size_id", "#size"], label: /^taille\b/, hint: /\bsize|taille/ },
+    condition: {
+      selectors: ['[data-testid="status-select-dropdown-input"]', 'input[name="status_id"]', "#status_id", "#condition"],
+      label: /^etat\b/,
+      hint: /status|condition|etat/,
+    },
+    color: { selectors: ['[data-testid="color-select-dropdown-input"]', 'input[name="color_ids"]', "#color", "#color_ids"], label: /^couleurs?\b/, hint: /colou?r|couleur/ },
+    material: { selectors: ['[data-testid="material-select-dropdown-input"]', "#material"], label: /^matiere\b/, hint: /material|matiere/ },
+  };
+
+  function photoInput() {
+    const inputs = [...document.querySelectorAll('input[type="file"]')].filter((i) => !inPanel(i));
+    return inputs.find((i) => /image|jpe?g|png/i.test(i.accept || "")) || inputs[0] || null;
+  }
+
+  // ---------- Listes déroulantes de Vinted ----------
+
+  const LIST_SCOPE = '[role="listbox"], [role="menu"], [role="dialog"], [role="tree"], [class*="dropdown" i], [class*="select" i], [class*="modal" i], [class*="popover" i]';
+  const OPTION = '[role="option"], [role="menuitem"], [role="menuitemradio"], [role="menuitemcheckbox"], [role="radio"], [role="checkbox"], [role="treeitem"], li, label, button, [role="button"], a';
+
+  /** L'entrée de liste dont le texte correspond, en préférant celles d'une liste ouverte. */
+  function findOption(text, field) {
+    const t = norm(text);
+    if (!t) return null;
+    const candidates = [];
+    for (const el of document.querySelectorAll(`${OPTION}, span, div, p`)) {
+      if (inPanel(el) || el === field || (field && field.contains(el)) || !visible(el)) continue;
+      if (el.closest("header, nav, footer")) continue;
+      const nt = norm(el.textContent);
+      if (!nt || nt.length > t.length + 30) continue;
+      let score = 0;
+      if (nt === t) score = 3;
+      else if (nt.startsWith(t + " ") || nt.startsWith(t + "(")) score = 2;
+      else continue;
+      if (el.closest(LIST_SCOPE)) score += 2;
+      if (el.matches(OPTION)) score += 1;
+      candidates.push({ el, score, size: nt.length });
+    }
+    if (!candidates.length) return null;
+    candidates.sort((a, b) => b.score - a.score || a.size - b.size);
+    // Le plus petit élément qui correspond, puis son ancêtre cliquable.
+    let best = candidates[0].el;
+    for (const c of candidates) if (c.score === candidates[0].score && best.contains(c.el)) best = c.el;
+    return best.closest(OPTION) || best;
+  }
+
+  /** Champ de recherche visible dans la liste ouverte, s'il y en a un. */
+  function listSearch(field) {
+    if (field && field.tagName === "INPUT" && !field.readOnly) return field;
+    const inputs = [...document.querySelectorAll('input[type="search"], input[type="text"], input:not([type])')].filter(
+      (i) => !inPanel(i) && visible(i) && i.closest(LIST_SCOPE),
+    );
+    return inputs[0] || null;
+  }
+
+  const shows = (field, value) => {
+    const v = norm(value);
+    if (!field) return false;
+    const own = norm(field.value || field.textContent || field.getAttribute("aria-label") || "");
+    if (own.includes(v)) return true;
+    const box = field.closest("div");
+    return !!box && norm(box.textContent).includes(v);
+  };
+
+  async function openField(field) {
+    press(field);
+    await sleep(350);
+  }
+
+  /** Choisit une valeur (ou un chemin de valeurs) dans une liste de Vinted. */
+  async function choose(field, steps, { search = true, close = false } = {}) {
+    await openField(field);
+    for (const step of steps) {
+      let opt = await waitFor(() => findOption(step, field), 1800);
+      if (!opt && search) {
+        const box = listSearch(field);
+        if (box) {
+          typeInto(box, step);
+          opt = await waitFor(() => findOption(step, field), 2500);
+        }
+      }
+      if (!opt) {
+        escape();
+        return { ok: false, missing: step };
+      }
+      press(opt);
+      await sleep(400);
+    }
+    if (close) {
+      escape();
+      await sleep(150);
+    }
+    return { ok: true };
+  }
+
+  // ---------- Remplissage ----------
 
   async function dataUrlToFile(dataUrl, name) {
     const blob = await (await fetch(dataUrl)).blob();
@@ -77,43 +234,157 @@
     return new File([blob], `${name}.${ext}`, { type: blob.type || "image/jpeg" });
   }
 
-  // ---------- Remplissage ----------
-
-  async function fill(listing) {
+  async function fill(listing, onStep) {
     const report = [];
+    const add = (label, ok, note) => {
+      report.push({ label, ok, note });
+      onStep(report);
+    };
 
+    // La page Vinted se charge en plusieurs fois : on attend le formulaire.
+    await waitFor(() => find(SPECS.title) || photoInput(), 15000, 250);
+
+    // 1. Photos, dans l'ordre de Pli.
     const input = photoInput();
-    if (!listing.photos.length) {
-      report.push({ ok: false, label: "Photos", note: "aucune photo envoyée depuis Pli" });
-    } else if (!input) {
-      report.push({ ok: false, label: "Photos", note: "zone photos introuvable : ajoutez-les à la main" });
-    } else {
+    if (!listing.photos.length) add("Photos", false, "aucune photo dans la fiche Pli");
+    else if (!input) add("Photos", false, "zone photos introuvable : ajoutez-les à la main");
+    else {
       const files = await Promise.all(listing.photos.map((p, i) => dataUrlToFile(p, `${listing.code || "pli"}-${i + 1}`)));
       const dt = new DataTransfer();
       files.forEach((f) => dt.items.add(f));
       input.files = dt.files;
       input.dispatchEvent(new Event("input", { bubbles: true }));
       input.dispatchEvent(new Event("change", { bubbles: true }));
-      report.push({ ok: true, label: "Photos", note: `${files.length} photo(s), dans l'ordre de Pli` });
+      add("Photos", true, `${files.length} photo(s)`);
+      await sleep(600);
     }
 
-    const text = [
-      ["title", "Titre", listing.title],
-      ["description", "Description", listing.description],
-      ["price", "Prix", listing.price],
-      ["brand", "Marque", listing.brand],
-    ];
-    for (const [key, label, value] of text) {
+    // 2. Textes.
+    for (const [key, label] of [
+      ["title", "Titre"],
+      ["description", "Description"],
+    ]) {
+      const value = listing[key];
       if (!value) continue;
-      const el = FIELDS[key]();
-      if (!el) {
-        report.push({ ok: false, label, note: "champ introuvable : utilisez le bouton Copier" });
+      const el = find(SPECS[key]);
+      if (!el) add(label, false, "champ introuvable");
+      else {
+        typeInto(el, value);
+        el.blur();
+        add(label, true, "rempli");
+      }
+    }
+
+    // 3. Listes : la catégorie d'abord, car la taille et la matière en dépendent.
+    const lists = [
+      ["category", "Catégorie", listing.categoryPath.length ? listing.categoryPath : listing.category ? [listing.category] : []],
+      ["brand", "Marque", listing.brand ? [listing.brand] : []],
+      ["size", "Taille", listing.size ? [listing.size] : []],
+      ["condition", "État", listing.condition ? [listing.condition] : []],
+      ["color", "Couleur", listing.colors.slice(0, 2)],
+      ["material", "Matière", listing.material ? [listing.material] : []],
+    ];
+    for (const [key, label, values] of lists) {
+      if (!values.length) continue;
+      const field = await waitFor(() => find(SPECS[key]), key === "size" || key === "material" ? 2500 : 1200);
+      if (!field) {
+        if (key === "material") add(label, null, "pas demandée par Vinted pour cette catégorie");
+        else add(label, false, "champ introuvable");
         continue;
       }
-      typeInto(el, value);
-      report.push({ ok: true, label, note: key === "brand" ? "tapée : choisissez-la dans la liste de Vinted" : "rempli" });
+      if (key === "brand" && field.tagName === "INPUT") {
+        typeInto(field, values[0]);
+        await sleep(500);
+        const opt = await waitFor(() => findOption(values[0], field), 2500);
+        if (opt) {
+          press(opt);
+          await sleep(300);
+          add(label, true, values[0]);
+        } else add(label, false, `« ${values[0]} » tapée, choisissez-la dans la liste`);
+        continue;
+      }
+      if (key === "color") {
+        const r = await choose(field, values, { close: true });
+        add(label, r.ok, r.ok ? values.join(", ") : `« ${r.missing} » introuvable dans la liste`);
+        continue;
+      }
+      const r = await choose(field, values);
+      const last = values[values.length - 1];
+      if (!r.ok) add(label, false, `« ${r.missing} » introuvable dans la liste`);
+      else add(label, true, shows(field, last) ? last : `${last} (à vérifier)`);
+    }
+
+    // 4. Le prix en dernier : il apparaît parfois après la catégorie.
+    if (listing.price) {
+      const el = await waitFor(() => find(SPECS.price), 1500);
+      if (!el) add("Prix", false, "champ introuvable");
+      else {
+        typeInto(el, listing.price);
+        el.blur();
+        add("Prix", true, `${listing.price} €`);
+      }
     }
     return report;
+  }
+
+  // ---------- Diagnostic ----------
+
+  // Décrit les champs de la page (jamais leur contenu) pour corriger un champ non trouvé.
+  function diagnostic() {
+    const labelOf = (el) => {
+      if (el.id) {
+        const l = document.querySelector(`label[for="${window.CSS.escape(el.id)}"]`);
+        if (l) return l.textContent.trim().slice(0, 60);
+      }
+      let scope = el.parentElement;
+      for (let i = 0; i < 4 && scope; i++, scope = scope.parentElement) {
+        const l = scope.querySelector("label");
+        if (l) return l.textContent.trim().slice(0, 60);
+      }
+      return "";
+    };
+    const fields = [...document.querySelectorAll('input, textarea, select, [role="combobox"], [aria-haspopup], [contenteditable="true"]')]
+      .filter((el) => !inPanel(el))
+      .slice(0, 80)
+      .map((el) => ({
+        tag: el.tagName.toLowerCase(),
+        type: el.getAttribute("type") || "",
+        id: el.id || "",
+        name: el.getAttribute("name") || "",
+        placeholder: (el.getAttribute("placeholder") || "").slice(0, 60),
+        aria: (el.getAttribute("aria-label") || "").slice(0, 60),
+        role: el.getAttribute("role") || "",
+        testid: el.getAttribute("data-testid") || (el.closest("[data-testid]") || { getAttribute: () => "" }).getAttribute("data-testid") || "",
+        label: labelOf(el),
+        accept: el.getAttribute("accept") || "",
+      }));
+    const lists = [...document.querySelectorAll(LIST_SCOPE)]
+      .filter((el) => !inPanel(el) && visible(el))
+      .slice(0, 10)
+      .map((el) => ({ role: el.getAttribute("role") || "", cls: String(el.className || "").slice(0, 80), testid: el.getAttribute("data-testid") || "" }));
+    return JSON.stringify({ page: location.pathname, extension: chrome.runtime.getManifest().version, fields, openLists: lists });
+  }
+
+  // Copie dans le presse-papiers, avec une méthode de secours si Chrome refuse la première.
+  async function copyText(text) {
+    try {
+      await navigator.clipboard.writeText(text);
+      return true;
+    } catch {
+      const ta = document.createElement("textarea");
+      ta.value = text;
+      ta.style.cssText = "position:fixed;left:-9999px;top:0;opacity:0";
+      document.documentElement.appendChild(ta);
+      ta.select();
+      let ok = false;
+      try {
+        ok = document.execCommand("copy");
+      } catch {
+        ok = false;
+      }
+      ta.remove();
+      return ok;
+    }
   }
 
   // ---------- Panneau Pli (en bas à droite) ----------
@@ -121,12 +392,13 @@
   let host = null;
   let shadow = null;
   let collapsed = false;
+  let current = null; // { listing, report, busy }
 
   const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 
-  const CSS = `
+  const STYLE = `
     :host { all: initial; }
-    .box { position: fixed; right: 18px; bottom: 18px; z-index: 2147483000; width: 330px; max-height: calc(100vh - 36px); overflow: auto;
+    .box { position: fixed; right: 18px; bottom: 18px; z-index: 2147483000; width: 340px; max-height: calc(100vh - 36px); overflow: auto;
       background: #fff; color: #1c2321; border: 1px solid #d7dedb; border-radius: 12px; box-shadow: 0 12px 32px rgba(15,30,25,.18);
       font: 13.5px/1.45 "Segoe UI", system-ui, -apple-system, sans-serif; }
     .head { display: flex; align-items: center; gap: 8px; padding: 10px 12px; background: #1f5a44; color: #fff; border-radius: 11px 11px 0 0; }
@@ -137,110 +409,162 @@
     .body { padding: 12px; display: flex; flex-direction: column; gap: 10px; }
     .main { all: unset; box-sizing: border-box; text-align: center; cursor: pointer; background: #1f5a44; color: #fff; font-weight: 600;
       border-radius: 8px; padding: 10px 12px; }
-    .main:hover { background: #18493a; }
+    .main.alt { background: #fff; color: #1f5a44; border: 1px solid #1f5a44; }
+    .main:hover { filter: brightness(.93); }
     .main:focus-visible, .copy:focus-visible { outline: 2px solid #1f5a44; outline-offset: 2px; }
-    .main[disabled] { opacity: .6; cursor: default; }
-    ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
-    .ok { color: #1f5a44; } .ko { color: #a1281b; }
-    h4 { margin: 4px 0 0; font-size: 12px; font-weight: 600; color: #5d6a66; }
-    .row { display: grid; grid-template-columns: 78px 1fr auto; gap: 8px; align-items: center; padding: 4px 0; border-top: 1px solid #eef2f0; }
-    .row .k { color: #5d6a66; font-size: 12.5px; } .row .v { font-weight: 600; overflow-wrap: anywhere; }
+    .status { margin: 0; font-weight: 600; font-size: 14px; padding: 10px 12px; border-radius: 8px; }
+    .status.done { background: #e4f3ea; color: #14432f; }
+    .status.part { background: #fdf1e2; color: #6b3d06; }
+    .status.work { background: #eef2f0; color: #1c2321; }
+    ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 3px; }
+    li { display: grid; grid-template-columns: 16px 74px 1fr; gap: 6px; }
+    .ok { color: #1f5a44; } .ko { color: #a1281b; } .k { color: #5d6a66; } .n { overflow-wrap: anywhere; }
     .copy { all: unset; cursor: pointer; font-size: 12px; border: 1px solid #c9d3cf; border-radius: 6px; padding: 2px 8px; }
     .copy:hover { background: #f2f5f4; }
-    .note { margin: 0; font-size: 12.5px; color: #1c2321; background: #f2f7f4; border-radius: 8px; padding: 8px 10px; }
     .muted { margin: 0; color: #5d6a66; font-size: 12.5px; }
   `;
 
-  function render(listing, report) {
+  function statusLine(state) {
+    if (!state.report) return "";
+    if (state.busy) return `<p class="status work">Remplissage en cours… ne touchez à rien quelques secondes.</p>`;
+    const missing = state.report.filter((r) => r.ok === false).map((r) => r.label);
+    if (!missing.length) return `<p class="status done">Tout est rempli. Vérifiez, puis cliquez vous-même sur « Ajouter ».</p>`;
+    return `<p class="status part">Presque tout est rempli. À faire vous-même : ${esc(missing.join(", "))}. Puis vérifiez et cliquez sur « Ajouter ».</p>`;
+  }
+
+  function render() {
     if (!host) {
       host = document.createElement("div");
       host.id = "pli-fill-panel";
       shadow = host.attachShadow({ mode: "open" });
       document.documentElement.appendChild(host);
     }
-    const head = `<div class="head"><b>Pli</b><span>${listing ? esc(listing.code + " · " + (listing.title || "")) : "aucune annonce"}</span>
+    const state = current || { listing: null };
+    const l = state.listing;
+    const head = `<div class="head"><b>Pli</b><span>${l ? esc(l.code + " · " + (l.title || "")) : "aucune annonce"}</span>
       <button type="button" data-act="toggle" title="Réduire ou ouvrir">${collapsed ? "▴" : "▾"}</button></div>`;
-    if (collapsed) {
-      shadow.innerHTML = `<style>${CSS}</style><div class="box">${head}</div>`;
-    } else if (!listing) {
-      shadow.innerHTML = `<style>${CSS}</style><div class="box">${head}<div class="body">
-        <p class="muted">Aucune annonce reçue. Dans Pli, ouvrez une fiche article et cliquez « Envoyer vers Vinted ».</p></div></div>`;
-    } else {
-      const manual = [
-        ["Catégorie", listing.category],
-        ["Marque", listing.brand],
-        ["Taille", listing.size],
-        ["État", listing.condition],
-        ["Couleur", listing.color],
-        ["Matière", listing.material],
-        ["Titre", listing.title],
-        ["Prix", listing.price],
-      ].filter(([, v]) => v);
-      const done = report
-        ? `<ul>${report.map((r) => `<li class="${r.ok ? "ok" : "ko"}">${r.ok ? "✓" : "✗"} ${esc(r.label)} · <span class="muted">${esc(r.note)}</span></li>`).join("")}</ul>`
+    let body = "";
+    let toCopy = [];
+    if (!collapsed && !l) {
+      body = `<div class="body"><p class="muted">Aucune annonce reçue. Dans Pli, ouvrez une fiche et cliquez « Poster sur Vinted ».</p></div>`;
+    } else if (!collapsed) {
+      const rows = state.report
+        ? `<ul>${state.report
+            .map((r) => `<li><span class="${r.ok ? "ok" : r.ok === null ? "k" : "ko"}">${r.ok ? "✓" : r.ok === null ? "–" : "✗"}</span><span class="k">${esc(r.label)}</span><span class="n">${esc(r.note)}</span></li>`)
+            .join("")}</ul>`
         : "";
-      shadow.innerHTML = `<style>${CSS}</style><div class="box">${head}<div class="body">
-        <button type="button" class="main" data-act="fill">${report ? "Remplir à nouveau" : "Remplir l'annonce"}</button>
-        ${done}
-        <h4>À choisir vous-même dans les listes de Vinted</h4>
-        <div>${manual.map(([k, v], i) => `<div class="row"><span class="k">${esc(k)}</span><span class="v">${esc(v)}</span>
-          <button type="button" class="copy" data-copy="${i}">Copier</button></div>`).join("")}</div>
-        <p class="note">Relisez tout, puis cliquez vous-même sur « Ajouter ». Pli ne publie jamais à votre place.</p>
-      </div></div>`;
-      shadow.querySelectorAll("[data-copy]").forEach((b) =>
-        b.addEventListener("click", async () => {
-          try {
-            await navigator.clipboard.writeText(manual[Number(b.dataset.copy)][1]);
-            b.textContent = "Copié";
-            setTimeout(() => (b.textContent = "Copier"), 1400);
-          } catch {
-            b.textContent = "Échec";
-          }
-        }),
-      );
-      const btn = shadow.querySelector('[data-act="fill"]');
-      btn.addEventListener("click", async () => {
-        btn.setAttribute("disabled", "");
-        btn.textContent = "Remplissage…";
-        let result;
-        try {
-          result = await fill(listing);
-        } catch (e) {
-          result = [{ ok: false, label: "Erreur", note: String((e && e.message) || e) }];
-        }
-        render(listing, result);
-      });
+      const values = {
+        Catégorie: l.category,
+        Marque: l.brand,
+        Taille: l.size,
+        État: l.condition,
+        Couleur: l.colors.join(", "),
+        Matière: l.material,
+        Titre: l.title,
+        Description: l.description,
+        Prix: l.price,
+      };
+      if (state.report && !state.busy) toCopy = state.report.filter((r) => r.ok === false && values[r.label]).map((r) => [r.label, values[r.label]]);
+      body = `<div class="body">
+        ${statusLine(state)}
+        ${state.report ? "" : `<button type="button" class="main" data-act="fill">Remplir l'annonce</button>`}
+        ${rows}
+        ${toCopy.length ? `<ul>${toCopy.map(([k, v], i) => `<li><span></span><span class="k">${esc(k)}</span><span class="n">${esc(v.length > 60 ? v.slice(0, 60) + "…" : v)} <button type="button" class="copy" data-copy="${i}">Copier</button></span></li>`).join("")}</ul>` : ""}
+        ${state.report && !state.busy ? `<button type="button" class="main alt" data-act="fill">Remplir à nouveau</button>` : ""}
+        <p class="muted">Pli ne clique jamais sur « Ajouter » : c'est vous qui publiez.</p>
+        <p class="muted">Un champ reste vide ? <button type="button" class="copy" data-act="diag">Copier le diagnostic</button> et collez-le à Claude.</p>
+      </div>`;
     }
+    shadow.innerHTML = `<style>${STYLE}</style><div class="box">${head}${body}</div>`;
     shadow.querySelector('[data-act="toggle"]').addEventListener("click", () => {
       collapsed = !collapsed;
-      render(listing, report);
+      render();
     });
+    shadow.querySelectorAll("[data-copy]").forEach((b) =>
+      b.addEventListener("click", async () => {
+        const ok = await copyText(toCopy[Number(b.dataset.copy)][1]);
+        b.textContent = ok ? "Copié" : "Échec";
+        setTimeout(() => (b.textContent = "Copier"), 1400);
+      }),
+    );
+    const fillBtn = shadow.querySelector('[data-act="fill"]');
+    if (fillBtn) fillBtn.addEventListener("click", () => run());
+    const diagBtn = shadow.querySelector('[data-act="diag"]');
+    if (diagBtn)
+      diagBtn.addEventListener("click", async () => {
+        let text;
+        try {
+          text = diagnostic();
+        } catch (e) {
+          text = JSON.stringify({ erreur: String((e && e.message) || e) });
+        }
+        diagBtn.textContent = (await copyText(text)) ? "Copié" : "Échec";
+      });
   }
 
-  let shownFor = null;
-  async function refresh() {
-    if (!isSellPage()) {
-      if (host) {
-        host.remove();
-        host = null;
-        shownFor = null;
-      }
-      return;
+  async function run() {
+    if (!current || !current.listing || current.busy) return;
+    const mine = current;
+    mine.busy = true;
+    mine.report = [];
+    render();
+    try {
+      await fill(mine.listing, (report) => {
+        mine.report = report;
+        if (current === mine) render();
+      });
+    } catch (e) {
+      mine.report = [...(mine.report || []), { label: "Erreur", ok: false, note: String((e && e.message) || e) }];
     }
-    const { [KEY]: listing } = await chrome.storage.local.get(KEY);
-    const stamp = listing ? listing.sentAt : "none";
-    if (host && shownFor === stamp) return;
-    shownFor = stamp;
-    render(listing || null, null);
+    mine.busy = false;
+    if (current === mine) render();
+  }
+
+  function normalise(listing) {
+    if (!listing) return null;
+    return {
+      ...listing,
+      photos: Array.isArray(listing.photos) ? listing.photos : [],
+      categoryPath: Array.isArray(listing.categoryPath) ? listing.categoryPath : [],
+      colors: Array.isArray(listing.colors) ? listing.colors : listing.color ? [listing.color] : [],
+    };
+  }
+
+  let refreshing = false;
+  async function refresh() {
+    if (refreshing) return;
+    refreshing = true;
+    try {
+      if (!isSellPage()) {
+        if (host) {
+          host.remove();
+          host = null;
+          current = null;
+        }
+        return;
+      }
+      const { [KEY]: raw } = await chrome.storage.local.get(KEY);
+      const listing = normalise(raw);
+      const stamp = listing ? listing.sentAt : null;
+      if (host && current && (current.listing ? current.listing.sentAt : null) === stamp) return;
+      if (current && current.busy) return;
+      current = { listing, report: null, busy: false };
+      render();
+
+      // Envoyé depuis « Poster sur Vinted » il y a moins de 3 minutes, et pas encore rempli : on remplit tout de suite.
+      if (listing && listing.autoFill && !listing.claimedAt && Date.now() - listing.sentAt < AUTO_FILL_WINDOW_MS) {
+        await chrome.storage.local.set({ [KEY]: { ...raw, claimedAt: Date.now() } });
+        run();
+      }
+    } finally {
+      refreshing = false;
+    }
   }
 
   // Vinted change de page sans recharger : on vérifie l'adresse régulièrement.
   refresh();
   setInterval(refresh, 1000);
   chrome.storage.onChanged.addListener((changes, area) => {
-    if (area === "local" && changes[KEY]) {
-      shownFor = null;
-      refresh();
-    }
+    if (area === "local" && changes[KEY]) refresh();
   });
 })();

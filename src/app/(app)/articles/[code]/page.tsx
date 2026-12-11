@@ -146,6 +146,8 @@ async function ItemSheet({ params }: { params: PageProps<"/articles/[code]">["pa
                 />
               ) : null}
               <SendToVinted
+                itemId={item.id}
+                canMarkOnSale={CREATION_STATUSES.includes(item.status)}
                 listing={toExtensionListing({
                   code: item.code,
                   title,
@@ -155,6 +157,7 @@ async function ItemSheet({ params }: { params: PageProps<"/articles/[code]">["pa
                   size: item.size_label,
                   category: item.categories?.vinted_path ?? item.categories?.name,
                   color: item.color,
+                  colors: splitColors(item.color),
                   condition: item.condition ? CONDITION_LABELS[item.condition] : null,
                   material: item.material,
                 })}
