@@ -143,6 +143,10 @@ export async function saveItem(_prev: FormState, formData: FormData): Promise<Fo
   await supabase.from("item_defects").delete().eq("item_id", id);
   if (defects.length) await supabase.from("item_defects").insert(defects.map((description) => ({ item_id: id, description })));
 
+  // « Enregistrer et passer au suivant » : on enchaîne sur la fiche suivante.
+  const next = text("suivant");
+  if (next && /^[A-Za-z0-9-]+$/.test(next)) redirect(`/articles/${encodeURIComponent(next)}/modifier`);
+
   // Retour vers la liste (article ouvert dans le panneau) si on venait de là.
   const back = text("retour");
   redirect(back && back.startsWith("/articles") && !back.startsWith("//") ? back : `/articles/${code}`);

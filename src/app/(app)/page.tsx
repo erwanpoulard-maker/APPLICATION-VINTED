@@ -72,7 +72,6 @@ function DashboardSkeleton() {
 
 const STOCK_BAR: { status: ItemStatus; color: string }[] = [
   { status: "brouillon", color: "#B9C2BC" },
-  { status: "photos_a_valider", color: "#D3D9D4" },
   { status: "pret", color: "#5C84E6" },
   { status: "publie", color: "#0E6B4F" },
   { status: "reserve", color: "#3A9BB3" },
@@ -146,6 +145,7 @@ async function DashboardData() {
             href="/publication"
             tone="blue"
             icon={<IconSend size={16} />}
+            done={pub.toPublishToday === 0}
             title={`${plural(pub.toPublishToday, "annonce(s)")} à publier aujourd’hui`}
             hint={`vers ${pub.time.replace(":", " h ").replace(/ 00$/, "")}, d’après votre planning`}
           />
@@ -153,11 +153,12 @@ async function DashboardData() {
             href="/rappels"
             tone="orange"
             icon={<IconClock />}
+            done={pub.lifecycle + s.dueReminders === 0}
             title={`${plural(pub.lifecycle + s.dueReminders, "annonce(s)")} à réexaminer`}
             hint={pub.lifecycle ? `dont ${plural(pub.lifecycle, "proposition(s)")} de baisse ou de republication` : "baisse ou republication proposée"}
           />
-          <TodoLink href="/regroupement" tone="green" icon={<IconGroups />} title={`${plural(s.photosToSort, "photo(s)")} à trier`} hint="à rattacher à un article" />
-          <TodoLink href="/articles?statut=brouillon" tone="neutral" icon={<IconList />} title={`${plural(s.toPrepare, "fiche(s)")} à compléter`} hint="mesures, prix ou photos manquants" />
+          <TodoLink href="/regroupement" tone="green" done={s.photosToSort === 0} icon={<IconGroups />} title={`${plural(s.photosToSort, "photo(s)")} à trier`} hint="à rattacher à un article" />
+          <TodoLink href="/articles?statut=brouillon" tone="neutral" done={s.toPrepare === 0} icon={<IconList />} title={`${plural(s.toPrepare, "fiche(s)")} à compléter`} hint="mesures, prix ou photos manquants" />
           <TodoLink
             href="/saisons"
             tone="neutral"
@@ -171,9 +172,10 @@ async function DashboardData() {
   );
 }
 
-function TodoLink({ href, icon, title, hint, tone }: { href: string; icon: React.ReactNode; title: string; hint: string; tone: string }) {
+function TodoLink({ href, icon, title, hint, tone, done = false }: { href: string; icon: React.ReactNode; title: string; hint: string; tone: string; done?: boolean }) {
+  // Rien à faire : la ligne reste, mais s'efface pour laisser ressortir le reste.
   return (
-    <Link href={href} className="-mx-2.5 flex items-center gap-3 rounded-md p-2.5 no-underline transition-colors hover:bg-sunken">
+    <Link href={href} className={`-mx-2.5 flex items-center gap-3 rounded-md p-2.5 no-underline transition-colors hover:bg-sunken ${done ? "opacity-50" : ""}`}>
       <span className={`tone-${tone} flex size-[34px] items-center justify-center rounded-md`}>{icon}</span>
       <span className="flex flex-1 flex-col">
         <span className="text-sm font-[550]">{title}</span>

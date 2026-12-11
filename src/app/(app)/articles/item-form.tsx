@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState, useRef, useState } from "react";
+import { useActionState, useEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { Button, ButtonLink } from "@/components/ui/button";
 import { CONDITION_LABELS } from "@/lib/domain/status";
@@ -61,6 +61,7 @@ export function ItemForm({
   hasPhotos = false,
   returnTo,
   minMarginCents = 0,
+  nextCode,
 }: {
   initial?: ItemFormValues;
   /** Modèle de description du compte (réglages). */
@@ -70,9 +71,25 @@ export function ItemForm({
   returnTo?: string;
   /** Marge minimale par article (réglages), pour le prix plancher. */
   minMarginCents?: number;
+  /** Article suivant : « Enregistrer et passer au suivant » enchaîne les fiches. */
+  nextCode?: string | null;
 }) {
   const [state, action, pending] = useActionState<FormState, FormData>(saveItem, {});
   const formRef = useRef<HTMLFormElement>(null);
+  const afterRef = useRef<HTMLInputElement>(null);
+
+  // Ctrl+S (⌘S sur Mac) enregistre la fiche au lieu d'ouvrir « Enregistrer la page » du navigateur.
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "s") {
+        e.preventDefault();
+        if (afterRef.current) afterRef.current.value = "";
+        formRef.current?.requestSubmit();
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
   const [description, setDescription] = useState(initial.description ?? "");
   // Tant que la description n'est pas retouchée à la main, elle reste automatique (suit les mesures, l'état…).
   const [descriptionAuto, setDescriptionAuto] = useState(!initial.itemId || !!initial.descriptionAuto);
@@ -163,6 +180,7 @@ export function ItemForm({
       {initial.itemId ? <input type="hidden" name="item_id" value={initial.itemId} /> : null}
       <input type="hidden" name="category_key" value={categoryKey ?? ""} />
       {returnTo ? <input type="hidden" name="retour" value={returnTo} /> : null}
+      {nextCode ? <input ref={afterRef} type="hidden" name="suivant" defaultValue="" /> : null}
       {descriptionAuto ? <input type="hidden" name="description_is_auto" value="1" /> : null}
 
       {initial.itemId && hasPhotos ? (
@@ -381,11 +399,31 @@ export function ItemForm({
           {state.error}
         </p>
       ) : null}
-      <div className="flex gap-2">
-        <Button type="submit" variant="primary" disabled={pending}>
+      {/* Sur ordinateur, les boutons restent visibles en bas de l'écran : pas besoin de descendre tout en bas. */}
+      <div className="-mx-6 -mb-6 flex flex-wrap items-center gap-2 rounded-b-lg border-t border-line bg-surface px-6 py-3 md:sticky md:bottom-0 md:z-10">
+        <Button
+          type="submit"
+          variant="primary"
+          disabled={pending}
+          onClick={() => {
+            if (afterRef.current) afterRef.current.value = "";
+          }}
+        >
           {pending ? "Enregistrement…" : initial.itemId ? "Enregistrer" : "Créer l’article"}
         </Button>
+        {nextCode ? (
+          <Button
+            type="submit"
+            disabled={pending}
+            onClick={() => {
+              if (afterRef.current) afterRef.current.value = nextCode;
+            }}
+          >
+            Enregistrer et passer à {nextCode} →
+          </Button>
+        ) : null}
         {initial.code ? <ButtonLink href={returnTo ?? `/articles/${initial.code}`}>Annuler</ButtonLink> : null}
+        <span className="ml-auto hidden text-xs text-subtle md:inline">Ctrl S pour enregistrer</span>
       </div>
     </form>
   );

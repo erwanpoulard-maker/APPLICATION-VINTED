@@ -136,7 +136,7 @@ export function MeasuresSheet({ rows: initialRows }: { rows: MeasureRow[] }) {
                               data-measure
                               inputMode="decimal"
                               autoComplete="off"
-                              placeholder="0"
+                              placeholder="—"
                               aria-label={`${f.label} de ${r.code}, en cm`}
                               value={draft[r.id]?.[f.key] ?? ""}
                               onChange={(e) => {
