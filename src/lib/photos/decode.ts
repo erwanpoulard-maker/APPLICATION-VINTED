@@ -64,6 +64,16 @@ export async function makeVersions(file: File): Promise<PhotoVersions> {
   }
 }
 
+/** Version réduite d'une image déjà décodable (JPEG, WebP) : pour comparer des vêtements à moindre poids. */
+export async function shrinkToJpeg(blob: Blob, maxSide: number, quality = 0.7): Promise<Blob> {
+  const bitmap = await createImageBitmap(blob);
+  try {
+    return await encode(bitmap, maxSide, "image/jpeg", quality);
+  } finally {
+    bitmap.close();
+  }
+}
+
 export async function blobToBase64(blob: Blob): Promise<string> {
   const bytes = new Uint8Array(await blob.arrayBuffer());
   let binary = "";

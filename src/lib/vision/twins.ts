@@ -1,0 +1,53 @@
+import { z } from "zod";
+
+/**
+ * Même vêtement photographié deux fois : une séance « en entier + étiquettes »,
+ * puis une autre (mesures, oubli…), ou un article déjà en stock rephotographié.
+ * L'IA ne fait que PROPOSER : la fusion ou le rattachement se fait d'un clic.
+ */
+
+export const TwinsRequestSchema = z.object({
+  groups: z
+    .array(
+      z.object({
+        n: z.number().int().min(1),
+        takenAt: z.string().nullable(),
+        label: z.string().max(200).nullable(),
+        photos: z.array(z.string().min(100).max(400_000)).min(1).max(2),
+      }),
+    )
+    .min(1)
+    .max(40),
+});
+export type TwinsRequest = z.infer<typeof TwinsRequestSchema>;
+
+export const TwinsOutputSchema = z.object({
+  twins: z.array(
+    z.object({
+      group: z.number().int(),
+      sameAsGroup: z.number().int().nullable(),
+      sameAsCode: z.string().nullable(),
+      confidence: z.number(),
+      reason: z.string(),
+    }),
+  ),
+});
+
+export interface TwinSuggestion {
+  /** Numéro du vêtement (1 = premier de la séance). */
+  group: number;
+  /** Vêtement plus haut dans la même séance, ou article déjà enregistré. */
+  target: { kind: "group"; n: number } | { kind: "item"; itemId: string; code: string; title: string | null };
+  confidence: number;
+  reason: string;
+}
+
+export const TWINS_PROMPT = `Tu aides une personne qui revend des vêtements d'occasion. Elle photographie parfois le même vêtement en plusieurs séances : par exemple d'abord le vêtement entier avec ses étiquettes, puis un autre jour le même vêtement avec un mètre ruban pour les mesures. Elle a aussi parfois rephotographié un vêtement déjà enregistré comme article.
+Tu reçois les vêtements d'une séance d'import, numérotés dans l'ordre de prise de vue (« Vêtement 1 », « Vêtement 2 »…), avec une ou deux photos chacun, puis éventuellement les articles déjà en stock (code + photo principale).
+Pour chaque vêtement qui est le MÊME vêtement physique qu'un vêtement plus haut dans la liste (numéro plus petit) ou qu'un article en stock, renvoie :
+- group : son numéro,
+- sameAsGroup : le numéro du vêtement plus haut identique, sinon null,
+- sameAsCode : le code exact de l'article en stock identique (ex. A-0012), sinon null (un seul des deux est rempli),
+- confidence : de 0 à 1. Deux jeans de même couleur se ressemblent beaucoup : compare la coupe, le délavage, les usures, les coutures, la couleur des surpiqûres, les poches, les revers, les déchirures, les patchs et étiquettes visibles. Au-dessus de 0,8 seulement si plusieurs détails précis concordent.
+- reason : en quelques mots, les détails qui concordent (ou le doute).
+Ne mets pas un vêtement en double de lui-même, ni de deux vêtements à la fois. Un vêtement unique n'apparaît pas dans la liste. Liste vide si aucun doublon.`;
