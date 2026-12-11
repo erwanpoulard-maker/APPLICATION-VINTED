@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState, useTransition } from "react";
 import { cn } from "@/components/ui/cn";
-import { makeMainPhoto, trashItemPhoto, undoTrashItemPhoto } from "../photo-actions";
+import { savePhotoOrder, trashItemPhoto, undoTrashItemPhoto } from "../photo-actions";
 import { AddPhotosButton } from "../add-photos-button";
 
 interface Photo {
@@ -17,7 +17,7 @@ interface Photo {
  * Avec `itemId`, on peut aussi jeter la photo affichée (corbeille, annulable) ou en faire la principale.
  */
 export function PanelPhotos({
-  photos,
+  photos: incoming,
   tall = false,
   itemId,
   onChange,
@@ -30,6 +30,21 @@ export function PanelPhotos({
 }) {
   const [current, setCurrent] = useState(0);
   const [zoom, setZoom] = useState(false);
+  // Ordre affiché tout de suite après un déplacement, en attendant la réponse du serveur.
+  const [order, setOrder] = useState<string[] | null>(null);
+  const [dragFrom, setDragFrom] = useState<number | null>(null);
+  const [dragOver, setDragOver] = useState<number | null>(null);
+  // Quand la page reçoit le nouvel ordre du serveur, il remplace l'ordre provisoire.
+  const incomingKey = incoming.map((p) => p.id).join(",");
+  const [seenKey, setSeenKey] = useState(incomingKey);
+  if (seenKey !== incomingKey) {
+    setSeenKey(incomingKey);
+    setOrder(null);
+  }
+  const photos =
+    order && order.length === incoming.length && order.every((id) => incoming.some((p) => p.id === id))
+      ? order.map((id) => incoming.find((p) => p.id === id)!)
+      : incoming;
   const [pending, start] = useTransition();
   const [error, setError] = useState<string | null>(null);
   const [undo, setUndo] = useState<{ id: string; position: number; thumbUrl: string | null } | null>(null);
@@ -60,6 +75,17 @@ export function PanelPhotos({
 
   const index = Math.min(current, photos.length - 1);
   const shown = photos[index];
+
+  /** Déplace la photo n° `from` à la place `to` (0 = principale) ; la photo affichée suit. */
+  const moveTo = (from: number, to: number) => {
+    if (!itemId || from === to || to < 0 || to >= photos.length) return;
+    const ids = photos.map((p) => p.id);
+    const [id] = ids.splice(from, 1);
+    ids.splice(to, 0, id);
+    setOrder(ids);
+    setCurrent(to);
+    run(() => savePhotoOrder(itemId, ids));
+  };
 
   const trash = () => {
     if (!itemId || !shown) return;
@@ -125,12 +151,50 @@ export function PanelPhotos({
           <span className="pointer-events-none absolute top-2 left-2 rounded-sm bg-pin px-1.5 py-0.5 text-[11px] font-[550] text-white">principale</span>
         ) : null}
       </div>
+      {itemId && photos.length > 1 ? (
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            disabled={pending || index === 0}
+            onClick={() => moveTo(index, index - 1)}
+            title="Avancer d’une place"
+            className="h-9 rounded-md border border-line-strong bg-surface px-3 text-[13px] font-[550] hover:bg-pin-soft disabled:opacity-40"
+          >
+            ← Avancer
+          </button>
+          <button
+            type="button"
+            disabled={pending || index === photos.length - 1}
+            onClick={() => moveTo(index, index + 1)}
+            title="Reculer d’une place"
+            className="h-9 rounded-md border border-line-strong bg-surface px-3 text-[13px] font-[550] hover:bg-pin-soft disabled:opacity-40"
+          >
+            Reculer →
+          </button>
+          <label className="flex items-center gap-1.5 text-[13px] text-muted">
+            Position
+            <select
+              value={index}
+              disabled={pending}
+              onChange={(e) => moveTo(index, Number(e.target.value))}
+              className="h-9 rounded-md border border-line-strong bg-surface px-2 text-[13px] text-ink"
+            >
+              {photos.map((p, i) => (
+                <option key={p.id} value={i}>
+                  {i + 1}
+                  {i === 0 ? " (principale)" : ""}
+                </option>
+              ))}
+            </select>
+          </label>
+        </div>
+      ) : null}
       {itemId ? (
         <div className="flex flex-wrap items-center gap-2">
           <button
             type="button"
             disabled={pending || index === 0}
-            onClick={() => run(() => makeMainPhoto(itemId, shown.id), () => setCurrent(0))}
+            onClick={() => moveTo(index, 0)}
             className="h-9 rounded-md border border-line-strong bg-surface px-3 text-[13px] font-[550] hover:bg-pin-soft disabled:opacity-40"
           >
             ★ {index === 0 ? "Photo principale" : "En faire la photo principale"}
@@ -164,21 +228,57 @@ export function PanelPhotos({
         </button>
       ) : null}
       {photos.length > 1 ? (
-        <ul className="m-0 flex list-none flex-wrap gap-1.5 p-0">
-          {photos.map((p, i) => (
-            <li key={p.id} className="shrink-0">
-              <button
-                type="button"
-                onClick={() => setCurrent(i)}
-                aria-label={`Photo ${i + 1}${i === 0 ? " (principale)" : ""}`}
-                className={cn("block size-14 overflow-hidden rounded-sm border-2 p-0", i === index ? "border-pin" : "border-transparent")}
+        <>
+          <ul className="m-0 flex list-none flex-wrap gap-1.5 p-0">
+            {photos.map((p, i) => (
+              <li
+                key={p.id}
+                className="relative shrink-0"
+                draggable={!!itemId && !pending}
+                onDragStart={(e) => {
+                  setDragFrom(i);
+                  e.dataTransfer.effectAllowed = "move";
+                }}
+                onDragOver={(e) => {
+                  if (dragFrom == null) return;
+                  e.preventDefault();
+                  setDragOver(i);
+                }}
+                onDragLeave={() => setDragOver((o) => (o === i ? null : o))}
+                onDrop={(e) => {
+                  e.preventDefault();
+                  if (dragFrom != null) moveTo(dragFrom, i);
+                  setDragFrom(null);
+                  setDragOver(null);
+                }}
+                onDragEnd={() => {
+                  setDragFrom(null);
+                  setDragOver(null);
+                }}
               >
-                {/* eslint-disable-next-line @next/next/no-img-element -- lien signé temporaire */}
-                <img src={p.thumbUrl ?? ""} alt="" className="size-full object-cover" />
-              </button>
-            </li>
-          ))}
-        </ul>
+                <button
+                  type="button"
+                  onClick={() => setCurrent(i)}
+                  aria-label={`Photo ${i + 1}${i === 0 ? " (principale)" : ""}`}
+                  className={cn(
+                    "block size-14 overflow-hidden rounded-sm border-2 p-0",
+                    i === index ? "border-pin" : "border-transparent",
+                    dragOver === i && dragFrom !== i && "ring-2 ring-pin ring-offset-1",
+                    dragFrom === i && "opacity-40",
+                    itemId && "cursor-grab",
+                  )}
+                >
+                  {/* eslint-disable-next-line @next/next/no-img-element -- lien signé temporaire */}
+                  <img src={p.thumbUrl ?? ""} alt="" draggable={false} className="size-full object-cover" />
+                </button>
+                {itemId ? (
+                  <span className="pointer-events-none absolute right-0.5 bottom-0.5 rounded-sm bg-ink/75 px-1 text-[10px] font-[600] text-white tabular-nums">{i + 1}</span>
+                ) : null}
+              </li>
+            ))}
+          </ul>
+          {itemId ? <p className="m-0 text-xs text-subtle">Glissez une vignette pour changer l’ordre : c’est l’ordre des photos sur Vinted, la n° 1 est la principale.</p> : null}
+        </>
       ) : null}
     </div>
   );
