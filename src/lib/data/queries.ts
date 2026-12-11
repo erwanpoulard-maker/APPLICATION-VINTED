@@ -5,6 +5,7 @@ import { createClient } from "@/lib/supabase/server";
 import type { Json, Tables } from "@/lib/supabase/database.types";
 import type { ItemStatus } from "@/lib/domain/status";
 import { effectiveTemplate } from "@/lib/text/templates";
+import { retouchState } from "@/lib/photos/retouch";
 import type { ListingTemplate } from "@/lib/domain/listing-templates";
 
 /**
@@ -120,7 +121,7 @@ async function itemPhotos(supabase: ServerClient, itemId: string): Promise<{ row
 }
 
 /** Même règle que retouch-render.ts : les fichiers retouchés sont à côté de l'original. */
-function retouchPathsOf(displayPath: string) {
+export function retouchPathsOf(displayPath: string) {
   const dir = displayPath.slice(0, displayPath.lastIndexOf("/"));
   return { display: `${dir}/retouche.webp`, thumb: `${dir}/retouche-thumb.webp` };
 }
@@ -146,7 +147,7 @@ export async function getItemByCode(code: string) {
     itemPhotos(supabase, item.id),
     supabase.from("item_defects").select("description").eq("item_id", item.id),
   ]);
-  const retouchOf = (p: PhotoRow) => (p.retouch && p.display_path ? retouchPathsOf(p.display_path) : null);
+  const retouchOf = (p: PhotoRow) => (retouchState(p.retouch) === "done" && p.display_path ? retouchPathsOf(p.display_path) : null);
   const signed = await signPhotoPaths(
     supabase,
     photos.rows.flatMap((p) => {

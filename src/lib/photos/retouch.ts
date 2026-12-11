@@ -75,9 +75,18 @@ export function defaultSettings(a: RetouchAnalysis): RetouchSettings {
   };
 }
 
+/**
+ * État enregistré d'une photo : pas encore proposée, retouche refusée
+ * (« garder l'original », on ne la repropose plus), ou retouchée.
+ */
+export function retouchState(raw: unknown): "none" | "declined" | "done" {
+  if (!raw || typeof raw !== "object") return "none";
+  return (raw as Record<string, unknown>).declined === true ? "declined" : "done";
+}
+
 /** Relit des réglages enregistrés (base de données) sans faire confiance à leur forme. */
 export function parseSettings(raw: unknown): RetouchSettings | null {
-  if (!raw || typeof raw !== "object") return null;
+  if (retouchState(raw) !== "done") return null;
   const r = raw as Record<string, unknown>;
   const num = (x: unknown) => (typeof x === "number" && Number.isFinite(x) ? x : null);
   return {

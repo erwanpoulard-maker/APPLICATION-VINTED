@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { analyze, colorGains, defaultSettings, frameFor, isNoop, lightCurve, parseSettings, render, tiltOf, type Pixels } from "./retouch";
+import { retouchState, analyze, colorGains, defaultSettings, frameFor, isNoop, lightCurve, parseSettings, render, tiltOf, type Pixels } from "./retouch";
 
 /** Image synthétique : fond « bois » orangé, rectangle bleu marine penché de `deg` degrés au centre. */
 function scene(w: number, h: number, deg = 0, opts: { garment?: [number, number, number]; bg?: [number, number, number]; cast?: number } = {}): Pixels {
@@ -125,6 +125,13 @@ describe("retouche douce", () => {
     expect(s.angle).toBe(8);
     expect(s.crop).toBe(true);
     expect(s.background).toBe(false);
+  });
+
+  it("distingue photo jamais proposée, refusée et retouchée", () => {
+    expect(retouchState(null)).toBe("none");
+    expect(retouchState({ declined: true })).toBe("declined");
+    expect(parseSettings({ declined: true })).toBeNull();
+    expect(retouchState({ intensity: 0.7 })).toBe("done");
   });
 
   it("garde la tolérance d'angle sur un masque vide", () => {
