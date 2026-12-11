@@ -9,6 +9,7 @@ import { ButtonLink } from "@/components/ui/button";
 import { getPublishPlan, type PlanItem } from "@/lib/data/publishing";
 import { WEEKDAYS } from "@/lib/domain/publish-plan";
 import { formatCents } from "@/lib/money";
+import { PhotoCheckNote } from "../articles/photo-check-note";
 import { StepButtons } from "../articles/step-buttons";
 import { PublishSettingsForm } from "./publish-settings-form";
 
@@ -46,7 +47,7 @@ async function Plan() {
 
       {readyCount === 0 ? (
         <EmptyState icon={<IconSend />} title="Aucune annonce prête">
-          Une annonce est prête quand elle a un titre, un prix, une catégorie et au moins une photo.
+          Une annonce est prête quand elle a un titre, un prix, une catégorie et des photos complètes (vue d’ensemble, dos, étiquettes).
         </EmptyState>
       ) : (
         <div className="grid gap-4 lg:grid-cols-2">
@@ -84,7 +85,14 @@ async function Plan() {
                   <span className="font-mono text-xs text-subtle">{i.code}</span>
                   <span className="text-sm font-[550]">{i.title ?? "Sans titre"}</span>
                 </Link>
-                <span className="text-xs text-warn-ink">manque : {i.missing.join(", ")}</span>
+                {i.missing.some((m) => m !== "photos à compléter") ? (
+                  <span className="text-xs text-warn-ink">manque : {i.missing.filter((m) => m !== "photos à compléter").join(", ")}</span>
+                ) : null}
+                {i.photoNote ? (
+                  <div className="basis-full">
+                    <PhotoCheckNote itemId={i.id} sentence={i.photoNote} compact />
+                  </div>
+                ) : null}
               </li>
             ))}
           </ul>

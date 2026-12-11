@@ -7,6 +7,7 @@ import { StepButtons } from "../articles/step-buttons";
 import { StatusBadge } from "@/components/ui/status-badge";
 import { cn } from "@/components/ui/cn";
 import type { StorageRow } from "@/lib/data/storage";
+import { PhotoCheckNote } from "../articles/photo-check-note";
 import { saveLocation } from "./actions";
 
 type RowState = "saving" | "saved" | { error: string };
@@ -169,6 +170,11 @@ export function StorageSheet({ rows, known }: { rows: StorageRow[]; known: strin
                         </span>
                       </span>
                     </Link>
+                    {r.photoNote ? (
+                      <div className="mt-1.5">
+                        <PhotoCheckNote itemId={r.id} sentence={r.photoNote} compact />
+                      </div>
+                    ) : null}
                   </td>
                   <td className="px-3 py-2">
                     <StatusBadge status={r.status} />
