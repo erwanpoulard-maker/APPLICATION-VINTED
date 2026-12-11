@@ -4,14 +4,14 @@ import { AddPhotosButton } from "../add-photos-button";
 import { plural } from "@/lib/text/plural";
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { rotateBlob } from "@/lib/photos/decode";
+import { rotateStoredPhoto } from "@/lib/photos/rotate-stored";
 import { createClient } from "@/lib/supabase/client";
 import { Button, ButtonLink } from "@/components/ui/button";
 import { cn } from "@/components/ui/cn";
 import { IconImport } from "@/components/ui/icons";
 import { attachPhotos, detachPhoto, savePhotoOrder, trashItemPhoto, undoTrashItemPhoto } from "../photo-actions";
 import type { Json } from "@/lib/supabase/database.types";
-import { autoRetouch, retouchPaths, saveRetouch } from "@/lib/photos/retouch-render";
+import { autoRetouch, saveRetouch } from "@/lib/photos/retouch-render";
 import { PhotoRetouch } from "./photo-retouch";
 import { retouchState } from "@/lib/photos/retouch";
 
@@ -26,34 +26,6 @@ export interface ItemPhoto {
   originalUrl: string | null;
   originalThumbUrl: string | null;
   retouch: Json | null;
-}
-
-/**
- * Tourne une photo déjà en ligne d'un quart de tour : l'original et, s'il y
- * en a une, sa version retouchée tournent ensemble.
- */
-async function rotateStored(photo: ItemPhoto): Promise<{ error?: string }> {
-  const supabase = createClient();
-  const retouched = retouchState(photo.retouch) === "done" && photo.displayPath ? retouchPaths(photo.displayPath) : null;
-  const jobs: [string | null, string | null, number][] = [
-    [photo.displayPath, photo.originalUrl, 0.85],
-    [photo.thumbPath, photo.originalThumbUrl, 0.8],
-    ...(retouched
-      ? ([
-          [retouched.display, photo.displayUrl, 0.85],
-          [retouched.thumb, photo.thumbUrl, 0.8],
-        ] as [string, string | null, number][])
-      : []),
-  ];
-  for (const [path, url, quality] of jobs) {
-    if (!path || !url) continue;
-    const source = await fetch(url).then((r) => (r.ok ? r.blob() : null));
-    if (!source) return { error: "Photo introuvable, rechargez la page." };
-    const rotated = await rotateBlob(source, 90, "image/webp", quality);
-    const { error } = await supabase.storage.from("photos").upload(path, rotated, { upsert: true, contentType: "image/webp", cacheControl: "0" });
-    if (error) return { error: "La photo tournée n’a pas pu être enregistrée." };
-  }
-  return {};
 }
 
 export interface LoosePhoto {
@@ -118,16 +90,17 @@ export function ItemPhotos({ itemId, photos, loose, retouchReady = true }: { ite
                   { label: "←", title: "Avancer", disabled: i === 0, run: () => move(i, i - 1) },
                   { label: "★", title: "Photo principale", disabled: i === 0, run: () => move(i, 0) },
                   { label: "→", title: "Reculer", disabled: i === photos.length - 1, run: () => move(i, i + 1) },
-                  {
-                    label: "↻",
-                    title: "Tourner d’un quart de tour",
+                  ...([270, 90] as const).map((deg) => ({
+                    label: deg === 90 ? "↻" : "↺",
+                    title: deg === 90 ? "Tourner d’un quart de tour vers la droite" : "Tourner d’un quart de tour vers la gauche",
+                    disabled: false,
                     run: () =>
                       act(async () => {
-                        const r = await rotateStored(p);
+                        const r = await rotateStoredPhoto(p, deg);
                         if (!r.error) router.refresh();
                         return r;
                       }),
-                  },
+                  })),
                   ...(retouchReady && p.displayPath ? [{ label: "✨", title: "Retoucher (lumière, cadrage…)", run: () => setRetouching(p.id) }] : []),
                   { label: "↩", title: "Retirer de l’article (retourne dans « à trier »)", run: () => act(() => detachPhoto(itemId, p.id)) },
                   {
