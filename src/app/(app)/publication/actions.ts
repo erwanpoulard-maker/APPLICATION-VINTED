@@ -101,6 +101,15 @@ export async function lifecycleAct(input: {
     { onConflict: "account_id,dedupe_key" },
   );
   if (error) return { error: "Étape non enregistrée, réessayez." };
+  // Le prix vient d'être revu : le rappel « réexaminer le prix » en attente est fait aussi.
+  if (!snooze) {
+    await supabase
+      .from("reminders")
+      .update({ status: "fait", completed_at: now.toISOString() })
+      .eq("item_id", input.itemId)
+      .eq("status", "a_faire")
+      .like("dedupe_key", "reexam:%");
+  }
   refresh();
   return {};
 }

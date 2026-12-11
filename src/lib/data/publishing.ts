@@ -237,5 +237,6 @@ export async function getPublishingSummary() {
     ready: plan?.readyCount ?? 0,
     time: plan?.settings.publish.time ?? "17:00",
     lifecycle: cycle?.rows.length ?? 0,
+    lifecycleItemIds: (cycle?.rows ?? []).map((r) => r.itemId),
   };
 }

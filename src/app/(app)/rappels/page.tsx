@@ -10,6 +10,7 @@ import { getLifecycleToDo } from "@/lib/data/publishing";
 import { ruleLabel } from "@/lib/domain/lifecycle";
 import { LifecycleRow } from "./lifecycle-row";
 import { LifecycleRulesForm } from "./lifecycle-rules-form";
+import { ReminderButtons } from "./reminder-buttons";
 
 export const metadata = { title: "Rappels" };
 
@@ -38,11 +39,14 @@ export default function RemindersPage() {
 }
 
 async function ReminderList() {
-  const result = await listOpenReminders();
+  const [result, cycle] = await Promise.all([listOpenReminders(), getLifecycleToDo().catch(() => null)]);
+  // Un article déjà proposé par le cycle de vie n'apparaît pas une deuxième fois ici.
+  const inCycle = new Set((cycle?.rows ?? []).map((r) => r.itemId));
+  const rows = (result?.rows ?? []).filter((r) => !r.item_id || !inCycle.has(r.item_id));
   // Rien d'autre à réexaminer : la carte « Cycle de vie » au-dessus suffit (pas de deuxième carte vide).
-  if (!result || result.rows.length === 0) return null;
+  if (!result || rows.length === 0) return null;
 
-  const { rows, now } = result;
+  const { now } = result;
   const sections = [
     { title: "En retard", rows: rows.filter((r) => dueBucket(r.due_at, now) === "en_retard") },
     { title: "Aujourd’hui", rows: rows.filter((r) => dueBucket(r.due_at, now) === "aujourdhui") },
@@ -72,6 +76,7 @@ async function ReminderList() {
                   <span className="text-xs text-subtle">
                     échéance {new Intl.DateTimeFormat("fr-FR", { day: "numeric", month: "short", timeZone: "Europe/Paris" }).format(new Date(r.due_at))}
                   </span>
+                  <ReminderButtons id={r.id} />
                 </li>
               ))}
             </ul>
