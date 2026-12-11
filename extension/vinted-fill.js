@@ -77,6 +77,38 @@
     return new File([blob], `${name}.${ext}`, { type: blob.type || "image/jpeg" });
   }
 
+
+  // Diagnostic : décrit les champs de la page (jamais leur contenu) pour corriger un champ non trouvé.
+  function diagnostic() {
+    const labelOf = (el) => {
+      if (el.id) {
+        const l = document.querySelector(`label[for="${window.CSS.escape(el.id)}"]`);
+        if (l) return l.textContent.trim().slice(0, 60);
+      }
+      let scope = el.parentElement;
+      for (let i = 0; i < 4 && scope; i++, scope = scope.parentElement) {
+        const l = scope.querySelector("label");
+        if (l) return l.textContent.trim().slice(0, 60);
+      }
+      return "";
+    };
+    const fields = [...document.querySelectorAll('input, textarea, select, [role="combobox"], [contenteditable="true"]')]
+      .filter((el) => !el.closest("#pli-fill-panel"))
+      .slice(0, 80)
+      .map((el) => ({
+        tag: el.tagName.toLowerCase(),
+        type: el.getAttribute("type") || "",
+        id: el.id || "",
+        name: el.getAttribute("name") || "",
+        placeholder: (el.getAttribute("placeholder") || "").slice(0, 60),
+        aria: (el.getAttribute("aria-label") || "").slice(0, 60),
+        testid: el.getAttribute("data-testid") || (el.closest("[data-testid]") || { getAttribute: () => "" }).getAttribute("data-testid") || "",
+        label: labelOf(el),
+        accept: el.getAttribute("accept") || "",
+      }));
+    return JSON.stringify({ page: location.pathname, extension: chrome.runtime.getManifest().version, fields });
+  }
+
   // ---------- Remplissage ----------
 
   async function fill(listing) {
@@ -114,6 +146,29 @@
       report.push({ ok: true, label, note: key === "brand" ? "tapée : choisissez-la dans la liste de Vinted" : "rempli" });
     }
     return report;
+  }
+
+
+  // Copie dans le presse-papiers, avec une méthode de secours si Chrome refuse la première.
+  async function copyText(text) {
+    try {
+      await navigator.clipboard.writeText(text);
+      return true;
+    } catch {
+      const ta = document.createElement("textarea");
+      ta.value = text;
+      ta.style.cssText = "position:fixed;left:-9999px;top:0;opacity:0";
+      document.documentElement.appendChild(ta);
+      ta.select();
+      let ok = false;
+      try {
+        ok = document.execCommand("copy");
+      } catch {
+        ok = false;
+      }
+      ta.remove();
+      return ok;
+    }
   }
 
   // ---------- Panneau Pli (en bas à droite) ----------
@@ -186,18 +241,25 @@
         <div>${manual.map(([k, v], i) => `<div class="row"><span class="k">${esc(k)}</span><span class="v">${esc(v)}</span>
           <button type="button" class="copy" data-copy="${i}">Copier</button></div>`).join("")}</div>
         <p class="note">Relisez tout, puis cliquez vous-même sur « Ajouter ». Pli ne publie jamais à votre place.</p>
+        <p class="muted">Un champ reste vide ? <button type="button" class="copy" data-act="diag">Copier le diagnostic</button> puis collez-le à Claude.</p>
       </div></div>`;
       shadow.querySelectorAll("[data-copy]").forEach((b) =>
         b.addEventListener("click", async () => {
-          try {
-            await navigator.clipboard.writeText(manual[Number(b.dataset.copy)][1]);
-            b.textContent = "Copié";
-            setTimeout(() => (b.textContent = "Copier"), 1400);
-          } catch {
-            b.textContent = "Échec";
-          }
+          const ok = await copyText(manual[Number(b.dataset.copy)][1]);
+          b.textContent = ok ? "Copié" : "Échec";
+          setTimeout(() => (b.textContent = "Copier"), 1400);
         }),
       );
+      const diagBtn = shadow.querySelector('[data-act="diag"]');
+      diagBtn.addEventListener("click", async () => {
+        let text;
+        try {
+          text = diagnostic();
+        } catch (e) {
+          text = JSON.stringify({ erreur: String((e && e.message) || e) });
+        }
+        diagBtn.textContent = (await copyText(text)) ? "Copié" : "Échec";
+      });
       const btn = shadow.querySelector('[data-act="fill"]');
       btn.addEventListener("click", async () => {
         btn.setAttribute("disabled", "");

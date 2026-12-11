@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "Pli · Remplir l'annonce Vinted",
   "short_name": "Pli",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Remplit la page « Vendre » de Vinted avec l'annonce préparée dans Pli. Vous relisez et vous publiez vous-même : l'extension ne publie jamais.",
   "permissions": ["storage", "unlimitedStorage"],
   "icons": { "16": "icon-16.png", "48": "icon-48.png", "128": "icon-128.png" },
