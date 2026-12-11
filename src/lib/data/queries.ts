@@ -24,6 +24,8 @@ export interface DashboardStats {
   /** Total des prix d'achat des articles en stock. */
   purchaseInStockCents: number;
   dueReminders: number;
+  /** Article de chaque rappel échu (ou l'id du rappel s'il n'a pas d'article). */
+  dueReminderItemIds: string[];
   photosToSort: number;
   readyToPublish: number;
   byStatus: Partial<Record<ItemStatus, number>>;
@@ -42,11 +44,7 @@ export async function getDashboardStats(): Promise<DashboardStats | null> {
   const [items, sales, reminders, photos] = await Promise.all([
     supabase.from("items").select("id, status, purchase_price_cents").is("deleted_at", null).in("status", ACTIVE),
     supabase.from("sales").select("sale_price_cents").gte("sold_at", monthStart.toISOString()),
-    supabase
-      .from("reminders")
-      .select("id", { count: "exact", head: true })
-      .eq("status", "a_faire")
-      .lte("due_at", new Date().toISOString()),
+    supabase.from("reminders").select("id, item_id").eq("status", "a_faire").lte("due_at", new Date().toISOString()).limit(1000),
     supabase.from("photos").select("id", { count: "exact", head: true }).in("state", ["a_trier", "proposee"]),
   ]);
 
@@ -69,7 +67,8 @@ export async function getDashboardStats(): Promise<DashboardStats | null> {
     soldThisMonth: sales.data?.length ?? 0,
     revenueThisMonthCents: (sales.data ?? []).reduce((s, r) => s + r.sale_price_cents, 0),
     purchaseInStockCents: (items.data ?? []).reduce((s, r) => s + (r.purchase_price_cents ?? 0), 0),
-    dueReminders: reminders.count ?? 0,
+    dueReminders: reminders.data?.length ?? 0,
+    dueReminderItemIds: (reminders.data ?? []).map((r) => r.item_id ?? r.id),
     photosToSort: photos.count ?? 0,
     byStatus,
   };

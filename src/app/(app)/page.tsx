@@ -88,10 +88,13 @@ async function DashboardData() {
     revenueThisMonthCents: 0,
     purchaseInStockCents: 0,
     dueReminders: 0,
+    dueReminderItemIds: [],
     photosToSort: 0,
     readyToPublish: 0,
     byStatus: {},
   };
+  // Un article proposé par le cycle de vie ET par le rappel ne compte qu'une fois.
+  const toReview = new Set([...pub.lifecycleItemIds, ...s.dueReminderItemIds]).size;
   const month = currentMonth();
   const season = monthPlan(month);
 
@@ -153,8 +156,8 @@ async function DashboardData() {
             href="/rappels"
             tone="orange"
             icon={<IconClock />}
-            done={pub.lifecycle + s.dueReminders === 0}
-            title={`${plural(pub.lifecycle + s.dueReminders, "annonce(s)")} à réexaminer`}
+            done={toReview === 0}
+            title={`${plural(toReview, "annonce(s)")} à réexaminer`}
             hint={pub.lifecycle ? `dont ${plural(pub.lifecycle, "proposition(s)")} de baisse ou de republication` : "baisse ou republication proposée"}
           />
           <TodoLink href="/regroupement" tone="green" done={s.photosToSort === 0} icon={<IconGroups />} title={`${plural(s.photosToSort, "photo(s)")} à trier`} hint="à rattacher à un article" />
