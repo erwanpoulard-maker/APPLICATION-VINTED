@@ -715,6 +715,7 @@ export type Database = {
           target_price_cents: number | null;
           floor_price_cents: number | null;
           listing_template_id: string | null;
+          lot_id: string | null;
         };
         Insert: {
           id?: string;
@@ -747,6 +748,7 @@ export type Database = {
           target_price_cents?: number | null;
           floor_price_cents?: number | null;
           listing_template_id?: string | null;
+          lot_id?: string | null;
         };
         Update: {
           id?: string;
@@ -779,6 +781,7 @@ export type Database = {
           target_price_cents?: number | null;
           floor_price_cents?: number | null;
           listing_template_id?: string | null;
+          lot_id?: string | null;
         };
         Relationships: [
           {
@@ -807,6 +810,13 @@ export type Database = {
             columns: ["listing_template_id"];
             isOneToOne: false;
             referencedRelation: "listing_templates";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "items_lot_id_fkey";
+            columns: ["lot_id"];
+            isOneToOne: false;
+            referencedRelation: "supplier_lots";
             referencedColumns: ["id"];
           },
           {
@@ -1425,6 +1435,8 @@ export type Database = {
           fees_cents: number;
           shipping_cents: number;
           buyer_note: string | null;
+          buyer_name: string | null;
+          payment_method: string;
         };
         Insert: {
           item_id: string;
@@ -1433,6 +1445,8 @@ export type Database = {
           fees_cents?: number;
           shipping_cents?: number;
           buyer_note?: string | null;
+          buyer_name?: string | null;
+          payment_method?: string;
         };
         Update: {
           item_id?: string;
@@ -1441,6 +1455,8 @@ export type Database = {
           fees_cents?: number;
           shipping_cents?: number;
           buyer_note?: string | null;
+          buyer_name?: string | null;
+          payment_method?: string;
         };
         Relationships: [
           {
@@ -1550,6 +1566,47 @@ export type Database = {
         Relationships: [
           {
             foreignKeyName: "style_inspirations_account_id_fkey";
+            columns: ["account_id"];
+            isOneToOne: false;
+            referencedRelation: "accounts";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      supplier_lots: {
+        Row: {
+          id: string;
+          account_id: string;
+          code: string;
+          supplier: string | null;
+          bought_at: string | null;
+          total_cost_cents: number | null;
+          notes: string | null;
+          created_at: string;
+        };
+        Insert: {
+          id?: string;
+          account_id: string;
+          code: string;
+          supplier?: string | null;
+          bought_at?: string | null;
+          total_cost_cents?: number | null;
+          notes?: string | null;
+          created_at?: string;
+        };
+        Update: {
+          id?: string;
+          account_id?: string;
+          code?: string;
+          supplier?: string | null;
+          bought_at?: string | null;
+          total_cost_cents?: number | null;
+          notes?: string | null;
+          created_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "supplier_lots_account_id_fkey";
             columns: ["account_id"];
             isOneToOne: false;
             referencedRelation: "accounts";

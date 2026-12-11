@@ -107,3 +107,12 @@ export const IconSend = (p: IconProps) => (
 export const IconChat = (p: IconProps) => (
   <svg {...base(p)}><path d="M4 5h16v11H9l-5 4z" /></svg>
 );
+export const IconPrint = (p: IconProps) => (
+  <svg {...base(p)}><path d="M7 9V3h10v6" /><rect x="3" y="9" width="18" height="8" rx="2" /><path d="M7 14h10v7H7z" /></svg>
+);
+export const IconEuro = (p: IconProps) => (
+  <svg {...base(p)}><path d="M18 6.5A7 7 0 1 0 18 17.5" /><path d="M4 10h10M4 14h10" /></svg>
+);
+export const IconLayers = (p: IconProps) => (
+  <svg {...base(p)}><path d="M12 3l9 5-9 5-9-5z" /><path d="M3 13l9 5 9-5" /></svg>
+);
