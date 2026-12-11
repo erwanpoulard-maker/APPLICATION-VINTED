@@ -1,0 +1,61 @@
+/** Annonce envoyée à l'extension « Pli · Remplir l'annonce Vinted ». */
+export interface ExtensionListing {
+  code: string;
+  title: string;
+  description: string;
+  price: string;
+  brand: string;
+  size: string;
+  category: string;
+  color: string;
+  condition: string;
+  material: string;
+}
+
+export const VINTED_SELL_URL = "https://www.vinted.fr/items/new";
+
+/** Le nombre de photos qu'accepte une annonce Vinted. */
+export const MAX_VINTED_PHOTOS = 20;
+
+/** 1250 → « 12,50 », 1200 → « 12 », comme on le taperait dans Vinted. */
+export function priceForVinted(cents: number | null | undefined): string {
+  if (cents == null || cents <= 0) return "";
+  const euros = Math.floor(cents / 100);
+  const rest = cents % 100;
+  return rest === 0 ? String(euros) : `${euros},${String(rest).padStart(2, "0")}`;
+}
+
+/** « Femme > Jeans > Jeans droits » : on garde les mots de Vinted, avec un séparateur lisible. */
+export function categoryForVinted(path: string | null | undefined): string {
+  if (!path) return "";
+  return path
+    .split(/\s*(?:>|›|\/)\s*/)
+    .filter(Boolean)
+    .join(" › ");
+}
+
+export function toExtensionListing(input: {
+  code: string;
+  title: string;
+  description: string;
+  priceCents: number | null | undefined;
+  brand?: string | null;
+  size?: string | null;
+  category?: string | null;
+  color?: string | null;
+  condition?: string | null;
+  material?: string | null;
+}): ExtensionListing {
+  return {
+    code: input.code,
+    title: input.title.trim(),
+    description: input.description.trim(),
+    price: priceForVinted(input.priceCents),
+    brand: input.brand?.trim() ?? "",
+    size: input.size?.trim() ?? "",
+    category: categoryForVinted(input.category),
+    color: input.color?.trim() ?? "",
+    condition: input.condition ?? "",
+    material: input.material?.trim() ?? "",
+  };
+}

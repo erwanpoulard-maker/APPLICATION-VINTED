@@ -14,6 +14,8 @@ import { OfferCalculator } from "./offer-calculator";
 import { getMinMarginCents } from "@/lib/data/pricing-settings";
 import { ButtonLink } from "@/components/ui/button";
 import { listingTexts } from "@/lib/text/item-text";
+import { toExtensionListing } from "@/lib/extension/listing";
+import { SendToVinted } from "./send-to-vinted";
 
 export const metadata = { title: "Fiche article" };
 
@@ -85,6 +87,21 @@ async function ItemSheet({ params }: { params: PageProps<"/articles/[code]">["pa
           <Card>
             <CardTitle aside={<Link href="/reglages#modeles">modifier le modèle</Link>}>Annonce prête à copier</CardTitle>
             <div className="flex flex-col gap-3">
+              <SendToVinted
+                listing={toExtensionListing({
+                  code: item.code,
+                  title,
+                  description,
+                  priceCents: item.current_price_cents,
+                  brand: item.brands?.name,
+                  size: item.size_label,
+                  category: item.categories?.vinted_path ?? item.categories?.name,
+                  color: item.color,
+                  condition: item.condition ? CONDITION_LABELS[item.condition] : null,
+                  material: item.material,
+                })}
+                photoUrls={photos.flatMap((p) => (p.displayUrl ? [p.displayUrl] : []))}
+              />
               <CopyBlock label={`Titre · ${title.length} caractères`} text={title || "Complétez la fiche pour générer le titre."} />
               <CopyBlock label={generated ? "Description (écrite avec votre modèle)" : "Description"} text={description} multiline />
               {measures.length === 0 ? (
