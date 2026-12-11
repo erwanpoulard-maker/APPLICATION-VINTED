@@ -6,6 +6,7 @@ import type { Json, Tables } from "@/lib/supabase/database.types";
 import type { ItemStatus } from "@/lib/domain/status";
 import { effectiveTemplate } from "@/lib/text/templates";
 import { retouchState } from "@/lib/photos/retouch";
+import { CREATION_STATUSES, getReadiness, readyStatus } from "./readiness";
 import type { ListingTemplate } from "@/lib/domain/listing-templates";
 
 /**
@@ -39,7 +40,7 @@ export async function getDashboardStats(): Promise<DashboardStats | null> {
   monthStart.setHours(0, 0, 0, 0);
 
   const [items, sales, reminders, photos] = await Promise.all([
-    supabase.from("items").select("status, purchase_price_cents").is("deleted_at", null).in("status", ACTIVE),
+    supabase.from("items").select("id, status, purchase_price_cents").is("deleted_at", null).in("status", ACTIVE),
     supabase.from("sales").select("sale_price_cents").gte("sold_at", monthStart.toISOString()),
     supabase
       .from("reminders")
@@ -49,8 +50,16 @@ export async function getDashboardStats(): Promise<DashboardStats | null> {
     supabase.from("photos").select("id", { count: "exact", head: true }).in("state", ["a_trier", "proposee"]),
   ]);
 
+  // En création, « prêt » se calcule d'après la fiche (même règle que la page « À publier »).
+  const readiness = await getReadiness(
+    supabase,
+    (items.data ?? []).filter((r) => CREATION_STATUSES.includes(r.status)).map((r) => r.id),
+  );
   const byStatus: Partial<Record<ItemStatus, number>> = {};
-  for (const row of items.data ?? []) byStatus[row.status] = (byStatus[row.status] ?? 0) + 1;
+  for (const row of items.data ?? []) {
+    const st = readyStatus(row.status, readiness.get(row.id));
+    byStatus[st] = (byStatus[st] ?? 0) + 1;
+  }
 
   return {
     inStock: items.data?.length ?? 0,
@@ -69,7 +78,14 @@ export async function getDashboardStats(): Promise<DashboardStats | null> {
 export type ItemListRow = Pick<
   Tables<"items">,
   "id" | "code" | "title" | "status" | "size_label" | "current_price_cents" | "created_at" | "storage_location"
-> & { brand: string | null; category: string | null; dueReminder: boolean; thumbUrl: string | null };
+> & {
+  brand: string | null;
+  category: string | null;
+  dueReminder: boolean;
+  thumbUrl: string | null;
+  /** En création : ce qui manque pour publier (vide = prêt). */
+  missing: string[];
+};
 
 export async function listItems(filter?: { status?: ItemStatus }): Promise<ItemListRow[] | null> {
   const supabase = await createClient();
@@ -83,7 +99,10 @@ export async function listItems(filter?: { status?: ItemStatus }): Promise<ItemL
     .is("deleted_at", null)
     .order("item_number", { ascending: false })
     .limit(500);
-  if (filter?.status) query = query.eq("status", filter.status);
+  // « À préparer » et « Prêt à publier » se calculent : on filtre après coup.
+  const derived = filter?.status && CREATION_STATUSES.includes(filter.status);
+  if (derived) query = query.in("status", CREATION_STATUSES);
+  else if (filter?.status) query = query.eq("status", filter.status);
 
   const [{ data, error }, due] = await Promise.all([
     query,
@@ -91,9 +110,16 @@ export async function listItems(filter?: { status?: ItemStatus }): Promise<ItemL
   ]);
   if (error) throw error;
   const dueSet = new Set((due.data ?? []).map((r) => r.item_id));
-  const signed = await signPhotoPaths(supabase, (data ?? []).map((r) => r.main_photo?.thumb_path ?? null));
+  const readiness = await getReadiness(
+    supabase,
+    (data ?? []).filter((r) => CREATION_STATUSES.includes(r.status)).map((r) => r.id),
+  );
+  const rows = (data ?? [])
+    .map((r) => ({ ...r, status: readyStatus(r.status, readiness.get(r.id)), missing: readiness.get(r.id)?.missing ?? [] }))
+    .filter((r) => !derived || r.status === filter!.status || (filter!.status === "brouillon" && r.status === "photos_a_valider"));
+  const signed = await signPhotoPaths(supabase, rows.map((r) => r.main_photo?.thumb_path ?? null));
 
-  return (data ?? []).map(({ brands, categories, main_photo, ...row }) => ({
+  return rows.map(({ brands, categories, main_photo, ...row }) => ({
     ...row,
     brand: brands?.name ?? null,
     category: categories?.name ?? null,

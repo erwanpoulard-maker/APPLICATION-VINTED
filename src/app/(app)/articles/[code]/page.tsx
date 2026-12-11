@@ -9,6 +9,7 @@ import { getItemByCode, getItemNeighbours, getTextTemplates, listUnsortedPhotos 
 import { CONDITION_LABELS, displayStatus, STATUS_STYLES } from "@/lib/domain/status";
 import { formatCents } from "@/lib/money";
 import Link from "next/link";
+import { splitColors } from "@/lib/catalog/attributes";
 import { ItemPhotos } from "./item-photos";
 import { CopyBlock } from "./copy-block";
 import { OfferCalculator } from "./offer-calculator";
@@ -28,18 +29,18 @@ import { ReplyBox } from "./reply-box";
 import { getSimilarItems } from "@/lib/data/publishing";
 import { fillReplies } from "@/lib/data/item-replies";
 import { similarMessage } from "@/lib/domain/similar";
-import { getPhotoChecks } from "@/lib/data/photo-checks";
-import { photoCheckSentence } from "@/lib/domain/photo-check";
+import { CREATION_STATUSES, getReadiness, readyStatus } from "@/lib/data/readiness";
+import type { ItemStatus } from "@/lib/domain/status";
 import { PhotoCheckNote } from "../photo-check-note";
 
 export const metadata = { title: "Fiche article" };
 
-/** Photos à compléter : seulement tant que l'article n'est pas en vente. */
-async function itemPhotoCheck(itemId: string, status: string) {
-  if (!["brouillon", "photos_a_valider", "pret"].includes(status)) return null;
+/** Ce qui manque pour publier (et photos à compléter) : seulement tant que l'article n'est pas en vente. */
+async function itemReadiness(itemId: string, status: ItemStatus) {
+  if (!CREATION_STATUSES.includes(status)) return null;
   const supabase = await createClient();
   if (!supabase) return null;
-  return (await getPhotoChecks(supabase, [itemId])).get(itemId) ?? null;
+  return (await getReadiness(supabase, [itemId])).get(itemId) ?? null;
 }
 
 const PRICE_KIND: Record<string, string> = {
@@ -75,15 +76,16 @@ async function ItemSheet({ params }: { params: PageProps<"/articles/[code]">["pa
   if (!data.item) notFound();
 
   const { item, measures, prices, history, reminders, photos, defects } = data;
-  const status = displayStatus(item.status, reminders.some((r) => new Date(r.due_at) <= new Date()));
   const { title, description, generated, template } = listingTexts(data, templates);
-  const [neighbours, minMargin, sizing, similar, photoCheck] = await Promise.all([
+  const [neighbours, minMargin, sizing, similar, readiness] = await Promise.all([
     getItemNeighbours(item.item_number),
     getMinMarginCents(),
     jeanSizing(item, measures),
     getSimilarItems(item.id),
-    itemPhotoCheck(item.id, item.status),
+    itemReadiness(item.id, item.status),
   ]);
+  const status = displayStatus(readyStatus(item.status, readiness ?? undefined), reminders.some((r) => new Date(r.due_at) <= new Date()));
+  const toFill = (readiness?.missing ?? []).filter((m) => m !== "photos à compléter");
   const replies = await fillReplies(data, similarMessage(similar));
 
   return (
@@ -97,8 +99,13 @@ async function ItemSheet({ params }: { params: PageProps<"/articles/[code]">["pa
         </div>
         <StatusBadge status={status} className="mb-1.5" />
         <span className="mb-0.5">
-          <StepButtons itemId={item.id} status={item.status} priceCents={item.current_price_cents} />
+          <StepButtons itemId={item.id} status={item.status} priceCents={item.current_price_cents} muted={toFill.length > 0} />
         </span>
+        {toFill.length ? (
+          <Link href={`/articles/${item.code}/modifier`} className="mb-2 text-[13px] text-subtle underline hover:text-ink">
+            Pour publier, il manque : {toFill.join(", ")}
+          </Link>
+        ) : null}
         <div className="mb-0.5 ml-auto flex gap-2">
           {neighbours.prev ? <ButtonLink href={`/articles/${neighbours.prev}`}>← {neighbours.prev}</ButtonLink> : null}
           {neighbours.next ? <ButtonLink href={`/articles/${neighbours.next}`}>{neighbours.next} →</ButtonLink> : null}
@@ -114,13 +121,13 @@ async function ItemSheet({ params }: { params: PageProps<"/articles/[code]">["pa
             <CardTitle aside={photos.length ? `${plural(photos.length, "photo(s)")} · la première est la photo principale · survolez une photo pour la déplacer` : undefined}>
               Photos
             </CardTitle>
-            {photoCheck?.needsWork ? (
+            {readiness?.photoNote ? (
               <div className="mb-3">
-                <PhotoCheckNote itemId={item.id} sentence={photoCheckSentence(photoCheck)} />
+                <PhotoCheckNote itemId={item.id} sentence={readiness.photoNote} />
               </div>
             ) : null}
             <ItemPhotos itemId={item.id} photos={photos} loose={loose ?? []} retouchReady={data.retouchReady} />
-            {photoCheck?.forced ? (
+            {readiness?.photoCheck?.forced ? (
               <div className="mt-2">
                 <PhotoCheckNote itemId={item.id} sentence="" forced />
               </div>
@@ -184,7 +191,7 @@ async function ItemSheet({ params }: { params: PageProps<"/articles/[code]">["pa
               <Row label="Marque" value={item.brands?.name} />
               <Row label="Taille" value={item.size_label} />
               <Row label="Matière" value={item.material} />
-              <Row label="Couleur" value={item.color} />
+              <Row label="Couleur" value={splitColors(item.color).join(", ") || null} />
               <Row label="État" value={item.condition ? CONDITION_LABELS[item.condition] : null} />
               <Row label="Emplacement" value={item.storage_location} />
               <Row label="Défauts" value={defects.length ? defects.join(", ") : "aucun"} />

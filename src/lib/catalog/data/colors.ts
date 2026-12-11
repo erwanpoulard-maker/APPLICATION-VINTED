@@ -41,6 +41,6 @@ export const VINTED_COLORS: VintedColor[] = [
   { name: "Jaune", hex: "#FFF200", aliases: ["jaune vif", "yellow"] },
   { name: "Argenté", hex: "#C0C0C0", aliases: ["argente", "argent", "silver"] },
   { name: "Doré", hex: "#D4A017", aliases: ["dore", "or", "gold"] },
-  { name: "Multicolore", hex: "conic", aliases: ["multicolor", "bariole", "arc en ciel", "imprime", "motifs"] },
+  { name: "Multicolore", hex: "conic", aliases: ["multicolor", "multicolors", "multicolores", "multi", "bariole", "arc en ciel", "imprime", "motifs"] },
   { name: "Transparence", hex: "transparent", aliases: ["transparent", "translucide"] },
 ];

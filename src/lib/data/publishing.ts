@@ -4,13 +4,12 @@ import { createClient } from "@/lib/supabase/server";
 import { retouchPathsOf, signPhotoPaths } from "./queries";
 import { retouchState } from "@/lib/photos/retouch";
 import type { Json } from "@/lib/supabase/database.types";
-import { missingForPublish, normalizePublishSettings, planPublishing, type PublishSettings } from "@/lib/domain/publish-plan";
+import { normalizePublishSettings, planPublishing, type PublishSettings } from "@/lib/domain/publish-plan";
 import { lifecycleKey, lifecycleProposal, parseLifecycleRules, type LifecycleProposal, type LifecycleRule } from "@/lib/domain/lifecycle";
 import { resolveLevels } from "@/lib/domain/pricing";
 import { findSimilar, type SimilarCandidate } from "@/lib/domain/similar";
 import { STOCK_VIEWS } from "@/lib/domain/stages";
-import { photoCheckSentence } from "@/lib/domain/photo-check";
-import { getPhotoChecks } from "./photo-checks";
+import { getReadiness } from "./readiness";
 import type { ItemStatus } from "@/lib/domain/status";
 
 /**
@@ -93,18 +92,17 @@ export async function getPublishPlan() {
   const retouchById = new Map((retouchRows.data ?? []).map((p) => [p.id, p.retouch]));
   const retouchedThumb = (photo: { id: string; display_path: string | null } | null) =>
     photo?.display_path && retouchState(retouchById.get(photo.id)) === "done" ? retouchPathsOf(photo.display_path).thumb : null;
-  const [signed, checks] = await Promise.all([
+  const [signed, readiness] = await Promise.all([
     signPhotoPaths(
       supabase,
       (items.data ?? []).flatMap((r) => [r.main_photo?.thumb_path ?? null, r.main_photo?.display_path ?? null, retouchedThumb(r.main_photo)]),
     ),
-    getPhotoChecks(supabase, (items.data ?? []).map((r) => r.id)),
+    getReadiness(supabase, (items.data ?? []).map((r) => r.id)),
   ]);
   const rows: PlanItem[] = (items.data ?? []).map((r) => {
-    const check = checks.get(r.id);
-    const photoNote = check?.needsWork ? photoCheckSentence(check) : null;
-    const missing = missingForPublish({ title: r.title, priceCents: r.current_price_cents, photoCount: r.photos?.[0]?.count ?? 0, categoryKey: r.categories?.key ?? null });
-    if (photoNote) missing.push("photos à compléter");
+    const ready = readiness.get(r.id);
+    const photoNote = ready?.photoNote ?? null;
+    const missing = ready ? [...ready.missing] : ["titre"];
     return {
       id: r.id,
       code: r.code,

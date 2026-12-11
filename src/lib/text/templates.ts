@@ -159,6 +159,20 @@ Dimensions (à plat) :
   "{type} {marque} {couleur}{matiere?, }{matiere}. Taille {taille}.\n{etat}{defauts?\nDéfauts : }{defauts}.\n{mesures?Mesures à plat : }{mesures}\nEnvoi rapide et soigné.",
 ]);
 
+/**
+ * Une description enregistrée qui n'est que le rendu d'un ancien modèle (sans
+ * retouche à la main) : on la traite comme automatique, pour qu'elle suive le
+ * modèle actuel (ex. « Regardez » devenu « Regarde » le 11 décembre).
+ */
+export function isStaleTemplateRender(saved: string, values: TemplateValues): boolean {
+  const norm = (t: string) => t.replace(/\s+/g, " ").trim();
+  const target = norm(saved);
+  for (const legacy of LEGACY_TEMPLATES) {
+    if (norm(renderTemplate(legacy, values)) === target) return true;
+  }
+  return false;
+}
+
 export function effectiveTemplate(kind: "titre" | "description", stored: string | null | undefined): string {
   if (!stored || LEGACY_TEMPLATES.has(stored)) return kind === "titre" ? DEFAULT_TITLE_TEMPLATE : DEFAULT_DESCRIPTION_TEMPLATE;
   return stored;

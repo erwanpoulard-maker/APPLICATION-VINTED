@@ -13,7 +13,20 @@ import { moveItem } from "./status-actions";
  * et un lien discret pour revenir en arrière après un clic de trop.
  * « Vendu » demande le prix de vente, prérempli avec le prix affiché.
  */
-export function StepButtons({ itemId, status, priceCents, compact = false }: { itemId: string; status: ItemStatus; priceCents: number | null; compact?: boolean }) {
+export function StepButtons({
+  itemId,
+  status,
+  priceCents,
+  compact = false,
+  muted = false,
+}: {
+  itemId: string;
+  status: ItemStatus;
+  priceCents: number | null;
+  compact?: boolean;
+  /** Fiche pas encore complète : le bouton reste là, mais sans attirer l'œil. */
+  muted?: boolean;
+}) {
   const router = useRouter();
   const [pending, start] = useTransition();
   const [error, setError] = useState<string | null>(null);
@@ -63,7 +76,7 @@ export function StepButtons({ itemId, status, priceCents, compact = false }: { i
           </Button>
         </form>
       ) : next ? (
-        <Button variant="primary" title={next.hint} disabled={pending} onClick={() => (next.to === "vendu" ? setAskPrice(true) : go(next.to))}>
+        <Button variant={muted ? "secondary" : "primary"} title={next.hint} disabled={pending} onClick={() => (next.to === "vendu" ? setAskPrice(true) : go(next.to))}>
           {pending ? "…" : next.label}
         </Button>
       ) : null}
