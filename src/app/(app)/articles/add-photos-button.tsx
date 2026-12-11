@@ -12,7 +12,7 @@ import { attachPhotos } from "./photo-actions";
 export function AddPhotosButton({ itemId, onDone, className }: { itemId: string; onDone?: () => void; className?: string }) {
   const input = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState<string | null>(null);
-  const [note, setNote] = useState<string | null>(null);
+  const [note, setNote] = useState<{ text: string; ok: boolean } | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   const add = async (files: File[]) => {
@@ -29,11 +29,12 @@ export function AddPhotosButton({ itemId, onDone, className }: { itemId: string;
         if (r.error) throw new Error(r.error);
       }
       const added = photoIds.length;
-      setNote(
-        [added ? `${added} photo${added > 1 ? "s" : ""} ajoutée${added > 1 ? "s" : ""}.` : null, skipped.length ? `Non ajoutée${skipped.length > 1 ? "s" : ""} : ${skipped.join(", ")}.` : null]
+      setNote({
+        ok: added > 0,
+        text: [added ? `${added} photo${added > 1 ? "s" : ""} ajoutée${added > 1 ? "s" : ""}.` : null, skipped.length ? `Non ajoutée${skipped.length > 1 ? "s" : ""} : ${skipped.join(", ")}.` : null]
           .filter(Boolean)
           .join(" "),
-      );
+      });
       onDone?.();
     } catch (e) {
       setError(e instanceof Error ? e.message : "Ajout impossible, réessayez.");
@@ -64,7 +65,7 @@ export function AddPhotosButton({ itemId, onDone, className }: { itemId: string;
       >
         {busy ?? "＋ Ajouter des photos"}
       </button>
-      {note ? <span className="text-xs text-pin-ink">{note}</span> : null}
+      {note ? <span className={note.ok ? "text-xs text-pin-ink" : "text-xs text-warn-ink"}>{note.text}</span> : null}
       {error ? <span role="alert" className="text-xs text-warn-ink">{error}</span> : null}
     </span>
   );
