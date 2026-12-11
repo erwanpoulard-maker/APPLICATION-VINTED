@@ -243,15 +243,19 @@ export function ImportAnalyzer({
       const all = photosRef.current;
       const find = (id: string) => all.find((p) => p.id === id);
       const shown = groups.slice(0, 40);
+      // Poids de la requête limité : plus de photos par vêtement quand la séance est petite.
+      const perGroup = shown.length <= 15 ? 3 : shown.length <= 25 ? 2 : 1;
       const payload = await Promise.all(
         shown.map(async (g, i) => {
           const main = g.photoIds[0];
-          const second = g.photoIds.find((id) => id !== main && ["ensemble", "dos", "etiquette_marque", "detail", "etiquette_taille"].includes(g.views?.[id] ?? ""));
-          const ids = [main, second].filter((id): id is string => !!id);
+          // Photo d'ensemble d'abord, puis les détails qui distinguent deux vêtements proches (étiquettes, coutures, délavage).
+          const rank = (id: string) => ["ensemble", "dos", "etiquette_marque", "detail", "etiquette_taille", "defaut", "mesure"].indexOf(g.views?.[id] ?? "detail");
+          const others = g.photoIds.filter((id) => id !== main).sort((a, b) => rank(a) - rank(b));
+          const ids = [main, ...others].slice(0, perGroup);
           const images = await Promise.all(
             ids.flatMap((id) => {
               const blob = find(id)?.versions?.analysis;
-              return blob ? [shrinkToJpeg(blob, 448).then(blobToBase64)] : [];
+              return blob ? [shrinkToJpeg(blob, perGroup === 1 ? 640 : 512).then(blobToBase64)] : [];
             }),
           );
           return { n: i + 1, takenAt: find(main)?.date.takenAt ?? null, label: describeGarment(g.info), photos: images };
@@ -582,7 +586,7 @@ export function ImportAnalyzer({
             {twins.state === "done" ? (
               <p className="m-0 mt-2 text-sm">
                 {twins.list.length
-                  ? `${plural(twins.list.length, "vêtement(s)")} déjà vu(s) ailleurs dans la séance ou déjà en stock : regardez les encadrés orange et décidez d’un clic.`
+                  ? `${plural(twins.list.length, "vêtement(s)")} ${twins.list.length > 1 ? "semblent déjà vus" : "semble déjà vu"} plus haut dans la séance ou dans votre stock : regardez les encadrés orange et décidez d’un clic.`
                   : "Aucun vêtement en double repéré, ni dans la séance ni dans votre stock."}
               </p>
             ) : twins.state === "error" ? (
