@@ -2,7 +2,7 @@ import "server-only";
 
 import { MEASURE_LABELS, resolveCategory } from "@/lib/catalog/vinted";
 import { createClient } from "@/lib/supabase/server";
-import type { Tables } from "@/lib/supabase/database.types";
+import type { Json, Tables } from "@/lib/supabase/database.types";
 import type { ItemStatus } from "@/lib/domain/status";
 import { effectiveTemplate } from "@/lib/text/templates";
 import type { ListingTemplate } from "@/lib/domain/listing-templates";
@@ -101,6 +101,30 @@ export async function listItems(filter?: { status?: ItemStatus }): Promise<ItemL
   }));
 }
 
+type PhotoRow = {
+  id: string;
+  thumb_path: string;
+  display_path: string | null;
+  sort_order: number | null;
+  original_filename: string;
+  retouch?: Json | null;
+};
+
+/** Photos d'un article ; marche aussi avant l'ajout de la colonne « retouch ». */
+async function itemPhotos(supabase: ServerClient, itemId: string): Promise<{ rows: PhotoRow[]; retouchReady: boolean }> {
+  const base = "id, thumb_path, display_path, sort_order, original_filename";
+  const withRetouch = await supabase.from("photos").select(`${base}, retouch`).eq("item_id", itemId).neq("state", "corbeille").order("sort_order");
+  if (!withRetouch.error) return { rows: (withRetouch.data ?? []) as PhotoRow[], retouchReady: true };
+  const plain = await supabase.from("photos").select(base).eq("item_id", itemId).neq("state", "corbeille").order("sort_order");
+  return { rows: (plain.data ?? []) as PhotoRow[], retouchReady: false };
+}
+
+/** Même règle que retouch-render.ts : les fichiers retouchés sont à côté de l'original. */
+function retouchPathsOf(displayPath: string) {
+  const dir = displayPath.slice(0, displayPath.lastIndexOf("/"));
+  return { display: `${dir}/retouche.webp`, thumb: `${dir}/retouche-thumb.webp` };
+}
+
 export async function getItemByCode(code: string) {
   const supabase = await createClient();
   if (!supabase) return null;
@@ -119,15 +143,17 @@ export async function getItemByCode(code: string) {
     supabase.from("price_history").select("*").eq("item_id", item.id).order("effective_at", { ascending: false }),
     supabase.from("item_status_history").select("*").eq("item_id", item.id).order("changed_at", { ascending: false }).limit(20),
     supabase.from("reminders").select("*").eq("item_id", item.id).eq("status", "a_faire").order("due_at"),
-    supabase
-      .from("photos")
-      .select("id, thumb_path, display_path, sort_order, original_filename")
-      .eq("item_id", item.id)
-      .neq("state", "corbeille")
-      .order("sort_order"),
+    itemPhotos(supabase, item.id),
     supabase.from("item_defects").select("description").eq("item_id", item.id),
   ]);
-  const signed = await signPhotoPaths(supabase, (photos.data ?? []).flatMap((p) => [p.thumb_path, p.display_path]));
+  const retouchOf = (p: PhotoRow) => (p.retouch && p.display_path ? retouchPathsOf(p.display_path) : null);
+  const signed = await signPhotoPaths(
+    supabase,
+    photos.rows.flatMap((p) => {
+      const r = retouchOf(p);
+      return [p.thumb_path, p.display_path, r?.display ?? null, r?.thumb ?? null];
+    }),
+  );
 
   return {
     item,
@@ -143,14 +169,25 @@ export async function getItemByCode(code: string) {
     prices: prices.data ?? [],
     history: history.data ?? [],
     reminders: reminders.data ?? [],
-    photos: (photos.data ?? []).map((p) => ({
-      id: p.id,
-      name: p.original_filename,
-      thumbUrl: signed.get(p.thumb_path) ?? null,
-      displayUrl: (p.display_path && signed.get(p.display_path)) ?? signed.get(p.thumb_path) ?? null,
-      thumbPath: p.thumb_path,
-      displayPath: p.display_path,
-    })),
+    /** Faux tant que la colonne « retouch » n'existe pas dans la base (ajout-retouche.sql). */
+    retouchReady: photos.retouchReady,
+    photos: photos.rows.map((p) => {
+      const r = retouchOf(p);
+      const originalUrl = (p.display_path && signed.get(p.display_path)) ?? signed.get(p.thumb_path) ?? null;
+      const originalThumb = signed.get(p.thumb_path) ?? null;
+      return {
+        id: p.id,
+        name: p.original_filename,
+        // Version montrée et envoyée sur Vinted : la retouche si elle existe.
+        thumbUrl: (r && signed.get(r.thumb)) ?? originalThumb,
+        displayUrl: (r && signed.get(r.display)) ?? originalUrl,
+        originalUrl,
+        originalThumbUrl: originalThumb,
+        thumbPath: p.thumb_path,
+        displayPath: p.display_path,
+        retouch: (p.retouch ?? null) as Json | null,
+      };
+    }),
   } as const;
 }
 

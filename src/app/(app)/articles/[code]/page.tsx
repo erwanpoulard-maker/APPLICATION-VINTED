@@ -118,7 +118,7 @@ async function ItemSheet({ params }: { params: PageProps<"/articles/[code]">["pa
                 <PhotoCheckNote itemId={item.id} sentence={photoCheckSentence(photoCheck)} />
               </div>
             ) : null}
-            <ItemPhotos itemId={item.id} photos={photos} loose={loose ?? []} />
+            <ItemPhotos itemId={item.id} photos={photos} loose={loose ?? []} retouchReady={data.retouchReady} />
             {photoCheck?.forced ? (
               <div className="mt-2">
                 <PhotoCheckNote itemId={item.id} sentence="" forced />

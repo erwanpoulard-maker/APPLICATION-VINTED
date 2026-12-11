@@ -9,6 +9,9 @@ import { describeGarment, type GroupingState } from "@/lib/photos/group-edit";
 import { createClient } from "@/lib/supabase/client";
 import { guessCategoryWithTitle } from "@/lib/catalog/vinted";
 import type { PreparedPhoto } from "./import-analyzer";
+import { autoRetouch, saveRetouch } from "@/lib/photos/retouch-render";
+
+const RETOUCH_KEY = "pli-import-retouche";
 
 import { NEW_ITEM as NEW, TargetSelect, targetsFor, type ItemChoice } from "./target-select";
 
@@ -40,6 +43,8 @@ export function CommitPanel({
   const targets = useMemo(() => targetsFor(grouping.groups, awaiting), [grouping.groups, awaiting]);
   const [progress, setProgress] = useState<{ done: number; total: number; label: string } | null>(null);
   const [error, setError] = useState<string | null>(null);
+  // Choix mémorisé sur ce PC ; désactivé tant qu'on ne l'a pas coché une fois.
+  const [retouch, setRetouch] = useState(() => typeof window !== "undefined" && window.localStorage.getItem(RETOUCH_KEY) === "1");
   const byId = useMemo(() => new Map(photos.map((p) => [p.id, p])), [photos]);
   const target = (key: string) => targets[key] ?? NEW;
 
@@ -52,7 +57,14 @@ export function CommitPanel({
     setError(null);
     setProgress({ done: 0, total: photoCount, label: "Préparation" });
     try {
-      const result = await commitSession(createClient(), {
+      const supabase = createClient();
+      const result = await commitSession(supabase, {
+        retouch: retouch
+          ? async (display, photo) => {
+              const done = await autoRetouch(display);
+              await saveRetouch(supabase, photo, done, done.settings);
+            }
+          : undefined,
         photos: byId,
         grouping,
         unplaced,
@@ -123,6 +135,25 @@ export function CommitPanel({
           {error}
         </p>
       ) : null}
+      <label className="mt-3 flex items-start gap-2 rounded-md border border-line px-3 py-2 text-sm">
+        <input
+          type="checkbox"
+          className="mt-1 accent-pin"
+          checked={retouch}
+          disabled={progress != null}
+          onChange={(e) => {
+            setRetouch(e.target.checked);
+            window.localStorage.setItem(RETOUCH_KEY, e.target.checked ? "1" : "0");
+          }}
+        />
+        <span>
+          <strong className="font-[550]">Retouche douce automatique</strong>
+          <span className="block text-subtle">
+            Lumière, couleur de la lampe, photo redressée et recadrée, fond plus calme. Les originaux sont aussi envoyés, intacts : sur la fiche, ✨ pour
+            ajuster ou revenir à l’original.
+          </span>
+        </span>
+      </label>
       <div className="mt-4 flex flex-wrap items-center gap-3">
         <Button variant="primary" onClick={() => void run()} disabled={progress != null || duplicateTarget}>
           {newCount > 0 ? `Créer ${plural(newCount, "article(s)")}` : "Rattacher les photos"} et envoyer {plural(photoCount, "photo(s)")}

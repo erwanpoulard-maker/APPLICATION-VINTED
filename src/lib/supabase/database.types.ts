@@ -1223,6 +1223,7 @@ export type Database = {
           trashed_at: string | null;
           trash_reason: string | null;
           released_at: string | null;
+          retouch: Json | null;
           created_at: string;
         };
         Insert: {
@@ -1250,6 +1251,7 @@ export type Database = {
           trashed_at?: string | null;
           trash_reason?: string | null;
           released_at?: string | null;
+          retouch?: Json | null;
           created_at?: string;
         };
         Update: {
@@ -1277,6 +1279,7 @@ export type Database = {
           trashed_at?: string | null;
           trash_reason?: string | null;
           released_at?: string | null;
+          retouch?: Json | null;
           created_at?: string;
         };
         Relationships: [

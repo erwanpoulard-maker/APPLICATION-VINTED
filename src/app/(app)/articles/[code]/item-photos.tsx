@@ -9,6 +9,9 @@ import { Button, ButtonLink } from "@/components/ui/button";
 import { cn } from "@/components/ui/cn";
 import { IconImport } from "@/components/ui/icons";
 import { attachPhotos, detachPhoto, savePhotoOrder } from "../photo-actions";
+import type { Json } from "@/lib/supabase/database.types";
+import { autoRetouch, retouchPaths, saveRetouch } from "@/lib/photos/retouch-render";
+import { PhotoRetouch } from "./photo-retouch";
 
 export interface ItemPhoto {
   id: string;
@@ -17,15 +20,28 @@ export interface ItemPhoto {
   displayUrl: string | null;
   thumbPath: string | null;
   displayPath: string | null;
+  /** Original, jamais modifié (thumbUrl et displayUrl montrent la retouche s'il y en a une). */
+  originalUrl: string | null;
+  originalThumbUrl: string | null;
+  retouch: Json | null;
 }
 
-/** Tourne une photo déjà en ligne d'un quart de tour : les deux versions sont remplacées. */
+/**
+ * Tourne une photo déjà en ligne d'un quart de tour : l'original et, s'il y
+ * en a une, sa version retouchée tournent ensemble.
+ */
 async function rotateStored(photo: ItemPhoto): Promise<{ error?: string }> {
   const supabase = createClient();
-  
+  const retouched = photo.retouch && photo.displayPath ? retouchPaths(photo.displayPath) : null;
   const jobs: [string | null, string | null, number][] = [
-    [photo.displayPath, photo.displayUrl, 0.85],
-    [photo.thumbPath, photo.thumbUrl, 0.8],
+    [photo.displayPath, photo.originalUrl, 0.85],
+    [photo.thumbPath, photo.originalThumbUrl, 0.8],
+    ...(retouched
+      ? ([
+          [retouched.display, photo.displayUrl, 0.85],
+          [retouched.thumb, photo.thumbUrl, 0.8],
+        ] as [string, string | null, number][])
+      : []),
   ];
   for (const [path, url, quality] of jobs) {
     if (!path || !url) continue;
@@ -48,7 +64,9 @@ export interface LoosePhoto {
 const timeFmt = new Intl.DateTimeFormat("fr-FR", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", timeZone: "Europe/Paris" });
 
 /** Photos de la fiche : ordre, photo principale, retrait, ajout depuis « à trier ». */
-export function ItemPhotos({ itemId, photos, loose }: { itemId: string; photos: ItemPhoto[]; loose: LoosePhoto[] }) {
+export function ItemPhotos({ itemId, photos, loose, retouchReady = true }: { itemId: string; photos: ItemPhoto[]; loose: LoosePhoto[]; retouchReady?: boolean }) {
+  const [retouching, setRetouching] = useState<string | null>(null);
+  const [bulk, setBulk] = useState<string | null>(null);
   const [pending, start] = useTransition();
   const [error, setError] = useState<string | null>(null);
   const [picking, setPicking] = useState(false);
@@ -87,6 +105,11 @@ export function ItemPhotos({ itemId, photos, loose }: { itemId: string; photos: 
               {i === 0 ? (
                 <span className="absolute top-1.5 left-1.5 rounded-sm bg-pin px-1.5 py-0.5 text-[11px] font-[550] text-white">principale</span>
               ) : null}
+              {p.retouch ? (
+                <span title="Version retouchée : c’est elle qui part sur Vinted. L’original est gardé." className="absolute top-1.5 right-1.5 rounded-sm bg-surface/95 px-1.5 py-0.5 text-[11px] font-[550] text-ink">
+                  retouchée
+                </span>
+              ) : null}
               <div className="absolute inset-x-1.5 bottom-1.5 flex justify-center gap-1 opacity-0 transition-opacity group-focus-within:opacity-100 group-hover:opacity-100">
                 {[
                   { label: "←", title: "Avancer", disabled: i === 0, run: () => move(i, i - 1) },
@@ -102,6 +125,7 @@ export function ItemPhotos({ itemId, photos, loose }: { itemId: string; photos: 
                         return r;
                       }),
                   },
+                  ...(retouchReady && p.displayPath ? [{ label: "✨", title: "Retoucher (lumière, cadrage…)", run: () => setRetouching(p.id) }] : []),
                   { label: "↩", title: "Retirer de l’article (retourne dans « à trier »)", run: () => act(() => detachPhoto(itemId, p.id)) },
                   { label: "🗑", title: "Mettre à la corbeille", run: () => act(() => detachPhoto(itemId, p.id, true)) },
                 ].map((a) => (
@@ -127,6 +151,33 @@ export function ItemPhotos({ itemId, photos, loose }: { itemId: string; photos: 
         <Button onClick={() => setPicking((v) => !v)} disabled={loose.length === 0}>
           {loose.length ? `Ajouter des photos à trier (${loose.length})` : "Aucune photo à trier"}
         </Button>
+        {retouchReady && photos.some((p) => !p.retouch && p.displayPath) ? (
+          <Button
+            disabled={bulk != null || pending}
+            title="Retouche douce automatique de chaque photo pas encore retouchée. Les originaux sont gardés."
+            onClick={async () => {
+              setError(null);
+              const todo = photos.filter((p) => !p.retouch && p.displayPath && p.originalUrl);
+              const supabase = createClient();
+              try {
+                for (const [i, p] of todo.entries()) {
+                  setBulk(`Retouche ${i + 1} sur ${todo.length}…`);
+                  const blob = await fetch(p.originalUrl!).then((r) => (r.ok ? r.blob() : Promise.reject(new Error("Photo introuvable, rechargez la page."))));
+                  const done = await autoRetouch(blob);
+                  const r = await saveRetouch(supabase, { id: p.id, displayPath: p.displayPath! }, done, done.settings);
+                  if (r.error) throw new Error(r.error);
+                }
+              } catch (e) {
+                setError(e instanceof Error ? e.message : "Retouche interrompue.");
+              } finally {
+                setBulk(null);
+                router.refresh();
+              }
+            }}
+          >
+            ✨ {bulk ?? "Retoucher toutes les photos"}
+          </Button>
+        ) : null}
         <ButtonLink href="/importer">
           <IconImport size={16} />
           Importer une séance
@@ -182,6 +233,29 @@ export function ItemPhotos({ itemId, photos, loose }: { itemId: string; photos: 
           </div>
         </div>
       ) : null}
+
+      {!retouchReady && photos.length > 0 ? (
+        <p className="m-0 text-xs text-subtle">La retouche des photos sera disponible dès que la base aura reçu sa petite mise à jour (ajout-retouche.sql).</p>
+      ) : null}
+
+      {retouching
+        ? (() => {
+            const current = photos.find((p) => p.id === retouching);
+            if (!current) return null;
+            const asRetouchable = (p: ItemPhoto) => ({ id: p.id, name: p.name, displayPath: p.displayPath, originalUrl: p.originalUrl, retouch: p.retouch });
+            return (
+              <PhotoRetouch
+                photo={asRetouchable(current)}
+                others={photos.filter((p) => p.id !== current.id && p.displayPath).map(asRetouchable)}
+                onClose={() => setRetouching(null)}
+                onSaved={() => {
+                  setRetouching(null);
+                  router.refresh();
+                }}
+              />
+            );
+          })()
+        : null}
 
       {preview ? (
         <div role="dialog" aria-label="Aperçu" className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-6" onClick={() => setPreview(null)}>
