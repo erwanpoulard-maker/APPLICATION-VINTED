@@ -7,6 +7,7 @@ import { StepButtons } from "../articles/step-buttons";
 import { StatusBadge } from "@/components/ui/status-badge";
 import { cn } from "@/components/ui/cn";
 import type { StorageRow } from "@/lib/data/storage";
+import { PhotoCheckNote } from "../articles/photo-check-note";
 import { saveLocation } from "./actions";
 
 type RowState = "saving" | "saved" | { error: string };
@@ -81,7 +82,10 @@ export function StorageSheet({ rows, known }: { rows: StorageRow[]; known: strin
 
       <div className="flex flex-wrap items-center gap-2 rounded-lg border border-line bg-surface px-4 py-3">
         {checked.size === 0 ? (
-          <span className="text-sm text-subtle">Tapez l’emplacement dans la colonne de droite (Entrée passe à la ligne suivante), ou cochez plusieurs articles pour les ranger au même endroit d’un coup.</span>
+          <span className="text-sm text-subtle">
+            <span className="md:hidden">Touchez le champ « Emplacement » d’un article pour le ranger, ou cochez-en plusieurs pour les ranger au même endroit d’un coup.</span>
+            <span className="hidden md:inline">Tapez l’emplacement dans la colonne de droite (Entrée passe à la ligne suivante), ou cochez plusieurs articles pour les ranger au même endroit d’un coup.</span>
+          </span>
         ) : (
           <>
             <span className="text-sm font-[550]">
@@ -117,9 +121,9 @@ export function StorageSheet({ rows, known }: { rows: StorageRow[]; known: strin
         )}
       </div>
 
-      <div className="overflow-x-auto rounded-lg border border-line bg-surface">
-        <table className="w-full border-collapse text-sm">
-          <thead>
+      <div className="rounded-lg border border-line bg-surface md:overflow-x-auto">
+        <table className="block w-full border-collapse text-sm md:table">
+          <thead className="hidden md:table-header-group">
             <tr className="border-b border-line text-left text-xs font-[550] text-subtle">
               <th className="w-10 py-2.5 pl-4">
                 <input type="checkbox" checked={allChecked} onChange={toggleAll} aria-label="Tout cocher" className="size-4 accent-[#0e6b4f]" />
@@ -131,13 +135,20 @@ export function StorageSheet({ rows, known }: { rows: StorageRow[]; known: strin
               <th className="w-[110px] px-3 py-2.5" />
             </tr>
           </thead>
-          <tbody ref={listRef}>
+          <tbody ref={listRef} className="block md:table-row-group">
             {rows.map((r) => {
               const st = state[r.id];
               const dirty = (values[r.id] ?? "").trim() !== (saved[r.id] ?? "").trim();
               return (
-                <tr key={r.id} className={cn("border-b border-line last:border-0", checked.has(r.id) && "bg-pin-soft")}>
-                  <td className="py-2 pl-4">
+                <tr
+                  key={r.id}
+                  className={cn(
+                    // Téléphone : chaque ligne devient une carte (case + article, puis statut, étape et emplacement).
+                    "flex flex-wrap items-center gap-x-3 gap-y-2 border-b border-line px-3 py-3 last:border-0 md:table-row md:p-0",
+                    checked.has(r.id) && "bg-pin-soft",
+                  )}
+                >
+                  <td className="flex md:table-cell md:py-2 md:pl-4">
                     <input
                       type="checkbox"
                       tabIndex={-1}
@@ -151,16 +162,16 @@ export function StorageSheet({ rows, known }: { rows: StorageRow[]; known: strin
                         })
                       }
                       aria-label={`Cocher ${r.code}`}
-                      className="size-4 accent-[#0e6b4f]"
+                      className="size-5 accent-[#0e6b4f] md:size-4"
                     />
                   </td>
-                  <td className="px-3 py-2">
+                  <td className="w-[calc(100%-2rem)] min-w-0 md:w-auto md:px-3 md:py-2">
                     <Link href={`/articles?ouvert=${encodeURIComponent(r.code)}`} tabIndex={-1} className="flex items-center gap-3 no-underline">
                       {r.thumbUrl ? (
                         // eslint-disable-next-line @next/next/no-img-element -- lien signé temporaire
-                        <img src={r.thumbUrl} alt="" className="size-11 shrink-0 rounded-sm object-cover" />
+                        <img src={r.thumbUrl} alt="" className="size-14 shrink-0 rounded-sm object-cover md:size-11" />
                       ) : (
-                        <span className="size-11 shrink-0 rounded-sm bg-placeholder" />
+                        <span className="size-14 shrink-0 rounded-sm bg-placeholder md:size-11" />
                       )}
                       <span className="flex min-w-0 flex-col">
                         <span className="font-mono text-[15px] font-[650] tracking-[-0.01em]">{r.code}</span>
@@ -169,14 +180,19 @@ export function StorageSheet({ rows, known }: { rows: StorageRow[]; known: strin
                         </span>
                       </span>
                     </Link>
+                    {r.photoNote ? (
+                      <div className="mt-1.5">
+                        <PhotoCheckNote itemId={r.id} sentence={r.photoNote} compact />
+                      </div>
+                    ) : null}
                   </td>
-                  <td className="px-3 py-2">
+                  <td className="pl-8 md:table-cell md:px-3 md:py-2">
                     <StatusBadge status={r.status} />
                   </td>
-                  <td className="px-3 py-2">
+                  <td className="md:table-cell md:px-3 md:py-2">
                     <StepButtons itemId={r.id} status={r.status} priceCents={r.priceCents} />
                   </td>
-                  <td className="w-[240px] px-3 py-2">
+                  <td className="w-full pl-8 md:table-cell md:w-[240px] md:px-3 md:py-2">
                     <input
                       data-location
                       list="emplacements"
@@ -217,7 +233,7 @@ export function StorageSheet({ rows, known }: { rows: StorageRow[]; known: strin
                       className={INPUT}
                     />
                   </td>
-                  <td className="px-3 py-2 text-right text-xs">
+                  <td className="pl-8 text-xs empty:hidden md:table-cell md:px-3 md:py-2 md:text-right">
                     <span className={cn("text-subtle", st === "saved" && "text-pin-ink", typeof st === "object" && "text-warn-ink")}>
                       {st === "saving" ? "Enregistrement…" : st === "saved" ? "✓ Rangé" : typeof st === "object" ? st.error : dirty ? "à enregistrer" : ""}
                     </span>

@@ -58,7 +58,7 @@ async function ArticlesTable({ searchParams }: { searchParams: PageProps<"/artic
 
   return (
     <div className="flex flex-col gap-3">
-      <nav aria-label="Filtrer par statut" className="flex flex-wrap gap-1.5">
+      <nav aria-label="Filtrer par statut" className="-mx-4 flex gap-1.5 overflow-x-auto px-4 pb-1 sm:mx-0 sm:flex-wrap sm:px-0">
         {TABS.map((t) => {
           const on = t.status === status;
           return (
@@ -67,7 +67,7 @@ async function ArticlesTable({ searchParams }: { searchParams: PageProps<"/artic
               href={t.status ? `/articles?statut=${t.status}` : "/articles"}
               aria-current={on ? "page" : undefined}
               className={cn(
-                "rounded-md border px-3 py-1.5 text-[13px] font-[550] no-underline transition-colors",
+                "shrink-0 rounded-md border px-3 py-2 text-[13px] font-[550] whitespace-nowrap no-underline transition-colors md:py-1.5",
                 on ? "border-ink bg-ink text-white" : "border-line-strong bg-surface text-muted hover:bg-sunken",
               )}
             >
@@ -91,7 +91,43 @@ async function ArticlesTable({ searchParams }: { searchParams: PageProps<"/artic
           Saisissez vos articles dans l’ordre de la séance photo : chacun reçoit un numéro permanent (A-0001), puis l’import range les photos dans le bon article.
         </EmptyState>
       ) : (
-        <div className="overflow-x-auto rounded-lg border border-line bg-surface">
+        <>
+        {/* Téléphone : une carte par article, toute la ligne se touche. */}
+        <ul className="m-0 flex list-none flex-col gap-2 p-0 md:hidden">
+          {items.map((it) => (
+            <li key={it.id}>
+              <Link
+                href={hrefFor(it.code)}
+                scroll={false}
+                aria-current={it.code === open ? "true" : undefined}
+                className={cn(
+                  "flex items-center gap-3 rounded-lg border border-line bg-surface p-2.5 no-underline active:bg-sunken",
+                  it.code === open && "border-pin bg-pin-soft",
+                )}
+              >
+                {it.thumbUrl ? (
+                  // eslint-disable-next-line @next/next/no-img-element -- lien signé temporaire vers le stockage privé
+                  <img src={it.thumbUrl} alt="" className="size-[68px] shrink-0 rounded-md object-cover" />
+                ) : (
+                  <span className="size-[68px] shrink-0 rounded-md bg-placeholder" title="Pas encore de photo" />
+                )}
+                <span className="flex min-w-0 flex-1 flex-col gap-1">
+                  <span className="flex items-baseline gap-2">
+                    <span className="line-clamp-2 min-w-0 flex-1 text-[15px] leading-snug font-[550]">{it.title ?? "Sans titre"}</span>
+                    <span className="shrink-0 text-[15px] font-[650] tabular-nums">{formatCents(it.current_price_cents)}</span>
+                  </span>
+                  <span className="truncate font-mono text-xs text-subtle">
+                    {[it.code, it.brand, it.size_label ? `T. ${it.size_label}` : null, it.storage_location].filter(Boolean).join(" · ")}
+                  </span>
+                  <span>
+                    <StatusBadge status={displayStatus(it.status, it.dueReminder)} />
+                  </span>
+                </span>
+              </Link>
+            </li>
+          ))}
+        </ul>
+        <div className="hidden overflow-x-auto rounded-lg border border-line bg-surface md:block">
           <table className="w-full border-collapse text-sm">
             <thead>
               <tr className="border-b border-line text-left text-xs font-[550] text-subtle">
@@ -139,6 +175,7 @@ async function ArticlesTable({ searchParams }: { searchParams: PageProps<"/artic
             </tbody>
           </table>
         </div>
+        </>
       )}
 
       {items && openIndex >= 0 ? (

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { cn } from "@/components/ui/cn";
 import { parseEurosToCents, formatCentsInput } from "@/lib/money";
 import { checkLevels, formatEuroShort, lowestPossibleOffer, marginFloor, suggestLevels } from "@/lib/domain/pricing";
@@ -25,6 +25,12 @@ export function PriceFields({ initial, minMarginCents }: { initial: PriceFieldVa
   const [target, setTarget] = useState(initial.target ?? "");
   const [floor, setFloor] = useState(initial.floor ?? "");
 
+  // « Changer le prix » (depuis le téléphone) ouvre la fiche avec #prix : on descend directement ici.
+  const ref = useRef<HTMLFieldSetElement>(null);
+  useEffect(() => {
+    if (window.location.hash === "#prix") ref.current?.scrollIntoView({ block: "start" });
+  }, []);
+
   const cents = (s: string) => (s.trim() ? parseEurosToCents(s) : null);
   const listed = cents(price);
   const purchaseCents = cents(purchase);
@@ -33,7 +39,7 @@ export function PriceFields({ initial, minMarginCents }: { initial: PriceFieldVa
   const suggestion = listed ? suggestLevels(listed, purchaseCents, minMarginCents) : null;
 
   return (
-    <fieldset className="m-0 flex flex-col gap-3 border-0 p-0 sm:col-span-2">
+    <fieldset ref={ref} id="prix" className="m-0 flex scroll-mt-4 flex-col gap-3 border-0 p-0 sm:col-span-2">
       <legend className="mb-1.5 text-[13px] font-[550]">
         Prix <span className="font-normal text-subtle">· le visé et le plancher restent privés, ils servent à répondre aux offres</span>
       </legend>

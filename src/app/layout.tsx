@@ -7,10 +7,16 @@ export const metadata: Metadata = {
   title: { default: "Pli", template: "%s · Pli" },
   description: "Gestion de la revente de vêtements : photos, articles, prix et rappels.",
   robots: { index: false, follow: false },
+  applicationName: "Pli",
+  appleWebApp: { capable: true, title: "Pli", statusBarStyle: "black" },
+  icons: { apple: "/icons/apple-touch-icon.png" },
+  formatDetection: { telephone: false },
 };
 
 export const viewport: Viewport = {
   themeColor: "#0F1A15",
+  // Le contenu va jusqu'aux bords arrondis de l'iPhone ; les marges de sécurité sont gérées en CSS.
+  viewportFit: "cover",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {

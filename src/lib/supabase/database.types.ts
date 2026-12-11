@@ -712,6 +712,7 @@ export type Database = {
           deleted_at: string | null;
           version: number;
           presentation: string | null;
+          photos_complete: boolean;
           target_price_cents: number | null;
           floor_price_cents: number | null;
           listing_template_id: string | null;
@@ -745,6 +746,7 @@ export type Database = {
           deleted_at?: string | null;
           version?: number;
           presentation?: string | null;
+          photos_complete?: boolean;
           target_price_cents?: number | null;
           floor_price_cents?: number | null;
           listing_template_id?: string | null;
@@ -778,6 +780,7 @@ export type Database = {
           deleted_at?: string | null;
           version?: number;
           presentation?: string | null;
+          photos_complete?: boolean;
           target_price_cents?: number | null;
           floor_price_cents?: number | null;
           listing_template_id?: string | null;
@@ -1215,6 +1218,7 @@ export type Database = {
           display_path: string | null;
           display_bytes: number | null;
           thumb_path: string;
+          view: string | null;
           thumb_bytes: number | null;
           trashed_at: string | null;
           trash_reason: string | null;
@@ -1242,6 +1246,7 @@ export type Database = {
           display_path?: string | null;
           display_bytes?: number | null;
           thumb_path: string;
+          view?: string | null;
           thumb_bytes?: number | null;
           trashed_at?: string | null;
           trash_reason?: string | null;
@@ -1269,6 +1274,7 @@ export type Database = {
           display_path?: string | null;
           display_bytes?: number | null;
           thumb_path?: string;
+          view?: string | null;
           thumb_bytes?: number | null;
           trashed_at?: string | null;
           trash_reason?: string | null;

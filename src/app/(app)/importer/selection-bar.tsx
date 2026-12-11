@@ -43,7 +43,7 @@ export function SelectionBar({
     <div
       role="toolbar"
       aria-label="Photos sélectionnées"
-      className="fixed bottom-4 left-1/2 z-40 flex w-[min(820px,calc(100vw-2rem))] -translate-x-1/2 flex-wrap items-center gap-2 rounded-xl border border-pin bg-surface px-4 py-3 shadow-2xl"
+      className="fixed bottom-[calc(5rem+env(safe-area-inset-bottom))] left-1/2 md:bottom-4 z-40 flex w-[min(820px,calc(100vw-2rem))] -translate-x-1/2 flex-wrap items-center gap-2 rounded-xl border border-pin bg-surface px-4 py-3 shadow-2xl"
     >
       <strong className="text-sm">{plural(count, "photo(s) sélectionnée(s)")}</strong>
       <label className="flex items-center gap-1.5 text-sm">

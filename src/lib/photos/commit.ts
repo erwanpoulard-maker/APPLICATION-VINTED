@@ -22,6 +22,7 @@ import { splitColors } from "@/lib/catalog/attributes";
  */
 
 type Client = SupabaseClient<Database>;
+type PhotoInsert = Database["public"]["Tables"]["photos"]["Insert"];
 
 export interface CommitPhoto {
   id: string; // SHA-256
@@ -94,6 +95,11 @@ export async function commitSession(
 
   let done = 0;
   const total = allIds.length;
+  // Vue vue par l'IA (dos, étiquette…) : sert à signaler les photos manquantes.
+  // Tant que la base n'a pas la colonne, on envoie sans.
+  const viewOf = new Map<string, string>();
+  for (const t of input.targets) for (const [sha, v] of Object.entries(t.group.views ?? {})) viewOf.set(sha, v);
+  let viewColumn = true;
   const ensurePhoto = async (sha: string): Promise<string> => {
     const known = existing.get(sha);
     if (known) return known.id;
@@ -112,7 +118,7 @@ export async function commitSession(
       const { error } = await supabase.storage.from("photos").upload(path, blob, { contentType: "image/webp", upsert: true });
       if (error) throw new CommitError(`Envoi de ${p.name} impossible : ${error.message}`);
     }
-    const { error } = await supabase.from("photos").insert({
+    const row: PhotoInsert = {
       id: photoId,
       account_id: accountId,
       import_id: imp.id,
@@ -131,7 +137,12 @@ export async function commitSession(
       display_bytes: p.versions.display.size,
       thumb_path: thumbPath,
       thumb_bytes: p.versions.thumb.size,
-    });
+    };
+    let { error } = await supabase.from("photos").insert(viewColumn ? { ...row, view: viewOf.get(sha) ?? null } : row);
+    if (error && viewColumn && isMissingColumn(error)) {
+      viewColumn = false;
+      ({ error } = await supabase.from("photos").insert(row));
+    }
     if (error) throw new CommitError(`Enregistrement de ${p.name} impossible.`);
     existing.set(sha, { id: photoId, item_id: null });
     // Une retouche ratée ne bloque jamais l'import : la photo reste en original.
@@ -204,7 +215,13 @@ export async function commitSession(
 
     // Rattachement dans l'ordre choisi ; la première photo est la principale.
     for (const [i, photoId] of photoIds.entries()) {
-      const { error } = await supabase.from("photos").update({ item_id: itemId, state: "attribuee", sort_order: offset + i }).eq("id", photoId);
+      const patch = { item_id: itemId, state: "attribuee" as const, sort_order: offset + i };
+      const sha = group.photoIds[i];
+      let { error } = await supabase.from("photos").update(viewColumn && viewOf.has(sha) ? { ...patch, view: viewOf.get(sha)! } : patch).eq("id", photoId);
+      if (error && viewColumn && isMissingColumn(error)) {
+        viewColumn = false;
+        ({ error } = await supabase.from("photos").update(patch).eq("id", photoId));
+      }
       if (error) throw new CommitError(`${label} : photos non rattachées.`);
     }
     const { data: item } = await supabase
@@ -224,6 +241,10 @@ export async function commitSession(
 
   await supabase.from("photo_imports").update({ status: "termine", processed_count: done, finished_at: new Date().toISOString() }).eq("id", imp.id);
   return { items, unsorted: input.unplaced.length };
+}
+
+function isMissingColumn(error: { code?: string; message?: string }): boolean {
+  return error.code === "PGRST204" || error.code === "42703" || /column/i.test(error.message ?? "");
 }
 
 async function batchKeyOf(ids: string[]): Promise<string> {

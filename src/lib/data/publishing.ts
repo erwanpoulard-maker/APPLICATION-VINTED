@@ -7,6 +7,8 @@ import { lifecycleKey, lifecycleProposal, parseLifecycleRules, type LifecyclePro
 import { resolveLevels } from "@/lib/domain/pricing";
 import { findSimilar, type SimilarCandidate } from "@/lib/domain/similar";
 import { STOCK_VIEWS } from "@/lib/domain/stages";
+import { photoCheckSentence } from "@/lib/domain/photo-check";
+import { getPhotoChecks } from "./photo-checks";
 import type { ItemStatus } from "@/lib/domain/status";
 
 /**
@@ -60,6 +62,8 @@ export interface PlanItem {
   status: ItemStatus;
   thumbUrl: string | null;
   missing: string[];
+  /** « Il manque le dos… » quand des photos sont à compléter, sinon null. */
+  photoNote: string | null;
 }
 
 export async function getPublishPlan() {
@@ -78,16 +82,26 @@ export async function getPublishPlan() {
     supabase.from("listings").select("id", { count: "exact", head: true }).gte("listed_at", startOfTodayIso(nowMs)),
   ]);
   if (items.error) throw items.error;
-  const signed = await signPhotoPaths(supabase, (items.data ?? []).map((r) => r.main_photo?.thumb_path ?? null));
-  const rows: PlanItem[] = (items.data ?? []).map((r) => ({
-    id: r.id,
-    code: r.code,
-    title: r.title,
-    priceCents: r.current_price_cents,
-    status: r.status,
-    thumbUrl: r.main_photo?.thumb_path ? (signed.get(r.main_photo.thumb_path) ?? null) : null,
-    missing: missingForPublish({ title: r.title, priceCents: r.current_price_cents, photoCount: r.photos?.[0]?.count ?? 0, categoryKey: r.categories?.key ?? null }),
-  }));
+  const [signed, checks] = await Promise.all([
+    signPhotoPaths(supabase, (items.data ?? []).map((r) => r.main_photo?.thumb_path ?? null)),
+    getPhotoChecks(supabase, (items.data ?? []).map((r) => r.id)),
+  ]);
+  const rows: PlanItem[] = (items.data ?? []).map((r) => {
+    const check = checks.get(r.id);
+    const photoNote = check?.needsWork ? photoCheckSentence(check) : null;
+    const missing = missingForPublish({ title: r.title, priceCents: r.current_price_cents, photoCount: r.photos?.[0]?.count ?? 0, categoryKey: r.categories?.key ?? null });
+    if (photoNote) missing.push("photos à compléter");
+    return {
+      id: r.id,
+      code: r.code,
+      title: r.title,
+      priceCents: r.current_price_cents,
+      status: r.status,
+      thumbUrl: r.main_photo?.thumb_path ? (signed.get(r.main_photo.thumb_path) ?? null) : null,
+      missing,
+      photoNote,
+    };
+  });
   const ready = rows.filter((r) => r.missing.length === 0);
   const notReady = rows.filter((r) => r.missing.length > 0);
   const publishedToday = today.count ?? 0;
