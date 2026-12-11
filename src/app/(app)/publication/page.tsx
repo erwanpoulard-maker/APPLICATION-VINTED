@@ -24,7 +24,7 @@ export default function PublicationPage() {
     <>
       <PageHeader
         title="À publier"
-        description="Vos annonces prêtes, réparties sur la semaine. Publiez celles du jour sur Vinted, puis cliquez « Mis en vente » : le planning se recalcule tout seul."
+        description="Vos annonces prêtes, réparties sur la semaine. Publiez celles du jour sur Vinted, puis cliquez « Marquer en vente » : le planning se recalcule tout seul."
         actions={<ButtonLink href="/publication/modeles">Modèles d’annonce</ButtonLink>}
       />
       <Suspense fallback={<Skeleton className="h-96" />}>
