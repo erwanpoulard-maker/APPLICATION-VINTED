@@ -7,7 +7,11 @@ export interface ExtensionListing {
   brand: string;
   size: string;
   category: string;
+  /** Les étapes du chemin de catégorie, comme dans les listes de Vinted. */
+  categoryPath: string[];
   color: string;
+  /** Une ou deux couleurs, avec les noms de Vinted. */
+  colors: string[];
   condition: string;
   material: string;
 }
@@ -23,6 +27,12 @@ export function priceForVinted(cents: number | null | undefined): string {
   const euros = Math.floor(cents / 100);
   const rest = cents % 100;
   return rest === 0 ? String(euros) : `${euros},${String(rest).padStart(2, "0")}`;
+}
+
+/** « Femme > Jeans > Jeans droits » → ["Femme", "Jeans", "Jeans droits"]. */
+export function categorySteps(path: string | null | undefined): string[] {
+  if (!path) return [];
+  return path.split(/\s*(?:>|›|\/)\s*/).filter(Boolean);
 }
 
 /** « Femme > Jeans > Jeans droits » : on garde les mots de Vinted, avec un séparateur lisible. */
@@ -43,6 +53,7 @@ export function toExtensionListing(input: {
   size?: string | null;
   category?: string | null;
   color?: string | null;
+  colors?: string[];
   condition?: string | null;
   material?: string | null;
 }): ExtensionListing {
@@ -54,7 +65,9 @@ export function toExtensionListing(input: {
     brand: input.brand?.trim() ?? "",
     size: input.size?.trim() ?? "",
     category: categoryForVinted(input.category),
+    categoryPath: categorySteps(input.category),
     color: input.color?.trim() ?? "",
+    colors: (input.colors ?? []).slice(0, 2),
     condition: input.condition ?? "",
     material: input.material?.trim() ?? "",
   };

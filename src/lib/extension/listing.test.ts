@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { categoryForVinted, priceForVinted, toExtensionListing } from "./listing";
+import { categoryForVinted, categorySteps, priceForVinted, toExtensionListing } from "./listing";
 
 describe("annonce pour l'extension", () => {
   it("écrit le prix comme on le tape dans Vinted", () => {
@@ -14,10 +14,12 @@ describe("annonce pour l'extension", () => {
     expect(categoryForVinted("Femme > Jeans > Jeans droits")).toBe("Femme › Jeans › Jeans droits");
     expect(categoryForVinted("Homme / Pulls")).toBe("Homme › Pulls");
     expect(categoryForVinted(null)).toBe("");
+    expect(categorySteps("Femme > Jeans > Jeans droits")).toEqual(["Femme", "Jeans", "Jeans droits"]);
   });
 
   it("nettoie les champs vides", () => {
-    const l = toExtensionListing({ code: "A-0012", title: " Jean Levi's 501 ", description: "Très bon état\n", priceCents: 2500, brand: null });
+    const l = toExtensionListing({ code: "A-0012", title: " Jean Levi's 501 ", description: "Très bon état\n", priceCents: 2500, brand: null, colors: ["Bleu", "Blanc", "Noir"] });
+    expect(l.colors).toEqual(["Bleu", "Blanc"]);
     expect(l).toMatchObject({ code: "A-0012", title: "Jean Levi's 501", description: "Très bon état", price: "25", brand: "", size: "" });
   });
 });

@@ -53,16 +53,16 @@ const INSTALL: { title: string; body: ReactNode }[] = [
   },
   {
     title: "Rechargez Pli",
-    body: <>Appuyez sur F5 sur cette page : l’indicateur en haut doit passer au vert. Le bouton « Envoyer vers Vinted » des fiches est alors actif.</>,
+    body: <>Appuyez sur F5 sur cette page : l’indicateur en haut doit passer au vert. Le bouton « Poster sur Vinted » des fiches est alors actif.</>,
   },
 ];
 
 const USE = [
-  "Dans Pli, ouvrez la fiche de l’article et cliquez sur « Envoyer vers Vinted ».",
-  "Cliquez sur « Ouvrir la page Vendre de Vinted » (vous devez être connecté à Vinted dans ce même Chrome).",
-  "En bas à droite de la page Vinted, dans le cadre Pli, cliquez sur « Remplir l’annonce » : photos, titre, description et prix se remplissent.",
-  "Choisissez dans les listes de Vinted la catégorie, la taille, l’état et la couleur : le cadre Pli vous les rappelle avec un bouton Copier.",
-  "Relisez tout, puis cliquez vous-même sur « Ajouter ». Revenez dans Pli et passez l’article « En vente ».",
+  "Soyez connecté à Vinted dans ce même Chrome.",
+  "Dans Pli, ouvrez la fiche de l’article et cliquez sur « Poster sur Vinted ».",
+  "Vinted s’ouvre dans un nouvel onglet et se remplit tout seul : photos, titre, description, catégorie, marque, taille, état, couleur et prix. Ne touchez à rien pendant les quelques secondes du remplissage.",
+  "Le cadre Pli, en bas à droite, affiche « Tout est rempli » ou nomme les champs à compléter vous-même.",
+  "Relisez, puis cliquez vous-même sur « Ajouter ». Revenez dans Pli et cliquez « Marquer en vente ».",
 ];
 
 export default function ExtensionPage() {
@@ -70,7 +70,7 @@ export default function ExtensionPage() {
     <>
       <PageHeader
         title="Extension Vinted"
-        description="Une petite extension pour Chrome qui remplit la page « Vendre » de Vinted avec l’annonce préparée dans Pli. Vous gardez le dernier clic."
+        description="Une petite extension pour Chrome : « Poster sur Vinted » ouvre la page Vendre et la remplit avec l’annonce préparée dans Pli. Vous gardez le dernier clic."
         actions={
           <a
             href="/pli-extension.zip"
@@ -115,7 +115,7 @@ export default function ExtensionPage() {
           <Card>
             <CardTitle>Ce qu’elle fait, et ce qu’elle ne fait pas</CardTitle>
             <ul className="m-0 flex flex-col gap-2 pl-5 text-sm">
-              <li>Elle ne fait rien tant que vous ne cliquez pas sur « Remplir l’annonce ».</li>
+              <li>Elle ne fait rien tant que vous ne cliquez pas sur « Poster sur Vinted » dans Pli.</li>
               <li>Elle ne clique jamais sur « Ajouter » : c’est toujours vous qui publiez.</li>
               <li>Elle ne lit pas vos mots de passe ni vos cookies Vinted, et n’envoie rien à Vinted elle-même.</li>
               <li>Elle ne republie pas, n’écrit pas aux acheteurs, ne tourne pas en arrière-plan.</li>
