@@ -4,11 +4,12 @@ import { connection } from "next/server";
 import { ButtonLink } from "@/components/ui/button";
 import { Card, CardTitle, Kpi } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/empty-state";
-import { IconCalendar, IconCheckCircle, IconChevronRight, IconClock, IconGroups, IconImport, IconList, IconPlus } from "@/components/ui/icons";
+import { IconCalendar, IconChevronRight, IconClock, IconGroups, IconImport, IconList, IconPlus, IconSend } from "@/components/ui/icons";
 import { currentMonth, monthName, monthPlan } from "@/lib/advice/seasons";
 import { PageHeader } from "@/components/ui/page-header";
 import { StatusBadge } from "@/components/ui/status-badge";
 import { getDashboardStats } from "@/lib/data/queries";
+import { getPublishingSummary } from "@/lib/data/publishing";
 import type { ItemStatus } from "@/lib/domain/status";
 import { formatCents } from "@/lib/money";
 
@@ -78,7 +79,7 @@ const STOCK_BAR: { status: ItemStatus; color: string }[] = [
 ];
 
 async function DashboardData() {
-  const stats = await getDashboardStats();
+  const [stats, pub] = await Promise.all([getDashboardStats(), getPublishingSummary()]);
   const s = stats ?? {
     inStock: 0,
     toPrepare: 0,
@@ -140,9 +141,21 @@ async function DashboardData() {
 
         <Card className="flex-[1_1_300px] gap-1">
           <CardTitle>À faire aujourd’hui</CardTitle>
-          <TodoLink href="/rappels" tone="orange" icon={<IconClock />} title={`${s.dueReminders} article(s) à réexaminer`} hint="délai de 21 jours atteint" />
+          <TodoLink
+            href="/publication"
+            tone="blue"
+            icon={<IconSend size={16} />}
+            title={`${pub.toPublishToday} annonce(s) à publier aujourd’hui`}
+            hint={`vers ${pub.time.replace(":", " h ").replace(/ 00$/, "")}, d’après votre planning`}
+          />
+          <TodoLink
+            href="/rappels"
+            tone="orange"
+            icon={<IconClock />}
+            title={`${pub.lifecycle + s.dueReminders} annonce(s) à réexaminer`}
+            hint={pub.lifecycle ? `dont ${pub.lifecycle} baisse(s) ou republication(s) proposée(s)` : "baisse ou republication proposée"}
+          />
           <TodoLink href="/regroupement" tone="green" icon={<IconGroups />} title={`${s.photosToSort} photo(s) à trier`} hint="à rattacher à un article" />
-          <TodoLink href="/articles?statut=pret" tone="blue" icon={<IconCheckCircle />} title={`${s.readyToPublish} article(s) prêts à publier`} hint="titres et descriptions générés" />
           <TodoLink href="/articles?statut=brouillon" tone="neutral" icon={<IconList />} title={`${s.toPrepare} fiche(s) à compléter`} hint="mesures, prix ou photos manquants" />
           <TodoLink
             href="/saisons"

@@ -18,6 +18,8 @@ import { createClient } from "@/lib/supabase/server";
 import { jeanAudience, loadSizeGuides, sizingForItem } from "@/lib/sizing/for-item";
 import { SizeAdvice } from "./size-advice";
 import { StepButtons } from "../step-buttons";
+import { TemplateChooser } from "./template-chooser";
+import { SimilarItems } from "./similar-items";
 
 export const metadata = { title: "Fiche article" };
 
@@ -55,7 +57,7 @@ async function ItemSheet({ params }: { params: PageProps<"/articles/[code]">["pa
 
   const { item, measures, prices, history, reminders, photos, defects } = data;
   const status = displayStatus(item.status, reminders.some((r) => new Date(r.due_at) <= new Date()));
-  const { title, description, generated } = listingTexts(data, templates);
+  const { title, description, generated, template } = listingTexts(data, templates);
   const [neighbours, minMargin, sizing] = await Promise.all([getItemNeighbours(item.item_number), getMinMarginCents(), jeanSizing(item, measures)]);
 
   return (
@@ -92,6 +94,13 @@ async function ItemSheet({ params }: { params: PageProps<"/articles/[code]">["pa
           <Card>
             <CardTitle aside={<Link href="/reglages#modeles">modifier le modèle</Link>}>Annonce prête à copier</CardTitle>
             <div className="flex flex-col gap-3">
+              <TemplateChooser
+                itemId={item.id}
+                chosenId={item.listing_template_id ?? null}
+                usedName={template?.name ?? null}
+                templates={templates.custom.map((t) => ({ id: t.id, name: t.name }))}
+                hasSavedDescription={!generated}
+              />
               <CopyBlock label={`Titre · ${title.length} caractères`} text={title || "Complétez la fiche pour générer le titre."} />
               <CopyBlock label={generated ? "Description (écrite avec votre modèle)" : "Description"} text={description} multiline />
               {measures.length === 0 ? (
@@ -102,6 +111,10 @@ async function ItemSheet({ params }: { params: PageProps<"/articles/[code]">["pa
               ) : null}
             </div>
           </Card>
+
+          <Suspense fallback={null}>
+            <SimilarItems itemId={item.id} />
+          </Suspense>
         </div>
 
         <div className="flex min-w-0 flex-[2_1_320px] flex-col gap-4">

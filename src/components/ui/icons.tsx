@@ -101,3 +101,6 @@ export function LogoMark({ size = 28 }: { size?: number }) {
 export const IconBox = (p: IconProps) => (
   <svg {...base(p)}><path d="M3 8l9-5 9 5v8l-9 5-9-5z" /><path d="M3 8l9 5 9-5M12 13v8" /></svg>
 );
+export const IconSend = (p: IconProps) => (
+  <svg {...base(p)}><path d="M21 3L10 14" /><path d="M21 3l-7 18-4-7-7-4z" /></svg>
+);

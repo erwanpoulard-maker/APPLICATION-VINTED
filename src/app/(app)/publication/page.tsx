@@ -1,0 +1,123 @@
+import { Suspense } from "react";
+import Link from "next/link";
+import { Card, CardTitle } from "@/components/ui/card";
+import { EmptyState, Skeleton } from "@/components/ui/empty-state";
+import { IconSend } from "@/components/ui/icons";
+import { PageHeader } from "@/components/ui/page-header";
+import { ButtonLink } from "@/components/ui/button";
+import { getPublishPlan, type PlanItem } from "@/lib/data/publishing";
+import { WEEKDAYS } from "@/lib/domain/publish-plan";
+import { formatCents } from "@/lib/money";
+import { StepButtons } from "../articles/step-buttons";
+import { PublishSettingsForm } from "./publish-settings-form";
+
+export const metadata = { title: "À publier" };
+
+const dayFmt = new Intl.DateTimeFormat("fr-FR", { day: "numeric", month: "long", timeZone: "UTC" });
+
+export default function PublicationPage() {
+  return (
+    <>
+      <PageHeader
+        title="À publier"
+        description="Vos annonces prêtes, réparties sur la semaine. Publiez celles du jour sur Vinted, puis cliquez « Mis en vente » : le planning se recalcule tout seul."
+        actions={<ButtonLink href="/publication/modeles">Modèles d’annonce</ButtonLink>}
+      />
+      <Suspense fallback={<Skeleton className="h-96" />}>
+        <Plan />
+      </Suspense>
+    </>
+  );
+}
+
+async function Plan() {
+  const data = await getPublishPlan();
+  if (!data) return <EmptyState title="Base de données non branchée" />;
+  const { settings, plan, notReady, publishedToday, readyCount } = data;
+  const hour = settings.publish.time.replace(":", " h ").replace(/ 00$/, "");
+
+  return (
+    <div className="flex flex-col gap-4">
+      <Card>
+        <CardTitle aside={`${readyCount} annonce(s) prête(s) · ${publishedToday} publiée(s) aujourd’hui`}>Mon rythme</CardTitle>
+        <PublishSettingsForm initial={settings.publish} dbReady={settings.dbReady} />
+      </Card>
+
+      {readyCount === 0 ? (
+        <EmptyState icon={<IconSend />} title="Aucune annonce prête">
+          Une annonce est prête quand elle a un titre, un prix, une catégorie et au moins une photo.
+        </EmptyState>
+      ) : (
+        <div className="grid gap-4 lg:grid-cols-2">
+          {plan.days
+            .filter((d) => d.items.length > 0 || d.isToday)
+            .map((d) => (
+              <Card key={d.date} className={d.isToday ? "border-pin" : undefined}>
+                <CardTitle aside={d.items.length ? `${d.items.length} à ${hour}` : undefined}>
+                  {d.isToday ? "Aujourd’hui" : WEEKDAYS[d.weekday].replace(/^./, (c) => c.toUpperCase())}{" "}
+                  <span className="font-normal text-subtle">{dayFmt.format(new Date(`${d.date}T12:00:00Z`))}</span>
+                </CardTitle>
+                {d.items.length === 0 ? (
+                  <p className="m-0 text-sm text-subtle">{d.capacity === 0 ? "Le rythme du jour est atteint. Bravo." : "Rien de prévu."}</p>
+                ) : (
+                  <PlanList items={d.items} />
+                )}
+              </Card>
+            ))}
+          {plan.later.length ? (
+            <Card>
+              <CardTitle aside={`${plan.later.length} annonce(s)`}>Plus tard</CardTitle>
+              <PlanList items={plan.later} />
+            </Card>
+          ) : null}
+        </div>
+      )}
+
+      {notReady.length ? (
+        <Card>
+          <CardTitle aside="à compléter avant de les publier">Pas encore prêtes</CardTitle>
+          <ul className="m-0 flex list-none flex-col p-0">
+            {notReady.map((i) => (
+              <li key={i.id} className="flex flex-wrap items-center gap-3 border-b border-line py-2 last:border-0">
+                <Link href={`/articles/${i.code}/modifier`} className="flex flex-1 items-center gap-3 no-underline">
+                  <span className="font-mono text-xs text-subtle">{i.code}</span>
+                  <span className="text-sm font-[550]">{i.title ?? "Sans titre"}</span>
+                </Link>
+                <span className="text-xs text-warn-ink">manque : {i.missing.join(", ")}</span>
+              </li>
+            ))}
+          </ul>
+        </Card>
+      ) : null}
+
+      <p className="m-0 text-xs text-subtle">
+        Pli ne publie rien à votre place : il vous dit quoi publier et quand. Publier chaque jour un peu, plutôt que tout d’un coup, garde votre dressing en haut des
+        résultats. Vos conseils parlent de 6 à 10 annonces par jour ; réglez le rythme ci-dessus.
+      </p>
+    </div>
+  );
+}
+
+function PlanList({ items }: { items: PlanItem[] }) {
+  return (
+    <ul className="m-0 flex list-none flex-col p-0">
+      {items.map((i) => (
+        <li key={i.id} className="flex items-center gap-3 border-b border-line py-2 last:border-0">
+          {i.thumbUrl ? (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img src={i.thumbUrl} alt="" className="h-11 w-11 shrink-0 rounded-sm object-cover" />
+          ) : (
+            <span className="h-11 w-11 shrink-0 rounded-sm bg-sunken" />
+          )}
+          <Link href={`/articles/${i.code}`} className="flex min-w-0 flex-1 flex-col no-underline">
+            <span className="truncate text-sm font-[550]">{i.title}</span>
+            <span className="font-mono text-xs text-subtle">
+              {i.code} · {formatCents(i.priceCents)}
+            </span>
+          </Link>
+          <StepButtons itemId={i.id} status={i.status} priceCents={i.priceCents} compact />
+        </li>
+      ))}
+    </ul>
+  );
+}

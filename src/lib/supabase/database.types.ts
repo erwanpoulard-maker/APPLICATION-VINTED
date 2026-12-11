@@ -43,6 +43,10 @@ export type Database = {
           grouping_gap_seconds: number;
           timezone: string;
           min_margin_cents: number;
+          publish_per_day: number;
+          publish_time: string;
+          publish_days: number[];
+          lifecycle_rules: Json;
         };
         Insert: {
           account_id: string;
@@ -53,6 +57,10 @@ export type Database = {
           grouping_gap_seconds?: number;
           timezone?: string;
           min_margin_cents?: number;
+          publish_per_day?: number;
+          publish_time?: string;
+          publish_days?: number[];
+          lifecycle_rules?: Json;
         };
         Update: {
           account_id?: string;
@@ -63,6 +71,10 @@ export type Database = {
           grouping_gap_seconds?: number;
           timezone?: string;
           min_margin_cents?: number;
+          publish_per_day?: number;
+          publish_time?: string;
+          publish_days?: number[];
+          lifecycle_rules?: Json;
         };
         Relationships: [
           {
@@ -141,7 +153,15 @@ export type Database = {
           created_at?: string;
           updated_at?: string;
         };
-        Relationships: [];
+        Relationships: [
+          {
+            foreignKeyName: "advice_sheets_account_id_fkey";
+            columns: ["account_id"];
+            isOneToOne: false;
+            referencedRelation: "accounts";
+            referencedColumns: ["id"];
+          },
+        ];
       };
       audit_log: {
         Row: {
@@ -627,13 +647,14 @@ export type Database = {
           current_price_cents: number | null;
           main_photo_id: string | null;
           notes: string | null;
-          presentation: string | null;
-          target_price_cents: number | null;
-          floor_price_cents: number | null;
           created_at: string;
           updated_at: string;
           deleted_at: string | null;
           version: number;
+          presentation: string | null;
+          target_price_cents: number | null;
+          floor_price_cents: number | null;
+          listing_template_id: string | null;
         };
         Insert: {
           id?: string;
@@ -658,13 +679,14 @@ export type Database = {
           current_price_cents?: number | null;
           main_photo_id?: string | null;
           notes?: string | null;
-          presentation?: string | null;
-          target_price_cents?: number | null;
-          floor_price_cents?: number | null;
           created_at?: string;
           updated_at?: string;
           deleted_at?: string | null;
           version?: number;
+          presentation?: string | null;
+          target_price_cents?: number | null;
+          floor_price_cents?: number | null;
+          listing_template_id?: string | null;
         };
         Update: {
           id?: string;
@@ -689,13 +711,14 @@ export type Database = {
           current_price_cents?: number | null;
           main_photo_id?: string | null;
           notes?: string | null;
-          presentation?: string | null;
-          target_price_cents?: number | null;
-          floor_price_cents?: number | null;
           created_at?: string;
           updated_at?: string;
           deleted_at?: string | null;
           version?: number;
+          presentation?: string | null;
+          target_price_cents?: number | null;
+          floor_price_cents?: number | null;
+          listing_template_id?: string | null;
         };
         Relationships: [
           {
@@ -717,6 +740,13 @@ export type Database = {
             columns: ["category_id"];
             isOneToOne: false;
             referencedRelation: "categories";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "items_listing_template_id_fkey";
+            columns: ["listing_template_id"];
+            isOneToOne: false;
+            referencedRelation: "listing_templates";
             referencedColumns: ["id"];
           },
           {
@@ -790,6 +820,47 @@ export type Database = {
             columns: ["listing_id"];
             isOneToOne: false;
             referencedRelation: "listings";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      listing_templates: {
+        Row: {
+          id: string;
+          account_id: string;
+          name: string;
+          category_key: string | null;
+          title_template: string;
+          description_template: string;
+          sort_order: number;
+          created_at: string;
+        };
+        Insert: {
+          id?: string;
+          account_id: string;
+          name: string;
+          category_key?: string | null;
+          title_template: string;
+          description_template: string;
+          sort_order?: number;
+          created_at?: string;
+        };
+        Update: {
+          id?: string;
+          account_id?: string;
+          name?: string;
+          category_key?: string | null;
+          title_template?: string;
+          description_template?: string;
+          sort_order?: number;
+          created_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "listing_templates_account_id_fkey";
+            columns: ["account_id"];
+            isOneToOne: false;
+            referencedRelation: "accounts";
             referencedColumns: ["id"];
           },
         ];
@@ -1305,6 +1376,47 @@ export type Database = {
         Relationships: [
           {
             foreignKeyName: "shoot_sessions_account_id_fkey";
+            columns: ["account_id"];
+            isOneToOne: false;
+            referencedRelation: "accounts";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      size_guides: {
+        Row: {
+          id: string;
+          account_id: string | null;
+          brand: string;
+          garment: string;
+          audience: string;
+          data: Json;
+          source: string | null;
+          updated_at: string;
+        };
+        Insert: {
+          id?: string;
+          account_id?: string | null;
+          brand: string;
+          garment: string;
+          audience: string;
+          data: Json;
+          source?: string | null;
+          updated_at?: string;
+        };
+        Update: {
+          id?: string;
+          account_id?: string | null;
+          brand?: string;
+          garment?: string;
+          audience?: string;
+          data?: Json;
+          source?: string | null;
+          updated_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "size_guides_account_id_fkey";
             columns: ["account_id"];
             isOneToOne: false;
             referencedRelation: "accounts";
