@@ -104,7 +104,7 @@ export const DEFAULT_TITLE_TEMPLATE = "{titre}{taille_courte? - Taille }{taille_
  * Sobre, quelques émojis discrets. Modifiable dans les réglages.
  */
 export const DEFAULT_DESCRIPTION_TEMPLATE = `{presentation}{defauts?
-⚠ À noter : }{defauts}{defauts?. Regardez bien les photos.}
+⚠ À noter : }{defauts}{defauts?. Regarde bien les photos.}
 
 ➡ État : {etat}{etat?, }lavé avant envoi
 {taille?📏 Taille : }{taille}{matiere?
@@ -117,6 +117,18 @@ Prix négociable raisonnablement.
 
 /** Anciens modèles copiés dans les comptes à l'inscription : remplacés par les nouveaux. */
 const LEGACY_TEMPLATES = new Set([
+  // Modèle par défaut du 11 décembre au matin (« Regardez » au lieu de « Regarde »).
+  `{presentation}{defauts?
+⚠ À noter : }{defauts}{defauts?. Regardez bien les photos.}
+
+➡ État : {etat}{etat?, }lavé avant envoi
+{taille?📏 Taille : }{taille}{matiere?
+Matière : }{matiere}{mesures?
+}{mesures}
+
+📦 Envoi rapide et soigné
+Prix négociable raisonnablement.
+🎁 Réduction si tu t’abonnes à ma boutique ou si tu prends un lot de plusieurs articles.`,
   "{titre} {taille_courte?taille }{taille_courte}",
   // Modèle par défaut du 10 décembre (avant le style émojis).
   `{titre}{taille?, taille }{taille}.{presentation?

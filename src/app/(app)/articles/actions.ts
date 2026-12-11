@@ -88,7 +88,7 @@ export async function saveItem(_prev: FormState, formData: FormData): Promise<Fo
     notes: text("notes"),
     presentation: text("presentation"),
     // Description non retouchée : on ne la fige pas, elle suivra la fiche et le modèle.
-    description: text("description") === text("description_auto") ? null : text("description"),
+    description: formData.get("description_is_auto") === "1" ? null : text("description"),
   };
   const priceLevels = { target_price_cents: target, floor_price_cents: floor };
 

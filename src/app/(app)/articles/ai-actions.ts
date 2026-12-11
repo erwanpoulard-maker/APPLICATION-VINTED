@@ -4,7 +4,7 @@ import Anthropic from "@anthropic-ai/sdk";
 import { zodOutputFormat } from "@anthropic-ai/sdk/helpers/zod";
 import { createClient } from "@/lib/supabase/server";
 import { ITEM_PROPOSAL_PROMPT, ItemProposalSchema, VISION_MODEL } from "@/lib/vision/schema";
-import { guessCategory } from "@/lib/catalog/vinted";
+import { guessCategoryWithTitle } from "@/lib/catalog/vinted";
 import { splitColors } from "@/lib/catalog/attributes";
 import { stripFiller } from "@/lib/text/filler";
 
@@ -72,7 +72,7 @@ export async function proposeFromPhotos(itemId: string): Promise<{ proposal?: It
         size: clean(out.size),
         material: clean(out.material),
         defects: out.defects.map((d) => d.trim()).filter(Boolean),
-        categoryKey: guessCategory(out.type, out.audience),
+        categoryKey: guessCategoryWithTitle(out.type, out.title, out.audience),
       },
     };
   } catch (error) {
