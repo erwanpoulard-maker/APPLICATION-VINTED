@@ -13,6 +13,8 @@ export const TwinsRequestSchema = z.object({
         n: z.number().int().min(1),
         takenAt: z.string().nullable(),
         label: z.string().max(200).nullable(),
+        /** Photo seule, pas encore rangée dans un vêtement. */
+        single: z.boolean().optional(),
         photos: z.array(z.string().min(100).max(400_000)).min(1).max(3),
       }),
     )
@@ -42,9 +44,10 @@ export interface TwinSuggestion {
   reason: string;
 }
 
-export const TWINS_PROMPT = `Tu aides une personne qui revend des vêtements d'occasion. Elle photographie parfois le même vêtement en plusieurs séances : par exemple d'abord le vêtement entier avec ses étiquettes, puis un autre jour le même vêtement avec un mètre ruban pour les mesures. Elle a aussi parfois rephotographié un vêtement déjà enregistré comme article.
+export const TWINS_PROMPT = `Tu aides une personne qui revend des vêtements d'occasion. Elle photographie parfois le même vêtement en plusieurs séances : par exemple d'abord le vêtement entier avec ses étiquettes, puis un autre jour le même vêtement avec un mètre ruban pour les mesures. Les étiquettes (taille W/L, modèle, marque) sont le meilleur indice : un jean vu de loin sans étiquette peut correspondre aux étiquettes d'un autre groupe. Elle a aussi parfois rephotographié un vêtement déjà enregistré comme article.
 Tu reçois les vêtements d'une séance d'import, numérotés dans l'ordre de prise de vue (« Vêtement 1 », « Vêtement 2 »…), avec une à trois photos chacun (photo d'ensemble, puis détails ou mesures : sur les photos de mesure, regarde le tissu, le délavage, les coutures), puis éventuellement les articles déjà en stock (code + photo principale).
-Pour chaque vêtement qui est le MÊME vêtement physique qu'un vêtement plus haut dans la liste (numéro plus petit) ou qu'un article en stock, renvoie :
+Viennent ensuite éventuellement des « Photo seule N » : des photos isolées, souvent la photo d'ensemble d'un vêtement dont les gros plans (étiquettes, mesures) sont dans un des vêtements de la liste. Pour une photo seule, sameAsGroup peut désigner N'IMPORTE QUEL vêtement de la liste (avant ou après), jamais une autre photo seule.
+Pour chaque vêtement (ou photo seule) qui est le MÊME vêtement physique qu'un vêtement plus haut dans la liste (numéro plus petit) ou qu'un article en stock, renvoie :
 - group : son numéro,
 - sameAsGroup : le numéro du vêtement plus haut identique, sinon null,
 - sameAsCode : le code exact de l'article en stock identique (ex. A-0012), sinon null (un seul des deux est rempli),

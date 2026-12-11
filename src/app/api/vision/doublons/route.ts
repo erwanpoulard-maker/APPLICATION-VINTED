@@ -47,7 +47,7 @@ export async function POST(request: Request) {
   const content: Anthropic.ContentBlockParam[] = [{ type: "text", text: "Vêtements de la séance, dans l’ordre de prise de vue :" }];
   for (const g of groups) {
     const when = g.takenAt ? timeFmt.format(new Date(g.takenAt)) : "heure inconnue";
-    content.push({ type: "text", text: `Vêtement ${g.n} · ${when}${g.label ? ` · ${g.label}` : ""}` });
+    content.push({ type: "text", text: `${g.single ? "Photo seule" : "Vêtement"} ${g.n} · ${when}${g.label ? ` · ${g.label}` : ""}` });
     for (const data of g.photos) content.push({ type: "image", source: { type: "base64", media_type: "image/jpeg", data } });
   }
   const shown = stock.filter((i) => url.has(i.main_photo!.thumb_path));
@@ -69,6 +69,7 @@ export async function POST(request: Request) {
       messages: [{ role: "user", content }],
     });
     const numbers = new Set(groups.map((g) => g.n));
+    const singles = new Set(groups.filter((g) => g.single).map((g) => g.n));
     const byCode = new Map(shown.map((i) => [i.code, i]));
     const seen = new Set<number>();
     const twins: TwinSuggestion[] = [];
@@ -77,7 +78,8 @@ export async function POST(request: Request) {
       if (!numbers.has(t.group) || seen.has(t.group) || confidence < 0.5) continue;
       const item = t.sameAsCode ? byCode.get(t.sameAsCode.trim()) : undefined;
       if (item) twins.push({ group: t.group, target: { kind: "item", itemId: item.id, code: item.code, title: item.title }, confidence, reason: t.reason });
-      else if (t.sameAsGroup != null && t.sameAsGroup < t.group && numbers.has(t.sameAsGroup))
+      // Un vêtement va vers un vêtement plus haut ; une photo seule vers n'importe quel vêtement.
+      else if (t.sameAsGroup != null && numbers.has(t.sameAsGroup) && !singles.has(t.sameAsGroup) && (singles.has(t.group) || t.sameAsGroup < t.group))
         twins.push({ group: t.group, target: { kind: "group", n: t.sameAsGroup }, confidence, reason: t.reason });
       else continue;
       seen.add(t.group);
