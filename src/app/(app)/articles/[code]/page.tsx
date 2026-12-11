@@ -92,21 +92,21 @@ async function ItemSheet({ params }: { params: PageProps<"/articles/[code]">["pa
   return (
     <>
       <section className="flex flex-wrap items-end gap-4">
-        <div className="flex min-w-0 flex-col gap-1.5">
+        <div className="flex min-w-0 flex-1 flex-col gap-1.5">
           <span className="font-mono text-[13px] text-subtle">
             N° {item.code} · ajouté le {dateFmt.format(new Date(item.created_at))}
           </span>
           <h1 className="m-0 text-[28px] font-[650] tracking-[-0.025em]">{item.title ?? "Sans titre"}</h1>
-          {toFill.length ? (
-            <Link href={`/articles/${item.code}/modifier`} className="text-[13px] text-subtle underline hover:text-ink">
-              Pour publier, il manque : {toFill.join(", ")}
-            </Link>
-          ) : null}
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+            <StatusBadge status={status} />
+            <StepButtons itemId={item.id} status={item.status} priceCents={item.current_price_cents} muted={toFill.length > 0} />
+            {toFill.length ? (
+              <Link href={`/articles/${item.code}/modifier`} className="text-[13px] text-subtle underline hover:text-ink">
+                Pour publier, il manque : {toFill.join(", ")}
+              </Link>
+            ) : null}
+          </div>
         </div>
-        <StatusBadge status={status} className="mb-1.5" />
-        <span className="mb-0.5">
-          <StepButtons itemId={item.id} status={item.status} priceCents={item.current_price_cents} muted={toFill.length > 0} />
-        </span>
 
         <div className="mb-0.5 ml-auto flex gap-2">
           <SheetKeys prev={neighbours.prev} next={neighbours.next} />
