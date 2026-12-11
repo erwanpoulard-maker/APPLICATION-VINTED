@@ -4,7 +4,7 @@ import { useState } from "react";
 import { cn } from "@/components/ui/cn";
 
 /** Texte d'annonce avec un bouton « Copier » pour le coller dans Vinted. */
-export function CopyBlock({ label, text, multiline = false }: { label: string; text: string; multiline?: boolean }) {
+export function CopyBlock({ label, text, multiline = false, onCopy }: { label: string; text: string; multiline?: boolean; onCopy?: () => void }) {
   const [copied, setCopied] = useState(false);
   return (
     <div className="flex flex-col gap-1">
@@ -15,6 +15,7 @@ export function CopyBlock({ label, text, multiline = false }: { label: string; t
           onClick={async () => {
             await navigator.clipboard.writeText(text);
             setCopied(true);
+            onCopy?.();
             setTimeout(() => setCopied(false), 1500);
           }}
           className={cn(

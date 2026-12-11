@@ -8,6 +8,7 @@ import { listingTexts } from "@/lib/text/item-text";
 import { CopyBlock } from "../[code]/copy-block";
 import { PanelKeys } from "./panel-keys";
 import { PanelPhotos } from "./panel-photos";
+import { StepButtons } from "../step-buttons";
 
 /**
  * Panneau latéral de la liste : l'article ouvert, ses photos, son annonce
@@ -83,8 +84,8 @@ export async function ItemPanel({
               Modifier
             </ButtonLink>
             <ButtonLink href={`/articles/${item.code}`}>Fiche complète (photos, prix…)</ButtonLink>
-            <ButtonLink href={`/etiquettes/imprimer?codes=${encodeURIComponent(item.code)}`}>Étiquette</ButtonLink>
           </div>
+          <StepButtons itemId={item.id} status={item.status} priceCents={item.current_price_cents} />
 
           <CopyBlock label={`Titre · ${title.length} caractères`} text={title || "Complétez la fiche pour générer le titre."} />
           <CopyBlock label="Description" text={description} multiline />

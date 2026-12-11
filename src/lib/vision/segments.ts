@@ -1,3 +1,4 @@
+import { stripFiller } from "@/lib/text/filler";
 import type { GarmentInfo, PhotoView, Rotation, VisionResponse, VisionSegment } from "./types";
 
 /**
@@ -131,7 +132,7 @@ function toInfo(g: RawGarment): GarmentInfo {
     distinctive: text(g.distinctive),
     defects: (g.defects ?? []).map((d) => d.trim()).filter(Boolean),
     title: text(g.title),
-    details: text(g.details),
+    details: stripFiller(text(g.details)),
   };
 }
 

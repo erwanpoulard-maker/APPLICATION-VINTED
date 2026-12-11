@@ -1,0 +1,142 @@
+"use client";
+
+import { useState } from "react";
+import { Button } from "@/components/ui/button";
+
+interface ShipItem {
+  id: string;
+  code: string;
+  title: string | null;
+  size: string | null;
+  bin: string | null;
+}
+
+interface Dropped {
+  name: string;
+  bytes: ArrayBuffer;
+  itemId: string;
+}
+
+/**
+ * Bordereaux groupés : tout se passe dans le navigateur. On associe chaque
+ * bordereau à un article vendu (dans l'ordre des ventes par défaut, modifiable).
+ */
+export function LabelMerger({ items }: { items: ShipItem[] }) {
+  const [files, setFiles] = useState<Dropped[]>([]);
+  const [thermal, setThermal] = useState(false);
+  const [sheet, setSheet] = useState(true);
+  const [busy, setBusy] = useState(false);
+  const [report, setReport] = useState<string[]>([]);
+  const [over, setOver] = useState(false);
+
+  const add = async (list: FileList | null) => {
+    if (!list) return;
+    const pdfs = [...list].filter((f) => f.type === "application/pdf" || f.name.toLowerCase().endsWith(".pdf")).sort((a, b) => a.lastModified - b.lastModified);
+    const next = [...files];
+    for (const f of pdfs) {
+      const used = new Set(next.map((x) => x.itemId));
+      next.push({ name: f.name, bytes: await f.arrayBuffer(), itemId: items.find((i) => !used.has(i.id))?.id ?? "" });
+    }
+    setFiles(next);
+    setReport([]);
+  };
+
+  const build = async () => {
+    setBusy(true);
+    try {
+      const { mergeLabels } = await import("@/lib/labels/merge");
+      const dateLabel = new Intl.DateTimeFormat("fr-FR", { weekday: "long", day: "numeric", month: "long" }).format(new Date());
+      const r = await mergeLabels(
+        files.map((f) => ({ name: f.name, bytes: f.bytes, item: items.find((i) => i.id === f.itemId) ?? null })),
+        { thermal, packingSheet: sheet, dateLabel },
+      );
+      const url = URL.createObjectURL(new Blob([r.pdf.slice().buffer], { type: "application/pdf" }));
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `bordereaux-${new Date().toISOString().slice(0, 10)}.pdf`;
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(url), 10_000);
+      setReport([`PDF créé : ${r.pages} page(s).`, ...r.errors]);
+    } catch {
+      setReport(["Le PDF n’a pas pu être créé. Réessayez, ou imprimez les bordereaux un par un."]);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <div className="flex flex-col gap-4">
+      <label
+        onDragOver={(e) => {
+          e.preventDefault();
+          setOver(true);
+        }}
+        onDragLeave={() => setOver(false)}
+        onDrop={(e) => {
+          e.preventDefault();
+          setOver(false);
+          void add(e.dataTransfer.files);
+        }}
+        className={`flex cursor-pointer flex-col items-center gap-1 rounded-lg border-2 border-dashed px-6 py-8 text-center text-sm ${over ? "border-pin bg-pin-soft" : "border-line-strong bg-sunken"}`}
+      >
+        <span className="font-[550]">Glissez ici les bordereaux PDF téléchargés depuis Vinted</span>
+        <span className="text-xs text-subtle">ou cliquez pour les choisir · ils restent sur votre ordinateur</span>
+        <input type="file" accept="application/pdf,.pdf" multiple className="sr-only" onChange={(e) => void add(e.target.files)} />
+      </label>
+
+      {files.length ? (
+        <ol className="m-0 flex flex-col gap-1.5 p-0 pl-5 text-sm">
+          {files.map((f, i) => (
+            <li key={`${f.name}-${i}`}>
+              <span className="flex flex-wrap items-center gap-2">
+                <span className="min-w-0 flex-1 truncate">{f.name}</span>
+                <select
+                  value={f.itemId}
+                  onChange={(e) => setFiles(files.map((x, k) => (k === i ? { ...x, itemId: e.target.value } : x)))}
+                  aria-label={`Article du bordereau ${f.name}`}
+                  className="h-8 max-w-[320px] rounded-md border border-line-strong bg-surface px-2 text-sm"
+                >
+                  <option value="">Article ?</option>
+                  {items.map((it) => (
+                    <option key={it.id} value={it.id}>
+                      {it.code} · {it.title ?? ""}
+                      {it.bin ? ` · bac ${it.bin}` : ""}
+                    </option>
+                  ))}
+                </select>
+                <button type="button" className="text-xs text-subtle" onClick={() => setFiles(files.filter((_, k) => k !== i))} aria-label={`Retirer ${f.name}`}>
+                  ✕
+                </button>
+              </span>
+            </li>
+          ))}
+        </ol>
+      ) : null}
+
+      <div className="flex flex-wrap items-center gap-4 text-sm">
+        <label className="flex items-center gap-1.5">
+          <input type="checkbox" checked={sheet} onChange={(e) => setSheet(e.target.checked)} />
+          fiche de préparation en première page
+        </label>
+        <label className="flex items-center gap-1.5">
+          <input type="checkbox" checked={thermal} onChange={(e) => setThermal(e.target.checked)} />
+          format 10 × 15 cm (imprimante thermique)
+        </label>
+        <Button type="button" variant="primary" className="ml-auto" disabled={!files.length || busy} onClick={() => void build()}>
+          {busy ? "Création…" : `Créer un seul PDF (${files.length})`}
+        </Button>
+      </div>
+      {thermal ? (
+        <p className="m-0 text-xs text-subtle">En 10 × 15, chaque page du bordereau est réduite pour tenir sur l’étiquette. Imprimez-en un pour vérifier que le code-barres se lit bien.</p>
+      ) : null}
+      {items.length === 0 ? <p className="m-0 text-xs text-subtle">Aucun article dans « Vendu à expédier » : la fiche de préparation n’aura pas les bacs.</p> : null}
+      {report.length ? (
+        <ul className="m-0 flex list-none flex-col gap-1 rounded-md border border-line bg-sunken p-3 text-sm">
+          {report.map((r) => (
+            <li key={r}>{r}</li>
+          ))}
+        </ul>
+      ) : null}
+    </div>
+  );
+}

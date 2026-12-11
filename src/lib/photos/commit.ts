@@ -8,6 +8,7 @@ import type { EditableGroup, GroupingState } from "./group-edit";
 import { garmentTitle } from "@/lib/vision/garment-text";
 import { ensureCategory } from "@/lib/catalog/ensure";
 import { matchSize } from "@/lib/catalog/vinted";
+import { splitColors } from "@/lib/catalog/attributes";
 
 /**
  * Validation d'une séance : envoi des photos et création des articles.
@@ -177,7 +178,7 @@ export async function commitSession(
           category_id: categoryId,
           // « M » lu sur l'étiquette → « M / 38 / 10 » comme sur Vinted.
           size_label: sizeLabel,
-          color: info?.color ?? null,
+          color: info?.color ? splitColors(info.color).join(", ") || info.color : null,
           material: info?.material ?? null,
           notes: info?.distinctive ? `Repéré sur les photos : ${info.distinctive}` : null,
         })

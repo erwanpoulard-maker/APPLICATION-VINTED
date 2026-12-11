@@ -5,6 +5,7 @@ import { cn } from "@/components/ui/cn";
 import { parseEurosToCents } from "@/lib/money";
 import { adviseOffer, formatEuroShort, resolveLevels, type OfferAction, type PriceLevels } from "@/lib/domain/pricing";
 import { CopyBlock } from "./copy-block";
+import { counterLadder } from "@/lib/domain/negotiation";
 
 const ACTION: Record<OfferAction, { label: string; tone: string }> = {
   accepter: { label: "Accepter", tone: "tone-green" },
@@ -30,6 +31,8 @@ export function OfferCalculator({ levels }: { levels: PriceLevels }) {
         Offre la plus basse possible sur Vinted : {formatEuroShort(r.lowestOffer)}.
         {r.targetSource === "defaut" || r.floorSource === "defaut" ? " Les montants « proposés » se règlent dans « Modifier la fiche »." : null}
       </p>
+
+      <Ladder levels={levels} />
 
       <label className="flex flex-col gap-1.5 text-[13px] font-[550]">
         Une offre reçue ?
@@ -81,5 +84,24 @@ function Level({ label, value, note, strong = false }: { label: string; value: n
       <dd className="m-0 text-lg font-[650] tabular-nums tracking-[-0.02em]">{formatEuroShort(value)}</dd>
       {note ? <span className="text-[11px] text-subtle">{note}</span> : null}
     </div>
+  );
+}
+
+/** Paliers de contre-offre : si l'acheteur refuse, on passe au suivant, jamais sous le plancher. */
+function Ladder({ levels }: { levels: PriceLevels }) {
+  const { steps } = counterLadder(levels);
+  if (steps.length < 2) return null;
+  return (
+    <p className="m-0 rounded-md border border-line bg-surface px-3 py-2 text-xs text-muted">
+      <span className="font-[550] text-ink">Vos paliers de contre-offre : </span>
+      {steps.map((s, i) => (
+        <span key={s}>
+          {i > 0 ? " → " : ""}
+          {i === steps.length - 1 ? "dernier prix " : `${i + 1}${i === 0 ? "re" : "e"} `}
+          <span className="font-[650] text-ink tabular-nums">{formatEuroShort(s)}</span>
+        </span>
+      ))}
+      . Si l’acheteur refuse, passez au palier suivant.
+    </p>
   );
 }

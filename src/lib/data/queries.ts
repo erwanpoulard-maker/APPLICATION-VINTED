@@ -5,6 +5,7 @@ import { createClient } from "@/lib/supabase/server";
 import type { Tables } from "@/lib/supabase/database.types";
 import type { ItemStatus } from "@/lib/domain/status";
 import { effectiveTemplate } from "@/lib/text/templates";
+import type { ListingTemplate } from "@/lib/domain/listing-templates";
 
 /**
  * Lectures de données côté serveur. Toutes passent par le client de
@@ -216,6 +217,7 @@ export async function listItemsForMeasures(onlyMissing: boolean) {
       title: r.title,
       size: r.size_label,
       category: cat?.path ?? r.categories?.name ?? null,
+      categoryKnown: !!cat,
       thumbUrl: r.main_photo?.thumb_path ? (signed.get(r.main_photo.thumb_path) ?? null) : null,
       fields: (cat?.measures ?? []).map((key) => ({ key, label: MEASURE_LABELS[key] })),
       values,
@@ -306,10 +308,33 @@ export async function listTrashedPhotos(limit = 300) {
 export type UnsortedPhoto = NonNullable<Awaited<ReturnType<typeof listUnsortedPhotos>>>[number];
 
 /** Modèles de titre et de description du compte (les anciens modèles par défaut sont remplacés). */
-export async function getTextTemplates() {
+export async function getTextTemplates(): Promise<TextTemplates> {
   const supabase = await createClient();
-  if (!supabase) return { titre: effectiveTemplate("titre", null), description: effectiveTemplate("description", null) };
-  const { data } = await supabase.from("text_templates").select("kind, template, priority").is("category_id", null).order("priority", { ascending: false });
+  if (!supabase) return { titre: effectiveTemplate("titre", null), description: effectiveTemplate("description", null), custom: [] };
+  const [{ data }, custom] = await Promise.all([
+    supabase.from("text_templates").select("kind, template, priority").is("category_id", null).order("priority", { ascending: false }),
+    listListingTemplates(),
+  ]);
   const pick = (kind: "titre" | "description") => effectiveTemplate(kind, data?.find((t) => t.kind === kind)?.template);
-  return { titre: pick("titre"), description: pick("description") };
+  return { titre: pick("titre"), description: pick("description"), custom };
+}
+
+export interface TextTemplates {
+  titre: string;
+  description: string;
+  /** Modèles nommés (« Jean Levi's »…), choisis par fiche ou par catégorie. */
+  custom: ListingTemplate[];
+}
+
+/** Modèles d'annonce nommés. Liste vide tant que la mise à jour de la base n'est pas faite. */
+export async function listListingTemplates(): Promise<ListingTemplate[]> {
+  const supabase = await createClient();
+  if (!supabase) return [];
+  const { data, error } = await supabase
+    .from("listing_templates")
+    .select("id, name, category_key, title_template, description_template")
+    .order("sort_order")
+    .order("name");
+  if (error) return [];
+  return data ?? [];
 }

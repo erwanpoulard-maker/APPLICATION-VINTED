@@ -16,6 +16,16 @@ import { ButtonLink } from "@/components/ui/button";
 import { listingTexts } from "@/lib/text/item-text";
 import { toExtensionListing } from "@/lib/extension/listing";
 import { SendToVinted } from "./send-to-vinted";
+import { createClient } from "@/lib/supabase/server";
+import { jeanAudience, loadSizeGuides, sizingForItem } from "@/lib/sizing/for-item";
+import { SizeAdvice } from "./size-advice";
+import { StepButtons } from "../step-buttons";
+import { TemplateChooser } from "./template-chooser";
+import { SimilarItems } from "./similar-items";
+import { ReplyBox } from "./reply-box";
+import { getSimilarItems } from "@/lib/data/publishing";
+import { fillReplies } from "@/lib/data/item-replies";
+import { similarMessage } from "@/lib/domain/similar";
 
 export const metadata = { title: "Fiche article" };
 
@@ -53,8 +63,14 @@ async function ItemSheet({ params }: { params: PageProps<"/articles/[code]">["pa
 
   const { item, measures, prices, history, reminders, photos, defects } = data;
   const status = displayStatus(item.status, reminders.some((r) => new Date(r.due_at) <= new Date()));
-  const { title, description, generated } = listingTexts(data, templates);
-  const [neighbours, minMargin] = await Promise.all([getItemNeighbours(item.item_number), getMinMarginCents()]);
+  const { title, description, generated, template } = listingTexts(data, templates);
+  const [neighbours, minMargin, sizing, similar] = await Promise.all([
+    getItemNeighbours(item.item_number),
+    getMinMarginCents(),
+    jeanSizing(item, measures),
+    getSimilarItems(item.id),
+  ]);
+  const replies = await fillReplies(data, similarMessage(similar));
 
   return (
     <>
@@ -66,6 +82,9 @@ async function ItemSheet({ params }: { params: PageProps<"/articles/[code]">["pa
           <h1 className="m-0 text-[28px] font-[650] tracking-[-0.025em]">{item.title ?? "Sans titre"}</h1>
         </div>
         <StatusBadge status={status} className="mb-1.5" />
+        <span className="mb-0.5">
+          <StepButtons itemId={item.id} status={item.status} priceCents={item.current_price_cents} />
+        </span>
         <div className="mb-0.5 ml-auto flex gap-2">
           {neighbours.prev ? <ButtonLink href={`/articles/${neighbours.prev}`}>← {neighbours.prev}</ButtonLink> : null}
           {neighbours.next ? <ButtonLink href={`/articles/${neighbours.next}`}>{neighbours.next} →</ButtonLink> : null}
@@ -102,6 +121,13 @@ async function ItemSheet({ params }: { params: PageProps<"/articles/[code]">["pa
                 })}
                 photoUrls={photos.flatMap((p) => (p.displayUrl ? [p.displayUrl] : []))}
               />
+              <TemplateChooser
+                itemId={item.id}
+                chosenId={item.listing_template_id ?? null}
+                usedName={template?.name ?? null}
+                templates={templates.custom.map((t) => ({ id: t.id, name: t.name }))}
+                hasSavedDescription={!generated}
+              />
               <CopyBlock label={`Titre · ${title.length} caractères`} text={title || "Complétez la fiche pour générer le titre."} />
               <CopyBlock label={generated ? "Description (écrite avec votre modèle)" : "Description"} text={description} multiline />
               {measures.length === 0 ? (
@@ -112,6 +138,13 @@ async function ItemSheet({ params }: { params: PageProps<"/articles/[code]">["pa
               ) : null}
             </div>
           </Card>
+
+          <Card>
+            <CardTitle aside={<Link href="/messages#reponses">modifier les réponses</Link>}>Répondre à un acheteur</CardTitle>
+            <ReplyBox itemId={item.id} replies={replies.map(({ key, label, text }) => ({ key, label, text }))} />
+          </Card>
+
+          <SimilarItems items={similar} />
         </div>
 
         <div className="flex min-w-0 flex-[2_1_320px] flex-col gap-4">
@@ -128,6 +161,13 @@ async function ItemSheet({ params }: { params: PageProps<"/articles/[code]">["pa
               <Row label="Défauts" value={defects.length ? defects.join(", ") : "aucun"} />
             </dl>
           </Card>
+
+          {sizing ? (
+            <Card>
+              <CardTitle aside="barème des jeans, rangé en base">Taille d’après les mesures</CardTitle>
+              <SizeAdvice itemId={item.id} sizing={sizing} modelInTitle={!!sizing.estimate.model && new RegExp(`\\b${sizing.estimate.model.model}\\b`).test(item.title ?? "")} />
+            </Card>
+          ) : null}
 
           <Card>
             <CardTitle>Mesures</CardTitle>
@@ -207,5 +247,21 @@ function Row({ label, value }: { label: string; value: string | null | undefined
       <dt className="text-subtle">{label}</dt>
       <dd className="m-0 font-[550]">{value || <span className="font-normal text-subtle">à compléter</span>}</dd>
     </>
+  );
+}
+
+/** Jeans uniquement : taille W/L/FR déduite des mesures, si le barème est installé. */
+async function jeanSizing(
+  item: { size_label: string | null; brands: { name: string } | null; categories: { key: string | null } | null },
+  measures: { key: string; valueCm: number }[],
+) {
+  if (!jeanAudience(item.categories?.key) || measures.length === 0) return null;
+  const supabase = await createClient();
+  const guides = supabase ? await loadSizeGuides(supabase) : null;
+  if (!guides?.length) return null;
+  return sizingForItem(
+    guides,
+    { categoryKey: item.categories?.key, brand: item.brands?.name, sizeLabel: item.size_label },
+    Object.fromEntries(measures.map((m) => [m.key, m.valueCm])),
   );
 }

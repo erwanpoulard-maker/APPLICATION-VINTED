@@ -3,12 +3,12 @@ import "server-only";
 import { createClient } from "@/lib/supabase/server";
 import { parseItemSearch } from "@/lib/domain/item-search";
 import type { ItemStatus } from "@/lib/domain/status";
+import { STOCK_VIEWS, type StockView } from "@/lib/domain/stages";
 import { signPhotoPaths } from "./queries";
 
 /** Articles physiquement chez soi, pas encore vendus. */
 export const IN_STOCK: ItemStatus[] = ["brouillon", "photos_a_valider", "pret", "publie", "reserve", "en_pause"];
 
-export type StorageView = "a_ranger" | "stock" | "a_expedier";
 
 export interface StorageRow {
   id: string;
@@ -20,19 +20,21 @@ export interface StorageRow {
   status: ItemStatus;
   location: string | null;
   thumbUrl: string | null;
+  priceCents: number | null;
 }
 
 /**
- * Liste de la page « Rangement ». Avec une recherche, on cherche dans tous les
- * articles (même vendus) ; sinon on montre la vue choisie.
+ * Liste de la page « Stock ». Avec une recherche, on cherche dans tous les
+ * articles (même vendus) ; sinon on montre la partie choisie, éventuellement
+ * limitée aux articles sans emplacement.
  */
-export async function listItemsForStorage(view: StorageView, search?: string): Promise<StorageRow[] | null> {
+export async function listItemsForStorage(view: StockView, search?: string, onlyUnplaced = false): Promise<StorageRow[] | null> {
   const supabase = await createClient();
   if (!supabase) return null;
 
   let query = supabase
     .from("items")
-    .select("id, code, item_number, title, size_label, status, storage_location, brands(name), main_photo:photos!items_main_photo_fk(thumb_path)")
+    .select("id, code, item_number, title, size_label, status, storage_location, current_price_cents, brands(name), main_photo:photos!items_main_photo_fk(thumb_path)")
     .is("deleted_at", null)
     .order("item_number")
     .limit(400);
@@ -44,11 +46,10 @@ export async function listItemsForStorage(view: StorageView, search?: string): P
   } else if (q.kind === "text") {
     const like = `"*${q.text}*"`;
     query = query.or(`storage_location.ilike.${like},title.ilike.${like},code.ilike.${like},size_label.ilike.${like}`);
-  } else if (view === "a_expedier") {
-    query = query.eq("status", "vendu");
   } else {
-    query = query.in("status", IN_STOCK);
-    if (view === "a_ranger") query = query.is("storage_location", null);
+    const statuses = STOCK_VIEWS.find((v) => v.id === view)?.statuses;
+    query = statuses ? query.in("status", statuses) : query.neq("status", "retire");
+    if (onlyUnplaced) query = query.is("storage_location", null);
   }
 
   const { data, error } = await query;
@@ -63,6 +64,7 @@ export async function listItemsForStorage(view: StorageView, search?: string): P
     size: r.size_label,
     status: r.status as ItemStatus,
     location: r.storage_location,
+    priceCents: r.current_price_cents,
     thumbUrl: r.main_photo?.thumb_path ? (signed.get(r.main_photo.thumb_path) ?? null) : null,
   }));
 }
@@ -76,30 +78,17 @@ export async function listKnownLocations(): Promise<string[]> {
   return [...set].sort((a, b) => a.localeCompare(b, "fr", { numeric: true }));
 }
 
-export interface LabelItem {
-  code: string;
-  title: string | null;
-  brand: string | null;
-  size: string | null;
-}
-
-/** Articles à étiqueter : par liste de codes, ou par plage de numéros. */
-export async function listItemsForLabels(sel: { codes?: string[]; from?: number; to?: number }): Promise<LabelItem[] | null> {
+/** Nombre d'articles dans chaque partie du stock (pour les onglets). */
+export async function countStockViews(): Promise<Record<StockView, number> & { sansEmplacement: number }> {
+  const counts = { tout: 0, creation: 0, vente: 0, a_expedier: 0, sansEmplacement: 0 };
   const supabase = await createClient();
-  if (!supabase) return null;
-  let query = supabase.from("items").select("code, title, size_label, brands(name)").is("deleted_at", null).order("item_number").limit(500);
-  if (sel.codes?.length) query = query.in("code", sel.codes.slice(0, 500));
-  else if (sel.from != null && sel.to != null) query = query.gte("item_number", Math.min(sel.from, sel.to)).lte("item_number", Math.max(sel.from, sel.to));
-  else return [];
-  const { data, error } = await query;
-  if (error) throw error;
-  return (data ?? []).map((r) => ({ code: r.code, title: r.title, brand: r.brands?.name ?? null, size: r.size_label }));
-}
-
-/** Plus grand numéro d'article attribué (pour proposer « les derniers articles »). */
-export async function getLastItemNumber(): Promise<number | null> {
-  const supabase = await createClient();
-  if (!supabase) return null;
-  const { data } = await supabase.from("items").select("item_number").is("deleted_at", null).order("item_number", { ascending: false }).limit(1).maybeSingle();
-  return data?.item_number ?? 0;
+  if (!supabase) return counts;
+  const { data } = await supabase.from("items").select("status, storage_location").is("deleted_at", null).neq("status", "retire").limit(5000);
+  for (const r of data ?? []) {
+    counts.tout++;
+    const v = STOCK_VIEWS.find((x) => x.statuses?.includes(r.status as ItemStatus));
+    if (v) counts[v.id]++;
+    if (!r.storage_location && IN_STOCK.includes(r.status as ItemStatus)) counts.sansEmplacement++;
+  }
+  return counts;
 }
