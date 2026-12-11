@@ -4,6 +4,8 @@
   "private": true,
   "scripts": {
     "dev": "next dev",
+    "extension": "node --experimental-strip-types --no-warnings scripts/build-extension.mts",
+    "prebuild": "npm run extension",
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
