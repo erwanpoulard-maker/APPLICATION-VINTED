@@ -48,7 +48,7 @@ describe("modèles par défaut (formulation de l'utilisateur)", () => {
         ],
       }),
     );
-    expect(text.startsWith("⚠ À noter : petite tache au dos. Regardez bien les photos.")).toBe(true);
+    expect(text.startsWith("⚠ À noter : petite tache au dos. Regarde bien les photos.")).toBe(true);
     expect(text).toContain("Matière : 100 % coton\n- Aisselle à aisselle : 52 cm\n- Longueur : 70,5 cm\n\n📦");
   });
 

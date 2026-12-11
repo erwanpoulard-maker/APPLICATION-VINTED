@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { Suspense } from "react";
 import { Card, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/empty-state";
@@ -50,7 +51,7 @@ async function SettingsContent() {
             {s?.auto_release_photos_after_days ? `proposée ${s.auto_release_photos_after_days} jours après la vente` : "désactivée (manuelle uniquement)"}
           </dd>
         </dl>
-        <p className="m-0 mt-3 text-xs text-subtle">La modification de ces réglages depuis l’écran arrive en V1.</p>
+        <p className="m-0 mt-3 text-xs text-subtle">Ces quatre réglages ne se changent pas encore depuis cet écran.</p>
       </Card>
 
       <Card>
@@ -77,20 +78,14 @@ async function SettingsContent() {
       </Card>
 
       <Card id="excel">
-        <CardTitle aside="les noms et l’ordre des colonnes peuvent varier">Import Excel</CardTitle>
+        <CardTitle aside="pour un gros lot d’articles">Import Excel</CardTitle>
         <p className="m-0 text-sm text-muted">
-          À l’import, chaque colonne est reconnue automatiquement (Marque, Taille, Prix d’achat, Aisselle-aisselle…) et vous confirmez la correspondance. Elle est mémorisée : le prochain fichier au même format est reconnu sans rien refaire.
-          Un aperçu montre les articles créés, mis à jour ou ignorés avant tout enregistrement.
+          Les mesures se remplissent par Excel sur la page{" "}
+          <Link href="/mesures" className="font-[550] text-ink underline">
+            Mesures à saisir
+          </Link>
+          {" "}: le fichier à remplir liste vos articles avec leur numéro. Les articles eux-mêmes se créent depuis l’import de photos.
         </p>
-        {data && data.mappings.length > 0 ? (
-          <ul className="m-0 mt-3 list-none p-0 text-sm">
-            {data.mappings.map((m) => (
-              <li key={m.id}>{m.name}</li>
-            ))}
-          </ul>
-        ) : (
-          <p className="m-0 mt-3 text-xs text-subtle">Aucune correspondance enregistrée. L’écran d’import arrive en V1.</p>
-        )}
       </Card>
     </div>
   );

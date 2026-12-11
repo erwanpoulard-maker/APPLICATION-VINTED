@@ -179,6 +179,19 @@ export function matchSize(key: string | null | undefined, written: string | null
   return written.trim();
 }
 
+/**
+ * Comme guessCategory, mais le titre peut préciser le type (« Pull » + « Pull col V … » → Pulls col V).
+ * Le titre ne fait que descendre dans la même famille : il ne change jamais de rayon ni de famille.
+ */
+export function guessCategoryWithTitle(type: string | null | undefined, title: string | null | undefined, audience: Parameters<typeof guessCategory>[1]): string | null {
+  const base = guessCategory(type, audience);
+  if (!title) return base;
+  const refined = guessCategory(`${type ?? ""} ${title}`, audience);
+  if (!base) return refined;
+  const family = (k: string) => k.split(".").slice(0, 3).join(".");
+  return refined && family(refined) === family(base) ? refined : base;
+}
+
 /** Catégorie probable d'après la reconnaissance visuelle (type + rayon). */
 export function guessCategory(type: string | null | undefined, audience: "femme" | "homme" | "enfant" | "mixte" | null | undefined): string | null {
   if (!type) return null;

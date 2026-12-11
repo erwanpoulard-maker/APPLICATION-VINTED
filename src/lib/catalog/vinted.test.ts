@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { allCategories, chainOf, childrenOf, guessCategory, matchSize, resolveCategory, sizeDisplay, sizesFor } from "./vinted";
+import { allCategories, chainOf, childrenOf, guessCategory, guessCategoryWithTitle, matchSize, resolveCategory, sizeDisplay, sizesFor } from "./vinted";
 import { splitColors, vintedColor } from "./attributes";
 
 describe("catalogue Vinted", () => {
@@ -109,5 +109,16 @@ describe("couleurs Vinted", () => {
   it("lit deux couleurs au plus", () => {
     expect(splitColors("bleu marine et blanc")).toEqual(["Marine", "Blanc"]);
     expect(splitColors("Noir, Rouge, Jaune")).toEqual(["Noir", "Rouge"]);
+  });
+});
+
+describe("catégorie précisée par le titre", () => {
+  it("descend dans la même famille", () => {
+    expect(guessCategoryWithTitle("Pull", "Pull col V Tommy Hilfiger losanges", "femme")).toBe("f.vet.sweats.sweats.pulls_col_v");
+    expect(guessCategoryWithTitle("Pull", "Pull col roulé laine", "femme")).toBe("f.vet.sweats.sweats.pulls_col_roule");
+  });
+  it("ne change pas de famille à cause d'un mot du titre", () => {
+    expect(guessCategoryWithTitle("Pull", "Pull bleu jean délavé", "femme")).toBe("f.vet.sweats.sweats.autres_sweats");
+    expect(guessCategoryWithTitle(null, "Robe fleurie", "femme")).toBe("f.vet.robes.autres_robes");
   });
 });

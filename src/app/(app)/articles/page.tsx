@@ -2,7 +2,7 @@ import { Suspense } from "react";
 import Link from "next/link";
 import { ButtonLink } from "@/components/ui/button";
 import { EmptyState, Skeleton } from "@/components/ui/empty-state";
-import { IconFile, IconList, IconPlus } from "@/components/ui/icons";
+import { IconList, IconPlus } from "@/components/ui/icons";
 import { PageHeader } from "@/components/ui/page-header";
 import { StatusBadge } from "@/components/ui/status-badge";
 import { cn } from "@/components/ui/cn";
@@ -30,10 +30,6 @@ export default function ArticlesPage({ searchParams }: PageProps<"/articles">) {
         description="Le tableau de tout votre stock. Le plus simple : importez une séance photo, les articles se créent tout seuls."
         actions={
           <>
-            <ButtonLink href="/reglages#excel">
-              <IconFile size={16} />
-              Importer un Excel
-            </ButtonLink>
             <ButtonLink href="/articles/nouveau" variant="primary">
               <IconPlus />
               Nouvel article

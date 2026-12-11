@@ -74,6 +74,8 @@ export function ItemForm({
   const [state, action, pending] = useActionState<FormState, FormData>(saveItem, {});
   const formRef = useRef<HTMLFormElement>(null);
   const [description, setDescription] = useState(initial.description ?? "");
+  // Tant que la description n'est pas retouchée à la main, elle reste automatique (suit les mesures, l'état…).
+  const [descriptionAuto, setDescriptionAuto] = useState(!initial.itemId || !!initial.descriptionAuto);
   const [ai, setAi] = useState<{ running: boolean; message?: string; title?: string }>({ running: false });
   const [chain, setChain] = useState<string[]>(() => chainOf(initial.categoryKey));
   const categoryKey = chain.at(-1) ?? null;
@@ -100,6 +102,7 @@ export function ItemForm({
       return Number.isFinite(v) && v > 0 ? [{ label: MEASURE_LABELS[m], valueCm: v }] : [];
     });
     const condition = get("condition");
+    setDescriptionAuto(true);
     setDescription(
       renderTemplate(
         descriptionTemplate,
@@ -160,7 +163,7 @@ export function ItemForm({
       {initial.itemId ? <input type="hidden" name="item_id" value={initial.itemId} /> : null}
       <input type="hidden" name="category_key" value={categoryKey ?? ""} />
       {returnTo ? <input type="hidden" name="retour" value={returnTo} /> : null}
-      {initial.descriptionAuto ? <input type="hidden" name="description_auto" value={initial.descriptionAuto} /> : null}
+      {descriptionAuto ? <input type="hidden" name="description_is_auto" value="1" /> : null}
 
       {initial.itemId && hasPhotos ? (
         <div className="flex flex-wrap items-center gap-3 rounded-md border border-pin/30 bg-pin-soft px-3 py-2.5">
@@ -350,7 +353,10 @@ export function ItemForm({
           name="description"
           rows={12}
           value={description}
-          onChange={(e) => setDescription(e.target.value)}
+          onChange={(e) => {
+            setDescription(e.target.value);
+            setDescriptionAuto(false);
+          }}
           placeholder="Laissée vide, la description est écrite automatiquement avec votre modèle (Réglages)."
           className={`${INPUT} h-auto py-2 leading-relaxed`}
         />

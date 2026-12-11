@@ -7,7 +7,7 @@ import { Card, CardTitle } from "@/components/ui/card";
 import { commitSession, CommitError, type CommitResult } from "@/lib/photos/commit";
 import { describeGarment, type GroupingState } from "@/lib/photos/group-edit";
 import { createClient } from "@/lib/supabase/client";
-import { guessCategory } from "@/lib/catalog/vinted";
+import { guessCategoryWithTitle } from "@/lib/catalog/vinted";
 import type { PreparedPhoto } from "./import-analyzer";
 
 import { NEW_ITEM as NEW, TargetSelect, targetsFor, type ItemChoice } from "./target-select";
@@ -57,7 +57,7 @@ export function CommitPanel({
         grouping,
         unplaced,
         targets: grouping.groups.map((g) => ({ group: g, itemId: target(g.key) === NEW ? null : target(g.key) })),
-        categoryKeyFor: (g) => guessCategory(g.info?.type, g.info?.audience),
+        categoryKeyFor: (g) => guessCategoryWithTitle(g.info?.type, g.info?.title, g.info?.audience),
         onProgress: (done, total, label) => setProgress({ done, total, label }),
       });
       onDone(result);
