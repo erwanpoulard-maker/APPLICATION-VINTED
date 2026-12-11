@@ -1,3 +1,4 @@
+import { plural } from "@/lib/text/plural";
 import { Suspense } from "react";
 import Link from "next/link";
 import { Card, CardTitle } from "@/components/ui/card";
@@ -44,7 +45,7 @@ async function Messages() {
     <div className="flex flex-col gap-4">
       <div className="grid gap-4 lg:grid-cols-2">
         <Card>
-          <CardTitle aside={later ? `${later} autre(s) plus tard` : undefined}>À relancer</CardTitle>
+          <CardTitle aside={later ? `${plural(later, "autre(s)")} plus tard` : undefined}>À relancer</CardTitle>
           {due.length === 0 ? (
             <p className="m-0 text-sm text-subtle">
               Personne à relancer. Après une offre envoyée sur Vinted, notez-la depuis la fiche de l’article (« J’ai fait une offre ») : elle revient ici au bout de 24 h.

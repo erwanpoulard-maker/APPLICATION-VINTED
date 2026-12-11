@@ -1,3 +1,4 @@
+import { plural } from "@/lib/text/plural";
 import { Suspense } from "react";
 import Link from "next/link";
 import { Card, CardTitle, Kpi } from "@/components/ui/card";
@@ -43,7 +44,7 @@ async function Lots() {
               Lot {l.code}
             </CardTitle>
             <section className="grid grid-cols-[repeat(auto-fit,minmax(150px,1fr))] gap-2">
-              <Kpi label="Articles" value={l.stats.count} hint={`${l.stats.sold} vendu(s), ${l.stats.inStock} en stock`} />
+              <Kpi label="Articles" value={l.stats.count} hint={`${plural(l.stats.sold, "vendu(s)")}, ${l.stats.inStock} en stock`} />
               <Kpi label="Coût" value={formatCents(l.stats.cost, { round: true })} hint={l.total_cost_cents != null ? "prix total du lot" : "somme des prix d’achat"} />
               <Kpi label="Rentré" value={formatCents(l.stats.revenue, { round: true })} hint={l.stats.recoveredPct != null ? `${l.stats.recoveredPct} % du coût` : "coût inconnu"} />
               <Kpi dark label="Bénéfice" value={formatCents(l.stats.profit, { round: true })} hint={l.stats.profit >= 0 ? "lot remboursé" : "pas encore remboursé"} />

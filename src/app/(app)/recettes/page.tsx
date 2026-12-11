@@ -1,3 +1,4 @@
+import { plural } from "@/lib/text/plural";
 import { Suspense } from "react";
 import Link from "next/link";
 import { connection } from "next/server";
@@ -63,7 +64,7 @@ async function Books({ searchParams }: { searchParams: PageProps<"/recettes">["s
       </div>
 
       <section className="grid grid-cols-[repeat(auto-fit,minmax(190px,1fr))] gap-3">
-        {year === thisYear ? <Kpi label="Aujourd’hui" value={formatCents(todayTotal, { round: true })} hint={`${rows.filter((r) => dayKey(r.soldAt) === today).length} vente(s)`} /> : null}
+        {year === thisYear ? <Kpi label="Aujourd’hui" value={formatCents(todayTotal, { round: true })} hint={`${plural(rows.filter((r) => dayKey(r.soldAt) === today).length, "vente(s)")}`} /> : null}
         {year === thisYear ? (
           <Kpi
             label="Ce mois-ci"
@@ -71,7 +72,7 @@ async function Books({ searchParams }: { searchParams: PageProps<"/recettes">["s
             hint={monthRow ? `bénéfice ${formatCents(monthRow.profit, { round: true })}${monthRow.missingPurchase ? ` (${monthRow.missingPurchase} sans prix d’achat)` : ""}` : "aucune vente"}
           />
         ) : null}
-        <Kpi dark label={`Chiffre d’affaires ${year}`} value={formatCents(yearTotal, { round: true })} hint={`${rows.length} vente(s) · achats ${formatCents(purchaseTotal, { round: true })}`} />
+        <Kpi dark label={`Chiffre d’affaires ${year}`} value={formatCents(yearTotal, { round: true })} hint={`${plural(rows.length, "vente(s)")} · achats ${formatCents(purchaseTotal, { round: true })}`} />
         <Kpi
           label="Seuil DAC7"
           value={`${dac7.count} / ${DAC7.sales} ventes`}
@@ -92,7 +93,7 @@ async function Books({ searchParams }: { searchParams: PageProps<"/recettes">["s
                 <summary className="flex cursor-pointer flex-wrap items-center gap-3 text-[15px] font-semibold">
                   <span className="first-letter:uppercase">{monthFmt.format(new Date(`${m.month}-15T12:00:00Z`))}</span>
                   <span className="text-sm font-normal text-subtle">
-                    {m.count} vente(s) · {formatCents(m.revenue)} · bénéfice {formatCents(m.profit)}
+                    {plural(m.count, "vente(s)")} · {formatCents(m.revenue)} · bénéfice {formatCents(m.profit)}
                   </span>
                 </summary>
                 <table className="mt-3 w-full border-collapse text-sm">

@@ -1,5 +1,6 @@
 "use client";
 
+import { plural } from "@/lib/text/plural";
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
@@ -105,7 +106,7 @@ export function SendToVinted({ listing, photoUrls }: { listing: ExtensionListing
       </div>
       {step.kind === "ready" ? (
         <p className="m-0 text-sm">
-          C’est prêt ({step.photos} photo(s)).{" "}
+          C’est prêt ({plural(step.photos, "photo(s)")}).{" "}
           <a href={VINTED_SELL_URL} target="_blank" rel="noreferrer" className="font-[600]">
             Ouvrir la page Vendre de Vinted
           </a>{" "}

@@ -1,5 +1,6 @@
 "use client";
 
+import { plural } from "@/lib/text/plural";
 import { useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Card, CardTitle } from "@/components/ui/card";
@@ -105,7 +106,7 @@ export function MeasuresImport({ items }: { items: MeasureRow[] }) {
         <div className="mt-4 flex flex-col gap-2">
           <p className="m-0 text-sm">
             <strong>{parsed.fileName}</strong>
-            {parsed.error ? <span className="text-warn-ink"> · {parsed.error}</span> : ` · ${parsed.entries.length} ligne(s) · colonnes reconnues : ${parsed.columns.map((c) => c.header).join(", ")}`}
+            {parsed.error ? <span className="text-warn-ink"> · {parsed.error}</span> : ` · ${plural(parsed.entries.length, "ligne(s)")} · colonnes reconnues : ${parsed.columns.map((c) => c.header).join(", ")}`}
           </p>
           {parsed.ignoredHeaders.length ? <p className="m-0 text-xs text-subtle">Colonnes ignorées : {parsed.ignoredHeaders.join(", ")}</p> : null}
           {parsed.entries.length ? (
@@ -139,7 +140,7 @@ export function MeasuresImport({ items }: { items: MeasureRow[] }) {
           ) : null}
           {ready.length ? (
             <Button variant="primary" className="self-start" disabled={busy} onClick={() => void saveAll()}>
-              {busy ? "Enregistrement…" : `Enregistrer les mesures de ${ready.length} article(s)`}
+              {busy ? "Enregistrement…" : `Enregistrer les mesures de ${plural(ready.length, "article(s)")}`}
             </Button>
           ) : null}
         </div>

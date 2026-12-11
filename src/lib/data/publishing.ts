@@ -197,6 +197,8 @@ export async function getPublishingSummary() {
   const today = plan?.plan.days.find((d) => d.isToday);
   return {
     toPublishToday: today?.items.length ?? 0,
+    /** Annonces prêtes (titre, prix, catégorie, photo), quel que soit le statut. */
+    ready: plan?.readyCount ?? 0,
     time: plan?.settings.publish.time ?? "17:00",
     lifecycle: cycle?.rows.length ?? 0,
   };

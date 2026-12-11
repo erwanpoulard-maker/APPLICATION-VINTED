@@ -1,5 +1,6 @@
 "use client";
 
+import { plural } from "@/lib/text/plural";
 import { useState, useTransition } from "react";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
@@ -42,7 +43,7 @@ export function UnsortedBoard({ photos, items }: { photos: Photo[]; items: { id:
         </Button>
         {selected.length > 0 ? (
           <>
-            <strong>{selected.length} sélectionnée(s)</strong>
+            <strong>{plural(selected.length, "sélectionnée(s)")}</strong>
             <select
               aria-label="Ranger la sélection dans l’article"
               value={target}

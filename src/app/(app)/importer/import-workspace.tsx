@@ -1,5 +1,6 @@
 "use client";
 
+import { plural } from "@/lib/text/plural";
 import { useState } from "react";
 import Link from "next/link";
 import { Button, ButtonLink } from "@/components/ui/button";
@@ -29,7 +30,7 @@ export function ImportWorkspace({
     return (
       <Card className="border-pin">
         <CardTitle aside="les photos sont en ligne, la suite se passe sur chaque fiche">
-          {result.items.filter((i) => i.created).length} article(s) créé(s), {result.items.length} vêtement(s) rattaché(s)
+          {plural(result.items.filter((i) => i.created).length, "article(s) créé(s)")}, {plural(result.items.length, "vêtement(s) rattaché(s)")}
         </CardTitle>
         <ul className="m-0 flex list-none flex-col gap-1.5 p-0 text-sm">
           {result.items.map((i) => (
@@ -37,11 +38,11 @@ export function ImportWorkspace({
               <Link href={`/articles/${i.code}`} className="font-[550] text-pin-ink">
                 {i.code}
               </Link>{" "}
-              · {i.title ?? "sans titre"} · {i.photoCount} photo(s){i.created ? "" : " · article existant"}
+              · {i.title ?? "sans titre"} · {plural(i.photoCount, "photo(s)")}{i.created ? "" : " · article existant"}
             </li>
           ))}
         </ul>
-        {result.unsorted > 0 ? <p className="m-0 mt-3 text-sm text-warn-ink">{result.unsorted} photo(s) en attente dans « Photos à trier ».</p> : null}
+        {result.unsorted > 0 ? <p className="m-0 mt-3 text-sm text-warn-ink">{plural(result.unsorted, "photo(s)")} en attente dans « Photos à trier ».</p> : null}
         <div className="mt-4 flex flex-wrap gap-2">
           {first ? (
             <ButtonLink href={`/articles/${first.code}`} variant="primary">

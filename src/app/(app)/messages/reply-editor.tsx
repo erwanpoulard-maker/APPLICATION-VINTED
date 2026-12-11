@@ -1,5 +1,6 @@
 "use client";
 
+import { plural } from "@/lib/text/plural";
 import { useActionState, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
@@ -21,7 +22,7 @@ export function ReplyEditor({ reply, uses, sales, custom, aftersale }: { reply: 
         {aftersale ? <span className="rounded-full bg-sunken px-2 text-[11px] text-subtle">après-vente</span> : null}
         {!isNew ? (
           <span className="ml-auto text-xs text-subtle tabular-nums">
-            copiée {uses} fois{sales ? ` · ${sales} vente(s)` : ""}
+            copiée {uses} fois{sales ? ` · ${plural(sales, "vente(s)")}` : ""}
             {uses >= 5 ? ` · ${Math.round((sales / uses) * 100)} %` : ""}
           </span>
         ) : null}
