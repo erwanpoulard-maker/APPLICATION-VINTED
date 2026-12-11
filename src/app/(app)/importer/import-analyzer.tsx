@@ -1,5 +1,6 @@
 "use client";
 
+import { whenFr } from "@/lib/text/when";
 import { plural } from "@/lib/text/plural";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
@@ -537,8 +538,8 @@ export function ImportAnalyzer({
         <Card className="border-pin">
           <CardTitle aside="rien n’a encore été envoyé en ligne">Séance non terminée retrouvée sur ce PC</CardTitle>
           <p className="m-0 mb-3 text-sm">
-            {plural(restorable.photos.length, "photo(s)")}, {plural(restorable.grouping.groups.length, "vêtement(s)")}, gardée le{" "}
-            {dateTimeFmt.format(new Date(restorable.savedAt))}. Vous pouvez la reprendre là où vous l’aviez laissée.
+            {plural(restorable.photos.length, "photo(s)")}, {plural(restorable.grouping.groups.length, "vêtement(s)")}, gardée{" "}
+            {whenFr(new Date(restorable.savedAt))}. Vous pouvez la reprendre là où vous l’aviez laissée.
           </p>
           <div className="flex flex-wrap gap-2">
             <Button variant="primary" onClick={() => resume(restorable)}>
