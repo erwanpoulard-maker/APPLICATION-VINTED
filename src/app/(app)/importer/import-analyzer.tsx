@@ -73,6 +73,7 @@ type VisionStatus =
   | { state: "error"; message: string };
 
 const TRASH_KEY = "__corbeille__";
+const NEW_GROUP_KEY = "__nouveau_vetement__";
 const ACCEPTED = /\.(heic|heif|jpe?g|png)$/i;
 const timeFmt = new Intl.DateTimeFormat("fr-FR", { hour: "2-digit", minute: "2-digit", second: "2-digit", timeZone: "Europe/Paris" });
 const dateTimeFmt = new Intl.DateTimeFormat("fr-FR", { dateStyle: "short", timeStyle: "medium", timeZone: "Europe/Paris" });
@@ -217,6 +218,37 @@ export function ImportAnalyzer({
     window.addEventListener("beforeunload", warn);
     return () => window.removeEventListener("beforeunload", warn);
   }, [photos.length]);
+
+  // Glisser une photo vers le bas ou le haut de l'écran fait défiler la page tout seul.
+  useEffect(() => {
+    let speed = 0;
+    let frame = 0;
+    const loop = () => {
+      if (speed !== 0) window.scrollBy(0, speed);
+      frame = speed !== 0 ? requestAnimationFrame(loop) : 0;
+    };
+    const onOver = (e: DragEvent) => {
+      if (!e.dataTransfer?.types.includes("text/x-photo-id")) return;
+      const zone = Math.min(140, window.innerHeight / 4);
+      const fromTop = e.clientY;
+      const fromBottom = window.innerHeight - e.clientY;
+      speed = fromTop < zone ? -Math.ceil(((zone - fromTop) / zone) * 28) : fromBottom < zone ? Math.ceil(((zone - fromBottom) / zone) * 28) : 0;
+      if (speed !== 0 && !frame) frame = requestAnimationFrame(loop);
+    };
+    const stop = () => {
+      speed = 0;
+    };
+    document.addEventListener("dragover", onOver);
+    document.addEventListener("dragend", stop);
+    document.addEventListener("drop", stop);
+    return () => {
+      speed = 0;
+      cancelAnimationFrame(frame);
+      document.removeEventListener("dragover", onOver);
+      document.removeEventListener("dragend", stop);
+      document.removeEventListener("drop", stop);
+    };
+  }, []);
 
   const resume = useCallback((draft: ImportDraft) => {
     const list = draft.photos.map((p) => ({ ...p, thumbUrl: p.versions ? URL.createObjectURL(p.versions.thumb) : undefined }));
@@ -425,7 +457,12 @@ export function ImportAnalyzer({
       e.preventDefault();
       e.stopPropagation();
       const before = (e.target as HTMLElement).closest<HTMLElement>("[data-photo-id]")?.dataset.photoId;
-      if (key === TRASH_KEY) setGrouping((s) => trashPhoto(s, id));
+      // Photo glissée parmi d'autres cochées : toute la sélection suit.
+      const many = selected.includes(id) && selected.length > 1 ? selectedInOrder : null;
+      if (many) setSelected([]);
+      if (key === TRASH_KEY) setGrouping((s) => (many ? trashMany(s, many) : trashPhoto(s, id)));
+      else if (key === NEW_GROUP_KEY) setGrouping((s) => newGroupFrom(s, many ?? [id]));
+      else if (many) setGrouping((s) => moveMany(s, many, key));
       else setGrouping((s) => movePhoto(s, id, key, before && before !== id ? before : undefined));
     },
   });
@@ -677,7 +714,8 @@ export function ImportAnalyzer({
             </Card>
           ) : null}
 
-          <section className="flex flex-col gap-3" aria-label="Vêtements proposés">
+          <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_210px]">
+          <section className="flex min-w-0 flex-col gap-3" aria-label="Vêtements proposés">
             {grouping.groups.map((g, gi) => {
               const aiTwin = twins.list.find((t) => t.groupKey === g.key);
               // Sans recherche IA, simple ressemblance type + couleur.
@@ -691,6 +729,7 @@ export function ImportAnalyzer({
               return (
                 <Card
                   key={g.key}
+                  id={`vetement-${g.key}`}
                   {...dropOnGroup(g.key)}
                   className={cn(review && "border-warn-line", dropTarget === g.key && "border-pin bg-pin-soft")}
                 >
@@ -766,6 +805,27 @@ export function ImportAnalyzer({
               );
             })}
           </section>
+          <GroupRail
+            groups={grouping.groups}
+            thumb={(id) => byId.get(id)?.thumbUrl}
+            selectedCount={selected.length}
+            dropTarget={dropTarget}
+            flagged={new Set([...twins.list.flatMap((t) => (t.groupKey ? [t.groupKey] : [])), ...grouping.groups.filter((g) => g.confidence < CONFIDENCE_REVIEW_THRESHOLD).map((g) => g.key)])}
+            dropProps={dropOnGroup}
+            newKey={NEW_GROUP_KEY}
+            trashKey={TRASH_KEY}
+            onPick={(key) => {
+              if (selected.length) {
+                if (key === TRASH_KEY) setGrouping((st) => trashMany(st, selectedInOrder));
+                else if (key === NEW_GROUP_KEY) setGrouping((st) => newGroupFrom(st, selectedInOrder));
+                else setGrouping((st) => moveMany(st, selectedInOrder, key));
+                setSelected([]);
+              } else if (key !== TRASH_KEY && key !== NEW_GROUP_KEY) {
+                document.getElementById(`vetement-${key}`)?.scrollIntoView({ behavior: "smooth", block: "start" });
+              }
+            }}
+          />
+          </div>
 
           {grouping.trash.length > 0 ? (
             <Card {...dropOnGroup(TRASH_KEY)}>
@@ -901,5 +961,74 @@ function WeightLine({ photos }: { photos: PreparedPhoto[] }) {
       Originaux : <strong>{mo(original)}</strong> (ils restent sur votre PC) · envoyé en ligne : <strong>{mo(sent)}</strong>, soit environ{" "}
       {Math.round(sent / ready.length / 1024)} Ko par photo, vignette comprise ({Math.round(original / Math.max(sent, 1))} fois plus léger).
     </p>
+  );
+}
+
+/**
+ * Colonne fixe à droite : tous les vêtements en miniature. On y dépose une
+ * photo sans faire défiler la page, ou on clique pour y envoyer la sélection
+ * (sans sélection, le clic amène au vêtement).
+ */
+function GroupRail({
+  groups,
+  thumb,
+  selectedCount,
+  dropTarget,
+  flagged,
+  dropProps,
+  newKey,
+  trashKey,
+  onPick,
+}: {
+  groups: EditableGroup[];
+  thumb: (photoId: string) => string | undefined;
+  selectedCount: number;
+  dropTarget: string | null;
+  flagged: Set<string>;
+  dropProps: (key: string) => React.HTMLAttributes<HTMLElement>;
+  newKey: string;
+  trashKey: string;
+  onPick: (key: string) => void;
+}) {
+  const row = "flex w-full items-center gap-2 rounded-md border px-1.5 py-1 text-left text-xs transition-colors";
+  return (
+    <aside className="sticky top-3 hidden max-h-[calc(100dvh-1.5rem)] flex-col gap-1 overflow-y-auto rounded-lg border border-line bg-surface p-2 lg:flex" aria-label="Déposer vers un vêtement">
+      <p className="m-0 px-1 pb-1 text-[11px] text-subtle">
+        {selectedCount ? `Cliquez un vêtement pour y mettre ${plural(selectedCount, "photo(s)")}` : "Glissez une photo ici, ou cliquez pour aller au vêtement"}
+      </p>
+      {groups.map((g, i) => {
+        const url = g.photoIds[0] ? thumb(g.photoIds[0]) : undefined;
+        return (
+          <button
+            key={g.key}
+            type="button"
+            {...dropProps(g.key)}
+            onClick={() => onPick(g.key)}
+            className={cn(row, dropTarget === g.key ? "border-pin bg-pin-soft" : selectedCount ? "border-line hover:border-pin" : "border-transparent hover:bg-sunken")}
+          >
+            {url ? (
+              // eslint-disable-next-line @next/next/no-img-element -- image locale (objet Blob)
+              <img src={url} alt="" className="size-9 shrink-0 rounded object-cover" draggable={false} />
+            ) : (
+              <span className="size-9 shrink-0 rounded bg-placeholder" />
+            )}
+            <span className="min-w-0 flex-1">
+              <span className="block font-[550]">
+                {i + 1}
+                {flagged.has(g.key) ? <span className="ml-1 text-warn-ink">●</span> : null}
+              </span>
+              <span className="block truncate text-subtle">{describeGarment(g.info)?.split(" · ")[0] ?? plural(g.photoIds.length, "photo(s)")}</span>
+            </span>
+            <span className="text-subtle tabular-nums">{g.photoIds.length}</span>
+          </button>
+        );
+      })}
+      <button type="button" {...dropProps(newKey)} onClick={() => onPick(newKey)} className={cn(row, "mt-1 border-dashed", dropTarget === newKey ? "border-pin bg-pin-soft" : "border-line-strong")}>
+        ✂ Nouveau vêtement
+      </button>
+      <button type="button" {...dropProps(trashKey)} onClick={() => onPick(trashKey)} className={cn(row, "border-dashed", dropTarget === trashKey ? "border-pin bg-pin-soft" : "border-line-strong")}>
+        🗑 Corbeille
+      </button>
+    </aside>
   );
 }
