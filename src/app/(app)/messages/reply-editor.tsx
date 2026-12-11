@@ -20,7 +20,7 @@ export function ReplyEditor({ reply, uses, sales, custom, aftersale }: { reply: 
       <summary className="flex cursor-pointer flex-wrap items-center gap-2 text-sm">
         <span className="font-[550]">{isNew ? "+ Nouvelle réponse" : reply.label}</span>
         {aftersale ? <span className="rounded-full bg-sunken px-2 text-[11px] text-subtle">après-vente</span> : null}
-        {!isNew ? (
+        {!isNew && uses > 0 ? (
           <span className="ml-auto text-xs text-subtle tabular-nums">
             copiée {uses} fois{sales ? ` · ${plural(sales, "vente(s)")}` : ""}
             {uses >= 5 ? ` · ${Math.round((sales / uses) * 100)} %` : ""}
@@ -35,7 +35,7 @@ export function ReplyEditor({ reply, uses, sales, custom, aftersale }: { reply: 
           <Button type="submit" variant="primary" disabled={pending} className="h-8">
             {pending ? "…" : "Enregistrer"}
           </Button>
-          {!isNew ? (
+          {!isNew && uses > 0 ? (
             <Button
               type="button"
               variant="ghost"

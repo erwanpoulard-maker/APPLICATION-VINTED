@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { splitColors } from "@/lib/catalog/attributes";
 import { ButtonLink } from "@/components/ui/button";
 import { StatusBadge } from "@/components/ui/status-badge";
 import { getItemByCode, getTextTemplates } from "@/lib/data/queries";
@@ -9,6 +10,8 @@ import { CopyBlock } from "../[code]/copy-block";
 import { PanelKeys } from "./panel-keys";
 import { PanelPhotos } from "./panel-photos";
 import { StepButtons } from "../step-buttons";
+import { createClient } from "@/lib/supabase/server";
+import { CREATION_STATUSES, getReadiness, readyStatus } from "@/lib/data/readiness";
 
 /**
  * Panneau latéral de la liste : l'article ouvert, ses photos, son annonce
@@ -33,6 +36,9 @@ export async function ItemPanel({
   if (!data?.item) return null;
   const { item, photos, defects, measures, reminders } = data;
   const { title, description } = listingTexts(data, templates);
+  const supabase = await createClient();
+  const readiness = supabase && CREATION_STATUSES.includes(item.status) ? (await getReadiness(supabase, [item.id])).get(item.id) : undefined;
+  const toFill = (readiness?.missing ?? []).filter((m) => m !== "photos à compléter");
   const here = hrefFor(item.code);
   const prevHref = prev ? hrefFor(prev) : undefined;
   const nextHref = next ? hrefFor(next) : undefined;
@@ -72,7 +78,7 @@ export async function ItemPanel({
         <div className="flex flex-1 flex-col gap-4 overflow-y-auto p-4">
           <div className="flex flex-wrap items-center gap-2">
             <span className="font-mono text-[13px] text-subtle">{item.code}</span>
-            <StatusBadge status={displayStatus(item.status, reminders.some((r) => new Date(r.due_at) <= new Date()))} />
+            <StatusBadge status={displayStatus(readyStatus(item.status, readiness), reminders.some((r) => new Date(r.due_at) <= new Date()))} />
             <span className="ml-auto text-lg font-[650] tabular-nums">{formatCents(item.current_price_cents)}</span>
           </div>
           <h2 className="m-0 text-xl font-[650] tracking-[-0.02em]">{item.title ?? "Sans titre"}</h2>
@@ -86,7 +92,9 @@ export async function ItemPanel({
             <ButtonLink href={`/articles/${item.code}/modifier?retour=${encodeURIComponent(here)}#prix`}>Changer le prix</ButtonLink>
             <ButtonLink href={`/articles/${item.code}`}>Fiche complète</ButtonLink>
           </div>
-          <StepButtons itemId={item.id} status={item.status} priceCents={item.current_price_cents} />
+          <StepButtons itemId={item.id} status={item.status} priceCents={item.current_price_cents} muted={toFill.length > 0} />
+          {toFill.length ? <p className="m-0 -mt-2 text-[13px] text-subtle">Pour publier, il manque : {toFill.join(", ")}</p> : null}
+          {readiness?.photoNote ? <p className="m-0 -mt-2 text-[13px] text-subtle">📷 Photos à compléter · {readiness.photoNote}</p> : null}
 
           <CopyBlock label={`Titre · ${title.length} caractères`} text={title || "Complétez la fiche pour générer le titre."} />
           <CopyBlock label="Description" text={description} multiline />
@@ -96,7 +104,7 @@ export async function ItemPanel({
             <Row label="Marque" value={item.brands?.name} />
             <Row label="Taille" value={item.size_label} />
             <Row label="Rangement" value={item.storage_location} />
-            <Row label="Couleur" value={item.color} />
+            <Row label="Couleur" value={splitColors(item.color).join(", ") || null} />
             <Row label="Matière" value={item.material} />
             <Row label="État" value={item.condition ? CONDITION_LABELS[item.condition] : null} />
             <Row label="Défauts" value={defects.length ? defects.join(", ") : "aucun"} />

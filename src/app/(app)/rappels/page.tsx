@@ -27,7 +27,7 @@ export default function RemindersPage() {
         <ReminderList />
       </Suspense>
       <p className="m-0 text-xs text-subtle">
-        Les rappels sont calculés par le serveur chaque matin, même application fermée, et jamais en double. Délai par défaut : 21 jours après publication, réglable dans les{" "}
+        Les rappels arrivent chaque matin, même application fermée, et jamais en double. Le délai avant le rappel « réexaminer le prix » se règle dans les{" "}
         <Link href="/reglages" className="text-pin">
           réglages
         </Link>

@@ -188,9 +188,10 @@ export function StorageSheet({ rows, known }: { rows: StorageRow[]; known: strin
                   </td>
                   <td className="pl-8 md:table-cell md:px-3 md:py-2">
                     <StatusBadge status={r.status} />
+                    {r.missing.length ? <span className="mt-1 block text-xs text-subtle">manque : {r.missing.join(", ")}</span> : null}
                   </td>
                   <td className="md:table-cell md:px-3 md:py-2">
-                    <StepButtons itemId={r.id} status={r.status} priceCents={r.priceCents} />
+                    <StepButtons itemId={r.id} status={r.status} priceCents={r.priceCents} muted={r.missing.length > 0} />
                   </td>
                   <td className="w-full pl-8 md:table-cell md:w-[240px] md:px-3 md:py-2">
                     <input

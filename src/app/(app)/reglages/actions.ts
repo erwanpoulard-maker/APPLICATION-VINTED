@@ -47,3 +47,17 @@ export async function saveMinMargin(_prev: MarginFormState, formData: FormData):
   refresh();
   return { saved: true };
 }
+
+/** Délai du rappel « réexaminer le prix » (jours après la mise en vente). */
+export async function saveReminderDays(_prev: MarginFormState, formData: FormData): Promise<MarginFormState> {
+  const supabase = await createClient();
+  const accountId = await getCurrentAccountId();
+  if (!supabase || !accountId) return { error: "La base de données n’est pas encore branchée." };
+  const raw = String(formData.get("days") ?? "").trim();
+  const days = Number(raw);
+  if (!Number.isInteger(days) || days < 3 || days > 180) return { error: "Indiquez un nombre de jours entre 3 et 180." };
+  const { error } = await supabase.from("account_settings").update({ reminder_default_days: days }).eq("account_id", accountId);
+  if (error) return { error: "Délai non enregistré, réessayez dans un instant." };
+  refresh();
+  return { saved: true };
+}

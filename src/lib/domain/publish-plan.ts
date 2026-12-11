@@ -67,13 +67,28 @@ export function planPublishing<T>(
   return { days, later: rest };
 }
 
-/** Ce qui manque pour publier un article (vide = prêt). */
-export function missingForPublish(item: { title: string | null; priceCents: number | null; photoCount: number; categoryKey: string | null }): string[] {
+/**
+ * Ce qui manque pour publier un article (vide = prêt).
+ * Vinted refuse une annonce sans état, et sans taille pour une catégorie qui en
+ * a : on les demande donc aussi, sinon l'article semblait prêt et bloquait sur Vinted.
+ * `condition` et `sizeLabel` absents (undefined) = non vérifiés.
+ */
+export function missingForPublish(item: {
+  title: string | null;
+  priceCents: number | null;
+  photoCount: number;
+  categoryKey: string | null;
+  condition?: string | null;
+  sizeLabel?: string | null;
+  needsSize?: boolean;
+}): string[] {
   const missing: string[] = [];
   if (!item.title?.trim()) missing.push("titre");
   if (item.priceCents == null) missing.push("prix");
   if (item.photoCount === 0) missing.push("photos");
   if (!item.categoryKey) missing.push("catégorie");
+  if (item.condition === null) missing.push("état");
+  if (item.needsSize && item.sizeLabel !== undefined && !item.sizeLabel?.trim()) missing.push("taille");
   return missing;
 }
 

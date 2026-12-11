@@ -6,6 +6,7 @@ import { PageHeader } from "@/components/ui/page-header";
 import { getSettings, getTextTemplates } from "@/lib/data/queries";
 import { TemplateEditor } from "./template-editor";
 import { MarginForm } from "./margin-form";
+import { ReminderForm } from "./reminder-form";
 import { formatCentsInput } from "@/lib/money";
 
 export const metadata = { title: "Réglages" };
@@ -13,7 +14,7 @@ export const metadata = { title: "Réglages" };
 export default function SettingsPage() {
   return (
     <>
-      <PageHeader title="Réglages" description="Modèles d’annonce, délais, catégories et mesures, correspondances de colonnes Excel." />
+      <PageHeader title="Réglages" description="Modèles d’annonce, marge minimale, rappels, catégories et mesures." />
       <Suspense fallback={<Skeleton className="h-96" />}>
         <SettingsContent />
       </Suspense>
@@ -39,19 +40,13 @@ async function SettingsContent() {
 
       <Card>
         <CardTitle>Atelier</CardTitle>
-        <dl className="m-0 grid grid-cols-1 gap-x-8 gap-y-0.5 text-sm sm:grid-cols-[auto_1fr] sm:gap-y-2 [&_dd]:mb-2 sm:[&_dd]:mb-0">
-          <dt className="text-subtle">Format du numéro d’article</dt>
-          <dd className="m-0 font-mono font-[550]">{s ? `${s.item_code_prefix}-0001, puis prochain n° ${s.next_item_number}` : "A-0001"}</dd>
-          <dt className="text-subtle">Rappel « réexaminer le prix »</dt>
-          <dd className="m-0 font-[550]">{s?.reminder_default_days ?? 21} jours après publication</dd>
-          <dt className="text-subtle">Regroupement sans nombre d’articles</dt>
-          <dd className="m-0 font-[550]">nouvelle série après {s?.grouping_gap_seconds ?? 45} s d’écart</dd>
-          <dt className="text-subtle">Libération des photos après vente</dt>
-          <dd className="m-0 font-[550]">
-            {s?.auto_release_photos_after_days ? `proposée ${s.auto_release_photos_after_days} jours après la vente` : "désactivée (manuelle uniquement)"}
-          </dd>
-        </dl>
-        <p className="m-0 mt-3 text-xs text-subtle">Ces quatre réglages ne se changent pas encore depuis cet écran.</p>
+        <div className="flex flex-col gap-4">
+          <p className="m-0 text-sm">
+            <span className="text-subtle">Numéro des articles : </span>
+            <span className="font-mono font-[550]">{s ? `${s.item_code_prefix}-0001, prochain n° ${s.next_item_number}` : "A-0001"}</span>
+          </p>
+          <ReminderForm initial={s?.reminder_default_days ?? 21} />
+        </div>
       </Card>
 
       <Card>

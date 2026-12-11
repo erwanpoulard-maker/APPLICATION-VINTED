@@ -1,6 +1,6 @@
 import type { getItemByCode } from "@/lib/data/queries";
 import { CONDITION_LABELS } from "@/lib/domain/status";
-import { itemTemplateValues, renderTemplate } from "./templates";
+import { isStaleTemplateRender, itemTemplateValues, renderTemplate } from "./templates";
 import { pickListingTemplate, type ListingTemplate } from "@/lib/domain/listing-templates";
 
 type ItemData = Extract<NonNullable<Awaited<ReturnType<typeof getItemByCode>>>, { photos: unknown }>;
@@ -32,7 +32,8 @@ export function listingTexts(data: ItemData, templates: { titre: string; descrip
     measures,
     presentation: item.presentation,
   });
-  const saved = item.description?.trim();
+  const stored = item.description?.trim();
+  const saved = stored && !isStaleTemplateRender(stored, values) ? stored : undefined;
   return {
     title: renderTemplate(titre, values),
     description: saved || renderTemplate(desc, values),

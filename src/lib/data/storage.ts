@@ -5,15 +5,10 @@ import { parseItemSearch } from "@/lib/domain/item-search";
 import type { ItemStatus } from "@/lib/domain/status";
 import { STOCK_VIEWS, type StockView } from "@/lib/domain/stages";
 import { signPhotoPaths } from "./queries";
-import { getPhotoChecks } from "./photo-checks";
-import { photoCheckSentence, type PhotoCheck } from "@/lib/domain/photo-check";
+import { getReadiness, readyStatus } from "./readiness";
 
 /** Articles physiquement chez soi, pas encore vendus. */
 const PRE_SALE = STOCK_VIEWS.find((v) => v.id === "creation")!.statuses as ItemStatus[];
-
-function noteOf(check: PhotoCheck | undefined): string | null {
-  return check?.needsWork ? photoCheckSentence(check) : null;
-}
 
 export const IN_STOCK: ItemStatus[] = ["brouillon", "photos_a_valider", "pret", "publie", "reserve", "en_pause"];
 
@@ -29,6 +24,8 @@ export interface StorageRow {
   location: string | null;
   thumbUrl: string | null;
   priceCents: number | null;
+  /** En création : ce qui manque à la fiche pour publier (hors photos). */
+  missing: string[];
   /** « Il manque le dos… » si des photos sont à compléter (articles pas encore en vente). */
   photoNote: string | null;
 }
@@ -66,9 +63,9 @@ export async function listItemsForStorage(view: StockView, search?: string, only
   if (error) throw error;
   // Le signalement ne sert qu'avant la mise en vente.
   const toCheck = (data ?? []).filter((r) => PRE_SALE.includes(r.status as ItemStatus)).map((r) => r.id);
-  const [signed, checks] = await Promise.all([
+  const [signed, readiness] = await Promise.all([
     signPhotoPaths(supabase, (data ?? []).map((r) => r.main_photo?.thumb_path ?? null)),
-    getPhotoChecks(supabase, toCheck),
+    getReadiness(supabase, toCheck),
   ]);
   return (data ?? []).map((r) => ({
     id: r.id,
@@ -77,11 +74,12 @@ export async function listItemsForStorage(view: StockView, search?: string, only
     title: r.title,
     brand: r.brands?.name ?? null,
     size: r.size_label,
-    status: r.status as ItemStatus,
+    status: readyStatus(r.status as ItemStatus, readiness.get(r.id)),
+    missing: (readiness.get(r.id)?.missing ?? []).filter((m) => m !== "photos à compléter"),
     location: r.storage_location,
     priceCents: r.current_price_cents,
     thumbUrl: r.main_photo?.thumb_path ? (signed.get(r.main_photo.thumb_path) ?? null) : null,
-    photoNote: noteOf(checks.get(r.id)),
+    photoNote: readiness.get(r.id)?.photoNote ?? null,
   }));
 }
 
