@@ -93,3 +93,31 @@ html[data-motion="off"] *::after {
   transition: none !important;
   animation: none !important;
 }
+
+/*
+ * Téléphone : champs en 16 px minimum, sinon l'iPhone zoome à chaque saisie ;
+ * pas de surbrillance grise au toucher, et pas de délai de double-tape.
+ */
+@media (max-width: 767px) {
+  input:not([type="checkbox"], [type="radio"], [type="range"], [type="color"], [type="file"]),
+  select,
+  textarea {
+    font-size: max(16px, 1em) !important;
+  }
+}
+@layer base {
+  html {
+    -webkit-tap-highlight-color: transparent;
+    -webkit-text-size-adjust: 100%;
+    text-size-adjust: 100%;
+  }
+  a,
+  button,
+  label,
+  summary,
+  input,
+  select,
+  textarea {
+    touch-action: manipulation;
+  }
+}

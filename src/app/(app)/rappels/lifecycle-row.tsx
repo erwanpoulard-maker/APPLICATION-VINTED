@@ -59,7 +59,7 @@ export function LifecycleRow({ r }: { r: LifecycleRowData }) {
               : `Proposé : −${r.percent} %. Changez le prix sur Vinted, puis confirmez ici.`}
         </span>
       </div>
-      <div className="flex flex-wrap items-center gap-2">
+      <div className="flex w-full flex-wrap items-center gap-2 md:w-auto">
         {r.action === "baisse" && !r.atFloor ? (
           <form
             className="flex items-center gap-1.5"
@@ -73,27 +73,27 @@ export function LifecycleRow({ r }: { r: LifecycleRowData }) {
               onChange={(e) => setPrice(e.target.value)}
               inputMode="decimal"
               aria-label="Nouveau prix en euros"
-              className="h-8 w-[72px] rounded-md border border-line-strong bg-surface px-2 text-sm tabular-nums outline-none focus:border-pin"
+              className="h-10 w-[84px] rounded-md md:h-8 md:w-[72px] border border-line-strong bg-surface px-2 text-sm tabular-nums outline-none focus:border-pin"
             />
-            <Button type="submit" variant="primary" disabled={pending} className="h-8">
+            <Button type="submit" variant="primary" disabled={pending} className="h-10 md:h-8">
               Prix changé sur Vinted ✓
             </Button>
           </form>
         ) : null}
         {r.action === "republier" ? (
           <>
-            <Link href={`/articles/${r.code}`} className="text-xs text-pin-ink">
+            <Link href={`/articles/${r.code}`} className="inline-flex h-10 items-center text-sm text-pin-ink md:h-auto md:text-xs">
               ouvrir la fiche
             </Link>
-            <Button type="button" variant="primary" disabled={pending} className="h-8" onClick={() => act("republier")}>
+            <Button type="button" variant="primary" disabled={pending} className="h-10 md:h-8" onClick={() => act("republier")}>
               Republiée ✓
             </Button>
           </>
         ) : null}
-        <Button type="button" disabled={pending} className="h-8" onClick={() => act("reporter")}>
+        <Button type="button" disabled={pending} className="h-10 md:h-8" onClick={() => act("reporter")}>
           Dans 3 jours
         </Button>
-        <Button type="button" variant="ghost" disabled={pending} className="h-8" onClick={() => act("ignorer")}>
+        <Button type="button" variant="ghost" disabled={pending} className="h-10 md:h-8" onClick={() => act("ignorer")}>
           Ignorer
         </Button>
       </div>

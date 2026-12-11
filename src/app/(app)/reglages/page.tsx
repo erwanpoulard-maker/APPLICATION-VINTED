@@ -39,7 +39,7 @@ async function SettingsContent() {
 
       <Card>
         <CardTitle>Atelier</CardTitle>
-        <dl className="m-0 grid grid-cols-[auto_1fr] gap-x-8 gap-y-2 text-sm">
+        <dl className="m-0 grid grid-cols-1 gap-x-8 gap-y-0.5 text-sm sm:grid-cols-[auto_1fr] sm:gap-y-2 [&_dd]:mb-2 sm:[&_dd]:mb-0">
           <dt className="text-subtle">Format du numéro d’article</dt>
           <dd className="m-0 font-mono font-[550]">{s ? `${s.item_code_prefix}-0001, puis prochain n° ${s.next_item_number}` : "A-0001"}</dd>
           <dt className="text-subtle">Rappel « réexaminer le prix »</dt>

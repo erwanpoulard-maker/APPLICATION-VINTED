@@ -1,0 +1,36 @@
+import {
+  IconBell,
+  IconBook,
+  IconBox,
+  IconSend,
+  IconChat,
+  IconPrint,
+  IconEuro,
+  IconLayers,
+  IconCalendar,
+  IconDashboard,
+  IconGroups,
+  IconImport,
+  IconList,
+  IconRuler,
+  IconSettings,
+} from "@/components/ui/icons";
+import type { NavIcon } from "./nav-items";
+
+export const NAV_ICONS: Record<NavIcon, typeof IconDashboard> = {
+  dashboard: IconDashboard,
+  import: IconImport,
+  groups: IconGroups,
+  list: IconList,
+  ruler: IconRuler,
+  bell: IconBell,
+  book: IconBook,
+  calendar: IconCalendar,
+  settings: IconSettings,
+  box: IconBox,
+  send: IconSend,
+  chat: IconChat,
+  print: IconPrint,
+  euro: IconEuro,
+  layers: IconLayers,
+};

@@ -19,7 +19,7 @@ export function CopyBlock({ label, text, multiline = false, onCopy }: { label: s
             setTimeout(() => setCopied(false), 1500);
           }}
           className={cn(
-            "ml-auto rounded-sm border px-2 py-0.5 text-xs font-[550] transition-colors",
+            "ml-auto rounded-md border px-3.5 py-1.5 text-sm font-[550] transition-colors md:rounded-sm md:px-2 md:py-0.5 md:text-xs",
             copied ? "tone-green" : "border-line-strong bg-surface text-ink hover:bg-sunken",
           )}
         >

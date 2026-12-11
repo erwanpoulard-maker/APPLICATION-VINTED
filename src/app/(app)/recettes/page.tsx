@@ -53,17 +53,17 @@ async function Books({ searchParams }: { searchParams: PageProps<"/recettes">["s
         <ButtonLink href={`/recettes?annee=${year - 1}`}>← {year - 1}</ButtonLink>
         <span className="px-2 text-lg font-[650] tabular-nums">{year}</span>
         {year < thisYear ? <ButtonLink href={`/recettes?annee=${year + 1}`}>{year + 1} →</ButtonLink> : null}
-        <span className="ml-auto flex gap-2">
-          <a href={`/recettes/export?annee=${year}`} className="inline-flex h-[38px] items-center rounded-md bg-pin px-3.5 text-sm font-[550] text-white no-underline hover:bg-pin-hover">
+        <span className="flex w-full flex-wrap gap-2 sm:ml-auto sm:w-auto">
+          <a href={`/recettes/export?annee=${year}`} className="inline-flex h-10 items-center rounded-md bg-pin whitespace-nowrap md:h-[38px] px-3.5 text-sm font-[550] text-white no-underline hover:bg-pin-hover">
             Télécharger le livre des recettes
           </a>
-          <a href={`/recettes/export?annee=${year}&type=achats`} className="inline-flex h-[38px] items-center rounded-md border border-line-strong bg-surface px-3.5 text-sm font-[550] text-ink no-underline hover:bg-sunken">
+          <a href={`/recettes/export?annee=${year}&type=achats`} className="inline-flex h-10 items-center rounded-md border whitespace-nowrap md:h-[38px] border-line-strong bg-surface px-3.5 text-sm font-[550] text-ink no-underline hover:bg-sunken">
             Registre des achats
           </a>
         </span>
       </div>
 
-      <section className="grid grid-cols-[repeat(auto-fit,minmax(190px,1fr))] gap-3">
+      <section className="grid grid-cols-2 gap-2.5 sm:grid-cols-[repeat(auto-fit,minmax(190px,1fr))] sm:gap-3">
         {year === thisYear ? <Kpi label="Aujourd’hui" value={formatCents(todayTotal, { round: true })} hint={`${plural(rows.filter((r) => dayKey(r.soldAt) === today).length, "vente(s)")}`} /> : null}
         {year === thisYear ? (
           <Kpi
@@ -96,8 +96,8 @@ async function Books({ searchParams }: { searchParams: PageProps<"/recettes">["s
                     {plural(m.count, "vente(s)")} · {formatCents(m.revenue)} · bénéfice {formatCents(m.profit)}
                   </span>
                 </summary>
-                <table className="mt-3 w-full border-collapse text-sm">
-                  <thead>
+                <table className="mt-3 block w-full border-collapse text-sm md:table">
+                  <thead className="hidden md:table-header-group">
                     <tr className="text-left text-xs text-subtle">
                       <th className="py-1 font-[550]">Date</th>
                       <th className="py-1 font-[550]">N°</th>
@@ -107,19 +107,19 @@ async function Books({ searchParams }: { searchParams: PageProps<"/recettes">["s
                       <th className="py-1 text-right font-[550]">Montant</th>
                     </tr>
                   </thead>
-                  <tbody>
+                  <tbody className="block md:table-row-group">
                     {list.map((r) => (
-                      <tr key={`${r.code}-${r.soldAt}`} className="border-t border-line">
-                        <td className="py-1.5 tabular-nums">{dateFmt.format(new Date(r.soldAt))}</td>
-                        <td className="py-1.5 font-mono text-xs">
+                      <tr key={`${r.code}-${r.soldAt}`} className="flex flex-wrap items-center gap-x-2.5 gap-y-1 border-t border-line py-2.5 md:table-row md:py-0">
+                        <td className="order-1 tabular-nums md:py-1.5">{dateFmt.format(new Date(r.soldAt))}</td>
+                        <td className="order-2 font-mono text-xs md:py-1.5">
                           <Link href={`/articles/${r.code}`}>{r.code}</Link>
                         </td>
-                        <td className="max-w-[260px] truncate py-1.5">{r.title}</td>
-                        <td className="py-1.5">
+                        <td className="order-4 w-full truncate md:w-auto md:max-w-[260px] md:py-1.5">{r.title}</td>
+                        <td className="order-5 md:py-1.5">
                           <BuyerCell code={r.code} buyer={r.buyer} payment={r.payment} editable={!!sales?.withBuyer} />
                         </td>
-                        <td className="py-1.5 text-subtle">{r.payment}</td>
-                        <td className="py-1.5 text-right tabular-nums">{formatCents(r.amountCents)}</td>
+                        <td className="order-6 text-subtle md:py-1.5">{r.payment}</td>
+                        <td className="order-3 ml-auto font-[550] tabular-nums md:ml-0 md:py-1.5 md:text-right md:font-normal">{formatCents(r.amountCents)}</td>
                       </tr>
                     ))}
                   </tbody>

@@ -1,0 +1,28 @@
+import type { MetadataRoute } from "next";
+
+/** Permet d'ajouter Pli à l'écran d'accueil du téléphone et de l'ouvrir comme une application. */
+export default function manifest(): MetadataRoute.Manifest {
+  return {
+    id: "/",
+    name: "Pli",
+    short_name: "Pli",
+    description: "Gestion de la revente de vêtements : stock, fiches, prix, messages et rappels.",
+    lang: "fr",
+    start_url: "/",
+    scope: "/",
+    display: "standalone",
+    orientation: "portrait",
+    background_color: "#F6F7F5",
+    theme_color: "#0F1A15",
+    icons: [
+      { src: "/icons/icon-192.png", sizes: "192x192", type: "image/png", purpose: "any" },
+      { src: "/icons/icon-512.png", sizes: "512x512", type: "image/png", purpose: "any" },
+      { src: "/icons/maskable-512.png", sizes: "512x512", type: "image/png", purpose: "maskable" },
+    ],
+    shortcuts: [
+      { name: "Stock", url: "/rangement", icons: [{ src: "/icons/icon-192.png", sizes: "192x192" }] },
+      { name: "Messages acheteurs", short_name: "Messages", url: "/messages", icons: [{ src: "/icons/icon-192.png", sizes: "192x192" }] },
+      { name: "Rappels", url: "/rappels", icons: [{ src: "/icons/icon-192.png", sizes: "192x192" }] },
+    ],
+  };
+}

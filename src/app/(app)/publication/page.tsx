@@ -82,7 +82,7 @@ async function Plan() {
             {notReady.map((i) => (
               <li key={i.id} className="flex flex-wrap items-center gap-3 border-b border-line py-2 last:border-0">
                 <Link href={`/articles/${i.code}/modifier`} className="flex flex-1 items-center gap-3 no-underline">
-                  <span className="font-mono text-xs text-subtle">{i.code}</span>
+                  <span className="font-mono text-xs whitespace-nowrap text-subtle">{i.code}</span>
                   <span className="text-sm font-[550]">{i.title ?? "Sans titre"}</span>
                 </Link>
                 {i.missing.some((m) => m !== "photos à compléter") ? (
@@ -120,7 +120,7 @@ function PlanList({ items }: { items: PlanItem[] }) {
           )}
           <Link href={`/articles/${i.code}`} className="flex min-w-0 flex-1 flex-col no-underline">
             <span className="truncate text-sm font-[550]">{i.title}</span>
-            <span className="font-mono text-xs text-subtle">
+            <span className="font-mono text-xs whitespace-nowrap text-subtle">
               {i.code} · {formatCents(i.priceCents)}
             </span>
           </Link>

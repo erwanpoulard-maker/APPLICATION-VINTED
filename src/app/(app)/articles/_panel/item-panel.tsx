@@ -37,8 +37,8 @@ export async function ItemPanel({
   const prevHref = prev ? hrefFor(prev) : undefined;
   const nextHref = next ? hrefFor(next) : undefined;
 
-  const nav = "flex h-9 items-center rounded-md border border-line-strong bg-surface px-3 text-sm font-[550] no-underline hover:bg-sunken";
-  const off = "flex h-9 items-center rounded-md border border-line px-3 text-sm text-subtle opacity-50";
+  const nav = "flex h-10 items-center md:h-9 rounded-md border border-line-strong bg-surface px-3 text-sm font-[550] no-underline hover:bg-sunken";
+  const off = "flex h-10 items-center md:h-9 rounded-md border border-line px-3 text-sm text-subtle opacity-50";
 
   return (
     <>
@@ -46,7 +46,7 @@ export async function ItemPanel({
       <Link href={closeHref} scroll={false} aria-label="Fermer" className="fixed inset-0 z-30 bg-black/25 lg:hidden" />
       <aside
         aria-label={`Article ${item.code}`}
-        className="fixed inset-y-0 right-0 z-40 flex w-full max-w-[600px] flex-col border-l border-line bg-surface shadow-2xl"
+        className="fixed inset-y-0 right-0 z-40 flex w-full max-w-[600px] flex-col border-l border-line bg-surface pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)] shadow-2xl"
       >
         <header className="flex items-center gap-2 border-b border-line px-4 py-3">
           {prevHref ? (
@@ -83,7 +83,8 @@ export async function ItemPanel({
             <ButtonLink href={`/articles/${item.code}/modifier?retour=${encodeURIComponent(here)}`} variant="primary">
               Modifier
             </ButtonLink>
-            <ButtonLink href={`/articles/${item.code}`}>Fiche complète (photos, prix…)</ButtonLink>
+            <ButtonLink href={`/articles/${item.code}/modifier?retour=${encodeURIComponent(here)}#prix`}>Changer le prix</ButtonLink>
+            <ButtonLink href={`/articles/${item.code}`}>Fiche complète</ButtonLink>
           </div>
           <StepButtons itemId={item.id} status={item.status} priceCents={item.current_price_cents} />
 
