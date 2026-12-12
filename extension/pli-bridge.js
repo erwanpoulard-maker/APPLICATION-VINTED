@@ -20,6 +20,14 @@
       reply({ type: "pong", version: VERSION });
       return;
     }
+    // Pli demande si des brouillons ont été enregistrés sur Vinted (codes d'articles uniquement).
+    if (data.type === "drafts") {
+      chrome.storage.local.get("pliDrafts").then(({ pliDrafts = {} }) => {
+        const codes = Array.isArray(data.codes) ? data.codes.filter((c) => typeof c === "string").slice(0, 500) : Object.keys(pliDrafts);
+        reply({ type: "drafts", requestId: data.requestId, drafts: Object.fromEntries(codes.filter((c) => pliDrafts[c]).map((c) => [c, pliDrafts[c]])) });
+      });
+      return;
+    }
     if (data.type !== "listing" || !data.listing) return;
 
     const l = data.listing;
@@ -40,6 +48,7 @@
       categoryPath: Array.isArray(l.categoryPath) ? l.categoryPath.filter((x) => typeof x === "string").slice(0, 8).map((x) => x.slice(0, 80)) : [],
       colors: Array.isArray(l.colors) ? l.colors.filter((x) => typeof x === "string").slice(0, 2).map((x) => x.slice(0, 40)) : [],
       autoFill: data.autoFill === true,
+      draft: data.autoFill === true && data.draft === true,
       photos,
       sentAt: Date.now(),
     };

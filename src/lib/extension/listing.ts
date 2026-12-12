@@ -44,6 +44,16 @@ export function categoryForVinted(path: string | null | undefined): string {
     .join(" › ");
 }
 
+/**
+ * Taille telle que Vinted l'affiche. Les jeans sont rangés « W33 - 42FR » ou « W33/L34 - 42FR » dans Pli,
+ * et Vinted propose des pastilles « W33 | FR 42 » (sans la longueur, vu dans la vidéo du 12/12/2026).
+ */
+export function sizeForVinted(size: string | null | undefined): string {
+  const s = size?.trim() ?? "";
+  const jean = /^W\s*(\d+)(?:\s*\/\s*L\s*\d+)?\s*-\s*(\d+)\s*FR$/i.exec(s);
+  return jean ? `W${jean[1]} | FR ${jean[2]}` : s;
+}
+
 export function toExtensionListing(input: {
   code: string;
   title: string;
@@ -63,7 +73,7 @@ export function toExtensionListing(input: {
     description: input.description.trim(),
     price: priceForVinted(input.priceCents),
     brand: input.brand?.trim() ?? "",
-    size: input.size?.trim() ?? "",
+    size: sizeForVinted(input.size),
     category: categoryForVinted(input.category),
     categoryPath: categorySteps(input.category),
     color: input.color?.trim() ?? "",

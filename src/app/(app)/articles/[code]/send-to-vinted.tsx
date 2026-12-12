@@ -6,12 +6,14 @@ import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { plural } from "@/lib/text/plural";
 import { MAX_VINTED_PHOTOS, VINTED_SELL_URL, type ExtensionListing } from "@/lib/extension/listing";
+import { askExtension } from "@/lib/extension/bridge";
+import { DraftBadge } from "@/components/extension/draft-badge";
 import { moveItem } from "../status-actions";
 
 type Step =
   | { kind: "idle" }
   | { kind: "working"; text: string }
-  | { kind: "ready"; photos: number; opened: boolean }
+  | { kind: "ready"; photos: number; opened: boolean; draft: boolean }
   | { kind: "missing" }
   | { kind: "error"; text: string };
 
@@ -32,27 +34,6 @@ async function toJpegDataUrl(url: string): Promise<string> {
   ctx.drawImage(bitmap, 0, 0);
   bitmap.close();
   return canvas.toDataURL("image/jpeg", 0.92);
-}
-
-/** Attend une réponse de l'extension (pont « pli-bridge.js »). */
-function askExtension<T extends { type: string }>(message: object, expect: string[], timeoutMs: number): Promise<T | null> {
-  return new Promise((resolve) => {
-    const onMessage = (event: MessageEvent) => {
-      if (event.source !== window || event.data?.source !== "pli-extension" || !expect.includes(event.data.type)) return;
-      cleanup();
-      resolve(event.data as T);
-    };
-    const timer = setTimeout(() => {
-      cleanup();
-      resolve(null);
-    }, timeoutMs);
-    const cleanup = () => {
-      clearTimeout(timer);
-      window.removeEventListener("message", onMessage);
-    };
-    window.addEventListener("message", onMessage);
-    window.postMessage({ source: "pli-app", ...message }, window.location.origin);
-  });
 }
 
 /**
@@ -81,7 +62,7 @@ export function SendToVinted({
     askExtension({ type: "ping" }, ["pong"], 1200).then((r) => setInstalled(r !== null));
   }, []);
 
-  async function post() {
+  async function post(draft: boolean) {
     // L'onglet doit s'ouvrir tout de suite, pendant le clic, sinon Chrome le bloque.
     const tab = window.open(VINTED_SELL_URL, "_blank");
     try {
@@ -93,7 +74,7 @@ export function SendToVinted({
       }
       setStep({ kind: "working", text: "Envoi à Vinted…" });
       const answer = await askExtension<{ type: string; message?: string }>(
-        { type: "listing", autoFill: true, listing: { ...listing, photos } },
+        { type: "listing", autoFill: true, draft, listing: { ...listing, photos } },
         ["stored", "error"],
         4000,
       );
@@ -105,7 +86,7 @@ export function SendToVinted({
         setStep({ kind: "error", text: answer.message ?? "l’extension a refusé l’annonce" });
       } else {
         setInstalled(true);
-        setStep({ kind: "ready", photos: photos.length, opened: tab !== null });
+        setStep({ kind: "ready", photos: photos.length, opened: tab !== null, draft });
       }
     } catch (e) {
       setStep({ kind: "error", text: e instanceof Error ? e.message : "erreur inconnue" });
@@ -124,16 +105,23 @@ export function SendToVinted({
   return (
     <div className="flex flex-col gap-2 rounded-md border border-line bg-sunken px-3 py-2.5">
       <div className="flex flex-wrap items-center gap-3">
-        <Button type="button" variant="primary" onClick={post} disabled={working || installed === false}>
-          {working ? step.text : "Poster sur Vinted"}
+        <Button type="button" variant="primary" onClick={() => post(true)} disabled={working || installed === false}>
+          {working ? step.text : "Mettre en brouillon sur Vinted"}
         </Button>
+        <Button type="button" onClick={() => post(false)} disabled={working || installed === false}>
+          Poster sur Vinted
+        </Button>
+        <DraftBadge code={listing.code} long />
         <span className="text-xs text-subtle">
           {installed === false ? (
             <>
               L’extension Pli n’est pas installée sur ce navigateur. <Link href="/extension">L’installer (5 minutes)</Link>
             </>
           ) : (
-            <>Vinted s’ouvre et tout se remplit : photos, textes, catégorie, taille, état, couleur, prix. Vous relisez et cliquez « Ajouter ».</>
+            <>
+              Vinted s’ouvre et tout se remplit : photos, textes, catégorie, taille, état, couleur, prix. « Brouillon » l’enregistre dans vos brouillons Vinted, sans le publier.
+              « Poster » s’arrête avant « Ajouter » : vous relisez et cliquez.
+            </>
           )}
         </span>
       </div>
@@ -141,7 +129,10 @@ export function SendToVinted({
         <div className="flex flex-col gap-2 text-sm">
           <p className="m-0">
             {step.opened ? (
-              <>Vinted est ouvert dans un nouvel onglet ({plural(step.photos, "photo(s)")}) et se remplit tout seul. </>
+              <>
+                Vinted est ouvert dans un nouvel onglet ({plural(step.photos, "photo(s)")}) et se remplit tout seul
+                {step.draft ? ", puis le brouillon s’enregistre. Rien n’est publié" : ""}.{" "}
+              </>
             ) : (
               <>
                 C’est prêt ({plural(step.photos, "photo(s)")}).{" "}
@@ -153,7 +144,7 @@ export function SendToVinted({
             )}
             Le cadre Pli, en bas à droite, dit ce qui est rempli et ce qui reste à faire.
           </p>
-          {canMarkOnSale ? (
+          {canMarkOnSale && !step.draft ? (
             <p className="m-0 flex flex-wrap items-center gap-2">
               <span>Une fois publié sur Vinted :</span>
               <Button type="button" onClick={markOnSale} disabled={marking || marked === "Article passé « En vente »."}>
