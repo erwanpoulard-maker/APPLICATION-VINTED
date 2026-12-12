@@ -22,6 +22,7 @@
       .normalize("NFD")
       .replace(/[̀-ͯ]/g, "")
       .replace(/[’`]/g, "'")
+      .replace(/\s*&\s*/g, " et ")
       .replace(/\s+/g, " ")
       .trim()
       .toLowerCase();
@@ -42,7 +43,15 @@
       await sleep(step);
     }
   }
+  // Jamais le bouton de publication ni le brouillon : ce clic-là reste le vôtre.
+  const FORBIDDEN = /^(ajouter|publier|sauvegarder le brouillon|enregistrer le brouillon)$/;
+  function forbidden(el) {
+    const btn = el.closest('button, [role="button"], [data-testid]');
+    if (btn && /^upload-form-save/.test(btn.getAttribute("data-testid") || "")) return true;
+    return !!btn && FORBIDDEN.test(norm(btn.textContent));
+  }
   function press(el) {
+    if (forbidden(el)) return false;
     el.scrollIntoView({ block: "center", inline: "nearest" });
     const Ptr = window.PointerEvent || MouseEvent;
     el.dispatchEvent(new Ptr("pointerdown", { bubbles: true, cancelable: true }));
@@ -50,6 +59,7 @@
     el.dispatchEvent(new Ptr("pointerup", { bubbles: true, cancelable: true }));
     el.dispatchEvent(new MouseEvent("mouseup", { bubbles: true, cancelable: true }));
     el.click();
+    return true;
   }
   function escape() {
     const target = document.activeElement || document.body;
@@ -131,17 +141,19 @@
       hint: /catalog|categor/,
     },
     brand: { selectors: ['[data-testid="brand-select-dropdown-input"]', 'input[name="brand"]', "#brand_id", "#brand"], label: /^marque\b/, hint: /brand|marque/ },
-    size: { selectors: ['[data-testid="size-select-dropdown-input"]', 'input[name="size_id"]', "#size_id", "#size"], label: /^taille\b/, hint: /\bsize|taille/ },
+    size: { selectors: ['[data-testid="category-size-single-grid_chips-input"]', '[data-testid="size-select-dropdown-input"]', 'input[name="size_id"]', "#size_id", "#size"], label: /^taille\b/, hint: /\bsize|taille/ },
     condition: {
-      selectors: ['[data-testid="status-select-dropdown-input"]', 'input[name="status_id"]', "#status_id", "#condition"],
+      selectors: ['[data-testid="category-condition-single-list-input"]', '[data-testid="status-select-dropdown-input"]', 'input[name="status_id"]', "#status_id", "#condition"],
       label: /^etat\b/,
       hint: /status|condition|etat/,
     },
-    color: { selectors: ['[data-testid="color-select-dropdown-input"]', 'input[name="color_ids"]', "#color", "#color_ids"], label: /^couleurs?\b/, hint: /colou?r|couleur/ },
-    material: { selectors: ['[data-testid="material-select-dropdown-input"]', "#material"], label: /^matiere\b/, hint: /material|matiere/ },
+    color: { selectors: ['[data-testid="category-color-multi-list-input"]', '[data-testid="color-select-dropdown-input"]', 'input[name="color_ids"]', "#color", "#color_ids"], label: /^couleurs?\b/, hint: /colou?r|couleur/ },
+    material: { selectors: ['[data-testid="category-material-multi-list-input"]', '[data-testid="material-select-dropdown-input"]', "#material"], label: /^matiere\b/, hint: /material|matiere/ },
   };
 
   function photoInput() {
+    const known = document.querySelector('[data-testid="add-photos-input"], #add-photos-input');
+    if (known && known.type === "file") return known;
     const inputs = [...document.querySelectorAll('input[type="file"]')].filter((i) => !inPanel(i));
     return inputs.find((i) => /image|jpe?g|png/i.test(i.accept || "")) || inputs[0] || null;
   }
@@ -160,7 +172,8 @@
       if (inPanel(el) || el === field || (field && field.contains(el)) || !visible(el)) continue;
       if (el.closest("header, nav, footer")) continue;
       const nt = norm(el.textContent);
-      if (!nt || nt.length > t.length + 30) continue;
+      // Une ligne d'état mêle titre et explication : on accepte un texte plus long qui commence par la valeur.
+      if (!nt || nt.length > t.length + 160) continue;
       let score = 0;
       if (nt === t) score = 3;
       else if (nt.startsWith(t + " ") || nt.startsWith(t + "(")) score = 2;
@@ -177,8 +190,41 @@
     return best.closest(OPTION) || best;
   }
 
+  /** Sur une ligne de liste, on coche la case ou le bouton radio s'il y en a un. */
+  function pick(opt) {
+    const box = opt.matches('input[type="radio"], input[type="checkbox"]') ? opt : opt.querySelector('input[type="radio"], input[type="checkbox"]');
+    if (box) {
+      if (box.checked) return true;
+      return press(box);
+    }
+    return press(opt);
+  }
+
+  /** Bouton « Fait » / « Valider » d'une liste ouverte, s'il y en a un. */
+  function doneButton() {
+    const known = document.querySelector('[data-testid="input-dropdown-save-button"]');
+    if (known && visible(known)) return known;
+    return [...document.querySelectorAll('button, [role="button"]')].find(
+      (b) => !inPanel(b) && visible(b) && b.closest(LIST_SCOPE) && /^(fait|valider|ok|terminer|appliquer)$/.test(norm(b.textContent)),
+    );
+  }
+
+  /** Ce qu'une liste ouverte propose, pour le diagnostic quand une valeur manque. */
+  const misses = [];
+  function visibleOptions() {
+    return [...document.querySelectorAll(`${LIST_SCOPE.split(", ").map((x) => x + " li").join(", ")}, [role="option"], [role="radio"], [role="checkbox"], [role="treeitem"]`)]
+      .filter((el) => !inPanel(el) && visible(el))
+      .map((el) => el.textContent.replace(/\s+/g, " ").trim().slice(0, 50))
+      .filter((t, i, all) => t && all.indexOf(t) === i)
+      .slice(0, 30);
+  }
+
   /** Champ de recherche visible dans la liste ouverte, s'il y en a un. */
   function listSearch(field) {
+    const known = [...document.querySelectorAll('[data-testid="catalog-search-input"], [data-testid="brand-search--input"], [data-testid$="search-input"], [data-testid$="search--input"]')].find(
+      (i) => !inPanel(i) && visible(i) && i.tagName === "INPUT",
+    );
+    if (known) return known;
     if (field && field.tagName === "INPUT" && !field.readOnly) return field;
     const inputs = [...document.querySelectorAll('input[type="search"], input[type="text"], input:not([type])')].filter(
       (i) => !inPanel(i) && visible(i) && i.closest(LIST_SCOPE),
@@ -213,13 +259,18 @@
         }
       }
       if (!opt) {
+        misses.push({ step, seen: visibleOptions() });
         escape();
         return { ok: false, missing: step };
       }
-      press(opt);
+      pick(opt);
       await sleep(400);
     }
-    if (close) {
+    const done = doneButton();
+    if (done) {
+      press(done);
+      await sleep(250);
+    } else if (close) {
       escape();
       await sleep(150);
     }
@@ -292,12 +343,12 @@
         else add(label, false, "champ introuvable");
         continue;
       }
-      if (key === "brand" && field.tagName === "INPUT") {
+      if (key === "brand" && field.tagName === "INPUT" && !field.readOnly) {
         typeInto(field, values[0]);
         await sleep(500);
         const opt = await waitFor(() => findOption(values[0], field), 2500);
         if (opt) {
-          press(opt);
+          pick(opt);
           await sleep(300);
           add(label, true, values[0]);
         } else add(label, false, `« ${values[0]} » tapée, choisissez-la dans la liste`);
@@ -362,7 +413,11 @@
       .filter((el) => !inPanel(el) && visible(el))
       .slice(0, 10)
       .map((el) => ({ role: el.getAttribute("role") || "", cls: String(el.className || "").slice(0, 80), testid: el.getAttribute("data-testid") || "" }));
-    return JSON.stringify({ page: location.pathname, extension: chrome.runtime.getManifest().version, fields, openLists: lists });
+    const testids = [...new Set([...document.querySelectorAll("[data-testid]")].filter((el) => !inPanel(el)).map((el) => el.getAttribute("data-testid")))].slice(0, 200);
+    const report = current && current.report ? current.report.map((r) => ({ field: r.label, ok: r.ok, note: r.note })) : [];
+    const l = current && current.listing;
+    const tried = l ? { categoryPath: l.categoryPath, size: l.size, condition: l.condition, colors: l.colors, brand: l.brand } : {};
+    return JSON.stringify({ page: location.pathname, extension: chrome.runtime.getManifest().version, report, tried, misses: misses.slice(-6), fields, openLists: lists, testids });
   }
 
   // Copie dans le presse-papiers, avec une méthode de secours si Chrome refuse la première.
