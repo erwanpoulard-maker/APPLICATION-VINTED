@@ -26,6 +26,7 @@
       .replace(/[̀-ͯ]/g, "")
       .replace(/[’`]/g, "'")
       .replace(/\s*&\s*/g, " et ")
+      .replace(/\s*\|\s*/g, " | ")
       .replace(/\s+/g, " ")
       .trim()
       .toLowerCase();
@@ -135,8 +136,10 @@
   }
 
   /** Le contrôle placé près d'un libellé visible (« Catégorie », « Taille »…). */
+  const TEXT_INPUT = 'input:not([type="file"]):not([type="hidden"]):not([type="radio"]):not([type="checkbox"])';
+  const tagSel = (tags) => tags.map((t) => (t === "input" ? TEXT_INPUT : t)).join(",");
   function byVisibleLabel(re, tags) {
-    const sel = tags ? tags.join(",") : CONTROL;
+    const sel = tags ? tagSel(tags) : CONTROL;
     const nodes = document.querySelectorAll("label, legend, span, p, div, h2, h3, h4, dt");
     for (const el of nodes) {
       if (inPanel(el) || el.children.length > 3) continue;
@@ -146,9 +149,11 @@
         const target = document.getElementById(el.htmlFor);
         if (target && (!tags || tagOk(target, tags))) return target;
       }
+      // Le premier contrôle qui SUIT le libellé, au plus près (un titre de section « Prix » ne doit pas renvoyer au champ Titre).
+      const after = (x) => el.compareDocumentPosition(x) & Node.DOCUMENT_POSITION_FOLLOWING;
       let scope = el;
       for (let i = 0; i < 5 && scope; i++, scope = scope.parentElement) {
-        const c = [...scope.querySelectorAll(sel)].find((x) => !inPanel(x) && x !== el && !x.contains(el));
+        const c = [...scope.querySelectorAll(sel)].find((x) => !inPanel(x) && x !== el && !x.contains(el) && after(x));
         if (c) return c;
       }
     }
@@ -156,7 +161,7 @@
   }
 
   function byHint(re, tags) {
-    for (const c of document.querySelectorAll(tags ? tags.join(",") : CONTROL)) {
+    for (const c of document.querySelectorAll(tags ? tagSel(tags) : CONTROL)) {
       if (inPanel(c) || c.type === "file" || c.type === "hidden") continue;
       const hint = [c.placeholder, c.getAttribute("aria-label"), c.getAttribute("name"), c.id, c.getAttribute("data-testid")].filter(Boolean).join(" ");
       if (re.test(norm(hint))) return c;
@@ -167,28 +172,28 @@
   const find = (spec) => bySelectors(spec.selectors, spec.tags) || byVisibleLabel(spec.label, spec.tags) || byHint(spec.hint || spec.label, spec.tags);
 
   const SPECS = {
-    title: { selectors: ["#title", 'input[name="title"]', '[data-testid="title--input"]'], label: /^titre\b/, hint: /\btitle\b|titre/, tags: ["input"] },
+    title: { selectors: ["#title", 'input[name="title"]', '[data-testid="title--input"]'], label: /^titre\b/, hint: /\btitle\b|titre|dis aux acheteurs/, tags: ["input"] },
     description: {
       selectors: ["#description", 'textarea[name="description"]', '[data-testid="description--input"]'],
       label: /^decri|^description/,
-      hint: /descri/,
+      hint: /descri|ajoute des informations/,
       tags: ["textarea"],
     },
-    price: { selectors: ["#price", 'input[name="price"]', '[data-testid="price-input--input"]'], label: /^prix\b/, hint: /\bprice\b|prix/, tags: ["input"] },
+    price: { selectors: ["#price", 'input[name="price"]', '[data-testid="price-input--input"]'], label: /^prix\b/, hint: /\bprice\b|prix|^0,00/, tags: ["input"] },
     category: {
       selectors: ['[data-testid="catalog-select-dropdown-input"]', 'input[name="catalog_id"]', "#catalog_id", "#category"],
       label: /^categorie\b/,
-      hint: /catalog|categor/,
+      hint: /catalog|categor|selectionne une categorie/,
     },
-    brand: { selectors: ['[data-testid="brand-select-dropdown-input"]', 'input[name="brand"]', "#brand_id", "#brand"], label: /^marque\b/, hint: /brand|marque/ },
-    size: { selectors: ['[data-testid="category-size-single-grid_chips-input"]', '[data-testid="size-select-dropdown-input"]', 'input[name="size_id"]', "#size_id", "#size"], label: /^taille\b/, hint: /\bsize|taille/ },
+    brand: { selectors: ['[data-testid="brand-select-dropdown-input"]', 'input[name="brand"]', "#brand_id", "#brand"], label: /^marque\b/, hint: /brand|marque|selectionne une marque/ },
+    size: { selectors: ['[data-testid="category-size-single-grid_chips-input"]', '[data-testid="size-select-dropdown-input"]', 'input[name="size_id"]', "#size_id", "#size"], label: /^taille\b/, hint: /\bsize|taille|selectionne une taille/ },
     condition: {
       selectors: ['[data-testid="category-condition-single-list-input"]', '[data-testid="status-select-dropdown-input"]', 'input[name="status_id"]', "#status_id", "#condition"],
       label: /^etat\b/,
-      hint: /status|condition|etat/,
+      hint: /status|condition|etat|selectionne un etat/,
     },
-    color: { selectors: ['[data-testid="category-color-multi-list-input"]', '[data-testid="color-select-dropdown-input"]', 'input[name="color_ids"]', "#color", "#color_ids"], label: /^couleurs?\b/, hint: /colou?r|couleur/ },
-    material: { selectors: ['[data-testid="category-material-multi-list-input"]', '[data-testid="material-select-dropdown-input"]', "#material"], label: /^matiere\b/, hint: /material|matiere/ },
+    color: { selectors: ['[data-testid="category-color-multi-list-input"]', '[data-testid="color-select-dropdown-input"]', 'input[name="color_ids"]', "#color", "#color_ids"], label: /^couleurs?\b/, hint: /colou?r|couleur|couleurs maximum/ },
+    material: { selectors: ['[data-testid="category-material-multi-list-input"]', '[data-testid="material-select-dropdown-input"]', "#material"], label: /^(matiere|materiau)\b/, hint: /material|matiere|materiau/ },
   };
 
   function photoInput() {
@@ -266,6 +271,11 @@
     );
     if (known) return known;
     if (field && field.tagName === "INPUT" && !field.readOnly) return field;
+    // Vu sur la vraie page : « Trouver une catégorie », « Rechercher une marque ».
+    const byPlaceholder = [...document.querySelectorAll("input")].find(
+      (i) => !inPanel(i) && visible(i) && /^(trouver|rechercher) un/.test(norm(i.placeholder)),
+    );
+    if (byPlaceholder) return byPlaceholder;
     const inputs = [...document.querySelectorAll('input[type="search"], input[type="text"], input:not([type])')].filter(
       (i) => !inPanel(i) && visible(i) && i.closest(LIST_SCOPE),
     );
@@ -373,11 +383,11 @@
       ["size", "Taille", listing.size ? [listing.size] : []],
       ["condition", "État", listing.condition ? [listing.condition] : []],
       ["color", "Couleur", listing.colors.slice(0, 2)],
-      ["material", "Matière", listing.material ? [listing.material] : []],
+      ["material", "Matériau", listing.material ? [listing.material] : []],
     ];
     for (const [key, label, values] of lists) {
       if (!values.length) continue;
-      const field = await waitFor(() => find(SPECS[key]), key === "size" || key === "material" ? 2500 : 1200);
+      const field = await waitFor(() => find(SPECS[key]), key === "category" ? 1500 : 3500);
       if (!field) {
         if (key === "material") add(label, null, "pas demandée par Vinted pour cette catégorie");
         else add(label, false, "champ introuvable");
@@ -402,7 +412,7 @@
       const r = await choose(field, values);
       const last = values[values.length - 1];
       if (!r.ok) add(label, false, `« ${r.missing} » introuvable dans la liste`);
-      else add(label, true, shows(field, last) ? last : `${last} (à vérifier)`);
+      else add(label, true, shows(find(SPECS[key]) || field, last) ? last : `${last} (à vérifier)`);
     }
 
     // 4. Le prix en dernier : il apparaît parfois après la catégorie.
@@ -556,7 +566,7 @@
         Taille: l.size,
         État: l.condition,
         Couleur: l.colors.join(", "),
-        Matière: l.material,
+        Matériau: l.material,
         Titre: l.title,
         Description: l.description,
         Prix: l.price,
