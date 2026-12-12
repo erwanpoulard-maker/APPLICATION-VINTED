@@ -63,6 +63,7 @@ const USE = [
   "Vinted s’ouvre dans un nouvel onglet et se remplit tout seul : photos, titre, description, catégorie, marque, taille, état, couleur et prix. Ne touchez à rien pendant les quelques secondes du remplissage.",
   "Le cadre Pli, en bas à droite, affiche « Tout est rempli » ou nomme les champs à compléter vous-même.",
   "Relisez, puis cliquez vous-même sur « Ajouter ». Revenez dans Pli et cliquez « Marquer en vente ».",
+  "Ou bien « Mettre en brouillon sur Vinted » : tout se remplit et le brouillon s’enregistre, sans rien publier. Vous le publiez plus tard depuis vos brouillons Vinted, et la fiche Pli affiche « Brouillon sur Vinted ».",
 ];
 
 export default function ExtensionPage() {
@@ -116,7 +117,7 @@ export default function ExtensionPage() {
             <CardTitle>Ce qu’elle fait, et ce qu’elle ne fait pas</CardTitle>
             <ul className="m-0 flex flex-col gap-2 pl-5 text-sm">
               <li>Elle ne fait rien tant que vous ne cliquez pas sur « Poster sur Vinted » dans Pli.</li>
-              <li>Elle ne clique jamais sur « Ajouter » : c’est toujours vous qui publiez.</li>
+              <li>Elle ne clique jamais sur « Ajouter » : c’est toujours vous qui publiez. En mode brouillon, elle clique seulement « Sauvegarder le brouillon ».</li>
               <li>Elle ne lit pas vos mots de passe ni vos cookies Vinted, et n’envoie rien à Vinted elle-même.</li>
               <li>Elle ne republie pas, n’écrit pas aux acheteurs, ne tourne pas en arrière-plan.</li>
               <li>L’annonce reçue reste sur ce PC, dans Chrome, jusqu’au prochain envoi.</li>

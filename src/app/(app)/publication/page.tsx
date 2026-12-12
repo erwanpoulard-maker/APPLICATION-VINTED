@@ -13,6 +13,7 @@ import { PhotoCheckNote } from "../articles/photo-check-note";
 import { StepButtons } from "../articles/step-buttons";
 import { MainPhotoOffer } from "../articles/main-photo-offer";
 import { PhotosToggle } from "./photos-toggle";
+import { DraftBadge } from "@/components/extension/draft-badge";
 import { PublishSettingsForm } from "./publish-settings-form";
 
 export const metadata = { title: "À publier" };
@@ -127,6 +128,7 @@ function PlanList({ items }: { items: PlanItem[] }) {
               {i.code} · {formatCents(i.priceCents)}
             </span>
           </Link>
+          <DraftBadge code={i.code} />
           <PhotosToggle code={i.code} />
           {i.mainPhoto ? <MainPhotoOffer photo={i.mainPhoto} compact /> : null}
           <StepButtons itemId={i.id} status={i.status} priceCents={i.priceCents} compact />

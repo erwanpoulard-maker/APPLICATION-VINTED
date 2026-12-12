@@ -5,12 +5,15 @@
 //   (ou « Remplir l'annonce » dans le cadre Pli) ;
 // - photos, titre, description, catégorie, marque, taille, état, couleur, matière, prix ;
 // - il ne clique JAMAIS sur le bouton de publication : c'est vous qui relisez et publiez ;
+// - si VOUS avez cliqué « Mettre en brouillon sur Vinted » dans Pli, il clique ensuite sur le
+//   bouton brouillon de Vinted (un brouillon reste privé, rien n'est publié) ;
 // - il n'envoie rien à Vinted lui-même, ne lit pas vos cookies, ne tourne pas en arrière-plan.
 (() => {
   if (window.__pliFill) return;
   window.__pliFill = true;
 
   const KEY = "pliListing";
+  const DRAFTS_KEY = "pliDrafts";
   const AUTO_FILL_WINDOW_MS = 3 * 60 * 1000;
   const isSellPage = () => /\/items\/new\b/.test(location.pathname);
 
@@ -34,6 +37,43 @@
     const st = getComputedStyle(el);
     return st.visibility !== "hidden" && st.display !== "none";
   };
+  // Le bouton « Sauvegarder le brouillon » de Vinted, et lui seul (jamais « Ajouter »).
+  const DRAFT_TEXT = /brouillon/;
+  const NEVER = /ajouter|publier|vendre/;
+  function draftButton() {
+    const byId = [...document.querySelectorAll('[data-testid*="draft"]')]
+      .map((el) => el.closest('button, [role="button"]') || el)
+      .find((el) => !inPanel(el) && visible(el) && !NEVER.test(norm(el.textContent)));
+    if (byId) return byId;
+    return [...document.querySelectorAll('button, [role="button"]')].find((el) => {
+      if (inPanel(el) || !visible(el) || el.disabled) return false;
+      const t = norm(el.textContent);
+      return DRAFT_TEXT.test(t) && !NEVER.test(t) && t.length < 40;
+    });
+  }
+  // Vinted envoie les photos une par une : on attend qu'aucune ne soit encore en cours.
+  function uploading() {
+    return [...document.querySelectorAll('[role="progressbar"], [aria-busy="true"], [class*="spinner" i], [class*="loader" i]')].some(
+      (el) => !inPanel(el) && visible(el),
+    );
+  }
+  async function saveDraft(listing, report) {
+    await sleep(Math.min(2000 + listing.photos.length * 700, 12000));
+    await waitFor(() => !uploading(), 30000, 400);
+    await sleep(800);
+    const btn = draftButton();
+    if (!btn) return { ok: false, note: "bouton brouillon introuvable : cliquez-le vous-même" };
+    const missing = report.filter((r) => r.ok === false).map((r) => r.label);
+    const { [DRAFTS_KEY]: drafts = {} } = await chrome.storage.local.get(DRAFTS_KEY);
+    drafts[listing.code || "?"] = { at: Date.now(), missing };
+    // On ne garde que les 300 derniers.
+    const kept = Object.fromEntries(Object.entries(drafts).sort((a, b) => b[1].at - a[1].at).slice(0, 300));
+    await chrome.storage.local.set({ [DRAFTS_KEY]: kept });
+    btn.scrollIntoView({ block: "center" });
+    btn.click();
+    return { ok: true, note: missing.length ? `enregistré, à compléter : ${missing.join(", ")}` : "enregistré" };
+  }
+
   async function waitFor(fn, timeout = 3000, step = 120) {
     const end = Date.now() + timeout;
     for (;;) {
@@ -481,7 +521,9 @@
 
   function statusLine(state) {
     if (!state.report) return "";
-    if (state.busy) return `<p class="status work">Remplissage en cours… ne touchez à rien quelques secondes.</p>`;
+    if (state.busy) return `<p class="status work">${state.listing && state.listing.draft ? "Remplissage puis brouillon" : "Remplissage"} en cours… ne touchez à rien quelques secondes.</p>`;
+    const draft = state.report.find((r) => r.label === "Brouillon");
+    if (draft && draft.ok) return `<p class="status done">Brouillon enregistré sur Vinted. Rien n'est publié : vous le retrouvez dans vos brouillons, et c'est vous qui cliquez « Ajouter » quand vous voulez.</p>`;
     const missing = state.report.filter((r) => r.ok === false).map((r) => r.label);
     if (!missing.length) return `<p class="status done">Tout est rempli. Vérifiez, puis cliquez vous-même sur « Ajouter ».</p>`;
     return `<p class="status part">Presque tout est rempli. À faire vous-même : ${esc(missing.join(", "))}. Puis vérifiez et cliquez sur « Ajouter ».</p>`;
@@ -526,7 +568,7 @@
         ${rows}
         ${toCopy.length ? `<ul>${toCopy.map(([k, v], i) => `<li><span></span><span class="k">${esc(k)}</span><span class="n">${esc(v.length > 60 ? v.slice(0, 60) + "…" : v)} <button type="button" class="copy" data-copy="${i}">Copier</button></span></li>`).join("")}</ul>` : ""}
         ${state.report && !state.busy ? `<button type="button" class="main alt" data-act="fill">Remplir à nouveau</button>` : ""}
-        <p class="muted">Pli ne clique jamais sur « Ajouter » : c'est vous qui publiez.</p>
+        <p class="muted">Pli ne clique jamais sur « Ajouter » : c'est vous qui publiez.${l.draft ? " En mode brouillon, Pli clique seulement « Sauvegarder le brouillon »." : ""}</p>
         <p class="muted">Un champ reste vide ? <button type="button" class="copy" data-act="diag">Copier le diagnostic</button> et collez-le à Claude.</p>
       </div>`;
     }
@@ -557,17 +599,22 @@
       });
   }
 
-  async function run() {
+  async function run(autoRun = false) {
     if (!current || !current.listing || current.busy) return;
     const mine = current;
+    mine.autoRun = autoRun;
     mine.busy = true;
     mine.report = [];
     render();
     try {
-      await fill(mine.listing, (report) => {
-        mine.report = report;
+      const report = await fill(mine.listing, (r) => {
+        mine.report = r;
         if (current === mine) render();
       });
+      if (mine.listing.draft && mine.autoRun) {
+        const d = await saveDraft(mine.listing, report);
+        mine.report = [...report, { label: "Brouillon", ok: d.ok, note: d.note }];
+      }
     } catch (e) {
       mine.report = [...(mine.report || []), { label: "Erreur", ok: false, note: String((e && e.message) || e) }];
     }
@@ -609,7 +656,7 @@
       // Envoyé depuis « Poster sur Vinted » il y a moins de 3 minutes, et pas encore rempli : on remplit tout de suite.
       if (listing && listing.autoFill && !listing.claimedAt && Date.now() - listing.sentAt < AUTO_FILL_WINDOW_MS) {
         await chrome.storage.local.set({ [KEY]: { ...raw, claimedAt: Date.now() } });
-        run();
+        run(true);
       }
     } finally {
       refreshing = false;
