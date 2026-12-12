@@ -5,6 +5,8 @@ import { Button } from "@/components/ui/button";
 import { cn } from "@/components/ui/cn";
 import { addFollowup, countReply, type FormState } from "../../messages/actions";
 import { CopyBlock } from "./copy-block";
+import { QuickReply } from "../../messages/quick-reply";
+import type { ReplyContext } from "@/lib/domain/reply-context";
 
 interface Reply {
   key: string;
@@ -16,7 +18,7 @@ interface Reply {
  * Répondre à un acheteur : on choisit la question, la réponse est remplie
  * avec la fiche, on la copie et on l'envoie soi-même sur Vinted.
  */
-export function ReplyBox({ itemId, replies }: { itemId: string; replies: Reply[] }) {
+export function ReplyBox({ itemId, replies, context }: { itemId: string; replies: Reply[]; context: ReplyContext }) {
   const [key, setKey] = useState<string | null>(null);
   const [sold, setSold] = useState<string | null>(null);
   const [state, action, pending] = useActionState<FormState, FormData>(addFollowup, {});
@@ -24,6 +26,8 @@ export function ReplyBox({ itemId, replies }: { itemId: string; replies: Reply[]
 
   return (
     <div className="flex flex-col gap-3">
+      <QuickReply fixed={context} />
+      <span className="text-xs font-[550] text-subtle">Ou choisissez directement la question :</span>
       <div className="flex flex-wrap gap-1.5">
         {replies.map((r) => (
           <button

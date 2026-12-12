@@ -183,7 +183,19 @@ async function ItemSheet({ params }: { params: PageProps<"/articles/[code]">["pa
 
           <Card>
             <CardTitle aside={<Link href="/messages#reponses">modifier les réponses</Link>}>Répondre à un acheteur</CardTitle>
-            <ReplyBox itemId={item.id} replies={replies.map(({ key, label, text }) => ({ key, label, text }))} />
+            <ReplyBox
+              itemId={item.id}
+              replies={replies.map(({ key, label, text }) => ({ key, label, text }))}
+              context={{
+                itemId: item.id,
+                code: item.code,
+                title: item.title,
+                levels: item.current_price_cents
+                  ? { listed: item.current_price_cents, target: item.target_price_cents ?? null, floor: item.floor_price_cents ?? null, purchase: item.purchase_price_cents, minMargin }
+                  : null,
+                replies: replies.map(({ key, label, text }) => ({ key, label, text })),
+              }}
+            />
           </Card>
 
           <SimilarItems items={similar} />

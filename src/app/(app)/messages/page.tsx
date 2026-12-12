@@ -12,6 +12,8 @@ import { FollowupRow, AftersaleItem } from "./todo-rows";
 import { BundleCalculator } from "./bundle-calculator";
 import { ReplyEditor } from "./reply-editor";
 import { MessagingSettingsForm } from "./messaging-settings-form";
+import { QuickReply } from "./quick-reply";
+import { listItemsForReplies } from "@/lib/data/reply-context";
 
 export const metadata = { title: "Messages acheteurs" };
 
@@ -20,7 +22,7 @@ export default function MessagesPage() {
     <>
       <PageHeader
         title="Messages acheteurs"
-        description="Réponses toutes prêtes, acheteurs à relancer, après-vente et prix des lots. Pli prépare le texte ; c’est vous qui le collez et l’envoyez sur Vinted."
+        description="Collez le message d’un acheteur : Pli reconnaît la question et écrit la réponse avec les infos de l’article. Vous la copiez et l’envoyez vous-même sur Vinted."
       />
       <Suspense fallback={<Skeleton className="h-96" />}>
         <Messages />
@@ -30,12 +32,13 @@ export default function MessagesPage() {
 }
 
 async function Messages() {
-  const [settings, { due, laterCount: later, now }, aftersale, bundleItems, replies] = await Promise.all([
+  const [settings, { due, laterCount: later, now }, aftersale, bundleItems, replies, pickable] = await Promise.all([
     getMessagingSettings(),
     listDueFollowups(),
     getAftersaleToDo(),
     listItemsForBundle(),
     listReplies(),
+    listItemsForReplies(),
   ]);
   const extra = extraReplyValues({ nowMs: now, shippingDays: settings.shippingDays, cutoff: settings.cutoff, priceLabel: null, conditionLabel: null, hasDefects: true, similar: null, discounts: settings.discounts });
   const relance = replies.find((r) => r.key === "relance")!;
@@ -43,6 +46,11 @@ async function Messages() {
 
   return (
     <div className="flex flex-col gap-4">
+      <Card id="repondre">
+        <CardTitle aside="vous copiez, vous envoyez vous-même sur Vinted">Répondre à un message</CardTitle>
+        <QuickReply items={pickable} />
+      </Card>
+
       <div className="grid gap-4 lg:grid-cols-2">
         <Card>
           <CardTitle aside={later ? `${plural(later, "autre(s)")} plus tard` : undefined}>À relancer</CardTitle>
@@ -83,7 +91,7 @@ async function Messages() {
         </Card>
       </div>
 
-      <Card>
+      <Card id="lot">
         <CardTitle aside="la remise lot de Vinted d’abord, jamais sous vos planchers">Négocier un lot</CardTitle>
         <BundleCalculator items={bundleItems} discounts={settings.discounts} />
       </Card>

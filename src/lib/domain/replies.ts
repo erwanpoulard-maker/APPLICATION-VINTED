@@ -58,7 +58,7 @@ export const DEFAULT_REPLIES: ReplyTemplate[] = [
   {
     key: "lot",
     label: "Une remise sur un lot ?",
-    body: "Bonjour, oui avec plaisir. {remise_lot}Ajoute les articles au lot, et fais-moi une offre si tu veux.",
+    body: "Bonjour, oui avec plaisir. {remise_lot}{remise_lot? }Ajoute les articles au lot, et fais-moi une offre si tu veux.",
   },
   {
     key: "echange",
