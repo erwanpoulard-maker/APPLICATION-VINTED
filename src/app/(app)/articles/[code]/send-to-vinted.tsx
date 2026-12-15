@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, useTransition } from "react";
+import { useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
@@ -8,6 +8,7 @@ import { plural } from "@/lib/text/plural";
 import { MAX_VINTED_PHOTOS, VINTED_SELL_URL, type ExtensionListing } from "@/lib/extension/listing";
 import { askExtension } from "@/lib/extension/bridge";
 import { DraftBadge } from "@/components/extension/draft-badge";
+import { useExtension } from "@/components/extension/use-extension";
 import { moveItem } from "../status-actions";
 
 type Step =
@@ -53,14 +54,11 @@ export function SendToVinted({
   photoUrls: string[];
 }) {
   const router = useRouter();
-  const [installed, setInstalled] = useState<boolean | null>(null);
+  const ext = useExtension();
+  const [noAnswer, setNoAnswer] = useState(false);
   const [step, setStep] = useState<Step>({ kind: "idle" });
   const [marking, startMarking] = useTransition();
   const [marked, setMarked] = useState<string | null>(null);
-
-  useEffect(() => {
-    askExtension({ type: "ping" }, ["pong"], 1200).then((r) => setInstalled(r !== null));
-  }, []);
 
   async function post(draft: boolean) {
     // L'onglet doit s'ouvrir tout de suite, pendant le clic, sinon Chrome le bloque.
@@ -80,12 +78,11 @@ export function SendToVinted({
       );
       if (!answer) {
         tab?.close();
-        setInstalled(false);
+        setNoAnswer(true);
         setStep({ kind: "missing" });
       } else if (answer.type === "error") {
         setStep({ kind: "error", text: answer.message ?? "l’extension a refusé l’annonce" });
       } else {
-        setInstalled(true);
         setStep({ kind: "ready", photos: photos.length, opened: tab !== null, draft });
       }
     } catch (e) {
@@ -102,29 +99,55 @@ export function SendToVinted({
 
   const working = step.kind === "working";
 
+  // Sans extension, on explique pourquoi les boutons ne peuvent pas marcher, au lieu de ne rien faire.
+  const blocked = noAnswer || ext.kind === "missing" || ext.kind === "browser" || ext.kind === "phone";
+  if (blocked && step.kind !== "ready") {
+    const why =
+      ext.kind === "phone"
+        ? "L’envoi vers Vinted se fait depuis un ordinateur, dans Google Chrome ou Microsoft Edge, avec l’extension Pli. Ouvrez cette fiche sur votre ordinateur."
+        : ext.kind === "browser"
+          ? "L’envoi vers Vinted demande Google Chrome ou Microsoft Edge : ce navigateur ne peut pas accueillir l’extension Pli."
+          : "Pour envoyer cet article vers Vinted, il faut d’abord installer l’extension Pli sur ce navigateur. C’est à faire une seule fois, environ 5 minutes, guidé pas à pas.";
+    return (
+      <div className="flex flex-col items-start gap-2 rounded-md border border-[#f0c48a] bg-[#fdf1e2] px-3 py-2.5 text-sm text-[#5a3405]">
+        <b>« Mettre en brouillon » et « Poster sur Vinted » ne peuvent pas marcher ici.</b>
+        <span>{why}</span>
+        <div className="flex flex-wrap items-center gap-3">
+          {ext.kind === "phone" ? null : (
+            <Link
+              href="/extension"
+              className="inline-flex h-[34px] items-center rounded-md bg-pin px-3 text-sm font-[550] text-white no-underline hover:bg-pin-hover"
+            >
+              {ext.kind === "browser" ? "Voir comment faire" : "Installer l’extension"}
+            </Link>
+          )}
+          <DraftBadge code={listing.code} long />
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div className="flex flex-col gap-2 rounded-md border border-line bg-sunken px-3 py-2.5">
       <div className="flex flex-wrap items-center gap-3">
-        <Button type="button" variant="primary" onClick={() => post(true)} disabled={working || installed === false}>
+        <Button type="button" variant="primary" onClick={() => post(true)} disabled={working || ext.kind === "checking"}>
           {working ? step.text : "Mettre en brouillon sur Vinted"}
         </Button>
-        <Button type="button" onClick={() => post(false)} disabled={working || installed === false}>
+        <Button type="button" onClick={() => post(false)} disabled={working || ext.kind === "checking"}>
           Poster sur Vinted
         </Button>
         <DraftBadge code={listing.code} long />
         <span className="text-xs text-subtle">
-          {installed === false ? (
-            <>
-              L’extension Pli n’est pas installée sur ce navigateur. <Link href="/extension">L’installer (5 minutes)</Link>
-            </>
-          ) : (
-            <>
-              Vinted s’ouvre et tout se remplit : photos, textes, catégorie, taille, état, couleur, prix. « Brouillon » l’enregistre dans vos brouillons Vinted, sans le publier.
-              « Poster » s’arrête avant « Ajouter » : vous relisez et cliquez.
-            </>
-          )}
+          Vinted s’ouvre et tout se remplit : photos, textes, catégorie, taille, état, couleur, prix. « Brouillon » l’enregistre dans vos brouillons Vinted, sans le publier.
+          « Poster » s’arrête avant « Ajouter » : vous relisez et cliquez.
         </span>
       </div>
+      {ext.kind === "outdated" ? (
+        <p className="m-0 text-sm text-[#6b3d06]">
+          Votre extension est ancienne (version {ext.version}, Pli attend la {ext.expected}) : certains champs peuvent rester vides.{" "}
+          <Link href="/extension">La mettre à jour (2 minutes)</Link>
+        </p>
+      ) : null}
       {step.kind === "ready" ? (
         <div className="flex flex-col gap-2 text-sm">
           <p className="m-0">
