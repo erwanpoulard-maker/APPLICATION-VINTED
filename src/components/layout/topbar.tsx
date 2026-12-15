@@ -19,8 +19,8 @@ function Breadcrumb() {
         {isSheet ? (
           <>
             <span aria-hidden="true">/</span>
-            {pathname === "/articles/nouveau" ? (
-              <span className="font-[550] text-ink">Nouvel article</span>
+            {pathname === "/articles/nouveau" || pathname === "/articles/en-lot" ? (
+              <span className="font-[550] text-ink">{pathname === "/articles/nouveau" ? "Nouvel article" : "Modifier plusieurs"}</span>
             ) : (
               <span className="font-mono font-[550] text-ink">{decodeURIComponent(pathname.split("/")[2] ?? "")}</span>
             )}

@@ -18,6 +18,7 @@ import { ButtonLink } from "@/components/ui/button";
 import { listingTexts } from "@/lib/text/item-text";
 import { toExtensionListing } from "@/lib/extension/listing";
 import { SendToVinted } from "./send-to-vinted";
+import { DuplicateButton } from "./duplicate-button";
 import { MainPhotoOffer } from "../main-photo-offer";
 import { createClient } from "@/lib/supabase/server";
 import { jeanAudience, loadSizeGuides, sizingForItem } from "@/lib/sizing/for-item";
@@ -108,10 +109,11 @@ async function ItemSheet({ params }: { params: PageProps<"/articles/[code]">["pa
           </div>
         </div>
 
-        <div className="mb-0.5 ml-auto flex gap-2">
+        <div className="mb-0.5 ml-auto flex flex-wrap gap-2">
           <SheetKeys prev={neighbours.prev} next={neighbours.next} />
           {neighbours.prev ? <ButtonLink href={`/articles/${neighbours.prev}`}>← {neighbours.prev}</ButtonLink> : null}
           {neighbours.next ? <ButtonLink href={`/articles/${neighbours.next}`}>{neighbours.next} →</ButtonLink> : null}
+          <DuplicateButton itemId={item.id} code={item.code} />
           <ButtonLink href={`/articles/${item.code}/modifier`} variant="primary">
             Modifier la fiche
           </ButtonLink>
@@ -172,6 +174,17 @@ async function ItemSheet({ params }: { params: PageProps<"/articles/[code]">["pa
               />
               <CopyBlock label={`Titre · ${title.length} caractères`} text={title || "Complétez la fiche pour générer le titre."} />
               <CopyBlock label={generated ? "Description (écrite avec votre modèle)" : "Description"} text={description} multiline />
+              <details className="text-sm">
+                <summary className="cursor-pointer text-xs font-[550] text-subtle">Aussi sur Leboncoin ? Le texte prêt à coller</summary>
+                <div className="mt-2">
+                  <CopyBlock
+                    label="Pour Leboncoin : titre, puis description et prix"
+                    text={[title.slice(0, 100), "", description, "", item.current_price_cents != null ? `Prix : ${formatCents(item.current_price_cents)}` : null].filter((l) => l != null).join("\n")}
+                    multiline
+                  />
+                  <p className="m-0 mt-1 text-xs text-subtle">Quand il se vend d’un côté, pense à retirer l’annonce de l’autre.</p>
+                </div>
+              </details>
               {measures.length === 0 ? (
                 <p className="m-0 text-xs text-subtle">
                   Pas de mesures saisies : la partie dimensions n’apparaît pas.{" "}
