@@ -7,12 +7,11 @@
  * déjà utilisée, ajoutez l'ancienne clé dans LEGACY_KEYS (en bas) pour que
  * les articles existants la retrouvent.
  *
- * Source : captures de l'application Vinted faites par l'utilisateur
- * (déc. 2026), recopiées à l'identique, libellés et ordre compris.
- * Règle : on n'invente aucun sous-niveau. Une catégorie dont les
- * sous-catégories n'ont pas encore été capturées est laissée finale et
- * marquée « À COMPLÉTER » : il suffira d'ajouter sa liste ici.
- * Enfants : pas encore capturé, la liste d'avant est gardée telle quelle.
+ * Source : menu « Catégorie » de la page Vendre de vinted.fr, relevé en entier
+ * le 15/12/2026 (copie : fichiers du projet, vinted-catalogue/), libellés et
+ * ordre compris. Règle : on n'invente aucun sous-niveau.
+ * Enfants : le relevé existe mais n'est pas encore recopié ici (liste d'avant
+ * gardée, à refaire).
  */
 
 import type { SizeSystem } from "./sizes";
@@ -77,6 +76,27 @@ const MAILLOT: MeasureKey[] = ["tour_taille", "hanches", "longueur"];
 const SAC: MeasureKey[] = ["largeur", "hauteur", "profondeur"];
 const PIEDS: MeasureKey[] = ["longueur_semelle"];
 
+// Chaussures de sport : même liste chez les femmes et les hommes, sauf le ski.
+const SPORT_SHOES = (ski: string) => [
+  "Chaussures de basket",
+  "Chaussures d'escalade",
+  "Chaussures de cyclisme",
+  "Chaussures de danse",
+  "Chaussures de foot",
+  "Chaussures de golf",
+  "Chaussures et bottes de randonnée",
+  "Patins à glace",
+  "Chaussures de foot en salle",
+  "Chaussures de fitness",
+  "Bottes de moto",
+  "Patins à roulettes et rollers",
+  "Chaussures de course",
+  ski,
+  "Bottes de snowboard",
+  "Chaussures aquatiques",
+  "Chaussures de tennis",
+];
+
 // ---------------------------------------------------------------- FEMMES
 
 const FEMMES: CatalogNode = {
@@ -94,9 +114,20 @@ const FEMMES: CatalogNode = {
           measures: HAUT,
           children: [
             { key: "f.vet.manteaux.capes_et_ponchos", label: "Capes et ponchos" },
-            { key: "f.vet.manteaux.manteaux", label: "Manteaux" }, // À COMPLÉTER : sous-catégories non capturées
+            node("f.vet.manteaux.manteaux", "Manteaux", ["Duffle-coats", "Manteaux en fausse fourrure", "Pardessus et manteaux longs", "Parkas", "Cabans", "Imperméables", "Trenchs"]),
             { key: "f.vet.manteaux.gilets_sans_manches", label: "Vestes sans manches", measures: SANS_MANCHE },
-            { key: "f.vet.manteaux.vestes", label: "Vestes" }, // À COMPLÉTER : sous-catégories non capturées
+            node("f.vet.manteaux.vestes", "Vestes", [
+              "Perfectos et blousons de moto",
+              "Blousons aviateur",
+              "Vestes en jean",
+              "Vestes militaires et utilitaires",
+              "Vestes polaires",
+              "Doudounes",
+              "Vestes matelassées",
+              "Vestes chemises",
+              "Vestes de ski et snowboard",
+              "Vestes coupe-vent",
+            ]),
           ],
         },
         {
@@ -112,10 +143,18 @@ const FEMMES: CatalogNode = {
         node("f.vet.blazers", "Blazers et tailleurs", ["Blazers", "Ensembles tailleur/pantalon", "Jupes et robes tailleurs", "Tailleurs pièces séparées", "Autres ensembles & tailleurs"], {
           measures: HAUT,
         }),
-        node("f.vet.robes", "Robes", ["Mini", "Midi", "Robes longues", "Pour occasions", "Robes d'été", "Robes d'hiver", "Robes chics", "Robes casual", "Autres robes"], {
-          measures: ROBE,
-        }), // « Pour occasions » : À COMPLÉTER (sous-catégories non capturées)
-        { key: "f.vet.jupes", label: "Jupes", measures: JUPE }, // À COMPLÉTER : sous-catégories non capturées
+        node(
+          "f.vet.robes",
+          "Robes",
+          [
+            ...leaves("f.vet.robes", ["Mini", "Midi", "Robes longues"]),
+            node("f.vet.robes.pour_occasions", "Pour occasions", ["Fêtes et cocktails", "Robes de mariée", "Robes de bal de fin d'année", "Robes de soirée"]),
+            ...leaves("f.vet.robes", ["Robes d'été", "Robes d'hiver", "Robes chics", "Robes casual", "Autres robes"]),
+          ],
+          { measures: ROBE },
+        ),
+        { key: "f.vet.jupes", label: "Jupes", measures: JUPE },
+        { key: "f.vet.jupes_shorts", label: "Jupes-shorts", measures: SHORT },
         node("f.vet.hauts", "Hauts et t-shirts", ["Chemises", "Blouses", "Vestes", "T-shirts", "Débardeurs", "Tuniques", "Tops courts", "Bodies", "Autres hauts"], { measures: HAUT }),
         node("f.vet.jeans", "Jeans", ["Jeans boyfriend", "Jeans évasés", "Jeans taille haute", "Jeans skinny", "Jeans droits", "Autre"], { sizes: "jeans", measures: BAS }),
         node(
@@ -135,7 +174,25 @@ const FEMMES: CatalogNode = {
             ...leaves("f.vet.lingerie", ["Culottes", "Ensembles", "Gaines", "Pyjamas et tenues de nuit", "Peignoirs", "Collants", "Chaussettes", "Accessoires de lingerie", "Autres"]),
           ],
         },
-        { key: "f.vet.maternite", label: "Maternité" }, // À COMPLÉTER : non capturé
+        node("f.vet.maternite", "Maternité", [
+          ...leaves("f.vet.maternite", [
+            "Tops maternité",
+            "Robes maternité",
+            "Jupes maternité",
+            "Pantalons maternité",
+            "Shorts maternité",
+            "Combinaisons & combi shorts maternité",
+            "Pulls à capuche & pulls maternité",
+            "Manteaux & vestes maternité",
+            "Maillots & tenues de plage maternité",
+          ]),
+          node("f.vet.maternite.sous_vetements_maternite", "Sous-vêtements maternité", [
+            "Sous-vêtements maternité",
+            "Tenues de nuit maternité",
+            "Soutiens-gorge grossesse & allaitement",
+          ]),
+          ...leaves("f.vet.maternite", ["Vêtements de sport"]),
+        ]),
         node("f.vet.sport", "Vêtements de sport", [
           "Vêtements d'extérieur",
           "Survêtements",
@@ -146,15 +203,36 @@ const FEMMES: CatalogNode = {
           "Hauts & t-shirts",
           "Maillots",
           "Sweats et sweats à capuche",
-          "Accessoires de sports", // À COMPLÉTER : sous-catégories non capturées
-          "Brassières",
-          "Autres",
-        ]),
-        { key: "f.vet.costumes", label: "Vêtements spécialisés et costumes" }, // À COMPLÉTER : non capturé (vu côté homme)
+        ].map((l) => ({ key: `f.vet.sport.${slug(l)}`, label: l }))
+          .concat([
+            node("f.vet.sport.accessoires_de_sports", "Accessoires de sports", ["Lunettes", "Gants", "Chapeaux", "Écharpes", "Bracelets"]),
+            ...leaves("f.vet.sport", ["Brassières", "Autres"]),
+          ])),
+        { key: "f.vet.costumes", label: "Costumes et tenues particulières" },
         { key: "f.vet.autres", label: "Autres" },
       ],
     },
-    { key: "f.chaussures", label: "Chaussures", sizes: "chaussures_femme", measures: PIEDS }, // À COMPLÉTER : non capturé
+    node(
+      "f.chaussures",
+      "Chaussures",
+      [
+        ...leaves("f.chaussures", ["Ballerines", "Mocassins et chaussures bateau"]),
+        node("f.chaussures.bottes", "Bottes", ["Bottines", "Bottes mi-hautes", "Bottes hautes", "Cuissardes", "Bottes de neige", "Bottes de pluie", "Bottes de travail"]),
+        ...leaves("f.chaussures", [
+          "Mules et sabots",
+          "Espadrilles",
+          "Claquettes et tongs",
+          "Chaussures à talons",
+          "Chaussures à lacets",
+          "Babies et Mary-Jane",
+          "Sandales",
+          "Chaussons et pantoufles",
+        ]),
+        node("f.chaussures.chaussures_de_sport", "Chaussures de sport", SPORT_SHOES("Chaussures de ski")),
+        ...leaves("f.chaussures", ["Baskets"]),
+      ],
+      { sizes: "chaussures_femme", measures: PIEDS },
+    ),
     node(
       "f.sacs",
       "Sacs",
@@ -180,15 +258,23 @@ const FEMMES: CatalogNode = {
       ],
       { sizes: "taille_unique", measures: SAC },
     ),
-    // Place exacte dans le rayon femme à confirmer (côté homme, c'est une famille du rayon).
     node("f.chapeaux", "Chapeaux et casquettes", ["Cagoules", "Bonnets", "Casquettes", "Cache-oreilles", "Fascinators", "Chapeaux", "Bandeaux"], { sizes: "taille_unique" }),
-    { key: "f.accessoires", label: "Accessoires", sizes: "taille_unique" }, // À COMPLÉTER : non capturé
     node(
       "f.beaute",
       "Beauté",
-      ["Maquillage", "Parfums", "Soins du visage", "Accessoires de beauté", "Soin mains", "Manucure", "Soins du corps", "Soins cheveux", "Autres cosmétiques et accessoires"],
+      [
+        ...leaves("f.beaute", ["Maquillage", "Parfums", "Soins du visage"]),
+        node("f.beaute.accessoires_de_beaute", "Accessoires de beauté", [
+          "Accessoires soins capillaires",
+          "Accessoires soins corporels",
+          "Accessoires soins du visage",
+          "Accessoires maquillage",
+          "Accessoires soins des ongles",
+        ]),
+        ...leaves("f.beaute", ["Soin mains", "Manucure", "Soins du corps", "Soins cheveux", "Autres cosmétiques et accessoires"]),
+      ],
       { sizes: "taille_unique" },
-    ), // « Accessoires de beauté » : À COMPLÉTER
+    ),
   ],
 };
 
@@ -209,9 +295,21 @@ const HOMMES: CatalogNode = {
           label: "Manteaux et vestes",
           measures: HAUT,
           children: [
-            { key: "h.vet.manteaux.manteaux", label: "Manteaux" }, // À COMPLÉTER : sous-catégories non capturées
+            node("h.vet.manteaux.manteaux", "Manteaux", ["Duffle-coats", "Pardessus et manteaux longs", "Parkas", "Cabans", "Imperméables", "Trenchs"]),
             { key: "h.vet.manteaux.gilets_sans_manches", label: "Vestes sans manches", measures: SANS_MANCHE },
-            { key: "h.vet.manteaux.vestes", label: "Vestes" }, // À COMPLÉTER : sous-catégories non capturées
+            node("h.vet.manteaux.vestes", "Vestes", [
+              "Perfectos et blousons de moto",
+              "Blousons aviateur",
+              "Vestes en jean",
+              "Vestes militaires et utilitaires",
+              "Vestes polaires",
+              "Vestes Harrington",
+              "Doudounes",
+              "Vestes matelassées",
+              "Vestes chemises",
+              "Vestes de ski et snowboard",
+              "Vestes coupe-vent",
+            ]),
             { key: "h.vet.manteaux.ponchos", label: "Ponchos" },
           ],
         },
@@ -239,12 +337,16 @@ const HOMMES: CatalogNode = {
           ],
         },
         node("h.vet.sweats", "Sweats et pulls", ["Sweats", "Pulls et pulls à capuche", "Cardigans", "Vestes", "Autres"], { measures: HAUT }),
-        { key: "h.vet.pantalons", label: "Pantalons", sizes: "jeans", measures: BAS }, // À COMPLÉTER
-        { key: "h.vet.shorts", label: "Shorts", measures: SHORT }, // À COMPLÉTER
-        { key: "h.vet.sous_vetements", label: "Sous-vêtements et chaussettes" }, // À COMPLÉTER
-        { key: "h.vet.pyjamas", label: "Pyjamas" }, // À COMPLÉTER
+        node("h.vet.pantalons", "Pantalons", ["Chinos", "Jogging", "Pantalons skinny", "Pantalons à jambes larges", "Autres pantalons"], { sizes: "jeans", measures: BAS }),
+        node("h.vet.shorts", "Shorts", ["Shorts cargo", "Shorts chino", "Shorts en jean", "Autres shorts"], { measures: SHORT }),
+        node("h.vet.sous_vetements", "Sous-vêtements et chaussettes", ["Sous-vêtements", "Chaussettes", "Peignoirs", "Autres"]),
+        node("h.vet.pyjamas", "Pyjamas", ["Pyjamas une-pièce", "Bas de pyjama", "Ensembles de pyjamas", "Hauts de pyjama"]),
         { key: "h.vet.maillots", label: "Maillots de bain", measures: SHORT },
-        { key: "h.vet.sport", label: "Vêtements de sport et accessoires" }, // À COMPLÉTER
+        node("h.vet.sport", "Vêtements de sport et accessoires", [
+          ...leaves("h.vet.sport", ["Vêtements d'extérieur", "Survêtements", "Pantalons", "Shorts", "Hauts et t-shirts", "Maillots", "Pulls & sweats"]),
+          node("h.vet.sport.accessoires_de_sports", "Accessoires de sports", ["Lunettes", "Gants", "Chapeaux et casquettes", "Écharpes", "Bracelets"]),
+          ...leaves("h.vet.sport", ["Autres"]),
+        ]),
         { key: "h.vet.tenues", label: "Vêtements spécialisés et costumes" },
         { key: "h.vet.autres", label: "Autres" },
       ],
@@ -256,21 +358,69 @@ const HOMMES: CatalogNode = {
       measures: PIEDS,
       children: [
         { key: "h.chaussures.mocassins", label: "Mocassins et chaussures bateau" },
-        { key: "h.chaussures.bottes", label: "Bottes" }, // À COMPLÉTER : sous-catégories non capturées
+        node("h.chaussures.bottes", "Bottes", ["Bottines Chelsea et sans lacets", "Bottines à lacets", "Bottes de neige", "Bottes de pluie", "Bottes de travail"]),
         ...leaves("h.chaussures", ["Mules et sabots", "Espadrilles"]),
         { key: "h.chaussures.tongs", label: "Claquettes et tongs" },
         ...leaves("h.chaussures", ["Chaussures habillées", "Sandales", "Chaussons et pantoufles"]),
-        { key: "h.chaussures.chaussures_de_sport", label: "Chaussures de sport" }, // À COMPLÉTER
+        node("h.chaussures.chaussures_de_sport", "Chaussures de sport", SPORT_SHOES("Bottes de ski")),
         { key: "h.chaussures.baskets", label: "Baskets" },
       ],
     },
-    { key: "h.sacs", label: "Sacs et sacoches", sizes: "taille_unique", measures: SAC }, // À COMPLÉTER
-    { key: "h.chapeaux", label: "Chapeaux et casquettes", sizes: "taille_unique" }, // À COMPLÉTER
-    { key: "h.soins", label: "Soins", sizes: "taille_unique" }, // À COMPLÉTER
-    // Pas vu sur la capture du rayon homme : gardé pour les ceintures, montres…, à confirmer.
-    { key: "h.accessoires", label: "Accessoires", sizes: "taille_unique" },
+    node(
+      "h.sacs",
+      "Sacs et sacoches",
+      [
+        "Sacs à dos",
+        "Mallettes",
+        "Sacs banane",
+        "Housses pour vêtements",
+        "Sacs de sport",
+        "Fourre-tout et sacs marins",
+        "Bagages et valises",
+        "Cartables et sacoches",
+        "Sacs à bandoulière",
+        "Porte-monnaie",
+      ],
+      { sizes: "taille_unique", measures: SAC },
+    ),
+    node("h.chapeaux", "Chapeaux et casquettes", ["Cagoules", "Bonnets", "Casquettes", "Chapeaux"], { sizes: "taille_unique" }),
+    node(
+      "h.soins",
+      "Soins",
+      [
+        ...leaves("h.soins", ["Soins visage"]),
+        node("h.soins.accessoires", "Accessoires", ["Accessoires de rasage", "Accessoires de toilette", "Autres accessoires beauté"]),
+        ...leaves("h.soins", ["Soins cheveux", "Soins du corps", "Soins mains et ongles", "Parfums", "Maquillage", "Coffrets", "Autres cosmétiques"]),
+      ],
+      { sizes: "taille_unique" },
+    ),
   ],
 };
+
+// ---------------------------------------------------------------- ACCESSOIRES DE MODE
+// Rayon à part chez Vinted (ni Femmes ni Hommes) : ceintures, bijoux, montres, lunettes…
+
+const ACCESSOIRES: CatalogNode = node(
+  "a",
+  "Accessoires de mode",
+  [
+    ...leaves("a", ["Bandanas et foulards", "Ceintures", "Bretelles", "Gants", "Accessoires pour cheveux", "Mouchoirs"]),
+    node("a.bijoux", "Bijoux", [
+      "Bracelets de cheville",
+      "Bijoux de corps",
+      "Bracelets",
+      "Broches",
+      "Charms et pendentifs",
+      "Boutons de manchette",
+      "Boucles d'oreilles",
+      "Ensembles de bijoux",
+      "Colliers",
+      "Bagues",
+    ]),
+    ...leaves("a", ["Porte-clés", "Pochettes de costume", "Écharpes et châles", "Lunettes de soleil", "Cravates et nœuds papillon", "Parapluies", "Montres"]),
+  ],
+  { sizes: "taille_unique" },
+);
 
 // ---------------------------------------------------------------- ENFANTS
 
@@ -303,7 +453,7 @@ for (const n of ENFANTS.children![0].children!) {
   if (n.key === "e.filles.jupes") n.measures = JUPE;
 }
 
-export const CATALOG: CatalogNode[] = [FEMMES, HOMMES, ENFANTS];
+export const CATALOG: CatalogNode[] = [FEMMES, HOMMES, ACCESSOIRES, ENFANTS];
 
 /**
  * Anciennes clés (versions précédentes du catalogue) → nouvelle clé.
@@ -344,7 +494,6 @@ export const LEGACY_KEYS: Record<string, string> = {
   "f.vet.pantalons.joggings": "f.vet.pantalons.autres_pantalons",
   "f.vet.shorts.shorts_en_jean": "f.vet.shorts.short_en_jean",
   "f.vet.shorts.bermudas": "f.vet.shorts.autres_shorts",
-  "f.vet.jupes_shorts": "f.vet.shorts.autres_shorts",
   "f.vet.combinaisons.combishorts": "f.vet.combinaisons.combi_shorts",
   "f.vet.combinaisons.salopettes": "f.vet.combinaisons.autres_combinaisons_combishorts",
   "f.vet.maillots.bikinis_et_tankinis": "f.vet.maillots.deux_pieces",
@@ -361,6 +510,9 @@ export const LEGACY_KEYS: Record<string, string> = {
   "f.sacs.cabas": "f.sacs.sacs_fourre_tout",
   "f.sacs.portefeuilles": "f.sacs.porte_monnaie",
   "f.accessoires.chapeaux_et_casquettes": "f.chapeaux",
+  // « Accessoires » n'existe pas chez les femmes ni chez les hommes : c'est le rayon « Accessoires de mode ».
+  "f.accessoires": "a",
+  "h.accessoires": "a",
   // Hommes
   "h.vet.manteaux.doudounes": "h.vet.manteaux.vestes",
   "h.vet.manteaux.blousons": "h.vet.manteaux.vestes",

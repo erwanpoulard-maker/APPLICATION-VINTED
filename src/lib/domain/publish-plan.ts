@@ -1,3 +1,4 @@
+import { resolveCategory } from "@/lib/catalog/vinted";
 /**
  * Planning de publication : répartit les annonces prêtes sur les prochains
  * jours (« 5 par jour à 17 h »). L'application ne publie rien : elle dit
@@ -87,6 +88,8 @@ export function missingForPublish(item: {
   if (item.priceCents == null) missing.push("prix");
   if (item.photoCount === 0) missing.push("photos");
   if (!item.categoryKey) missing.push("catégorie");
+  // Vinted n'accepte qu'une catégorie finale : « Manteaux » ou « Accessoires de mode » ne suffisent pas.
+  else if (resolveCategory(item.categoryKey)?.isLeaf === false) missing.push("catégorie à préciser");
   if (item.condition === null) missing.push("état");
   if (item.needsSize && item.sizeLabel !== undefined && !item.sizeLabel?.trim()) missing.push("taille");
   return missing;

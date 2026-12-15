@@ -10,6 +10,7 @@ import { CONDITION_LABELS, displayStatus, STATUS_STYLES } from "@/lib/domain/sta
 import { formatCents } from "@/lib/money";
 import Link from "next/link";
 import { splitColors } from "@/lib/catalog/attributes";
+import { resolveCategory } from "@/lib/catalog/vinted";
 import { ItemPhotos } from "./item-photos";
 import { CopyBlock } from "./copy-block";
 import { OfferCalculator } from "./offer-calculator";
@@ -157,7 +158,8 @@ async function ItemSheet({ params }: { params: PageProps<"/articles/[code]">["pa
                   priceCents: item.current_price_cents,
                   brand: item.brands?.name,
                   size: item.size_label,
-                  category: item.categories?.vinted_path ?? item.categories?.name,
+                  // Chemin lu dans le catalogue actuel (celui gardé en base peut dater d’avant une mise à jour).
+                  category: resolveCategory(item.categories?.key)?.path ?? item.categories?.vinted_path ?? item.categories?.name,
                   color: item.color,
                   colors: splitColors(item.color),
                   condition: item.condition ? CONDITION_LABELS[item.condition] : null,

@@ -53,7 +53,7 @@ describe("planning de publication", () => {
     expect(normalizePublishSettings({ publish_per_day: 0, publish_time: "25h", publish_days: [] })).toEqual({ perDay: 5, time: "17:00", days: [1, 2, 3, 4, 5, 6, 0] });
   });
   it("liste ce qui manque", () => {
-    expect(missingForPublish({ title: " ", priceCents: null, photoCount: 0, categoryKey: "h.vet" })).toEqual(["titre", "prix", "photos"]);
+    expect(missingForPublish({ title: " ", priceCents: null, photoCount: 0, categoryKey: "h.vet.jeans.jeans_slim" })).toEqual(["titre", "prix", "photos"]);
   });
 });
 
