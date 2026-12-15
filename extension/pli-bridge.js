@@ -28,6 +28,17 @@
       });
       return;
     }
+    // Réponse à un acheteur : gardée ici le temps que VOUS la placiez dans la conversation Vinted.
+    if (data.type === "reply") {
+      const text = str(data.text, 3000).trim();
+      if (!text) return;
+      const pliReply = { text, code: str(data.code, 40), conversation: /^\d{1,20}$/.test(String(data.conversation || "")) ? String(data.conversation) : "", at: Date.now() };
+      chrome.storage.local.set({ pliReply }).then(
+        () => reply({ type: "reply-stored", requestId: data.requestId }),
+        (err) => reply({ type: "error", requestId: data.requestId, message: String((err && err.message) || err) }),
+      );
+      return;
+    }
     if (data.type !== "listing" || !data.listing) return;
 
     const l = data.listing;

@@ -64,6 +64,7 @@ const USE = [
   "Le cadre Pli, en bas à droite, affiche « Tout est rempli » ou nomme les champs à compléter vous-même.",
   "Relisez, puis cliquez vous-même sur « Ajouter ». Revenez dans Pli et cliquez « Marquer en vente ».",
   "Ou bien « Mettre en brouillon sur Vinted » : tout se remplit et le brouillon s’enregistre, sans rien publier. Vous le publiez plus tard depuis vos brouillons Vinted, et la fiche Pli affiche « Brouillon sur Vinted ».",
+  "Pour répondre à un acheteur : dans la conversation Vinted, sélectionnez son message et cliquez « Préparer la réponse dans Pli ». Pli s’ouvre avec la bonne réponse ; « Mettre dans Vinted » la place dans la case. Relisez, puis appuyez sur Envoyer.",
 ];
 
 export default function ExtensionPage() {
@@ -119,7 +120,8 @@ export default function ExtensionPage() {
               <li>Elle ne fait rien tant que vous ne cliquez pas sur « Poster sur Vinted » dans Pli.</li>
               <li>Elle ne clique jamais sur « Ajouter » : c’est toujours vous qui publiez. En mode brouillon, elle clique seulement « Sauvegarder le brouillon ».</li>
               <li>Elle ne lit pas vos mots de passe ni vos cookies Vinted, et n’envoie rien à Vinted elle-même.</li>
-              <li>Elle ne republie pas, n’écrit pas aux acheteurs, ne tourne pas en arrière-plan.</li>
+              <li>Elle ne republie pas et ne tourne pas en arrière-plan. Elle n’envoie jamais de message : quand vous cliquez « Mettre dans Vinted » sur une réponse, elle l’écrit dans la case de la conversation, et c’est vous qui appuyez sur Envoyer.</li>
+              <li>Sur une conversation Vinted, son petit cadre « Pli » prend seulement le texte que vous avez sélectionné, quand vous cliquez dessus. Elle ne lit pas vos conversations toute seule.</li>
               <li>L’annonce reçue reste sur ce PC, dans Chrome, jusqu’au prochain envoi.</li>
             </ul>
           </Card>

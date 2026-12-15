@@ -22,6 +22,7 @@ import type { ReplyContext } from "@/lib/domain/reply-context";
 import { parseEurosToCents } from "@/lib/money";
 import { copyText } from "@/lib/text/copy-text";
 import { countReply, prepareReplies } from "./actions";
+import { askExtension } from "@/lib/extension/bridge";
 
 /**
  * Répondre à un acheteur en un geste : il colle le message reçu, Pli
@@ -44,6 +45,10 @@ interface Entry {
   /** Réponse retouchée à la main dans la case. */
   edited: string | null;
   done: boolean;
+  /** Venu d'une conversation Vinted (bouton Pli de l'extension) : nom et numéro de l'annonce, numéro de la conversation. */
+  hint?: string;
+  vintedId?: string;
+  conversation?: string;
 }
 
 const STORAGE = "pli.reponses-en-attente";
@@ -106,12 +111,24 @@ function buildReply(entry: Entry, ctx: ReplyContext | null) {
   return { detected, intents, offerCents, advice, firstStep, missing, used, litige, base, text: entry.edited ?? base };
 }
 
+type Item = PickableItem & { online?: boolean; vintedId?: string | null };
+
+/** Version de l'extension qui sait placer une réponse dans Vinted. */
+const REPLY_EXTENSION = [1, 4, 0];
+function extensionCanReply(): boolean | null {
+  const v = typeof document !== "undefined" ? document.documentElement.dataset.pliExtension : undefined;
+  if (!v) return null;
+  const parts = v.split(".").map(Number);
+  for (let i = 0; i < 3; i++) if ((parts[i] ?? 0) !== REPLY_EXTENSION[i]) return (parts[i] ?? 0) > REPLY_EXTENSION[i];
+  return true;
+}
+
 export function QuickReply({
   items,
   fixed,
   load = prepareReplies,
 }: {
-  items?: (PickableItem & { online?: boolean })[];
+  items?: Item[];
   fixed?: ReplyContext;
   /** Chargement des réponses d'un article (remplaçable pour les essais). */
   load?: (code: string) => Promise<ReplyContext | null>;
@@ -120,6 +137,8 @@ export function QuickReply({
   const [currentId, setCurrentId] = useState(entries[0].id);
   const [contexts, setContexts] = useState<Record<string, ReplyContext | null | "loading">>(fixed ? { [fixed.code]: fixed } : {});
   const [copied, setCopied] = useState<"ok" | "ko" | null>(null);
+  const [sent, setSent] = useState<"ok" | "old" | "none" | null>(null);
+  const [extension, setExtension] = useState<boolean | null>(null);
   const [search, setSearch] = useState("");
   const loaded = useRef(false);
   const textRef = useRef<HTMLTextAreaElement>(null);
@@ -130,15 +149,37 @@ export function QuickReply({
     loaded.current = true;
     try {
       const saved = JSON.parse(localStorage.getItem(STORAGE) ?? "null") as Entry[] | null;
-      if (Array.isArray(saved) && saved.length) {
+      let list = Array.isArray(saved) && saved.length ? saved.map((e) => ({ ...newEntry(null, e.id), ...e })) : null;
+      let current = list ? (list.find((e) => !e.done) ?? list[0]).id : null;
+      // Ouvert depuis une conversation Vinted par le bouton Pli de l'extension.
+      const q = new URLSearchParams(window.location.search);
+      if (q.get("depuis") === "vinted") {
+        const fresh: Entry = {
+          ...newEntry(),
+          text: (q.get("message") ?? "").slice(0, 2000),
+          hint: (q.get("article") ?? "").slice(0, 160) || undefined,
+          vintedId: /^\d+$/.test(q.get("vinted") ?? "") ? q.get("vinted")! : undefined,
+          conversation: /^\d+$/.test(q.get("conversation") ?? "") ? q.get("conversation")! : undefined,
+        };
+        list = [...(list ?? []).filter((e) => e.text.trim()), fresh];
+        current = fresh.id;
+        window.history.replaceState(null, "", window.location.pathname + "#repondre");
+      }
+      if (list && current) {
         // eslint-disable-next-line react-hooks/set-state-in-effect -- lecture unique du stockage du navigateur au montage
-        setEntries(saved.map((e) => ({ ...newEntry(null, e.id), ...e })));
-        setCurrentId((saved.find((e) => !e.done) ?? saved[0]).id);
+        setEntries(list);
+        setCurrentId(current);
       }
     } catch {
       // stockage illisible : on repart de zéro
     }
   }, [fixed]);
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- l'extension marque la page après son chargement
+    setExtension(extensionCanReply());
+    const t = setTimeout(() => setExtension(extensionCanReply()), 1500);
+    return () => clearTimeout(t);
+  }, []);
   useEffect(() => {
     if (fixed || !loaded.current) return;
     const keep = entries.filter((e) => e.text.trim());
@@ -149,7 +190,14 @@ export function QuickReply({
   const entry = entries.find((e) => e.id === currentId) ?? entries[0];
   const update = (patch: Partial<Entry>) => setEntries((all) => all.map((e) => (e.id === entry.id ? { ...e, ...patch } : e)));
 
-  const guesses = useMemo(() => (items && entry.text.trim() ? guessItems(entry.text, items) : []), [items, entry.text]);
+  const guesses = useMemo(() => {
+    if (!items) return [];
+    const byVinted = entry.vintedId ? items.find((i) => i.vintedId === entry.vintedId) : null;
+    if (byVinted) return [byVinted];
+    const fromTitle = entry.hint ? guessItems(entry.hint, items) : [];
+    if (fromTitle.length === 1) return fromTitle;
+    return entry.text.trim() ? guessItems(`${entry.text}\n${entry.hint ?? ""}`, items) : fromTitle;
+  }, [items, entry.text, entry.hint, entry.vintedId]);
   // Article reconnu dans le message (numéro, marque, mots du titre) : choisi tout seul tant qu'il n'a pas été choisi à la main.
   // Un numéro écrit dans le message l'emporte toujours.
   const named = items && entry.text.trim() ? itemNamedIn(entry.text, items) : null;
@@ -189,6 +237,24 @@ export function QuickReply({
     if (!fixed) update({ done: true, code });
   };
 
+  // Place la réponse dans la conversation Vinted, par l'extension. Vinted n'envoie rien : c'est lui qui appuie sur Envoyer.
+  const putInVinted = async () => {
+    const ack = await askExtension<{ type: string }>({ type: "reply", text: r.text, code: code ?? "", conversation: entry.conversation ?? "" }, ["reply-stored", "error"], 1500);
+    if (!ack) {
+      setSent(extension === false ? "old" : "none");
+      return;
+    }
+    if (ack.type !== "reply-stored") {
+      setSent("none");
+      return;
+    }
+    setSent("ok");
+    for (const k of r.used) void countReply(k, "use");
+    if (!fixed) update({ done: true, code });
+    // Ouvert depuis Vinted : on ferme cet onglet pour revenir à la conversation.
+    if (entry.conversation) setTimeout(() => window.close(), 900);
+  };
+
   const goNext = () => {
     const next = entries.find((e) => e.id !== entry.id && !e.done && e.text.trim());
     if (next) {
@@ -199,13 +265,17 @@ export function QuickReply({
       setCurrentId(fresh.id);
     }
     setCopied(null);
+    setSent(null);
     setTimeout(() => textRef.current?.focus(), 0);
   };
 
   const pasteFromClipboard = async () => {
     try {
       const text = await navigator.clipboard.readText();
-      if (text.trim()) update({ text, intents: null, offer: null, edited: null, done: false });
+      if (text.trim()) {
+        const reuse = entry.done ? { hint: undefined, vintedId: undefined, conversation: undefined, code: null, codeByHand: false } : {};
+        update({ text, intents: null, offer: null, edited: null, done: false, ...reuse });
+      }
     } catch {
       textRef.current?.focus();
     }
@@ -256,7 +326,12 @@ export function QuickReply({
         <textarea
           ref={textRef}
           value={entry.text}
-          onChange={(e) => update({ text: e.target.value, intents: null, offer: null, edited: null, done: false })}
+          onChange={(e) => {
+            // Un message déjà traité qu'on réécrit : c'est un nouveau message, plus celui de la conversation Vinted.
+            const reuse = entry.done ? { hint: undefined, vintedId: undefined, conversation: undefined, code: null, codeByHand: false } : {};
+            update({ text: e.target.value, intents: null, offer: null, edited: null, done: false, ...reuse });
+            setSent(null);
+          }}
           rows={3}
           placeholder="Collez ici le message de l’acheteur, ex. « Bonjour, tu me le fais à 15 € ? »"
           className={INPUT}
@@ -413,7 +488,12 @@ export function QuickReply({
             </button>
           ) : null}
           <span className="flex flex-wrap items-center gap-2">
-            <Button type="button" variant="primary" onClick={copy}>
+            {extension !== null ? (
+              <Button type="button" variant="primary" onClick={putInVinted}>
+                {sent === "ok" ? "Dans Vinted ✓" : "Mettre dans Vinted"}
+              </Button>
+            ) : null}
+            <Button type="button" variant={extension !== null ? "secondary" : "primary"} onClick={copy}>
               {copied === "ok" ? "Copié ✓ collez-le dans Vinted" : "Copier la réponse"}
             </Button>
             {!fixed ? (
@@ -423,6 +503,15 @@ export function QuickReply({
             ) : null}
             {copied === "ko" ? <span className="text-xs text-warn-ink">La copie n’a pas marché : sélectionnez le texte et copiez-le à la main.</span> : null}
           </span>
+          {sent === "ok" ? (
+            <p className="m-0 text-xs text-pin-ink">
+              {entry.conversation ? "La réponse arrive dans la case de la conversation." : "Ouvrez la conversation sur Vinted : un cadre Pli vous propose de mettre la réponse dans la case."} Relisez-la, puis appuyez vous-même sur Envoyer.
+            </p>
+          ) : sent === "old" ? (
+            <p className="m-0 text-xs text-warn-ink">Votre extension Pli est trop ancienne pour ça : installez la version 1.4.0 (page Extension), ou copiez la réponse.</p>
+          ) : sent === "none" ? (
+            <p className="m-0 text-xs text-warn-ink">L’extension n’a pas répondu. Rechargez la page, ou copiez la réponse.</p>
+          ) : null}
         </div>
       ) : hasText && ctx && !r.intents.length ? (
         <p className="m-0 text-xs text-subtle">Choisissez de quoi parle l’acheteur ci-dessus, la réponse s’écrit toute seule.</p>

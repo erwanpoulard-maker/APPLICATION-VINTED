@@ -2,8 +2,8 @@
   "manifest_version": 3,
   "name": "Pli · Remplir l'annonce Vinted",
   "short_name": "Pli",
-  "version": "1.3.0",
-  "description": "Ouvre la page « Vendre » de Vinted et la remplit avec l'annonce préparée dans Pli. Vous relisez et vous publiez vous-même : l'extension ne publie jamais.",
+  "version": "1.4.0",
+  "description": "Remplit vos annonces et place vos réponses aux acheteurs dans Vinted. Vous relisez, publiez et envoyez vous-même.",
   "permissions": ["storage", "unlimitedStorage"],
   "icons": { "16": "icon-16.png", "48": "icon-48.png", "128": "icon-128.png" },
   "action": { "default_title": "Pli", "default_popup": "popup.html", "default_icon": { "16": "icon-16.png", "48": "icon-48.png" } },
@@ -15,7 +15,7 @@
     },
     {
       "matches": ["https://www.vinted.fr/*", "https://www.vinted.be/*", "https://www.vinted.lu/*"],
-      "js": ["vinted-fill.js"],
+      "js": ["vinted-fill.js", "vinted-reply.js"],
       "run_at": "document_idle"
     }
   ]

@@ -33,19 +33,29 @@ const ON_SALE = STOCK_VIEWS.find((v) => v.id === "vente")!.statuses as ItemStatu
 const CREATION = STOCK_VIEWS.find((v) => v.id === "creation")!.statuses as ItemStatus[];
 
 /** Articles qu'un acheteur peut avoir vus : en vente d'abord, puis vendus récemment (litiges), puis en création. */
-export async function listItemsForReplies(): Promise<(PickableItem & { online: boolean })[]> {
+export async function listItemsForReplies(): Promise<(PickableItem & { online: boolean; vintedId: string | null })[]> {
   const supabase = await createClient();
   if (!supabase) return [];
   const { data } = await supabase
     .from("items")
-    .select("code, title, size_label, status, brands(name)")
+    .select("code, title, size_label, status, brands(name), listings(external_url, ended_at)")
     .is("deleted_at", null)
     .in("status", [...ON_SALE, "vendu", "expedie", ...CREATION])
     .order("item_number", { ascending: false })
     .limit(800);
   const rank = (s: ItemStatus) => (ON_SALE.includes(s) ? 0 : s === "vendu" || s === "expedie" ? 1 : 2);
   return (data ?? [])
-    .map((r) => ({ code: r.code, title: r.title, brand: r.brands?.name ?? null, size: r.size_label, online: ON_SALE.includes(r.status), status: r.status }))
+    .map((r) => ({ code: r.code, title: r.title, brand: r.brands?.name ?? null, size: r.size_label, online: ON_SALE.includes(r.status), status: r.status, vintedId: vintedIdOf(r.listings) }))
     .sort((a, b) => rank(a.status) - rank(b.status))
-    .map((r) => ({ code: r.code, title: r.title, brand: r.brand, size: r.size, online: r.online }));
+    .map((r) => ({ code: r.code, title: r.title, brand: r.brand, size: r.size, online: r.online, vintedId: r.vintedId }));
+}
+
+/** Numéro de l'annonce Vinted (…/items/1234567-pull…), pour reconnaître l'article d'une conversation. */
+function vintedIdOf(listings: { external_url: string | null; ended_at: string | null }[] | null): string | null {
+  const urls = (listings ?? []).filter((l) => l.external_url).sort((a, b) => Number(!!a.ended_at) - Number(!!b.ended_at));
+  for (const l of urls) {
+    const m = l.external_url!.match(/\/items\/(\d+)/);
+    if (m) return m[1];
+  }
+  return null;
 }
