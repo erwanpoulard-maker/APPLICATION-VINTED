@@ -7,6 +7,7 @@ export const NAV_ITEMS = [
   { href: "/rangement", label: "Stock", icon: "box", section: "Stock" },
   { href: "/mesures", label: "Mesures à saisir", icon: "ruler", section: "Stock" },
   { href: "/messages", label: "Messages acheteurs", icon: "chat", section: "Suivi" },
+  { href: "/performance", label: "Performance", icon: "chart", section: "Suivi" },
   { href: "/rappels", label: "Rappels", icon: "bell", section: "Suivi" },
   { href: "/bordereaux", label: "Bordereaux", icon: "print", section: "Suivi" },
   { href: "/recettes", label: "Livre des recettes", icon: "euro", section: "Argent" },

@@ -7,6 +7,7 @@ import {
   IconPrint,
   IconEuro,
   IconLayers,
+  IconChart,
   IconCalendar,
   IconDashboard,
   IconGroups,
@@ -33,4 +34,5 @@ export const NAV_ICONS: Record<NavIcon, typeof IconDashboard> = {
   print: IconPrint,
   euro: IconEuro,
   layers: IconLayers,
+  chart: IconChart,
 };

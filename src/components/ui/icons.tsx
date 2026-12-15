@@ -113,6 +113,9 @@ export const IconPrint = (p: IconProps) => (
 export const IconEuro = (p: IconProps) => (
   <svg {...base(p)}><path d="M18 6.5A7 7 0 1 0 18 17.5" /><path d="M4 10h10M4 14h10" /></svg>
 );
+export const IconChart = (p: IconProps) => (
+  <svg {...base(p)}><path d="M4 20V10M10 20V4M16 20v-7M21 20H3" /></svg>
+);
 export const IconLayers = (p: IconProps) => (
   <svg {...base(p)}><path d="M12 3l9 5-9 5-9-5z" /><path d="M3 13l9 5 9-5" /></svg>
 );
