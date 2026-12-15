@@ -4,6 +4,8 @@ import { refresh } from "next/cache";
 import { createClient, getCurrentAccountId } from "@/lib/supabase/server";
 import { DEFAULT_REPLIES, mergeReplies, parseBundleDiscounts } from "@/lib/domain/replies";
 import { parseEurosToCents } from "@/lib/money";
+import { loadReplyContext } from "@/lib/data/reply-context";
+import type { ReplyContext } from "@/lib/domain/reply-context";
 
 /**
  * Messages aux acheteurs. Rien n'est envoyé : ces actions notent seulement
@@ -133,4 +135,9 @@ export async function aftersaleAct(itemId: string, step: string, act: "fait" | "
   if (error) return { error: "Non enregistré, réessayez." };
   refresh();
   return {};
+}
+
+/** Réponses remplies pour un article, quand on colle le message d'un acheteur. Lecture seule. */
+export async function prepareReplies(code: string): Promise<ReplyContext | null> {
+  return loadReplyContext(code);
 }

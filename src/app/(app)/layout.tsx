@@ -1,8 +1,10 @@
+import { Suspense } from "react";
 import { Sidebar } from "@/components/layout/sidebar";
 import { MobileNav } from "@/components/layout/mobile-nav";
 import { Topbar } from "@/components/layout/topbar";
 import { SetupNotice } from "@/components/layout/setup-notice";
 import { isSupabaseConfigured } from "@/lib/supabase/env";
+import { ExtensionBanner } from "@/components/extension/extension-banner";
 
 export default function AppLayout({ children }: LayoutProps<"/">) {
   return (
@@ -11,7 +13,12 @@ export default function AppLayout({ children }: LayoutProps<"/">) {
       <Sidebar />
       <main className="flex min-w-0 flex-1 flex-col">
         <Topbar notice={isSupabaseConfigured ? null : <SetupNotice />} />
-        <div className="flex w-full max-w-[1240px] flex-col gap-6 px-4 pt-5 pb-[calc(6rem+env(safe-area-inset-bottom))] sm:px-5 md:px-8 md:pt-7 md:pb-12">{children}</div>
+        <div className="flex w-full max-w-[1240px] flex-col gap-6 px-4 pt-5 pb-[calc(6rem+env(safe-area-inset-bottom))] sm:px-5 md:px-8 md:pt-7 md:pb-12">
+          <Suspense fallback={null}>
+            <ExtensionBanner />
+          </Suspense>
+          {children}
+        </div>
       </main>
     </div>
   );
