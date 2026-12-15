@@ -8,6 +8,8 @@ import { MEASURE_HELP, resolveCategory, type MeasureKey } from "@/lib/catalog/vi
 import { CategoryPicker } from "../articles/category-picker";
 import { saveMeasures, setItemCategory } from "./actions";
 import { MeasureDiagram, shapeFor } from "./measure-diagram";
+import { measuredSize } from "@/lib/sizing/measured";
+import type { SizeGuide } from "@/lib/sizing/jeans";
 
 export interface MeasureRow {
   id: string;
@@ -17,6 +19,9 @@ export interface MeasureRow {
   /** La catégorie est dans le catalogue Vinted (sinon il faut la choisir). */
   categoryKnown?: boolean;
   size: string | null;
+  /** Clé du catalogue et marque : pour déduire la taille des mesures. */
+  categoryKey?: string | null;
+  brand?: string | null;
   thumbUrl: string | null;
   /** Mesures attendues pour la catégorie, dans l'ordre. */
   fields: { key: string; label: string }[];
@@ -33,21 +38,36 @@ const toText = (v: number | undefined) => (v != null ? String(v).replace(".", ",
  * mesurer. Entrée passe à la case suivante (puis à l'article suivant).
  * Chaque article s'enregistre tout seul dès qu'on le quitte.
  */
-export function MeasuresSheet({ rows: initialRows }: { rows: MeasureRow[] }) {
+const toNumber = (t: string | undefined) => {
+  const v = Number((t ?? "").trim().replace(",", ".").replace(/\s*cm$/i, ""));
+  return Number.isFinite(v) && v > 0 ? v : undefined;
+};
+
+export function MeasuresSheet({ rows: initialRows, guides = null }: { rows: MeasureRow[]; guides?: SizeGuide[] | null }) {
   const [rows, setRows] = useState(initialRows);
   const [draft, setDraft] = useState<Record<string, Record<string, string>>>(() =>
     Object.fromEntries(initialRows.map((r) => [r.id, Object.fromEntries(r.fields.map((f) => [f.key, toText(r.values[f.key])]))])),
   );
   const [dirty, setDirty] = useState<Set<string>>(new Set());
   const [state, setState] = useState<Record<string, RowState>>({});
+  /** Taille retouchée sur la page (absente = pas touchée). */
+  const [sizeDraft, setSizeDraft] = useState<Record<string, string>>({});
   const [picking, setPicking] = useState<Record<string, string | null>>({});
   const listRef = useRef<HTMLOListElement>(null);
 
   const save = async (id: string) => {
     if (!dirty.has(id)) return;
     setState((s) => ({ ...s, [id]: "saving" }));
-    const r = await saveMeasures(id, draft[id]);
+    const r = await saveMeasures(id, draft[id], id in sizeDraft ? sizeDraft[id] : undefined);
     setState((s) => ({ ...s, [id]: r.error ? { error: r.error } : r.size ? { size: r.size } : "saved" }));
+    if (!r.error) {
+      if (id in sizeDraft || r.size) setRows((all) => all.map((x) => (x.id === id ? { ...x, size: id in sizeDraft ? sizeDraft[id].trim() || null : (r.size ?? x.size) } : x)));
+      setSizeDraft((d) => {
+        const n = { ...d };
+        delete n[id];
+        return n;
+      });
+    }
     if (!r.error)
       setDirty((d) => {
         const n = new Set(d);
@@ -64,7 +84,7 @@ export function MeasuresSheet({ rows: initialRows }: { rows: MeasureRow[] }) {
     const r = await setItemCategory(row.id, key);
     if (r.error || !r.fields) return setState((s) => ({ ...s, [row.id]: { error: r.error ?? "Erreur" } }));
     setState((s) => ({ ...s, [row.id]: "idle" }));
-    setRows((all) => all.map((x) => (x.id === row.id ? { ...x, category: r.category ?? x.category, categoryKnown: true, fields: r.fields! } : x)));
+    setRows((all) => all.map((x) => (x.id === row.id ? { ...x, category: r.category ?? x.category, categoryKey: key, categoryKnown: true, fields: r.fields! } : x)));
     setDraft((d) => ({ ...d, [row.id]: Object.fromEntries(r.fields!.map((f) => [f.key, d[row.id]?.[f.key] ?? ""])) }));
   };
 
@@ -160,6 +180,17 @@ export function MeasuresSheet({ rows: initialRows }: { rows: MeasureRow[] }) {
                       </label>
                     ))}
                   </div>
+                  <SizeFromMeasures
+                    row={r}
+                    guides={guides}
+                    measures={Object.fromEntries(r.fields.map((f) => [f.key, toNumber(draft[r.id]?.[f.key])]))}
+                    draft={sizeDraft[r.id]}
+                    onChange={(v) => {
+                      setSizeDraft((d) => ({ ...d, [r.id]: v }));
+                      setDirty((d) => new Set(d).add(r.id));
+                      setState((s) => ({ ...s, [r.id]: "idle" }));
+                    }}
+                  />
                 </>
               )}
             </div>
@@ -194,5 +225,63 @@ export function MeasuresSheet({ rows: initialRows }: { rows: MeasureRow[] }) {
         );
       })}
     </ol>
+  );
+}
+
+/**
+ * Taille déduite des mesures, en direct pendant la saisie, avec sa source.
+ * Le vendeur garde la main : la case « Taille de l'annonce » reste modifiable.
+ */
+function SizeFromMeasures({
+  row,
+  guides,
+  measures,
+  draft,
+  onChange,
+}: {
+  row: MeasureRow;
+  guides: SizeGuide[] | null;
+  measures: Record<string, number | undefined>;
+  draft: string | undefined;
+  onChange: (v: string) => void;
+}) {
+  const result = measuredSize(guides, { categoryKey: row.categoryKey, brand: row.brand, sizeLabel: row.size }, measures);
+  if (!result) return null;
+  const value = draft ?? row.size ?? "";
+  // Jean sans taille, case pas touchée : la taille du barème s'enregistre toute seule.
+  const autoJean = result.kind === "jean" && draft === undefined && !row.size && !!result.proposed;
+  const offer = result.proposed && value !== result.proposed && !autoJean ? result.proposed : null;
+  return (
+    <div className="flex flex-col gap-1.5 rounded-md border border-pin/30 bg-pin-soft/50 p-2.5 text-sm">
+      {result.label ? (
+        <span>
+          Taille d’après tes mesures : <strong className="font-[650]">{result.label}</strong>
+        </span>
+      ) : null}
+      <span className="text-xs text-subtle">{result.source}</span>
+      {[...result.notes, ...(result.conflict ? [result.conflict] : [])].map((n) => (
+        <span key={n} className="text-xs text-warn-ink">
+          {n}
+        </span>
+      ))}
+      <span className="flex flex-wrap items-center gap-2 pt-0.5">
+        <label className="flex items-center gap-2 text-xs font-[550]">
+          Taille de l’annonce
+          <input
+            value={value}
+            onChange={(e) => onChange(e.target.value)}
+            placeholder={autoJean ? result.proposed! : "vide"}
+            aria-label={`Taille de ${row.code}`}
+            className="h-8 w-44 rounded-md border border-line-strong bg-surface px-2 text-sm font-normal outline-none focus:border-pin"
+          />
+        </label>
+        {offer ? (
+          <Button type="button" variant="ghost" className="h-8" onClick={() => onChange(offer)}>
+            Prendre {offer}
+          </Button>
+        ) : null}
+        {autoJean ? <span className="text-xs text-subtle">s’enregistrera : {result.proposed} (tu peux la changer)</span> : null}
+      </span>
+    </div>
   );
 }

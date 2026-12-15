@@ -6,7 +6,12 @@ import { MEASURE_LABELS, resolveCategory, type MeasureKey } from "@/lib/catalog/
 import { loadSizeGuides, sizingForItem } from "@/lib/sizing/for-item";
 
 /** Enregistre les mesures d'un article (en cm). Une case vide efface la mesure. */
-export async function saveMeasures(itemId: string, values: Record<string, string>): Promise<{ error?: string; size?: string }> {
+export async function saveMeasures(
+  itemId: string,
+  values: Record<string, string>,
+  /** Taille choisie par le vendeur sur la page (déduite ou tapée). Absente : un jean sans taille la reçoit d'après le barème. */
+  size?: string | null,
+): Promise<{ error?: string; size?: string }> {
   const supabase = await createClient();
   const accountId = await getCurrentAccountId();
   if (!supabase || !accountId) return { error: "Base de données non branchée." };
@@ -39,8 +44,14 @@ export async function saveMeasures(itemId: string, values: Record<string, string
     if (error) return { error: "Mesures non enregistrées, réessayez." };
   }
   if (toClear.length) await supabase.from("item_measurements").delete().eq("item_id", itemId).in("measure_definition_id", toClear);
-  const size = await sizeFromMeasures(itemId).catch(() => null);
-  return size ? { size } : {};
+  if (size !== undefined) {
+    const chosen = size?.trim().slice(0, 60) || null;
+    const { error } = await supabase.from("items").update({ size_label: chosen }).eq("id", itemId);
+    if (error) return { error: "Taille non enregistrée, réessayez." };
+    return chosen ? { size: chosen } : {};
+  }
+  const auto = await sizeFromMeasures(itemId).catch(() => null);
+  return auto ? { size: auto } : {};
 }
 
 /**

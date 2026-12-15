@@ -161,7 +161,7 @@ async function DashboardData() {
             hint={pub.lifecycle ? `dont ${plural(pub.lifecycle, "proposition(s)")} de baisse ou de republication` : "baisse ou republication proposée"}
           />
           <TodoLink href="/regroupement" tone="green" done={s.photosToSort === 0} icon={<IconGroups />} title={`${plural(s.photosToSort, "photo(s)")} à trier`} hint="à rattacher à un article" />
-          <TodoLink href="/articles?statut=brouillon" tone="neutral" done={s.toPrepare === 0} icon={<IconList />} title={`${plural(s.toPrepare, "fiche(s)")} à compléter`} hint="mesures, prix ou photos manquants" />
+          <TodoLink href="/articles/a-completer" tone="neutral" done={s.toPrepare === 0} icon={<IconList />} title={`${plural(s.toPrepare, "fiche(s)")} à compléter`} hint="ce qui manque à chacune, et l’IA remplit le reste" />
           <TodoLink
             href="/saisons"
             tone="neutral"
