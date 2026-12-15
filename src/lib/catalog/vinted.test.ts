@@ -40,7 +40,12 @@ describe("catalogue Vinted", () => {
     expect(resolveCategory("h.vet.jeans.jeans_droits")?.key).toBe("h.vet.jeans.jeans_coupe_droite");
     expect(chainOf("h.vet.manteaux.doudounes")).toEqual(["h", "h.vet", "h.vet.manteaux", "h.vet.manteaux.vestes"]);
     // Sous-catégorie disparue : remonte à la parente, jamais au-dessus de la famille.
-    expect(resolveCategory("h.vet.pantalons.chinos")?.key).toBe("h.vet.pantalons");
+    expect(resolveCategory("h.vet.pantalons.cargo")?.key).toBe("h.vet.pantalons");
+    // « Accessoires » n'existe pas chez Vinted dans Femmes/Hommes : rayon « Accessoires de mode ».
+    expect(resolveCategory("f.accessoires")?.path).toBe("Accessoires de mode");
+    expect(resolveCategory("f.vet.lingerie.soutiens_gorge")?.path).toBe("Femmes > Vêtements > Lingerie et pyjamas > Soutiens-gorge");
+    expect(resolveCategory("f.chaussures.bottes.bottines")?.isLeaf).toBe(true);
+    expect(resolveCategory("h.vet.manteaux.vestes")?.isLeaf).toBe(false);
     expect(resolveCategory("h.inconnu")).toBeNull();
   });
 

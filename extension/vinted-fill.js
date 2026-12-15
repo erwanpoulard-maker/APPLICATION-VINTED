@@ -209,7 +209,7 @@
   const OPTION = '[role="option"], [role="menuitem"], [role="menuitemradio"], [role="menuitemcheckbox"], [role="radio"], [role="checkbox"], [role="treeitem"], li, label, button, [role="button"], a';
 
   /** L'entrée de liste dont le texte correspond, en préférant celles d'une liste ouverte. */
-  function findOption(text, field) {
+  function findOption(text, field, exact = false) {
     const t = norm(text);
     if (!t) return null;
     const candidates = [];
@@ -221,7 +221,7 @@
       if (!nt || nt.length > t.length + 160) continue;
       let score = 0;
       if (nt === t) score = 3;
-      else if (nt.startsWith(t + " ") || nt.startsWith(t + "(")) score = 2;
+      else if (!exact && (nt.startsWith(t + " ") || nt.startsWith(t + "("))) score = 2;
       else continue;
       if (el.closest(LIST_SCOPE)) score += 2;
       if (el.matches(OPTION)) score += 1;
@@ -297,15 +297,15 @@
   }
 
   /** Choisit une valeur (ou un chemin de valeurs) dans une liste de Vinted. */
-  async function choose(field, steps, { search = true, close = false } = {}) {
+  async function choose(field, steps, { search = true, close = false, exact = false } = {}) {
     await openField(field);
     for (const step of steps) {
-      let opt = await waitFor(() => findOption(step, field), 1800);
+      let opt = await waitFor(() => findOption(step, field, exact), 1800);
       if (!opt && search) {
         const box = listSearch(field);
         if (box) {
           typeInto(box, step);
-          opt = await waitFor(() => findOption(step, field), 2500);
+          opt = await waitFor(() => findOption(step, field, exact), 2500);
         }
       }
       if (!opt) {
@@ -385,12 +385,29 @@
       ["color", "Couleur", listing.colors.slice(0, 2)],
       ["material", "Matériau", listing.material ? [listing.material] : []],
     ];
+    let categoryOk = true;
     for (const [key, label, values] of lists) {
       if (!values.length) continue;
-      const field = await waitFor(() => find(SPECS[key]), key === "category" ? 1500 : 3500);
+      // Sans catégorie, Vinted n'affiche pas les autres listes : inutile de les attendre.
+      const field = await waitFor(() => find(SPECS[key]), key === "category" ? 1500 : categoryOk ? 3500 : 300);
       if (!field) {
-        if (key === "material") add(label, null, "pas demandée par Vinted pour cette catégorie");
+        if (!categoryOk) add(label, false, "apparaît une fois la catégorie choisie");
+        else if (key === "material") add(label, null, "pas demandée par Vinted pour cette catégorie");
         else add(label, false, "champ introuvable");
+        continue;
+      }
+      if (key === "category") {
+        // Libellés exacts uniquement (« Accessoires » ne doit pas ouvrir « Accessoires de mode »),
+        // puis on vérifie que Vinted affiche bien la catégorie choisie.
+        const r = await choose(field, values, { exact: true });
+        const last = values[values.length - 1];
+        const shown = document.querySelector('[data-testid="catalog-select-dropdown-input--value"]');
+        const chosen = r.ok && (shown ? norm(shown.textContent) === norm(last) : shows(find(SPECS.category) || field, last));
+        if (!chosen) {
+          escape();
+          categoryOk = false;
+          add(label, false, `« ${values.join(" › ")} » n'existe pas chez Vinted : choisissez-la vous-même, puis corrigez-la dans la fiche Pli`);
+        } else add(label, true, last);
         continue;
       }
       if (key === "brand" && field.tagName === "INPUT" && !field.readOnly) {
