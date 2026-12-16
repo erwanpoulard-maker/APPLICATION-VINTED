@@ -6,14 +6,17 @@
  *   (WebAssembly, chargé seulement quand une photo HEIC arrive).
  * - Les EXIF sont lues AVANT, sur le fichier d'origine (voir exif-read.ts).
  *   Les versions réduites n'ont plus aucune métadonnée : ni date, ni GPS.
+ * - WebP de préférence. Safari (donc tout navigateur d'iPhone) ne sait pas
+ *   en créer : il rend alors un PNG énorme. Dans ce cas on passe en JPEG,
+ *   un peu plus lourd que le WebP mais dix fois plus léger que le PNG.
  */
 
 export interface PhotoVersions {
   /** JPEG 768 px : envoyé à la reconnaissance visuelle. */
   analysis: Blob;
-  /** WebP 1600 px q0,82 : version affichée et envoyée en ligne. */
+  /** WebP 1600 px q0,82 (JPEG sur iPhone) : version affichée et envoyée en ligne. */
   display: Blob;
-  /** WebP 400 px : vignette, conservée pour toujours. */
+  /** WebP 400 px (JPEG sur iPhone) : vignette, conservée pour toujours. */
   thumb: Blob;
   width: number;
   height: number;
@@ -36,7 +39,26 @@ function scaled(bitmap: ImageBitmap, maxSide: number) {
   return { w: Math.max(1, Math.round(bitmap.width * ratio)), h: Math.max(1, Math.round(bitmap.height * ratio)) };
 }
 
-async function encode(bitmap: ImageBitmap, maxSide: number, type: "image/webp" | "image/jpeg", quality: number): Promise<Blob> {
+export type PhotoType = "image/webp" | "image/jpeg";
+
+/**
+ * Image du canvas au format demandé. WebP refusé par le navigateur (Safari,
+ * iPhone) : JPEG à la place, jamais le PNG que Safari renverrait.
+ */
+export async function canvasToPhoto(canvas: HTMLCanvasElement, type: PhotoType, quality: number): Promise<Blob> {
+  const once = (t: PhotoType) => new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, t, quality));
+  let blob = await once(type);
+  if (type === "image/webp" && blob?.type !== "image/webp") blob = await once("image/jpeg");
+  if (!blob || (blob.type !== "image/webp" && blob.type !== "image/jpeg")) throw new Error("Encodage impossible");
+  return blob;
+}
+
+/** Extension du fichier en ligne selon le format réellement produit. */
+export function photoExtension(blob: Blob): "webp" | "jpg" {
+  return blob.type === "image/webp" ? "webp" : "jpg";
+}
+
+async function encode(bitmap: ImageBitmap, maxSide: number, type: PhotoType, quality: number): Promise<Blob> {
   const { w, h } = scaled(bitmap, maxSide);
   const canvas = document.createElement("canvas");
   canvas.width = w;
@@ -45,9 +67,7 @@ async function encode(bitmap: ImageBitmap, maxSide: number, type: "image/webp" |
   if (!ctx) throw new Error("Canvas indisponible");
   ctx.imageSmoothingQuality = "high";
   ctx.drawImage(bitmap, 0, 0, w, h);
-  const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, type, quality));
-  if (!blob) throw new Error("Encodage impossible");
-  return blob;
+  return canvasToPhoto(canvas, type, quality);
 }
 
 export async function makeVersions(file: File): Promise<PhotoVersions> {
@@ -82,7 +102,7 @@ export async function blobToBase64(blob: Blob): Promise<string> {
 }
 
 /** Tourne une image d'un quart de tour (ou plus) dans le sens des aiguilles d'une montre. */
-export async function rotateBlob(blob: Blob, degrees: 90 | 180 | 270, type: "image/webp" | "image/jpeg", quality: number): Promise<Blob> {
+export async function rotateBlob(blob: Blob, degrees: 90 | 180 | 270, type: PhotoType, quality: number): Promise<Blob> {
   const bitmap = await createImageBitmap(blob);
   try {
     const sideways = degrees !== 180;
@@ -94,9 +114,7 @@ export async function rotateBlob(blob: Blob, degrees: 90 | 180 | 270, type: "ima
     ctx.translate(canvas.width / 2, canvas.height / 2);
     ctx.rotate((degrees * Math.PI) / 180);
     ctx.drawImage(bitmap, -bitmap.width / 2, -bitmap.height / 2);
-    const out = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, type, quality));
-    if (!out) throw new Error("Encodage impossible");
-    return out;
+    return await canvasToPhoto(canvas, type, quality);
   } finally {
     bitmap.close();
   }
