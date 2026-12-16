@@ -1,12 +1,12 @@
 "use client";
 
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/components/ui/cn";
 import { suggestionsFor, type AiField, type Suggestion } from "@/lib/domain/completion";
 import type { CompletionRow } from "@/lib/data/completion";
-import { proposeFromPhotos } from "../ai-actions";
+import type { ItemProposal } from "../ai-actions";
 import { applyCompletion } from "./actions";
 
 type Phase =
@@ -28,6 +28,36 @@ const LABELS: Record<AiField, string> = {
   présentation: "Phrase de présentation",
 };
 
+/** Lecture par l'IA via une route : ne bloque pas les « Enregistrer » cliqués pendant ce temps. */
+async function readPhotos(itemId: string): Promise<{ proposal?: ItemProposal; error?: string }> {
+  try {
+    const res = await fetch("/api/vision/proposer", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ itemId }) });
+    return (await res.json()) as { proposal?: ItemProposal; error?: string };
+  } catch {
+    return { error: "Le service ne répond pas, réessaie." };
+  }
+}
+
+/**
+ * Articles déjà relus par l'IA sur cet ordinateur (et leur nombre de photos) :
+ * on ne les recoche pas d'office, pour ne pas payer deux fois la même lecture.
+ */
+const SEEN_KEY = "pli-ia-relus";
+function loadSeen(): Record<string, number> {
+  try {
+    return JSON.parse(localStorage.getItem(SEEN_KEY) ?? "{}") as Record<string, number>;
+  } catch {
+    return {};
+  }
+}
+function markSeen(id: string, photoCount: number) {
+  try {
+    localStorage.setItem(SEEN_KEY, JSON.stringify({ ...loadSeen(), [id]: photoCount }));
+  } catch {
+    /* navigation privée : tant pis */
+  }
+}
+
 const field = "w-full rounded-md border border-line-strong bg-surface px-2.5 py-2 text-sm outline-none focus:border-pin";
 
 /** L'IA peut relire cet article : des photos, et au moins une case qu'elle sait remplir. */
@@ -39,6 +69,15 @@ export function CompletionBoard({ rows }: { rows: CompletionRow[] }) {
   const [phases, setPhases] = useState<Record<string, Phase>>({});
   const [progress, setProgress] = useState<{ done: number; total: number; current: string | null } | null>(null);
   const stopRef = useRef(false);
+  const [seen, setSeen] = useState<Record<string, number>>({});
+  // Après le premier affichage (le navigateur seul connaît cette liste) : un article déjà relu, sans nouvelle photo, n'est plus coché d'office.
+  useEffect(() => {
+    const s = loadSeen();
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- localStorage n'existe qu'après l'affichage
+    setSeen(s);
+    setPicked((p) => new Set([...p].filter((id) => s[id] !== rows.find((r) => r.id === id)?.item.photoCount)));
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- une seule fois, au chargement
+  }, []);
 
   const incomplete = rows.filter((r) => r.gaps.ai.length + r.gaps.own.length > 0 || phases[r.id]);
   const forAi = incomplete.filter((r) => canAsk(r) || phases[r.id]);
@@ -77,11 +116,13 @@ export function CompletionBoard({ rows }: { rows: CompletionRow[] }) {
       }
       setProgress({ done: i, total: targets.length, current: r.code });
       setPhase(r.id, { kind: "lecture" });
-      const res = await proposeFromPhotos(r.id).catch(() => ({ proposal: undefined, error: "Le service ne répond pas, réessaie." }));
+      const res = await readPhotos(r.id);
       if (!res.proposal) {
         setPhase(r.id, { kind: "erreur", message: res.error ?? "L’analyse n’a pas abouti." });
         continue;
       }
+      markSeen(r.id, r.item.photoCount);
+      setSeen((s) => ({ ...s, [r.id]: r.item.photoCount }));
       const suggestions = suggestionsFor(r.item, res.proposal).map((s) => ({ ...s, value: s.proposed }));
       setPhase(r.id, { kind: "proposition", suggestions });
     }
@@ -97,6 +138,13 @@ export function CompletionBoard({ rows }: { rows: CompletionRow[] }) {
     const res = await applyCompletion(r.id, values);
     if (res.error) setPhase(r.id, { kind: "erreur", message: res.error });
     else setPhase(r.id, { kind: "enregistre", count: res.saved ?? kept.length });
+  };
+
+  /** Un article validé ou refusé : on descend au suivant qui attend d'être vérifié. */
+  const goNext = (fromId: string) => {
+    const order = shown.map((r) => r.id);
+    const next = order.slice(order.indexOf(fromId) + 1).find((id) => phases[id]?.kind === "proposition");
+    if (next) requestAnimationFrame(() => document.getElementById(`a-${next}`)?.scrollIntoView({ behavior: "smooth", block: "start" }));
   };
 
   const pending = shown.filter((r) => phases[r.id]?.kind === "proposition");
@@ -214,8 +262,15 @@ export function CompletionBoard({ rows }: { rows: CompletionRow[] }) {
                 onToggle={() => toggle(r.id)}
                 onRetry={() => void run([r])}
                 onEdit={(i, patch) => edit(r.id, i, patch)}
-                onSave={(s) => void save(r, s)}
-                onRefuse={() => setPhase(r.id, { kind: "refuse" })}
+                seen={seen[r.id] === r.item.photoCount}
+                onSave={(s) => {
+                  goNext(r.id);
+                  void save(r, s);
+                }}
+                onRefuse={() => {
+                  goNext(r.id);
+                  setPhase(r.id, { kind: "refuse" });
+                }}
               />
             ))}
           </ul>
@@ -235,7 +290,9 @@ function Row({
   onEdit,
   onSave,
   onRefuse,
+  seen,
 }: {
+  seen: boolean;
   row: CompletionRow;
   phase: Phase | undefined;
   picked: boolean;
@@ -249,7 +306,7 @@ function Row({
   const ask = canAsk(r);
   const why = r.gaps.ai.length === 0 ? "rien pour l’IA" : r.item.photoCount === 0 ? "pas de photo" : null;
   return (
-    <li className={cn("flex flex-col gap-2 border-b border-line px-3 py-3 last:border-0", picked && !phase && "bg-pin-soft/50")}>
+    <li id={`a-${r.id}`} className={cn("scroll-mt-56 flex flex-col gap-2 border-b border-line px-3 py-3 last:border-0", picked && !phase && "bg-pin-soft/50")}>
       <div className="flex items-start gap-3">
         <input
           type="checkbox"
@@ -281,6 +338,7 @@ function Row({
             {r.gaps.own.length ? (
               <span className="rounded bg-warn-soft px-1.5 py-0.5 text-warn-ink">À toi : {r.gaps.own.join(", ")}</span>
             ) : null}
+            {seen && ask && !phase ? <span className="rounded bg-sunken px-1.5 py-0.5 text-subtle">Déjà relu par l’IA : rien trouvé de plus, pas recoché</span> : null}
             {why === "pas de photo" ? <span className="rounded bg-sunken px-1.5 py-0.5 text-subtle">Pas de photo : l’IA ne peut rien lire</span> : null}
           </span>
         </div>
