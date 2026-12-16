@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { commitSession, type CommitPhoto } from "./commit";
+import { commitSession, uploadWithRetry, type CommitPhoto } from "./commit";
 import type { EditableGroup } from "./group-edit";
 
 /** Faux Supabase en mémoire : juste ce que commitSession utilise. */
@@ -145,5 +145,37 @@ describe("commitSession", () => {
     await commitSession(client, i);
     expect(tables.photos.find((p) => p.original_sha256 === ids[2])).toMatchObject({ item_id: "old", sort_order: 1 });
     expect(tables.items.find((x) => x.id === "old")?.main_photo_id).toBe("p0");
+  });
+});
+
+describe("uploadWithRetry", () => {
+  const client = (failures: number) => {
+    let calls = 0;
+    const types: string[] = [];
+    const supabase = {
+      storage: {
+        from: () => ({
+          upload: async (_p: string, _b: Blob, o: { contentType: string }) => {
+            calls++;
+            types.push(o.contentType);
+            return { error: calls <= failures ? { message: "Load failed" } : null };
+          },
+        }),
+      },
+    };
+    return { supabase: supabase as unknown as Parameters<typeof uploadWithRetry>[0], calls: () => calls, types };
+  };
+
+  it("réessaie après une coupure et envoie le format réel (JPEG depuis l'iPhone)", async () => {
+    const c = client(2);
+    expect(await uploadWithRetry(c.supabase, "a/b/display.jpg", new Blob(["x"], { type: "image/jpeg" }), [0, 0])).toBeNull();
+    expect(c.calls()).toBe(3);
+    expect(c.types).toEqual(["image/jpeg", "image/jpeg", "image/jpeg"]);
+  });
+
+  it("abandonne après trois échecs et rend le message", async () => {
+    const c = client(5);
+    expect(await uploadWithRetry(c.supabase, "p", new Blob(["x"], { type: "image/webp" }), [0, 0])).toBe("Load failed");
+    expect(c.calls()).toBe(3);
   });
 });

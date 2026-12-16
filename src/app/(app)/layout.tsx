@@ -5,6 +5,7 @@ import { Topbar } from "@/components/layout/topbar";
 import { SetupNotice } from "@/components/layout/setup-notice";
 import { isSupabaseConfigured } from "@/lib/supabase/env";
 import { ExtensionBanner } from "@/components/extension/extension-banner";
+import { LiveSync } from "@/components/layout/live-sync";
 
 export default function AppLayout({ children }: LayoutProps<"/">) {
   return (
@@ -19,6 +20,11 @@ export default function AppLayout({ children }: LayoutProps<"/">) {
           </Suspense>
           {children}
         </div>
+        {isSupabaseConfigured ? (
+          <Suspense fallback={null}>
+            <LiveSync />
+          </Suspense>
+        ) : null}
       </main>
     </div>
   );

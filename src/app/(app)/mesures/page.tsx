@@ -5,6 +5,8 @@ import { IconRuler } from "@/components/ui/icons";
 import { PageHeader } from "@/components/ui/page-header";
 import { cn } from "@/components/ui/cn";
 import { listItemsForMeasures } from "@/lib/data/queries";
+import { createClient } from "@/lib/supabase/server";
+import { loadSizeGuides } from "@/lib/sizing/for-item";
 import { MeasuresSheet } from "./measures-sheet";
 import { MeasuresImport } from "./measures-import";
 
@@ -15,7 +17,7 @@ export default function MeasuresPage({ searchParams }: PageProps<"/mesures">) {
     <>
       <PageHeader
         title="Mesures à saisir"
-        description="Deux façons : le fichier Excel (le plus rapide pour un gros lot), ou taper ici le chiffre en cm dans la case qui porte le nom de la mesure. Tout s’enregistre seul et s’ajoute à la description."
+        description="Deux façons : le fichier Excel (le plus rapide pour un gros lot), ou taper ici le chiffre en cm dans la case qui porte le nom de la mesure. Tout s’enregistre seul et s’ajoute à la description. Pour les jeans et les hauts, Pli en déduit la taille et te dit d’où elle vient ; tu peux toujours la changer."
       />
       <Suspense fallback={<Skeleton className="h-80" />}>
         <Sheet searchParams={searchParams} />
@@ -26,7 +28,10 @@ export default function MeasuresPage({ searchParams }: PageProps<"/mesures">) {
 
 async function Sheet({ searchParams }: { searchParams: PageProps<"/mesures">["searchParams"] }) {
   const all = (await searchParams).tous === "1";
-  const everything = await listItemsForMeasures(false);
+  const [everything, guides] = await Promise.all([
+    listItemsForMeasures(false),
+    createClient().then((c) => (c ? loadSizeGuides(c) : null)),
+  ]);
   const rows = everything && (all ? everything : everything.filter((r) => Object.keys(r.values).length === 0 && (r.fields.length > 0 || !r.category)));
   const tab = (on: boolean) =>
     cn(
@@ -52,7 +57,7 @@ async function Sheet({ searchParams }: { searchParams: PageProps<"/mesures">["se
           Aucun article en stock n’attend de mesures.
         </EmptyState>
       ) : (
-        <MeasuresSheet rows={rows} />
+        <MeasuresSheet rows={rows} guides={guides} />
       )}
     </div>
   );

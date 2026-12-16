@@ -30,6 +30,7 @@ export default function ArticlesPage({ searchParams }: PageProps<"/articles">) {
         description="Le tableau de tout votre stock. Le plus simple : importez une séance photo, les articles se créent tout seuls."
         actions={
           <>
+            <ButtonLink href="/articles/a-completer">✨ Compléter avec l’IA</ButtonLink>
             <ButtonLink href="/articles/en-lot">Modifier plusieurs</ButtonLink>
             <a href="/articles/export" className="inline-flex h-10 items-center rounded-md border border-line-strong bg-surface px-3.5 text-sm font-[550] text-ink no-underline hover:bg-sunken md:h-[38px]" download>
               Sauvegarde Excel

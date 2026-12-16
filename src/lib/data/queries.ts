@@ -262,7 +262,7 @@ export async function listItemsForMeasures(onlyMissing: boolean) {
   const { data, error } = await supabase
     .from("items")
     .select(
-      "id, code, title, size_label, categories(key, name), main_photo:photos!items_main_photo_fk(thumb_path), item_measurements(value_cm, measure_definitions(key))",
+      "id, code, title, size_label, categories(key, name), brands(name), main_photo:photos!items_main_photo_fk(thumb_path), item_measurements(value_cm, measure_definitions(key))",
     )
     .is("deleted_at", null)
     .in("status", ["brouillon", "photos_a_valider", "pret", "publie", "reserve", "en_pause"])
@@ -280,6 +280,8 @@ export async function listItemsForMeasures(onlyMissing: boolean) {
       title: r.title,
       size: r.size_label,
       category: cat?.path ?? r.categories?.name ?? null,
+      categoryKey: cat?.key ?? null,
+      brand: r.brands?.name ?? null,
       categoryKnown: !!cat,
       thumbUrl: r.main_photo?.thumb_path ? (signed.get(r.main_photo.thumb_path) ?? null) : null,
       fields: (cat?.measures ?? []).map((key) => ({ key, label: MEASURE_LABELS[key] })),

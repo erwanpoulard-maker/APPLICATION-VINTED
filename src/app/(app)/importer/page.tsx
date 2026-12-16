@@ -12,7 +12,7 @@ export default function ImportPage() {
     <>
       <PageHeader
         title="Importer une séance photo"
-        description="Glissez le dossier reçu par LocalSend. Les vêtements sont reconnus sur les photos, vous vérifiez, et les articles se créent avec leurs photos. Vos originaux restent sur votre PC, la position GPS n’est jamais conservée."
+        description="Sur le PC, glissez le dossier reçu par LocalSend. Sur le téléphone, choisissez les photos dans la pellicule. Les vêtements sont reconnus sur les photos, vous vérifiez, et les articles se créent avec leurs photos. Vos originaux restent sur votre appareil, la position GPS n’est jamais conservée."
       />
       <Suspense fallback={<Skeleton className="h-80" />}>
         <Workspace />

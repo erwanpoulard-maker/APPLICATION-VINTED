@@ -7,6 +7,13 @@ import Link from "next/link";
 import { IconSearch, LogoMark } from "@/components/ui/icons";
 import { breadcrumbFor } from "./nav-items";
 
+/** Pages sous « Articles » qui ne sont pas une fiche (sinon le fil affiche le numéro). */
+const SUB_PAGES: Record<string, string> = {
+  "/articles/nouveau": "Nouvel article",
+  "/articles/en-lot": "Modifier plusieurs",
+  "/articles/a-completer": "À compléter",
+};
+
 function Breadcrumb() {
   const pathname = usePathname();
   const current = breadcrumbFor(pathname);
@@ -19,8 +26,8 @@ function Breadcrumb() {
         {isSheet ? (
           <>
             <span aria-hidden="true">/</span>
-            {pathname === "/articles/nouveau" || pathname === "/articles/en-lot" ? (
-              <span className="font-[550] text-ink">{pathname === "/articles/nouveau" ? "Nouvel article" : "Modifier plusieurs"}</span>
+            {pathname in SUB_PAGES ? (
+              <span className="font-[550] text-ink">{SUB_PAGES[pathname]}</span>
             ) : (
               <span className="font-mono font-[550] text-ink">{decodeURIComponent(pathname.split("/")[2] ?? "")}</span>
             )}

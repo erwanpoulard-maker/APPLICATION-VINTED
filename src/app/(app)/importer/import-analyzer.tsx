@@ -40,6 +40,7 @@ import {
   type GroupingState,
 } from "@/lib/photos/group-edit";
 import { runVision, VisionError } from "@/lib/vision/client";
+import { useWakeLock } from "@/lib/photos/wake-lock";
 import { clearDraft, loadDraft, saveDraft, type ImportDraft } from "@/lib/photos/draft-store";
 import { PhotoTile } from "./photo-tile";
 import { SelectionBar } from "./selection-bar";
@@ -78,6 +79,8 @@ type VisionStatus =
 const TRASH_KEY = "__corbeille__";
 const NEW_GROUP_KEY = "__nouveau_vetement__";
 const ACCEPTED = /\.(heic|heif|jpe?g|png)$/i;
+/** iPhone : la pellicule envoie parfois des noms sans extension ; le type suffit alors. */
+const isPhoto = (f: File) => ACCEPTED.test(f.name) || /^image\/(heic|heif|jpeg|png)$/i.test(f.type);
 const timeFmt = new Intl.DateTimeFormat("fr-FR", { hour: "2-digit", minute: "2-digit", second: "2-digit", timeZone: "Europe/Paris" });
 const dateTimeFmt = new Intl.DateTimeFormat("fr-FR", { dateStyle: "short", timeStyle: "medium", timeZone: "Europe/Paris" });
 
@@ -152,8 +155,10 @@ export function ImportAnalyzer({
   const lastPicked = useRef<string | null>(null);
   const moveInputRef = useRef<HTMLInputElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
+  const addRef = useRef<HTMLInputElement>(null);
+  const cameraRef = useRef<HTMLInputElement>(null);
   const abortRef = useRef<AbortController | null>(null);
-  /** Séance non envoyée retrouvée sur ce PC, proposée à la reprise. */
+  /** Séance non envoyée retrouvée sur cet appareil, proposée à la reprise. */
   const [restorable, setRestorable] = useState<ImportDraft | null>(null);
   const [saved, setSaved] = useState<"idle" | "ok" | "echec">("idle");
   /** Vêtements déjà vus (plus haut dans la séance ou déjà en stock), d'après l'IA : de simples propositions. */
@@ -183,7 +188,7 @@ export function ImportAnalyzer({
     photosRef.current = photosRef.current.map((p) => (p.id === id ? { ...p, versions, thumbUrl } : p));
   }, []);
 
-  // Une séance non envoyée est restée sur ce PC (onglet fermé, coupure) ?
+  // Une séance non envoyée est restée sur cet appareil (onglet fermé, coupure) ?
   useEffect(() => {
     let cancelled = false;
     void loadDraft().then((d) => {
@@ -194,7 +199,7 @@ export function ImportAnalyzer({
     };
   }, []);
 
-  // Sauvegarde automatique sur ce PC tant que rien n'est envoyé.
+  // Sauvegarde automatique sur cet appareil tant que rien n'est envoyé.
   const visionDone = vision.state === "done";
   useEffect(() => {
     if (photos.length === 0) return;
@@ -358,21 +363,29 @@ export function ImportAnalyzer({
     }
   }, [rotate, findTwins]);
 
+  /**
+   * Prépare des photos. Par défaut, une nouvelle séance remplace l'ancienne.
+   * `append` : ajoutées à la séance en cours (téléphone : deuxième sélection dans la pellicule, photo prise sur le moment).
+   * `stampNow` : photo prise à l'instant dans Pli. L'appareil photo du navigateur n'écrit pas
+   * d'EXIF ; l'heure d'arrivée est alors l'heure réelle de la prise (à quelques secondes près).
+   */
   const analyze = useCallback(
-    async (files: File[]) => {
-      const list = files.filter((f) => ACCEPTED.test(f.name));
+    async (files: File[], opts: { append?: boolean; stampNow?: boolean } = {}) => {
+      const list = files.filter(isPhoto);
       if (list.length === 0) return;
       abortRef.current?.abort();
       setRestorable(null);
-      photosRef.current.forEach((p) => p.thumbUrl && URL.revokeObjectURL(p.thumbUrl));
+      const base = opts.append ? photosRef.current : [];
+      if (!opts.append) photosRef.current.forEach((p) => p.thumbUrl && URL.revokeObjectURL(p.thumbUrl));
       setVision({ state: "idle" });
       setGrouping({ groups: [], trash: [] });
       setTwins({ state: "idle", list: [] });
       setSelected([]);
       setProgress({ done: 0, total: list.length });
-      const seen = new Set<string>();
+      const seen = new Set<string>(base.map((p) => p.id));
       const results: PreparedPhoto[] = [];
       const dups: string[] = [];
+      const arrivedAt = Date.now();
       // Deux par deux : le décodage HEIC est lourd, l'interface doit rester fluide.
       for (let i = 0; i < list.length; i += 2) {
         const batch = await Promise.all(
@@ -383,13 +396,18 @@ export function ImportAnalyzer({
             return { file, hash, raw };
           }),
         );
-        for (const { file, hash, raw } of batch) {
+        for (const [k, { file, hash, raw }] of batch.entries()) {
           if (seen.has(hash)) {
             dups.push(file.name);
             continue;
           }
           seen.add(hash);
-          const photo: PreparedPhoto = { id: hash, name: file.name, bytes: file.size, date: resolveTakenAt(raw), model: raw.Model, exif: raw };
+          let date = resolveTakenAt(raw);
+          if (opts.stampNow && !date.takenAt) {
+            // Une milliseconde d'écart par photo pour garder l'ordre de prise.
+            date = { takenAt: new Date(arrivedAt + i + k).toISOString(), source: "manuelle", status: "ok", note: "Heure de la prise dans Pli" };
+          }
+          const photo: PreparedPhoto = { id: hash, name: file.name, bytes: file.size, date, model: raw.Model, exif: raw };
           try {
             photo.versions = await makeVersions(file);
             photo.thumbUrl = URL.createObjectURL(photo.versions.thumb);
@@ -400,11 +418,12 @@ export function ImportAnalyzer({
         }
         setProgress({ done: Math.min(i + 2, list.length), total: list.length });
       }
-      setPhotos(results);
-      photosRef.current = results;
+      const all = [...base, ...results];
+      setPhotos(all);
+      photosRef.current = all;
       setDuplicates(dups);
-      setGrouping(dateGroups(results, expectedNumber));
-      void launchVision(results, expectedNumber, defaultBrand);
+      setGrouping(dateGroups(all, expectedNumber));
+      void launchVision(all, expectedNumber, defaultBrand);
     },
     [expectedNumber, defaultBrand, launchVision],
   );
@@ -531,12 +550,15 @@ export function ImportAnalyzer({
   };
 
   const busy = progress != null && progress.done < progress.total;
+  // Écran allumé pendant la préparation et l'analyse : un iPhone verrouillé met tout en pause.
+  useWakeLock(busy || vision.state === "running");
+  const undated = photos.filter((p) => !p.date.takenAt).length;
 
   return (
     <div className={cn("flex flex-col gap-4", selected.length > 0 && "pb-28")}>
       {restorable && photos.length === 0 ? (
         <Card className="border-pin">
-          <CardTitle aside="rien n’a encore été envoyé en ligne">Séance non terminée retrouvée sur ce PC</CardTitle>
+          <CardTitle aside="rien n’a encore été envoyé en ligne">Séance non terminée retrouvée sur cet appareil</CardTitle>
           <p className="m-0 mb-3 text-sm">
             {plural(restorable.photos.length, "photo(s)")}, {plural(restorable.grouping.groups.length, "vêtement(s)")}, gardée{" "}
             {whenFr(new Date(restorable.savedAt))}. Vous pouvez la reprendre là où vous l’aviez laissée.
@@ -574,12 +596,16 @@ export function ImportAnalyzer({
         <span className="flex size-12 items-center justify-center rounded-lg bg-pin-soft text-pin-ink">
           <IconImport size={22} />
         </span>
+        {/* PC : glisser-déposer. Téléphone : pellicule ou appareil photo. */}
         <p className="m-0 hidden text-[15px] font-semibold md:block">{photos.length ? "Déposez une autre séance pour recommencer" : "Déposez un dossier ou des photos ici"}</p>
-        {/* Sur le téléphone, pas de glisser-déposer : on choisit dans la galerie. */}
-        <p className="m-0 text-[15px] font-semibold md:hidden">{photos.length ? "Choisissez une autre séance pour recommencer" : "Choisissez les photos de la séance dans votre galerie"}</p>
-        <p className="m-0 text-sm text-subtle">
-          <span className="hidden md:inline">HEIC, JPEG ou PNG · plusieurs centaines de photos à la fois</span>
-          <span className="md:hidden">Touchez le bouton, puis sélectionnez toutes les photos d’un coup. Gardez l’écran allumé pendant la préparation.</span>
+        <p className="m-0 text-[15px] font-semibold md:hidden">
+          {photos.length ? "Une photo oubliée ? Ajoutez-la à la séance" : "Choisissez les photos de la séance dans votre pellicule"}
+        </p>
+        <p className="m-0 hidden text-sm text-subtle md:block">HEIC, JPEG ou PNG · plusieurs centaines de photos à la fois</p>
+        <p className="m-0 text-sm text-subtle md:hidden">
+          {photos.length
+            ? "Elles rejoignent la séance en cours, à leur heure de prise de vue."
+            : "Touchez « Sélectionner » en haut de la pellicule, puis glissez le doigt sur les photos pour en prendre plusieurs d’un coup. Les photos sont réduites sur le téléphone avant l’envoi."}
         </p>
         <input
           ref={inputRef}
@@ -587,12 +613,62 @@ export function ImportAnalyzer({
           multiple
           accept=".heic,.heif,.jpg,.jpeg,.png,image/*"
           className="sr-only"
-          onChange={(e) => void analyze(Array.from(e.target.files ?? []))}
+          onChange={(e) => {
+            void analyze(Array.from(e.target.files ?? []));
+            e.target.value = "";
+          }}
         />
-        <Button variant="primary" onClick={() => inputRef.current?.click()} disabled={busy}>
-          <span className="hidden md:inline">Choisir des fichiers</span>
-          <span className="md:hidden">Choisir dans mes photos</span>
-        </Button>
+        <input
+          ref={addRef}
+          type="file"
+          multiple
+          accept=".heic,.heif,.jpg,.jpeg,.png,image/*"
+          className="sr-only"
+          onChange={(e) => {
+            void analyze(Array.from(e.target.files ?? []), { append: true });
+            e.target.value = "";
+          }}
+        />
+        <input
+          ref={cameraRef}
+          type="file"
+          accept="image/*"
+          capture="environment"
+          className="sr-only"
+          onChange={(e) => {
+            void analyze(Array.from(e.target.files ?? []), { append: true, stampNow: true });
+            e.target.value = "";
+          }}
+        />
+        <div className="hidden md:block">
+          <Button variant="primary" onClick={() => inputRef.current?.click()} disabled={busy}>
+            Choisir des fichiers
+          </Button>
+        </div>
+        <div className="flex w-full flex-col gap-2 md:hidden">
+          {photos.length ? (
+            <>
+              <Button variant="primary" onClick={() => addRef.current?.click()} disabled={busy}>
+                Ajouter des photos de la pellicule
+              </Button>
+              <Button onClick={() => cameraRef.current?.click()} disabled={busy}>
+                Prendre une photo maintenant
+              </Button>
+              <Button variant="ghost" onClick={() => inputRef.current?.click()} disabled={busy}>
+                Recommencer avec une autre séance
+              </Button>
+            </>
+          ) : (
+            <>
+              <Button variant="primary" onClick={() => inputRef.current?.click()} disabled={busy}>
+                Choisir mes photos
+              </Button>
+              <Button onClick={() => cameraRef.current?.click()} disabled={busy}>
+                Prendre une photo maintenant
+              </Button>
+            </>
+          )}
+        </div>
         {busy ? (
           <p className="m-0 text-sm text-subtle tabular-nums" aria-live="polite">
             Préparation des photos… {progress.done} / {progress.total}
@@ -605,6 +681,12 @@ export function ImportAnalyzer({
           <Card>
             <CardTitle aside={`${plural(photos.length, "photo(s)")} · triées par date de prise de vue`}>Séance analysée</CardTitle>
             <WeightLine photos={photos} />
+            {undated > 0 && undated >= photos.length / 2 ? (
+              <p role="alert" className="m-0 mb-3 rounded-md border border-warn-line bg-warn-soft px-3 py-2 text-sm text-warn-ink">
+                {plural(undated, "photo(s)")} sur {photos.length} sont arrivées sans heure de prise de vue : elles ne peuvent pas être regroupées toutes seules et restent « En
+                attente ». Sur iPhone, choisissez-les dans la pellicule (pas dans « Fichiers ») ; si ça recommence, envoyez-les depuis le PC comme avant.
+              </p>
+            ) : null}
             <div className="flex flex-wrap items-end gap-4">
               <label className="flex flex-col gap-1.5 text-[13px] font-[550]">
                 Nombre de vêtements (facultatif)
@@ -652,9 +734,9 @@ export function ImportAnalyzer({
               <p className="m-0 mt-2 text-sm text-warn-ink">{twins.message}</p>
             ) : null}
             {saved === "ok" ? (
-              <p className="m-0 mt-2 text-xs text-subtle">Séance gardée sur ce PC : si l’onglet se ferme, vous la retrouverez ici. Rien n’est en ligne avant l’envoi.</p>
+              <p className="m-0 mt-2 text-xs text-subtle">Séance gardée sur cet appareil : si l’onglet se ferme, vous la retrouverez ici. Rien n’est en ligne avant l’envoi.</p>
             ) : saved === "echec" ? (
-              <p className="m-0 mt-2 text-xs text-warn-ink">Le navigateur refuse de garder la séance sur ce PC : ne fermez pas l’onglet avant d’avoir envoyé.</p>
+              <p className="m-0 mt-2 text-xs text-warn-ink">Le navigateur refuse de garder la séance sur cet appareil : ne fermez pas l’onglet avant d’avoir envoyé.</p>
             ) : null}
             {duplicates.length > 0 ? (
               <p className="m-0 mt-3 rounded-md border border-line bg-sunken px-3 py-2 text-sm">
@@ -972,7 +1054,7 @@ function WeightLine({ photos }: { photos: PreparedPhoto[] }) {
   if (ready.length === 0) return null;
   return (
     <p className="m-0 mb-3 text-sm text-muted" data-testid="poids">
-      Originaux : <strong>{mo(original)}</strong> (ils restent sur votre PC) · envoyé en ligne : <strong>{mo(sent)}</strong>, soit environ{" "}
+      Originaux : <strong>{mo(original)}</strong> (ils restent sur votre appareil) · envoyé en ligne : <strong>{mo(sent)}</strong>, soit environ{" "}
       {Math.round(sent / ready.length / 1024)} Ko par photo, vignette comprise ({Math.round(original / Math.max(sent, 1))} fois plus léger).
     </p>
   );

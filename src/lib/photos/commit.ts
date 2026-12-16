@@ -2,7 +2,7 @@
 
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/lib/supabase/database.types";
-import type { PhotoVersions } from "./decode";
+import { photoExtension, type PhotoVersions } from "./decode";
 import type { ResolvedDate, RawExifDates } from "./exif-date";
 import type { EditableGroup, GroupingState } from "./group-edit";
 import { garmentTitle } from "@/lib/vision/garment-text";
@@ -105,18 +105,16 @@ export async function commitSession(
     if (known) return known.id;
     const p = input.photos.get(sha);
     if (!p?.versions) throw new CommitError(`La photo ${p?.name ?? sha.slice(0, 8)} n’a pas pu être préparée.`);
-    if (p.versions.display.type !== "image/webp" || p.versions.thumb.type !== "image/webp") {
-      throw new CommitError("Ce navigateur ne sait pas créer d’images WebP : utilisez Chrome ou Edge.");
-    }
     const photoId = crypto.randomUUID();
-    const displayPath = `${accountId}/${photoId}/display.webp`;
-    const thumbPath = `${accountId}/${photoId}/thumb.webp`;
+    // WebP sur PC, JPEG depuis un iPhone (Safari ne crée pas de WebP).
+    const displayPath = `${accountId}/${photoId}/display.${photoExtension(p.versions.display)}`;
+    const thumbPath = `${accountId}/${photoId}/thumb.${photoExtension(p.versions.thumb)}`;
     for (const [path, blob] of [
       [displayPath, p.versions.display],
       [thumbPath, p.versions.thumb],
     ] as const) {
-      const { error } = await supabase.storage.from("photos").upload(path, blob, { contentType: "image/webp", upsert: true });
-      if (error) throw new CommitError(`Envoi de ${p.name} impossible : ${error.message}`);
+      const error = await uploadWithRetry(supabase, path, blob);
+      if (error) throw new CommitError(`Envoi de ${p.name} coupé (${error}). Vérifiez le réseau puis relancez : les photos déjà envoyées ne repartent pas.`);
     }
     const row: PhotoInsert = {
       id: photoId,
@@ -251,4 +249,25 @@ async function batchKeyOf(ids: string[]): Promise<string> {
   const data = new TextEncoder().encode([...ids].sort().join(","));
   const digest = await crypto.subtle.digest("SHA-256", data);
   return Array.from(new Uint8Array(digest), (b) => b.toString(16).padStart(2, "0")).join("");
+}
+
+/**
+ * Envoi d'un fichier avec deux nouvelles tentatives : sur le réseau mobile,
+ * une coupure de quelques secondes ne doit pas arrêter toute la séance.
+ * Renvoie le message d'erreur final, ou null si c'est parti.
+ */
+export async function uploadWithRetry(
+  supabase: Client,
+  path: string,
+  blob: Blob,
+  waits: readonly number[] = [1500, 5000],
+): Promise<string | null> {
+  let last = "";
+  for (let attempt = 0; attempt <= waits.length; attempt++) {
+    if (attempt > 0) await new Promise((r) => setTimeout(r, waits[attempt - 1]));
+    const { error } = await supabase.storage.from("photos").upload(path, blob, { contentType: blob.type || "image/webp", upsert: true });
+    if (!error) return null;
+    last = error.message;
+  }
+  return last || "réseau";
 }

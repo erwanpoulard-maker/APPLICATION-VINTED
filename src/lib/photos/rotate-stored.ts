@@ -59,7 +59,7 @@ export async function rotateStoredPhoto(
   }
   if (!ready.length) return { error: "Photo introuvable, rechargez la page." };
   for (const r of ready) {
-    const { error } = await supabase.storage.from("photos").upload(r.path, r.blob, { upsert: true, contentType: "image/webp", cacheControl: "0" });
+    const { error } = await supabase.storage.from("photos").upload(r.path, r.blob, { upsert: true, contentType: r.blob.type || "image/webp", cacheControl: "0" });
     if (error) return { error: "La photo tournée n’a pas pu être enregistrée. Réessayez." };
   }
   return { display: ready.find((r) => r.shown === "display")?.blob, thumb: ready.find((r) => r.shown === "thumb")?.blob };
