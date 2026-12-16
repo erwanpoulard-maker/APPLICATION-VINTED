@@ -6,7 +6,7 @@ import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { plural } from "@/lib/text/plural";
 import { MAX_VINTED_PHOTOS, VINTED_SELL_URL, type ExtensionListing } from "@/lib/extension/listing";
-import { askExtension } from "@/lib/extension/bridge";
+import { askExtension, toJpegDataUrl } from "@/lib/extension/bridge";
 import { DraftBadge } from "@/components/extension/draft-badge";
 import { useExtension } from "@/components/extension/use-extension";
 import { moveItem } from "../status-actions";
@@ -17,25 +17,6 @@ type Step =
   | { kind: "ready"; photos: number; opened: boolean; draft: boolean }
   | { kind: "missing" }
   | { kind: "error"; text: string };
-
-/** Les photos sont en WebP dans Pli : on les convertit en JPEG, le format que tous les sites acceptent. */
-async function toJpegDataUrl(url: string): Promise<string> {
-  const blob = await fetch(url).then((r) => {
-    if (!r.ok) throw new Error("photo introuvable");
-    return r.blob();
-  });
-  const bitmap = await createImageBitmap(blob);
-  const canvas = document.createElement("canvas");
-  canvas.width = bitmap.width;
-  canvas.height = bitmap.height;
-  const ctx = canvas.getContext("2d");
-  if (!ctx) throw new Error("conversion impossible");
-  ctx.fillStyle = "#fff";
-  ctx.fillRect(0, 0, canvas.width, canvas.height);
-  ctx.drawImage(bitmap, 0, 0);
-  bitmap.close();
-  return canvas.toDataURL("image/jpeg", 0.92);
-}
 
 /**
  * « Poster sur Vinted » : ouvre la page Vendre de Vinted dans un nouvel onglet et

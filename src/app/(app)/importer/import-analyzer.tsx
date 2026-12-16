@@ -574,8 +574,13 @@ export function ImportAnalyzer({
         <span className="flex size-12 items-center justify-center rounded-lg bg-pin-soft text-pin-ink">
           <IconImport size={22} />
         </span>
-        <p className="m-0 text-[15px] font-semibold">{photos.length ? "Déposez une autre séance pour recommencer" : "Déposez un dossier ou des photos ici"}</p>
-        <p className="m-0 text-sm text-subtle">HEIC, JPEG ou PNG · plusieurs centaines de photos à la fois</p>
+        <p className="m-0 hidden text-[15px] font-semibold md:block">{photos.length ? "Déposez une autre séance pour recommencer" : "Déposez un dossier ou des photos ici"}</p>
+        {/* Sur le téléphone, pas de glisser-déposer : on choisit dans la galerie. */}
+        <p className="m-0 text-[15px] font-semibold md:hidden">{photos.length ? "Choisissez une autre séance pour recommencer" : "Choisissez les photos de la séance dans votre galerie"}</p>
+        <p className="m-0 text-sm text-subtle">
+          <span className="hidden md:inline">HEIC, JPEG ou PNG · plusieurs centaines de photos à la fois</span>
+          <span className="md:hidden">Touchez le bouton, puis sélectionnez toutes les photos d’un coup. Gardez l’écran allumé pendant la préparation.</span>
+        </p>
         <input
           ref={inputRef}
           type="file"
@@ -585,7 +590,8 @@ export function ImportAnalyzer({
           onChange={(e) => void analyze(Array.from(e.target.files ?? []))}
         />
         <Button variant="primary" onClick={() => inputRef.current?.click()} disabled={busy}>
-          Choisir des fichiers
+          <span className="hidden md:inline">Choisir des fichiers</span>
+          <span className="md:hidden">Choisir dans mes photos</span>
         </Button>
         {busy ? (
           <p className="m-0 text-sm text-subtle tabular-nums" aria-live="polite">

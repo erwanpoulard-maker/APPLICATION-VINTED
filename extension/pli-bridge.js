@@ -11,6 +11,11 @@
   mark();
   document.addEventListener("DOMContentLoaded", mark);
 
+  // Quand la série avance (vous avez enregistré un brouillon sur Vinted), Pli est prévenu tout de suite.
+  chrome.storage.onChanged.addListener((changes, area) => {
+    if (area === "local" && changes.pliSeries) reply({ type: "series", series: changes.pliSeries.newValue || null });
+  });
+
   window.addEventListener("message", (event) => {
     if (event.source !== window || event.origin !== location.origin) return;
     const data = event.data;
@@ -39,6 +44,32 @@
       );
       return;
     }
+    // Série de brouillons : Pli tient la liste, l'extension dit où on en est.
+    if (data.type === "series-start" && data.series) {
+      const s = data.series;
+      const codes = Array.isArray(s.codes) ? s.codes.filter((c) => typeof c === "string").slice(0, 200).map((c) => c.slice(0, 40)) : [];
+      if (!codes.length) return;
+      const index = Math.max(0, Math.min(codes.length, Number(s.index) || 0));
+      const pliSeries = { id: str(s.id, 40), codes, total: codes.length, index, stopped: false, startedAt: Date.now(), advancedAt: Date.now() };
+      // Une annonce restée d'avant ne doit pas être remplie à la place du premier article.
+      chrome.storage.local
+        .remove("pliListing")
+        .then(() => chrome.storage.local.set({ pliSeries }))
+        .then(() => reply({ type: "series", requestId: data.requestId, series: pliSeries }));
+      return;
+    }
+    if (data.type === "series-stop") {
+      chrome.storage.local.get("pliSeries").then(({ pliSeries }) => {
+        if (!pliSeries) return reply({ type: "series", requestId: data.requestId, series: null });
+        const next = { ...pliSeries, stopped: true };
+        chrome.storage.local.set({ pliSeries: next }).then(() => reply({ type: "series", requestId: data.requestId, series: next }));
+      });
+      return;
+    }
+    if (data.type === "series-get") {
+      chrome.storage.local.get("pliSeries").then(({ pliSeries = null }) => reply({ type: "series", requestId: data.requestId, series: pliSeries }));
+      return;
+    }
     if (data.type !== "listing" || !data.listing) return;
 
     const l = data.listing;
@@ -59,6 +90,8 @@
       categoryPath: Array.isArray(l.categoryPath) ? l.categoryPath.filter((x) => typeof x === "string").slice(0, 8).map((x) => x.slice(0, 80)) : [],
       colors: Array.isArray(l.colors) ? l.colors.filter((x) => typeof x === "string").slice(0, 2).map((x) => x.slice(0, 40)) : [],
       autoFill: data.autoFill === true,
+      // Article d'une série : rempli tout seul, mais c'est vous qui cliquez « Sauvegarder le brouillon ».
+      series: data.series && typeof data.series.id === "string" ? { id: str(data.series.id, 40), index: Number(data.series.index) || 0, total: Number(data.series.total) || 0 } : null,
       draft: data.autoFill === true && data.draft === true,
       photos,
       sentAt: Date.now(),

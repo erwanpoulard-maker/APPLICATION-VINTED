@@ -30,3 +30,23 @@ export async function readVintedDrafts(codes: string[]): Promise<Record<string, 
   const r = await askExtension<{ type: string; drafts?: Record<string, VintedDraft> }>({ type: "drafts", codes }, ["drafts"], 1200);
   return r?.drafts ?? {};
 }
+
+/** Les photos sont en WebP dans Pli : on les convertit en JPEG, le format que tous les sites acceptent. */
+export async function toJpegDataUrl(url: string): Promise<string> {
+  const blob = await fetch(url).then((r) => {
+    if (!r.ok) throw new Error("photo introuvable");
+    return r.blob();
+  });
+  const bitmap = await createImageBitmap(blob);
+  const canvas = document.createElement("canvas");
+  canvas.width = bitmap.width;
+  canvas.height = bitmap.height;
+  const ctx = canvas.getContext("2d");
+  if (!ctx) throw new Error("conversion impossible");
+  ctx.fillStyle = "#fff";
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+  ctx.drawImage(bitmap, 0, 0);
+  bitmap.close();
+  return canvas.toDataURL("image/jpeg", 0.92);
+}
+
