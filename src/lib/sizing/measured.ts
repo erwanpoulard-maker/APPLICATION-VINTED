@@ -1,15 +1,16 @@
 import { matchSize, resolveCategory } from "@/lib/catalog/vinted";
 import { sizingForItem } from "./for-item";
-import type { SizeGuide } from "./jeans";
-import { estimateTopSize } from "./tops";
+import { formatJeanSize, type SizeGuide } from "./jeans";
+import { estimateTopSize, topIndex, TOP_CHART } from "./tops";
 
 /**
- * Taille déduite des mesures saisies par le vendeur, avec d'où elle vient.
- * Marche des deux côtés (navigateur pour l'aperçu en direct, serveur pour
- * l'enregistrement). Les mesures sont toujours les siennes, jamais devinées.
+ * Taille déduite des mesures saisies par le vendeur, avec d'où elle vient et
+ * à quel point elle est sûre. Marche des deux côtés (navigateur pour l'aperçu
+ * en direct, serveur pour l'enregistrement). Les mesures sont toujours les
+ * siennes, jamais devinées ; une taille déjà saisie (étiquette) l'emporte.
  */
 export interface MeasuredSize {
-  /** Taille à mettre sur la fiche (valeur Vinted), ou null si rien à proposer. */
+  /** Taille à proposer pour la fiche (valeur Vinted), ou null si rien à proposer. */
   proposed: string | null;
   /** Ce que donnent les mesures, lisible (« W33/L34 - 42FR », « S/M »). */
   label: string;
@@ -19,7 +20,16 @@ export interface MeasuredSize {
   /** La taille déjà saisie ne colle pas aux mesures (elle est gardée). */
   conflict: string | null;
   kind: "jean" | "haut";
+  /** Toutes les mesures utiles sont là et concordent : la taille peut se remplir seule. */
+  precise: boolean;
+  /** Mesures utiles qui manquent pour une taille sûre. */
+  missing: string[];
+  /** À remplir tout seul dans la case Taille (sûre, et case vide). */
+  autoFill: boolean;
 }
+
+/** Montant moyen d'un jean (taille → entrejambe) : sert seulement à approcher le L sans entrejambe. */
+const RISE_CM = 28;
 
 export function measuredSize(
   guides: SizeGuide[] | null,
@@ -28,20 +38,50 @@ export function measuredSize(
 ): MeasuredSize | null {
   const cat = resolveCategory(item.categoryKey);
   if (!cat) return null;
+  const current = item.sizeLabel?.trim() || null;
 
   if (cat.sizes === "jeans") {
     if (!guides?.length) return null;
     const s = sizingForItem(guides, item, measures);
-    if (!s) return null;
+    const missing = [
+      ...(measures.tour_taille ? [] : ["tour de taille (pour le W)"]),
+      ...(measures.entrejambe ? [] : ["entrejambe (pour le L)"]),
+    ];
+    let w = s?.estimate.w ?? [];
+    let l = s?.estimate.l ?? null;
+    const notes = (s?.estimate.notes ?? []).filter((n) => !n.startsWith("Pas d’entrejambe saisi"));
+    // Sans entrejambe, la longueur totale donne un L approché (montant moyen retiré).
+    let approxL = false;
+    if (l == null && !measures.entrejambe && measures.longueur && guides.length) {
+      const guide = guides.find((g) => g.garment === "jean")?.data;
+      const target = measures.longueur - RISE_CM;
+      const near = guide ? [...guide.inseam].sort((a, b) => Math.abs(a.cm - target) - Math.abs(b.cm - target))[0] : null;
+      if (near && Math.abs(near.cm - target) <= 4) {
+        l = near.l;
+        approxL = true;
+        notes.push(`L approché d’après la longueur totale (${fmt(measures.longueur)} cm moins un montant moyen de ${RISE_CM} cm) : mesure l’entrejambe pour être sûr.`);
+      }
+    }
+    if (!s && !approxL) return null;
+    w = w ?? [];
+    const fr = s?.estimate.fr ?? null;
+    const label = formatJeanSize(w, l, fr);
+    const precise = w.length === 1 && !!measures.entrejambe && l != null && !s?.conflict;
+    // Taille déjà saisie : on garde son W (étiquette) ; les mesures ne font qu'ajouter L et FR, si elles sont sûres.
+    const proposed = current ? (precise ? (s?.proposed ?? null) : null) : w.length ? label : null;
     return {
-      proposed: s.proposed,
-      label: s.estimate.label,
-      source: s.otherBrandGuide
+      proposed,
+      label,
+      source: s?.otherBrandGuide
         ? `Barème ${s.otherBrandGuide} (pas encore de barème pour ${item.brand?.trim() || "cette marque"}) : W et L sont des pouces, communs à toutes les marques ; le FR est indicatif.`
-        : `Barème ${item.brand?.trim() || ""} : ceinture à plat pour le W, entrejambe pour le L.`,
-      notes: [...s.estimate.notes, ...(s.estimate.model ? [s.estimate.model.text] : [])],
-      conflict: s.conflict,
+        : `Barème ${item.brand?.trim() || "jeans"} : ceinture à plat pour le W, entrejambe pour le L.`,
+      notes: [...notes, ...(s?.estimate.model ? [s.estimate.model.text] : [])],
+      conflict: s?.conflict ?? null,
       kind: "jean",
+      precise,
+      missing,
+      // Jean : une taille d'étiquette garde son W et reçoit seulement L et FR sûrs.
+      autoFill: precise && !!proposed,
     };
   }
 
@@ -49,15 +89,42 @@ export function measuredSize(
   if (!audience || !cat.measures.includes("aisselle_aisselle")) return null;
   const top = estimateTopSize(audience, measures.aisselle_aisselle);
   if (!top) return null;
+  const notes = [...top.notes];
+  const missing: string[] = [];
+  // Recoupement : épaules (et longueur chez l'homme) confirment ou non la taille donnée par la largeur.
+  const checks: { label: string; key: "epaules" | "longueur" }[] = [{ label: "épaules", key: "epaules" }];
+  if (audience === "homme") checks.push({ label: "longueur", key: "longueur" });
+  let agree = 0;
+  const mainIndex = TOP_CHART[audience].findIndex((r) => r.size === top.size);
+  for (const c of checks) {
+    if (!cat.measures.includes(c.key)) continue;
+    const v = measures[c.key];
+    if (!v) {
+      missing.push(c.label);
+      continue;
+    }
+    const i = topIndex(audience, c.key, v);
+    if (i == null) continue;
+    if (i === mainIndex) agree++;
+    else notes.push(`Les ${c.label} (${fmt(v)} cm) font plutôt penser à ${TOP_CHART[audience][i]?.size ?? "une autre taille"} : coupe ${i > mainIndex ? "large aux épaules ou longue" : "ajustée ou courte"} ?`);
+  }
   const value = top.size ? (matchSize(cat.key, top.size) ?? top.size) : null;
-  const current = item.sizeLabel?.trim() || null;
   const sameAsCurrent = !!current && !!value && (current === value || matchSize(cat.key, current) === value);
+  const checked = checks.filter((c) => cat.measures.includes(c.key)).length;
+  const precise = !!value && !top.label.includes("/") && checked > 0 && agree === checked;
   return {
-    proposed: value && !sameAsCurrent && !current ? value : null,
+    proposed: value && !current ? value : null,
     label: top.label,
-    source: `Repère moyen ${audience} d’après la largeur aisselle à aisselle (coupe normale). Ce n’est pas le barème de la marque : l’étiquette fait foi.`,
-    notes: top.notes,
+    source: `Repère moyen ${audience} d’après la largeur aisselle à aisselle${checked ? `, recoupée par ${checks.map((c) => c.label).join(" et ")}` : ""} (coupe normale). Ce n’est pas le barème de la marque : l’étiquette fait foi.`,
+    notes,
     conflict: current && value && !sameAsCurrent ? `Ta taille « ${current} » est gardée ; les mesures donnent plutôt ${top.label}.` : null,
     kind: "haut",
+    precise,
+    missing,
+    autoFill: precise && !current && !!value,
   };
+}
+
+function fmt(n: number) {
+  return new Intl.NumberFormat("fr-FR", { maximumFractionDigits: 1 }).format(n);
 }

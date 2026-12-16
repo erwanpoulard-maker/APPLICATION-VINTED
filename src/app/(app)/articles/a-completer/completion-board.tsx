@@ -4,7 +4,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/components/ui/cn";
-import { suggestionsFor, type AiField, type Suggestion } from "@/lib/domain/completion";
+import { suggestionsFor, type ProposalField, type Suggestion } from "@/lib/domain/completion";
 import type { CompletionRow } from "@/lib/data/completion";
 import type { ItemProposal } from "../ai-actions";
 import { applyCompletion } from "./actions";
@@ -18,7 +18,7 @@ type Phase =
   | { kind: "enregistre"; count: number }
   | { kind: "refuse" };
 
-const LABELS: Record<AiField, string> = {
+const LABELS: Record<ProposalField, string> = {
   titre: "Titre",
   catégorie: "Catégorie",
   marque: "Marque",
@@ -26,6 +26,7 @@ const LABELS: Record<AiField, string> = {
   matière: "Matière",
   taille: "Taille (lue sur l’étiquette)",
   présentation: "Phrase de présentation",
+  état: "État",
 };
 
 /** Lecture par l'IA via une route : ne bloque pas les « Enregistrer » cliqués pendant ce temps. */
@@ -371,7 +372,7 @@ function Row({
                       ) : null}
                       {s.note ? <span className="font-normal text-warn-ink"> · {s.note}</span> : null}
                     </span>
-                    {s.field === "catégorie" ? (
+                    {s.field === "catégorie" || s.field === "état" ? (
                       <span className="text-sm">{s.display}</span>
                     ) : s.field === "présentation" ? (
                       <textarea rows={2} value={s.value} onChange={(e) => onEdit(i, { value: e.target.value, checked: true })} className={field} />
