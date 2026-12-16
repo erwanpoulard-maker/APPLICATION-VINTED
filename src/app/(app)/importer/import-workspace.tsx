@@ -29,7 +29,7 @@ export function ImportWorkspace({
     const first = result.items[0];
     return (
       <Card className="border-pin">
-        <CardTitle aside="les photos sont en ligne, la suite se passe sur chaque fiche">
+        <CardTitle aside="en ligne : déjà visibles sur votre autre appareil (PC ou téléphone)">
           {plural(result.items.filter((i) => i.created).length, "article(s) créé(s)")}, {plural(result.items.length, "vêtement(s) rattaché(s)")}
         </CardTitle>
         <ul className="m-0 flex list-none flex-col gap-1.5 p-0 text-sm">
@@ -42,6 +42,10 @@ export function ImportWorkspace({
             </li>
           ))}
         </ul>
+        <p className="m-0 mt-3 text-sm text-muted">
+          Taille, mesures, bac, état, prix : remplissez-les ici ou sur votre PC, comme vous voulez. Ce qui est enregistré d’un côté apparaît de l’autre en quelques
+          secondes, sans recharger.
+        </p>
         {result.unsorted > 0 ? <p className="m-0 mt-3 text-sm text-warn-ink">{plural(result.unsorted, "photo(s)")} en attente dans « Photos à trier ».</p> : null}
         <div className="mt-4 flex flex-wrap gap-2">
           {first ? (

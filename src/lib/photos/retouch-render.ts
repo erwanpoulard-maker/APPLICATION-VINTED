@@ -2,6 +2,7 @@
 
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database, Json } from "@/lib/supabase/database.types";
+import { canvasToPhoto } from "./decode";
 import { analyze, defaultSettings, downscale, render, type Pixels, type RetouchAnalysis, type RetouchSettings } from "./retouch";
 
 /**
@@ -42,11 +43,9 @@ export function pixelsToCanvas(p: Pixels, canvas: HTMLCanvasElement = document.c
   return canvas;
 }
 
+/** WebP, ou JPEG sur iPhone (Safari ne crée pas de WebP) ; le nom du fichier en ligne ne change pas. */
 async function toWebp(p: Pixels, quality: number): Promise<Blob> {
-  const canvas = pixelsToCanvas(p);
-  const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, "image/webp", quality));
-  if (!blob || blob.type !== "image/webp") throw new Error("Ce navigateur ne sait pas créer d’images WebP : utilisez Chrome ou Edge.");
-  return blob;
+  return canvasToPhoto(pixelsToCanvas(p), "image/webp", quality);
 }
 
 /** Fichiers prêts à envoyer : grande version (même qualité que l'original) et vignette. */
@@ -85,7 +84,7 @@ export async function saveRetouch(
     [paths.display, files.display],
     [paths.thumb, files.thumb],
   ] as const) {
-    const { error } = await supabase.storage.from("photos").upload(path, blob, { upsert: true, contentType: "image/webp", cacheControl: "0" });
+    const { error } = await supabase.storage.from("photos").upload(path, blob, { upsert: true, contentType: blob.type || "image/webp", cacheControl: "0" });
     if (error) return { error: "La photo retouchée n’a pas pu être envoyée. Réessayez." };
   }
   const { error } = await supabase

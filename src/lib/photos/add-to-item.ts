@@ -2,7 +2,8 @@
 
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/lib/supabase/database.types";
-import { makeVersions } from "./decode";
+import { makeVersions, photoExtension } from "./decode";
+import { uploadWithRetry } from "./commit";
 import { resolveTakenAt } from "./exif-date";
 import { readRawExif, sha256Hex } from "./exif-read";
 
@@ -46,16 +47,14 @@ export async function uploadPhotosForItem(
       skipped.push(`${file.name} (format illisible)`);
       continue;
     }
-    if (versions.display.type !== "image/webp") throw new Error("Ce navigateur ne sait pas créer d’images WebP : utilisez Chrome ou Edge.");
     const photoId = crypto.randomUUID();
-    const displayPath = `${accountId}/${photoId}/display.webp`;
-    const thumbPath = `${accountId}/${photoId}/thumb.webp`;
+    const displayPath = `${accountId}/${photoId}/display.${photoExtension(versions.display)}`;
+    const thumbPath = `${accountId}/${photoId}/thumb.${photoExtension(versions.thumb)}`;
     for (const [path, blob] of [
       [displayPath, versions.display],
       [thumbPath, versions.thumb],
     ] as const) {
-      const { error } = await supabase.storage.from("photos").upload(path, blob, { contentType: "image/webp", upsert: true });
-      if (error) throw new Error(`Envoi de ${file.name} impossible. Vérifiez votre connexion.`);
+      if (await uploadWithRetry(supabase, path, blob)) throw new Error(`Envoi de ${file.name} impossible. Vérifiez votre connexion.`);
     }
     const { error } = await supabase.from("photos").insert({
       id: photoId,

@@ -10,6 +10,7 @@ import { createClient } from "@/lib/supabase/client";
 import { guessCategoryWithTitle } from "@/lib/catalog/vinted";
 import type { PreparedPhoto } from "./import-analyzer";
 import { autoRetouch, saveRetouch } from "@/lib/photos/retouch-render";
+import { useWakeLock } from "@/lib/photos/wake-lock";
 
 const RETOUCH_KEY = "pli-import-retouche";
 
@@ -43,9 +44,11 @@ export function CommitPanel({
   const targets = useMemo(() => targetsFor(grouping.groups, awaiting), [grouping.groups, awaiting]);
   const [progress, setProgress] = useState<{ done: number; total: number; label: string } | null>(null);
   const [error, setError] = useState<string | null>(null);
-  // Choix mémorisé sur ce PC ; désactivé tant qu'on ne l'a pas coché une fois.
+  // Choix mémorisé sur cet appareil ; désactivé tant qu'on ne l'a pas coché une fois.
   const [retouch, setRetouch] = useState(() => typeof window !== "undefined" && window.localStorage.getItem(RETOUCH_KEY) === "1");
   const byId = useMemo(() => new Map(photos.map((p) => [p.id, p])), [photos]);
+  // Envoi en cours : l'écran du téléphone ne doit pas se verrouiller.
+  useWakeLock(progress != null);
   const target = (key: string) => targets[key] ?? NEW;
 
   const chosen = grouping.groups.map((g) => target(g.key)).filter((v) => v !== NEW);
@@ -74,7 +77,11 @@ export function CommitPanel({
       });
       onDone(result);
     } catch (e) {
-      setError(e instanceof CommitError ? e.message : "L’envoi a été interrompu. Relancez : rien ne sera envoyé en double.");
+      setError(
+        e instanceof CommitError
+          ? e.message
+          : "L’envoi a été interrompu (réseau coupé ou écran verrouillé). Appuyez de nouveau sur le bouton : les photos déjà envoyées ne repartent pas, rien ne sera en double.",
+      );
       setProgress(null);
     }
   };
@@ -106,6 +113,7 @@ export function CommitPanel({
                 {describeGarment(g.info) ? <span className="block truncate text-subtle">{describeGarment(g.info)}</span> : null}
               </span>
               <TargetSelect
+                className="h-10 w-full rounded-md border border-line-strong bg-surface px-2 text-sm md:h-[34px] md:w-auto md:max-w-[300px]"
                 label={`Article pour le vêtement ${i + 1}`}
                 value={target(g.key)}
                 onChange={(v) => onTarget(g.key, v === NEW ? null : v)}
@@ -123,7 +131,7 @@ export function CommitPanel({
         </p>
       ) : null}
       {grouping.trash.length > 0 ? (
-        <p className="m-0 mt-2 text-sm text-subtle">{plural(grouping.trash.length, "photo(s)")} à la corbeille ne seront pas envoyées (elles restent sur votre PC).</p>
+        <p className="m-0 mt-2 text-sm text-subtle">{plural(grouping.trash.length, "photo(s)")} à la corbeille ne seront pas envoyées (elles restent sur votre appareil).</p>
       ) : null}
       {duplicateTarget ? (
         <p role="alert" className="m-0 mt-3 rounded-md border border-warn-line bg-warn-soft px-3 py-2 text-sm text-warn-ink">
@@ -159,8 +167,14 @@ export function CommitPanel({
           {newCount > 0 ? `Créer ${plural(newCount, "article(s)")}` : "Rattacher les photos"} et envoyer {plural(photoCount, "photo(s)")}
         </Button>
         {progress ? (
-          <span className="text-sm text-subtle tabular-nums" aria-live="polite">
-            {progress.label} · {progress.done} / {progress.total} photos envoyées
+          <span className="flex w-full flex-col gap-1.5 text-sm text-subtle tabular-nums md:w-auto" aria-live="polite">
+            <span>
+              {progress.label} · {progress.done} / {progress.total} photos envoyées
+            </span>
+            <span className="h-2 w-full overflow-hidden rounded-full bg-sunken md:w-64" aria-hidden="true">
+              <span className="block h-full bg-pin transition-[width]" style={{ width: `${progress.total ? Math.round((progress.done / progress.total) * 100) : 0}%` }} />
+            </span>
+            <span className="text-xs">Gardez Pli ouvert jusqu’au bout{" "}<span className="md:hidden">et l’écran allumé</span>.</span>
           </span>
         ) : null}
       </div>
