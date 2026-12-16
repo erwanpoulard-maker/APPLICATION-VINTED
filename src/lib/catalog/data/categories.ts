@@ -423,35 +423,423 @@ const ACCESSOIRES: CatalogNode = node(
 );
 
 // ---------------------------------------------------------------- ENFANTS
-
-const enfants = (prefix: "e.filles" | "e.garcons", label: string, extra: string[]): CatalogNode => ({
-  key: prefix,
-  label,
-  sizes: "enfant_age",
-  children: [
-    ...leaves(prefix, ["Hauts et t-shirts", "Chemises", "Sweats et pulls", ...extra]).map((n) => ({ ...n, measures: HAUT })),
-    ...leaves(prefix, ["Pantalons et jeans"], { measures: BAS }),
-    ...leaves(prefix, ["Shorts"], { measures: SHORT }),
-    ...leaves(prefix, ["Manteaux et vestes"], { measures: HAUT }),
-    ...leaves(prefix, ["Maillots de bain", "Pyjamas", "Vêtements de sport", "Ensembles", "Déguisements"]),
-    { key: `${prefix}.chaussures`, label: "Chaussures", sizes: "chaussures_enfant", measures: PIEDS },
-    { key: `${prefix}.bebe`, label: "Vêtements bébé", sizes: "bebe_age" },
-    { key: `${prefix}.accessoires`, label: "Accessoires", sizes: "taille_unique" },
-    { key: `${prefix}.autres`, label: "Autres" },
-  ],
-});
+// Recopié de la page Vendre de Vinted le 15/12/2026 (vêtements filles et garçons).
+// Les autres rayons Enfants de Vinted (jouets, puériculture…) ne sont pas repris : Pli ne vend que des vêtements.
 
 const ENFANTS: CatalogNode = {
   key: "e",
   label: "Enfants",
-  children: [enfants("e.filles", "Vêtements pour filles", ["Robes", "Jupes"]), enfants("e.garcons", "Vêtements pour garçons", [])],
+  children: [
+    {
+      key: "e.filles",
+      label: "Vêtements pour filles",
+      sizes: "enfant_age",
+      children: [
+        {
+          key: "e.filles.bebe_filles",
+          label: "Bébé filles", sizes: "bebe_age",
+          children: [
+            { key: "e.filles.bebe_filles.combinaisons", label: "Combinaisons" },
+            { key: "e.filles.bebe_filles.bodies", label: "Bodies" },
+            { key: "e.filles.bebe_filles.grenouilleres", label: "Grenouillères" },
+            { key: "e.filles.bebe_filles.ensembles", label: "Ensembles" },
+            { key: "e.filles.bebe_filles.autre", label: "Autre" },
+          ],
+        },
+        {
+          key: "e.filles.chaussures",
+          label: "Chaussures", sizes: "chaussures_enfant", measures: PIEDS,
+          children: [
+            { key: "e.filles.chaussures.chaussures_bebe", label: "Chaussures bébé" },
+            {
+              key: "e.filles.chaussures.bottes",
+              label: "Bottes",
+              children: [
+                { key: "e.filles.chaussures.bottes.bottines", label: "Bottines" },
+                { key: "e.filles.chaussures.bottes.bottes_mi_hautes", label: "Bottes mi-hautes" },
+                { key: "e.filles.chaussures.bottes.bottes_de_neige", label: "Bottes de neige" },
+                { key: "e.filles.chaussures.bottes.bottes_de_pluie", label: "Bottes de pluie" },
+              ],
+            },
+            { key: "e.filles.chaussures.mules_et_sabots", label: "Mules et sabots" },
+            {
+              key: "e.filles.chaussures.chaussures_plates",
+              label: "Chaussures plates",
+              children: [
+                { key: "e.filles.chaussures.chaussures_plates.ballerines_babies_et_mary_jane", label: "Ballerines, babies et Mary-Jane" },
+                { key: "e.filles.chaussures.chaussures_plates.espadrilles", label: "Espadrilles" },
+                { key: "e.filles.chaussures.chaussures_plates.chaussures_a_lacets", label: "Chaussures à lacets" },
+              ],
+            },
+            {
+              key: "e.filles.chaussures.sandales_claquettes_et_tongs",
+              label: "Sandales, claquettes et tongs",
+              children: [
+                { key: "e.filles.chaussures.sandales_claquettes_et_tongs.tongs", label: "Tongs" },
+                { key: "e.filles.chaussures.sandales_claquettes_et_tongs.sandales", label: "Sandales" },
+                { key: "e.filles.chaussures.sandales_claquettes_et_tongs.claquettes", label: "Claquettes" },
+              ],
+            },
+            { key: "e.filles.chaussures.chaussures_habillees", label: "Chaussures habillées" },
+            { key: "e.filles.chaussures.chaussures_a_talons", label: "Chaussures à talons" },
+            { key: "e.filles.chaussures.chaussons_et_pantoufles", label: "Chaussons et pantoufles" },
+            {
+              key: "e.filles.chaussures.chaussures_de_sport",
+              label: "Chaussures de sport",
+              children: [
+                { key: "e.filles.chaussures.chaussures_de_sport.chaussures_de_basket", label: "Chaussures de basket" },
+                { key: "e.filles.chaussures.chaussures_de_sport.chaussures_de_danse", label: "Chaussures de danse" },
+                { key: "e.filles.chaussures.chaussures_de_sport.chaussures_de_foot", label: "Chaussures de foot" },
+                { key: "e.filles.chaussures.chaussures_de_sport.chaussures_et_bottes_de_randonnee", label: "Chaussures et bottes de randonnée" },
+                { key: "e.filles.chaussures.chaussures_de_sport.patins_a_glace", label: "Patins à glace" },
+                { key: "e.filles.chaussures.chaussures_de_sport.patins_a_roulettes_et_rollers", label: "Patins à roulettes et rollers" },
+                { key: "e.filles.chaussures.chaussures_de_sport.chaussures_de_course", label: "Chaussures de course" },
+                { key: "e.filles.chaussures.chaussures_de_sport.chaussures_de_ski", label: "Chaussures de ski" },
+                { key: "e.filles.chaussures.chaussures_de_sport.bottes_de_snowboard", label: "Bottes de snowboard" },
+                { key: "e.filles.chaussures.chaussures_de_sport.chaussures_aquatiques", label: "Chaussures aquatiques" },
+              ],
+            },
+            {
+              key: "e.filles.chaussures.baskets",
+              label: "Baskets",
+              children: [
+                { key: "e.filles.chaussures.baskets.baskets_a_scratch", label: "Baskets à scratch" },
+                { key: "e.filles.chaussures.baskets.baskets_a_lacets", label: "Baskets à lacets" },
+                { key: "e.filles.chaussures.baskets.baskets_sans_lacets", label: "Baskets sans lacets" },
+              ],
+            },
+          ],
+        },
+        {
+          key: "e.filles.vetements_d_exterieur",
+          label: "Vêtements d'extérieur", measures: HAUT,
+          children: [
+            {
+              key: "e.filles.vetements_d_exterieur.manteaux",
+              label: "Manteaux",
+              children: [
+                { key: "e.filles.vetements_d_exterieur.manteaux.duffle_coats", label: "Duffle-coats" },
+                { key: "e.filles.vetements_d_exterieur.manteaux.parkas", label: "Parkas" },
+                { key: "e.filles.vetements_d_exterieur.manteaux.cabans", label: "Cabans" },
+                { key: "e.filles.vetements_d_exterieur.manteaux.trenchs", label: "Trenchs" },
+              ],
+            },
+            { key: "e.filles.vetements_d_exterieur.vestes_sans_manches", label: "Vestes sans manches" },
+            {
+              key: "e.filles.vetements_d_exterieur.vestes",
+              label: "Vestes",
+              children: [
+                { key: "e.filles.vetements_d_exterieur.vestes.blazers", label: "Blazers" },
+                { key: "e.filles.vetements_d_exterieur.vestes.blousons_aviateur", label: "Blousons aviateur" },
+                { key: "e.filles.vetements_d_exterieur.vestes.vestes_en_jean", label: "Vestes en jean" },
+                { key: "e.filles.vetements_d_exterieur.vestes.vestes_polaires", label: "Vestes polaires" },
+                { key: "e.filles.vetements_d_exterieur.vestes.doudounes", label: "Doudounes" },
+                { key: "e.filles.vetements_d_exterieur.vestes.vestes_coupe_vent", label: "Vestes coupe-vent" },
+              ],
+            },
+            {
+              key: "e.filles.vetements_d_exterieur.vetements_de_pluie",
+              label: "Vêtements de pluie",
+              children: [
+                { key: "e.filles.vetements_d_exterieur.vetements_de_pluie.ponchos", label: "Ponchos" },
+                { key: "e.filles.vetements_d_exterieur.vetements_de_pluie.combinaisons_de_pluie", label: "Combinaisons de pluie" },
+                { key: "e.filles.vetements_d_exterieur.vetements_de_pluie.pantalons_de_pluie", label: "Pantalons de pluie" },
+                { key: "e.filles.vetements_d_exterieur.vetements_de_pluie.impermeables", label: "Imperméables" },
+              ],
+            },
+            {
+              key: "e.filles.vetements_d_exterieur.vetements_de_ski",
+              label: "Vêtements de ski",
+              children: [
+                { key: "e.filles.vetements_d_exterieur.vetements_de_ski.manteaux_et_vestes_de_ski", label: "Manteaux et vestes de ski" },
+                { key: "e.filles.vetements_d_exterieur.vetements_de_ski.combinaisons_de_ski", label: "Combinaisons de ski" },
+                { key: "e.filles.vetements_d_exterieur.vetements_de_ski.pantalons_de_ski", label: "Pantalons de ski" },
+              ],
+            },
+          ],
+        },
+        {
+          key: "e.filles.pulls_sweats",
+          label: "Pulls & sweats", measures: HAUT,
+          children: [
+            { key: "e.filles.pulls_sweats.pulls", label: "Pulls" },
+            { key: "e.filles.pulls_sweats.pulls_col_v", label: "Pulls col V" },
+            { key: "e.filles.pulls_sweats.pulls_a_col_roule", label: "Pulls à col roulé" },
+            { key: "e.filles.pulls_sweats.gilets_zippes", label: "Gilets zippés" },
+            { key: "e.filles.pulls_sweats.boleros", label: "Boléros" },
+            { key: "e.filles.pulls_sweats.gilets", label: "Gilets" },
+            { key: "e.filles.pulls_sweats.pulls_a_capuche_sweatshirts", label: "Pulls à capuche & sweatshirts" },
+            { key: "e.filles.pulls_sweats.autre", label: "Autre" },
+          ],
+        },
+        {
+          key: "e.filles.chemises_et_t_shirts",
+          label: "Chemises et t-shirts", measures: HAUT,
+          children: [
+            { key: "e.filles.chemises_et_t_shirts.t_shirts", label: "T-shirts" },
+            { key: "e.filles.chemises_et_t_shirts.polos", label: "Polos" },
+            { key: "e.filles.chemises_et_t_shirts.chemises", label: "Chemises" },
+            { key: "e.filles.chemises_et_t_shirts.chemises_manches_courtes", label: "Chemises manches courtes" },
+            { key: "e.filles.chemises_et_t_shirts.chemises_manches_longues", label: "Chemises manches longues" },
+            { key: "e.filles.chemises_et_t_shirts.chemises_sans_manches", label: "Chemises sans manches" },
+            { key: "e.filles.chemises_et_t_shirts.tuniques", label: "Tuniques" },
+            { key: "e.filles.chemises_et_t_shirts.autre", label: "Autre" },
+          ],
+        },
+        { key: "e.filles.robes", label: "Robes", measures: ROBE },
+        { key: "e.filles.jupes", label: "Jupes", measures: JUPE },
+        {
+          key: "e.filles.pantalons_et_shorts",
+          label: "Pantalons et shorts", measures: BAS,
+          children: [
+            { key: "e.filles.pantalons_et_shorts.jeans", label: "Jeans" },
+            { key: "e.filles.pantalons_et_shorts.jeans_slim", label: "Jeans slim" },
+            { key: "e.filles.pantalons_et_shorts.pantalons_pattes_d_elephant", label: "Pantalons pattes d'éléphant" },
+            { key: "e.filles.pantalons_et_shorts.leggings", label: "Leggings" },
+            { key: "e.filles.pantalons_et_shorts.salopettes", label: "Salopettes" },
+            { key: "e.filles.pantalons_et_shorts.sarouels", label: "Sarouels" },
+            { key: "e.filles.pantalons_et_shorts.shorts_et_pantacourts", label: "Shorts et pantacourts", measures: SHORT },
+            { key: "e.filles.pantalons_et_shorts.autres", label: "Autres" },
+          ],
+        },
+        { key: "e.filles.sacs_et_sacs_a_dos", label: "Sacs et sacs à dos", sizes: "taille_unique", measures: SAC },
+        { key: "e.filles.chapeaux_et_casquettes", label: "Chapeaux et casquettes", sizes: "taille_unique" },
+        { key: "e.filles.porte_monnaie", label: "Porte-monnaie", sizes: "taille_unique" },
+        {
+          key: "e.filles.equipements_de_natation",
+          label: "Équipements de natation", measures: MAILLOT,
+          children: [
+            { key: "e.filles.equipements_de_natation.maillot_de_bain_1_piece", label: "Maillot de bain 1 pièce" },
+            { key: "e.filles.equipements_de_natation.maillot_de_bain_2_pieces", label: "Maillot de bain 2 pièces" },
+            { key: "e.filles.equipements_de_natation.peignoirs", label: "Peignoirs" },
+          ],
+        },
+        {
+          key: "e.filles.sous_vetements",
+          label: "Sous-vêtements",
+          children: [
+            { key: "e.filles.sous_vetements.chaussettes", label: "Chaussettes" },
+            { key: "e.filles.sous_vetements.collants", label: "Collants" },
+            { key: "e.filles.sous_vetements.culottes", label: "Culottes" },
+            { key: "e.filles.sous_vetements.autre", label: "Autre" },
+          ],
+        },
+        {
+          key: "e.filles.pyjamas_et_chemises_de_nuit",
+          label: "Pyjamas et chemises de nuit",
+          children: [
+            { key: "e.filles.pyjamas_et_chemises_de_nuit.pyjamas_une_piece", label: "Pyjamas une pièce" },
+            { key: "e.filles.pyjamas_et_chemises_de_nuit.pyjamas_deux_pieces", label: "Pyjamas deux pièces" },
+            { key: "e.filles.pyjamas_et_chemises_de_nuit.chemises_de_nuit", label: "Chemises de nuit" },
+          ],
+        },
+        { key: "e.filles.vetements_de_sport", label: "Vêtements de sport" },
+        { key: "e.filles.lots_de_vetements", label: "Lots de vêtements" },
+        { key: "e.filles.jumeaux_et_plus", label: "Jumeaux et plus" },
+        { key: "e.filles.deguisements", label: "Déguisements" },
+        { key: "e.filles.tenues_de_soiree", label: "Tenues de soirée" },
+        { key: "e.filles.autres", label: "Autres" },
+      ],
+    },
+    {
+      key: "e.garcons",
+      label: "Vêtements pour garçons",
+      sizes: "enfant_age",
+      children: [
+        {
+          key: "e.garcons.bebe_garcons",
+          label: "Bébé garçons", sizes: "bebe_age",
+          children: [
+            { key: "e.garcons.bebe_garcons.combinaisons", label: "Combinaisons" },
+            { key: "e.garcons.bebe_garcons.bodies", label: "Bodies" },
+            { key: "e.garcons.bebe_garcons.grenouilleres", label: "Grenouillères" },
+            { key: "e.garcons.bebe_garcons.ensembles", label: "Ensembles" },
+            { key: "e.garcons.bebe_garcons.autre", label: "Autre" },
+          ],
+        },
+        {
+          key: "e.garcons.chaussures",
+          label: "Chaussures", sizes: "chaussures_enfant", measures: PIEDS,
+          children: [
+            { key: "e.garcons.chaussures.chaussures_bebe", label: "Chaussures bébé" },
+            { key: "e.garcons.chaussures.mocassins_et_chaussures_bateau", label: "Mocassins et chaussures bateau" },
+            {
+              key: "e.garcons.chaussures.bottes",
+              label: "Bottes",
+              children: [
+                { key: "e.garcons.chaussures.bottes.bottines", label: "Bottines" },
+                { key: "e.garcons.chaussures.bottes.bottes_mi_hautes", label: "Bottes mi-hautes" },
+                { key: "e.garcons.chaussures.bottes.bottes_de_neige", label: "Bottes de neige" },
+                { key: "e.garcons.chaussures.bottes.bottes_de_pluie", label: "Bottes de pluie" },
+              ],
+            },
+            { key: "e.garcons.chaussures.espadrilles", label: "Espadrilles" },
+            {
+              key: "e.garcons.chaussures.sandales_claquettes_et_tongs",
+              label: "Sandales, claquettes et tongs",
+              children: [
+                { key: "e.garcons.chaussures.sandales_claquettes_et_tongs.mules_et_sabots", label: "Mules et sabots" },
+                { key: "e.garcons.chaussures.sandales_claquettes_et_tongs.tongs", label: "Tongs" },
+                { key: "e.garcons.chaussures.sandales_claquettes_et_tongs.sandales", label: "Sandales" },
+                { key: "e.garcons.chaussures.sandales_claquettes_et_tongs.claquettes", label: "Claquettes" },
+              ],
+            },
+            { key: "e.garcons.chaussures.chaussures_habillees", label: "Chaussures habillées" },
+            { key: "e.garcons.chaussures.chaussons_et_pantoufles", label: "Chaussons et pantoufles" },
+            {
+              key: "e.garcons.chaussures.chaussures_de_sport",
+              label: "Chaussures de sport",
+              children: [
+                { key: "e.garcons.chaussures.chaussures_de_sport.chaussures_de_basket", label: "Chaussures de basket" },
+                { key: "e.garcons.chaussures.chaussures_de_sport.chaussures_de_danse", label: "Chaussures de danse" },
+                { key: "e.garcons.chaussures.chaussures_de_sport.chaussures_de_foot", label: "Chaussures de foot" },
+                { key: "e.garcons.chaussures.chaussures_de_sport.chaussures_et_bottes_de_randonnee", label: "Chaussures et bottes de randonnée" },
+                { key: "e.garcons.chaussures.chaussures_de_sport.patins_a_glace", label: "Patins à glace" },
+                { key: "e.garcons.chaussures.chaussures_de_sport.patins_a_roulettes_et_rollers", label: "Patins à roulettes et rollers" },
+                { key: "e.garcons.chaussures.chaussures_de_sport.chaussures_de_course", label: "Chaussures de course" },
+                { key: "e.garcons.chaussures.chaussures_de_sport.chaussures_de_ski", label: "Chaussures de ski" },
+                { key: "e.garcons.chaussures.chaussures_de_sport.bottes_de_snowboard", label: "Bottes de snowboard" },
+                { key: "e.garcons.chaussures.chaussures_de_sport.chaussures_aquatiques", label: "Chaussures aquatiques" },
+              ],
+            },
+            {
+              key: "e.garcons.chaussures.baskets",
+              label: "Baskets",
+              children: [
+                { key: "e.garcons.chaussures.baskets.baskets_a_scratch", label: "Baskets à scratch" },
+                { key: "e.garcons.chaussures.baskets.baskets_a_lacets", label: "Baskets à lacets" },
+                { key: "e.garcons.chaussures.baskets.baskets_sans_lacets", label: "Baskets sans lacets" },
+              ],
+            },
+          ],
+        },
+        {
+          key: "e.garcons.vetements_d_exterieur",
+          label: "Vêtements d'extérieur", measures: HAUT,
+          children: [
+            {
+              key: "e.garcons.vetements_d_exterieur.manteaux",
+              label: "Manteaux",
+              children: [
+                { key: "e.garcons.vetements_d_exterieur.manteaux.duffle_coats", label: "Duffle-coats" },
+                { key: "e.garcons.vetements_d_exterieur.manteaux.parkas", label: "Parkas" },
+                { key: "e.garcons.vetements_d_exterieur.manteaux.cabans", label: "Cabans" },
+                { key: "e.garcons.vetements_d_exterieur.manteaux.trenchs", label: "Trenchs" },
+              ],
+            },
+            { key: "e.garcons.vetements_d_exterieur.vestes_sans_manches", label: "Vestes sans manches" },
+            {
+              key: "e.garcons.vetements_d_exterieur.vestes",
+              label: "Vestes",
+              children: [
+                { key: "e.garcons.vetements_d_exterieur.vestes.blazers", label: "Blazers" },
+                { key: "e.garcons.vetements_d_exterieur.vestes.blousons_aviateur", label: "Blousons aviateur" },
+                { key: "e.garcons.vetements_d_exterieur.vestes.vestes_en_jean", label: "Vestes en jean" },
+                { key: "e.garcons.vetements_d_exterieur.vestes.vestes_polaires", label: "Vestes polaires" },
+                { key: "e.garcons.vetements_d_exterieur.vestes.doudounes", label: "Doudounes" },
+                { key: "e.garcons.vetements_d_exterieur.vestes.vestes_coupe_vent", label: "Vestes coupe-vent" },
+              ],
+            },
+            {
+              key: "e.garcons.vetements_d_exterieur.vetements_de_pluie",
+              label: "Vêtements de pluie",
+              children: [
+                { key: "e.garcons.vetements_d_exterieur.vetements_de_pluie.ponchos", label: "Ponchos" },
+                { key: "e.garcons.vetements_d_exterieur.vetements_de_pluie.combinaisons_de_pluie", label: "Combinaisons de pluie" },
+                { key: "e.garcons.vetements_d_exterieur.vetements_de_pluie.pantalons_de_pluie", label: "Pantalons de pluie" },
+                { key: "e.garcons.vetements_d_exterieur.vetements_de_pluie.impermeables", label: "Imperméables" },
+              ],
+            },
+            {
+              key: "e.garcons.vetements_d_exterieur.vetements_de_ski",
+              label: "Vêtements de ski",
+              children: [
+                { key: "e.garcons.vetements_d_exterieur.vetements_de_ski.manteaux_et_vestes_de_ski", label: "Manteaux et vestes de ski" },
+                { key: "e.garcons.vetements_d_exterieur.vetements_de_ski.combinaisons_de_ski", label: "Combinaisons de ski" },
+                { key: "e.garcons.vetements_d_exterieur.vetements_de_ski.pantalons_de_ski", label: "Pantalons de ski" },
+              ],
+            },
+          ],
+        },
+        {
+          key: "e.garcons.pulls_sweats",
+          label: "Pulls & sweats", measures: HAUT,
+          children: [
+            { key: "e.garcons.pulls_sweats.pulls", label: "Pulls" },
+            { key: "e.garcons.pulls_sweats.pulls_col_v", label: "Pulls col V" },
+            { key: "e.garcons.pulls_sweats.pulls_a_col_roule", label: "Pulls à col roulé" },
+            { key: "e.garcons.pulls_sweats.gilets_zippes", label: "Gilets zippés" },
+            { key: "e.garcons.pulls_sweats.pulls_a_capuche_et_sweatshirts", label: "Pulls à capuche et sweatshirts" },
+            { key: "e.garcons.pulls_sweats.gilets", label: "Gilets" },
+            { key: "e.garcons.pulls_sweats.autre", label: "Autre" },
+          ],
+        },
+        {
+          key: "e.garcons.chemises_et_t_shirts",
+          label: "Chemises et t-shirts", measures: HAUT,
+          children: [
+            { key: "e.garcons.chemises_et_t_shirts.t_shirts", label: "T-shirts" },
+            { key: "e.garcons.chemises_et_t_shirts.polos", label: "Polos" },
+            { key: "e.garcons.chemises_et_t_shirts.chemises", label: "Chemises" },
+            { key: "e.garcons.chemises_et_t_shirts.chemises_manches_courtes", label: "Chemises manches courtes" },
+            { key: "e.garcons.chemises_et_t_shirts.chemises_manches_longues", label: "Chemises manches longues" },
+            { key: "e.garcons.chemises_et_t_shirts.chemises_sans_manches", label: "Chemises sans manches" },
+            { key: "e.garcons.chemises_et_t_shirts.autre", label: "Autre" },
+          ],
+        },
+        {
+          key: "e.garcons.pantalons_et_shorts",
+          label: "Pantalons et shorts", measures: BAS,
+          children: [
+            { key: "e.garcons.pantalons_et_shorts.jeans", label: "Jeans" },
+            { key: "e.garcons.pantalons_et_shorts.jeans_slim", label: "Jeans slim" },
+            { key: "e.garcons.pantalons_et_shorts.pantalons_pattes_d_elephant", label: "Pantalons pattes d'éléphant" },
+            { key: "e.garcons.pantalons_et_shorts.leggings", label: "Leggings" },
+            { key: "e.garcons.pantalons_et_shorts.salopettes", label: "Salopettes" },
+            { key: "e.garcons.pantalons_et_shorts.shorts_et_pantacourts", label: "Shorts et pantacourts", measures: SHORT },
+            { key: "e.garcons.pantalons_et_shorts.sarouels", label: "Sarouels" },
+            { key: "e.garcons.pantalons_et_shorts.autres", label: "Autres" },
+          ],
+        },
+        { key: "e.garcons.sacs_et_sacs_a_dos", label: "Sacs et sacs à dos", sizes: "taille_unique", measures: SAC },
+        { key: "e.garcons.chapeaux_et_casquettes", label: "Chapeaux et casquettes", sizes: "taille_unique" },
+        { key: "e.garcons.porte_monnaie", label: "Porte-monnaie", sizes: "taille_unique" },
+        {
+          key: "e.garcons.equipements_de_natation",
+          label: "Équipements de natation", measures: MAILLOT,
+          children: [
+            { key: "e.garcons.equipements_de_natation.maillots_de_bain", label: "Maillots de bain" },
+            { key: "e.garcons.equipements_de_natation.peignoirs", label: "Peignoirs" },
+          ],
+        },
+        {
+          key: "e.garcons.sous_vetements",
+          label: "Sous-vêtements",
+          children: [
+            { key: "e.garcons.sous_vetements.chaussettes", label: "Chaussettes" },
+            { key: "e.garcons.sous_vetements.collants", label: "Collants" },
+            { key: "e.garcons.sous_vetements.culottes", label: "Culottes" },
+            { key: "e.garcons.sous_vetements.autre", label: "Autre" },
+          ],
+        },
+        {
+          key: "e.garcons.pyjamas",
+          label: "Pyjamas",
+          children: [
+            { key: "e.garcons.pyjamas.pyjamas_une_piece", label: "Pyjamas une pièce" },
+            { key: "e.garcons.pyjamas.pyjamas_deux_pieces", label: "Pyjamas deux pièces" },
+          ],
+        },
+        { key: "e.garcons.vetements_de_sport", label: "Vêtements de sport" },
+        { key: "e.garcons.lots_de_vetements", label: "Lots de vêtements" },
+        { key: "e.garcons.jumeaux_et_plus", label: "Jumeaux et plus" },
+        { key: "e.garcons.deguisements", label: "Déguisements" },
+        { key: "e.garcons.tenues_de_soiree", label: "Tenues de soirée" },
+        { key: "e.garcons.autres", label: "Autres" },
+      ],
+    },
+  ],
 };
-
-// Robes et jupes enfant : mesures adaptées.
-for (const n of ENFANTS.children![0].children!) {
-  if (n.key === "e.filles.robes") n.measures = ROBE;
-  if (n.key === "e.filles.jupes") n.measures = JUPE;
-}
 
 export const CATALOG: CatalogNode[] = [FEMMES, HOMMES, ACCESSOIRES, ENFANTS];
 
@@ -510,6 +898,28 @@ export const LEGACY_KEYS: Record<string, string> = {
   "f.sacs.cabas": "f.sacs.sacs_fourre_tout",
   "f.sacs.portefeuilles": "f.sacs.porte_monnaie",
   "f.accessoires.chapeaux_et_casquettes": "f.chapeaux",
+  // Enfants : ancienne liste simplifiée → arbre réel de Vinted.
+  "e.filles.hauts_et_t_shirts": "e.filles.chemises_et_t_shirts.t_shirts",
+  "e.filles.chemises": "e.filles.chemises_et_t_shirts.chemises",
+  "e.filles.sweats_et_pulls": "e.filles.pulls_sweats",
+  "e.filles.pantalons_et_jeans": "e.filles.pantalons_et_shorts",
+  "e.filles.shorts": "e.filles.pantalons_et_shorts.shorts_et_pantacourts",
+  "e.filles.manteaux_et_vestes": "e.filles.vetements_d_exterieur",
+  "e.filles.maillots_de_bain": "e.filles.equipements_de_natation",
+  "e.filles.pyjamas": "e.filles.pyjamas_et_chemises_de_nuit",
+  "e.filles.ensembles": "e.filles.autres",
+  "e.filles.bebe": "e.filles.bebe_filles",
+  "e.filles.accessoires": "e.filles.autres",
+  "e.garcons.hauts_et_t_shirts": "e.garcons.chemises_et_t_shirts.t_shirts",
+  "e.garcons.chemises": "e.garcons.chemises_et_t_shirts.chemises",
+  "e.garcons.sweats_et_pulls": "e.garcons.pulls_sweats",
+  "e.garcons.pantalons_et_jeans": "e.garcons.pantalons_et_shorts",
+  "e.garcons.shorts": "e.garcons.pantalons_et_shorts.shorts_et_pantacourts",
+  "e.garcons.manteaux_et_vestes": "e.garcons.vetements_d_exterieur",
+  "e.garcons.maillots_de_bain": "e.garcons.equipements_de_natation.maillots_de_bain",
+  "e.garcons.ensembles": "e.garcons.autres",
+  "e.garcons.bebe": "e.garcons.bebe_garcons",
+  "e.garcons.accessoires": "e.garcons.autres",
   // « Accessoires » n'existe pas chez les femmes ni chez les hommes : c'est le rayon « Accessoires de mode ».
   "f.accessoires": "a",
   "h.accessoires": "a",
