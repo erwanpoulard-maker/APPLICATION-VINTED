@@ -10,14 +10,13 @@ import { CONDITION_LABELS, displayStatus, STATUS_STYLES } from "@/lib/domain/sta
 import { formatCents } from "@/lib/money";
 import Link from "next/link";
 import { splitColors } from "@/lib/catalog/attributes";
-import { resolveCategory } from "@/lib/catalog/vinted";
 import { ItemPhotos } from "./item-photos";
 import { CopyBlock } from "./copy-block";
 import { OfferCalculator } from "./offer-calculator";
 import { getMinMarginCents } from "@/lib/data/pricing-settings";
 import { ButtonLink } from "@/components/ui/button";
 import { listingTexts } from "@/lib/text/item-text";
-import { toExtensionListing } from "@/lib/extension/listing";
+import { extensionListingFor } from "@/lib/extension/item-listing";
 import { SendToVinted } from "./send-to-vinted";
 import { DuplicateButton } from "./duplicate-button";
 import { MainPhotoOffer } from "../main-photo-offer";
@@ -80,6 +79,7 @@ async function ItemSheet({ params }: { params: PageProps<"/articles/[code]">["pa
 
   const { item, measures, prices, history, reminders, photos, defects } = data;
   const { title, description, generated, template } = listingTexts(data, templates);
+  const forVinted = extensionListingFor(data, templates);
   const [neighbours, minMargin, sizing, similar, readiness] = await Promise.all([
     getItemNeighbours(item.item_number),
     getMinMarginCents(),
@@ -151,21 +151,8 @@ async function ItemSheet({ params }: { params: PageProps<"/articles/[code]">["pa
               <SendToVinted
                 itemId={item.id}
                 canMarkOnSale={CREATION_STATUSES.includes(item.status)}
-                listing={toExtensionListing({
-                  code: item.code,
-                  title,
-                  description,
-                  priceCents: item.current_price_cents,
-                  brand: item.brands?.name,
-                  size: item.size_label,
-                  // Chemin lu dans le catalogue actuel (celui gardé en base peut dater d’avant une mise à jour).
-                  category: resolveCategory(item.categories?.key)?.path ?? item.categories?.vinted_path ?? item.categories?.name,
-                  color: item.color,
-                  colors: splitColors(item.color),
-                  condition: item.condition ? CONDITION_LABELS[item.condition] : null,
-                  material: item.material,
-                })}
-                photoUrls={photos.flatMap((p) => (p.displayUrl ? [p.displayUrl] : []))}
+                listing={forVinted!.listing}
+                photoUrls={forVinted!.photoUrls}
               />
               <TemplateChooser
                 itemId={item.id}

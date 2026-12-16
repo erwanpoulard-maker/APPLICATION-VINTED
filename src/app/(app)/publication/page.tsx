@@ -15,6 +15,7 @@ import { MainPhotoOffer } from "../articles/main-photo-offer";
 import { PhotosToggle } from "./photos-toggle";
 import { DraftBadge } from "@/components/extension/draft-badge";
 import { PublishSettingsForm } from "./publish-settings-form";
+import { DraftSeries } from "./draft-series";
 
 export const metadata = { title: "À publier" };
 
@@ -47,6 +48,12 @@ async function Plan() {
         <CardTitle aside={`${plural(readyCount, "annonce(s) prête(s)")} · ${plural(publishedToday, "publiée(s)")} aujourd’hui`}>Mon rythme</CardTitle>
         <PublishSettingsForm initial={settings.publish} dbReady={settings.dbReady} />
       </Card>
+
+      {readyCount > 0 ? (
+        <DraftSeries
+          items={[...plan.days.flatMap((d) => d.items), ...plan.later].map((i) => ({ code: i.code, title: i.title ?? "Sans titre", thumbUrl: i.thumbUrl }))}
+        />
+      ) : null}
 
       {readyCount === 0 ? (
         <EmptyState icon={<IconSend />} title="Aucune annonce prête">

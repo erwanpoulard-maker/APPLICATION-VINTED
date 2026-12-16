@@ -15,7 +15,13 @@
   const KEY = "pliListing";
   const DRAFTS_KEY = "pliDrafts";
   const AUTO_FILL_WINDOW_MS = 3 * 60 * 1000;
+  const SERIES_KEY = "pliSeries";
   const isSellPage = () => /\/items\/new\b/.test(location.pathname);
+  // Série de brouillons : vrai dès qu'un article a été rempli sur CETTE page,
+  // pour ne jamais remplir un deuxième article par-dessus le premier.
+  let filledHere = false;
+  let series = null; // copie de pliSeries
+  const seriesActive = () => !!(series && !series.stopped && series.index < series.total);
 
   // ---------- Outils ----------
 
@@ -297,8 +303,8 @@
   }
 
   /** Choisit une valeur (ou un chemin de valeurs) dans une liste de Vinted. */
-  async function choose(field, steps, { search = true, close = false, exact = false } = {}) {
-    await openField(field);
+  async function choose(field, steps, { search = true, close = false, exact = false, open = true } = {}) {
+    if (open) await openField(field);
     for (const step of steps) {
       let opt = await waitFor(() => findOption(step, field, exact), 1800);
       if (!opt && search) {
@@ -325,6 +331,111 @@
       await sleep(150);
     }
     return { ok: true };
+  }
+
+  // ---------- Tailles et catégorie : formes propres à Vinted ----------
+
+  /**
+   * Vinted range les tailles par onglets (S/M/L, EU, FR, UK, IT, US) avec des puces « FR 42 ».
+   * On essaie plusieurs écritures, de la plus sûre à la moins sûre.
+   */
+  function sizeCandidates(size) {
+    const s = String(size || "").trim();
+    if (!s) return [];
+    if (/^taille unique$/i.test(s)) return ["Taille unique"];
+    if (/^W\d+/i.test(s)) return [s];
+    const out = [];
+    const parts = s.split(/\s*\/\s*/).filter(Boolean);
+    const letters = parts.find((p) => /^(\d?X{0,3}[SML]|XXXS|XXS|XS|\dXL|XXL|XXXL|XL)$/i.test(p));
+    const nums = parts.filter((p) => /^\d{2}$/.test(p));
+    // Fiche Pli « XL / 42 / 14 » ou « 42/44 » : le premier nombre est la taille française.
+    const fr = nums[0];
+    if (fr) out.push(`FR ${fr}`, `EU ${fr}`);
+    if (letters) out.push(letters.toUpperCase());
+    out.push(s);
+    return [...new Set(out)];
+  }
+
+  /** L'onglet de la grille des tailles qui contient cette puce (« FR » pour « FR 42 », « S/M/L » pour « M »). */
+  function sizeTab(chip) {
+    const m = /^(EU|FR|UK|IT|US)\s/i.exec(chip);
+    const want = m ? m[1].toUpperCase() : /^[0-9]*X*[SML]$|^X+[SL]$|^\dXL$/i.test(chip) ? "S/M/L" : null;
+    if (!want) return null;
+    const group = document.querySelector('[data-testid="size-grid-chips"]');
+    if (!group) return null;
+    return [...group.querySelectorAll("*")].find((e) => e.children.length === 0 && e.textContent.trim() === want) || null;
+  }
+
+  async function chooseSize(field, size) {
+    const tries = sizeCandidates(size);
+    await openField(field);
+    const span = () => document.querySelector('[data-testid="category-size-single-grid_chips-input--value"]');
+    const value = () => norm(span()?.textContent || (find(SPECS.size) || field).value || "");
+    for (const chip of tries) {
+      let opt = findOption(chip, field, true);
+      if (!opt) {
+        const tab = sizeTab(chip);
+        if (tab) {
+          press(tab.closest('button, [role="radio"], [role="tab"], label') || tab);
+          await sleep(400);
+          opt = await waitFor(() => findOption(chip, field, true), 1200);
+        }
+      }
+      if (!opt) continue;
+      pick(opt);
+      await sleep(400);
+      if (document.querySelector('[data-testid="category-size-single-grid_chips-content"]')) escape();
+      await sleep(150);
+      if (value() === norm(chip)) return { ok: true, chip };
+      // Choisie mais pas affichée : on regarde quand même ce qui est écrit.
+      if (value().includes(norm(chip)) || (!span() && shows(find(SPECS.size) || field, chip))) return { ok: true, chip };
+    }
+    misses.push({ step: size, seen: visibleOptions() });
+    escape();
+    return { ok: false, tried: tries };
+  }
+
+  /**
+   * Vinted propose ses propres catégories (« Deux pièces — Femmes > Vêtements > Maillots de bain »)
+   * dès que les photos sont là, et a un champ « Trouver une catégorie ».
+   * On prend la ligne dont le chemin est exactement celui de Pli ; sinon on descend dans la liste.
+   */
+  function categoryRow(path) {
+    // Lettres et chiffres seuls : la ligne colle le nom et le chemin, avec ou sans tiret ni espace.
+    const bare = (x) => norm(x).replace(/[^a-z0-9]/g, "");
+    const want = bare(path[path.length - 1]) + bare(path.slice(0, -1).join(""));
+    const rows = [...document.querySelectorAll('[role="radio"], [role="option"], li')].filter((el) => !inPanel(el) && visible(el));
+    return rows.find((el) => bare(el.textContent) === want) || null;
+  }
+
+  async function chooseCategory(field, path) {
+    await openField(field);
+    let row = path.length > 1 ? await waitFor(() => categoryRow(path), 1200) : null;
+    let how = "suggestion de Vinted";
+    if (!row && path.length > 1) {
+      const box = document.getElementById("catalog-search-input") || listSearch(field);
+      if (box) {
+        typeInto(box, path[path.length - 1]);
+        row = await waitFor(() => categoryRow(path), 2500);
+        how = "recherche";
+        if (!row) {
+          typeInto(box, "");
+          await sleep(500);
+        }
+      }
+    }
+    if (row) {
+      pick(row);
+      await sleep(500);
+      return { ok: true, how };
+    }
+    // La liste est peut-être restée ouverte : on ne la rouvre que si elle s'est fermée.
+    const stillOpen = () => {
+      const box = document.getElementById("catalog-search-input") || listSearch(field);
+      return !!box && visible(box);
+    };
+    const r = await choose(field, path, { exact: true, search: false, open: !stillOpen() });
+    return { ...r, how: "liste" };
   }
 
   // ---------- Remplissage ----------
@@ -399,7 +510,7 @@
       if (key === "category") {
         // Libellés exacts uniquement (« Accessoires » ne doit pas ouvrir « Accessoires de mode »),
         // puis on vérifie que Vinted affiche bien la catégorie choisie.
-        const r = await choose(field, values, { exact: true });
+        const r = await chooseCategory(field, values);
         const last = values[values.length - 1];
         const shown = document.querySelector('[data-testid="catalog-select-dropdown-input--value"]');
         const chosen = r.ok && (shown ? norm(shown.textContent) === norm(last) : shows(find(SPECS.category) || field, last));
@@ -421,9 +532,21 @@
         } else add(label, false, `« ${values[0]} » tapée, choisissez-la dans la liste`);
         continue;
       }
+      if (key === "size") {
+        const r = await chooseSize(field, values[0]);
+        add(label, r.ok, r.ok ? r.chip : `« ${values[0]} » introuvable (essayé : ${r.tried.join(", ")}) : choisissez-la vous-même`);
+        continue;
+      }
       if (key === "color") {
         const r = await choose(field, values, { close: true });
-        add(label, r.ok, r.ok ? values.join(", ") : `« ${r.missing} » introuvable dans la liste`);
+        // On ne coche pas sur parole : on relit ce que Vinted affiche.
+        const shownEl = document.querySelector('[data-testid="color-select-dropdown-input--value"]');
+        const missing = shownEl
+          ? values.filter((c) => !norm(shownEl.textContent).includes(norm(c)))
+          : values.filter((c) => !shows(find(SPECS.color) || field, c));
+        if (!r.ok) add(label, false, `« ${r.missing} » introuvable dans la liste : choisissez-la vous-même`);
+        else if (missing.length) add(label, false, `${missing.join(", ")} pas cochée : choisissez-la vous-même`);
+        else add(label, true, values.join(", "));
         continue;
       }
       const r = await choose(field, values);
@@ -548,6 +671,10 @@
 
   function statusLine(state) {
     if (!state.report) return "";
+    if (state.listing && state.listing.series && !state.busy && seriesActive())
+      return `<p class="status ${state.report.some((r) => r.ok === false) ? "part" : "done"}">${
+        state.report.some((r) => r.ok === false) ? `À faire vous-même : ${esc(state.report.filter((r) => r.ok === false).map((r) => r.label).join(", "))}. Puis` : "Vérifiez, puis"
+      } cliquez « Sauvegarder le brouillon » de Vinted. L'article suivant s'ouvrira tout seul.</p>`;
     if (state.busy) return `<p class="status work">${state.listing && state.listing.draft ? "Remplissage puis brouillon" : "Remplissage"} en cours… ne touchez à rien quelques secondes.</p>`;
     const draft = state.report.find((r) => r.label === "Brouillon");
     if (draft && draft.ok) return `<p class="status done">Brouillon enregistré sur Vinted. Rien n'est publié : vous le retrouvez dans vos brouillons, et c'est vous qui cliquez « Ajouter » quand vous voulez.</p>`;
@@ -565,7 +692,8 @@
     }
     const state = current || { listing: null };
     const l = state.listing;
-    const head = `<div class="head"><b>Pli</b><span>${l ? esc(l.code + " · " + (l.title || "")) : "aucune annonce"}</span>
+    const pos = l && l.series && series && series.id === l.series.id ? `Série ${l.series.index + 1} sur ${l.series.total} · ` : "";
+    const head = `<div class="head"><b>Pli</b><span>${l ? esc(pos + l.code + " · " + (l.title || "")) : "aucune annonce"}</span>
       <button type="button" data-act="toggle" title="Réduire ou ouvrir">${collapsed ? "▴" : "▾"}</button></div>`;
     let body = "";
     let toCopy = [];
@@ -595,6 +723,7 @@
         ${rows}
         ${toCopy.length ? `<ul>${toCopy.map(([k, v], i) => `<li><span></span><span class="k">${esc(k)}</span><span class="n">${esc(v.length > 60 ? v.slice(0, 60) + "…" : v)} <button type="button" class="copy" data-copy="${i}">Copier</button></span></li>`).join("")}</ul>` : ""}
         ${state.report && !state.busy ? `<button type="button" class="main alt" data-act="fill">Remplir à nouveau</button>` : ""}
+        ${pos && seriesActive() && !state.busy ? `<div style="display:flex;gap:8px"><button type="button" class="main alt" style="flex:1" data-act="skip">Passer cet article</button><button type="button" class="main alt" style="flex:1" data-act="stop">Arrêter la série</button></div>` : ""}
         <p class="muted">Pli ne clique jamais sur « Ajouter » : c'est vous qui publiez.${l.draft ? " En mode brouillon, Pli clique seulement « Sauvegarder le brouillon »." : ""}</p>
         <p class="muted">Un champ reste vide ? <button type="button" class="copy" data-act="diag">Copier le diagnostic</button> et collez-le à Claude.</p>
       </div>`;
@@ -611,6 +740,10 @@
         setTimeout(() => (b.textContent = "Copier"), 1400);
       }),
     );
+    const skipBtn = shadow.querySelector('[data-act="skip"]');
+    if (skipBtn) skipBtn.addEventListener("click", () => advanceSeries(false));
+    const stopBtn = shadow.querySelector('[data-act="stop"]');
+    if (stopBtn) stopBtn.addEventListener("click", () => stopSeries());
     const fillBtn = shadow.querySelector('[data-act="fill"]');
     if (fillBtn) fillBtn.addEventListener("click", () => run());
     const diagBtn = shadow.querySelector('[data-act="diag"]');
@@ -631,6 +764,7 @@
     const mine = current;
     mine.autoRun = autoRun;
     mine.busy = true;
+    filledHere = true;
     mine.report = [];
     render();
     try {
@@ -659,12 +793,95 @@
     };
   }
 
+  // ---------- Série de brouillons ----------
+
+  function seriesPanel(text, finished = false) {
+    current = null;
+    if (!host) {
+      host = document.createElement("div");
+      host.id = "pli-fill-panel";
+      shadow = host.attachShadow({ mode: "open" });
+      document.documentElement.appendChild(host);
+    }
+    const html = `<style>${STYLE}</style><div class="box"><div class="head"><b>Pli</b><span>Série de brouillons</span></div><div class="body">
+      <p class="status ${finished ? "done" : "work"}">${esc(text)}</p>
+      ${finished ? "" : `<button type="button" class="main alt" data-act="stop">Arrêter la série</button>`}</div></div>`;
+    if (shadow.innerHTML === html) return;
+    shadow.innerHTML = html;
+    const stopBtn = shadow.querySelector('[data-act="stop"]');
+    if (stopBtn) stopBtn.addEventListener("click", () => stopSeries());
+  }
+
+  async function stopSeries() {
+    const { [SERIES_KEY]: s } = await chrome.storage.local.get(SERIES_KEY);
+    if (!s) return;
+    series = { ...s, stopped: true };
+    await chrome.storage.local.set({ [SERIES_KEY]: series });
+    if (host) {
+      host.remove();
+      host = null;
+      current = null;
+    }
+    refresh();
+  }
+
+  /** Passe à l'article suivant de la série ; `saved` : vous venez d'enregistrer le brouillon. */
+  async function advanceSeries(saved) {
+    const l = current && current.listing;
+    const { [SERIES_KEY]: s } = await chrome.storage.local.get(SERIES_KEY);
+    if (!l || !l.series || !s || s.id !== l.series.id || s.index !== l.series.index) return;
+    if (saved) {
+      const missing = (current.report || []).filter((r) => r.ok === false).map((r) => r.label);
+      const { [DRAFTS_KEY]: drafts = {} } = await chrome.storage.local.get(DRAFTS_KEY);
+      drafts[l.code || "?"] = { at: Date.now(), missing };
+      const kept = Object.fromEntries(Object.entries(drafts).sort((a, b) => b[1].at - a[1].at).slice(0, 300));
+      await chrome.storage.local.set({ [DRAFTS_KEY]: kept });
+    }
+    series = { ...s, index: s.index + 1, advancedAt: Date.now() };
+    await chrome.storage.local.set({ [SERIES_KEY]: series });
+    // Passer sans enregistrer : on recharge une page Vendre vierge pour le suivant.
+    // eslint-disable-next-line @next/next/no-location-assign-relative-destination -- page de Vinted, pas de Pli
+    if (!saved && series.index < series.total) location.href = `${location.origin}/items/new`;
+  }
+
+  // C'est VOUS qui cliquez « Sauvegarder le brouillon » : on le note, et la série avance.
+  document.addEventListener(
+    "click",
+    (event) => {
+      if (!event.isTrusted || !isSellPage() || !current || !current.listing || !current.listing.series || current.busy) return;
+      const btn = draftButton();
+      if (btn && event.target instanceof Node && btn.contains(event.target)) advanceSeries(true);
+    },
+    true,
+  );
+
   let refreshing = false;
   async function refresh() {
     if (refreshing) return;
     refreshing = true;
     try {
+      const got = await chrome.storage.local.get([KEY, SERIES_KEY]);
+      series = got[SERIES_KEY] || null;
+      const raw = got[KEY];
+      const listing = normalise(raw);
+      const nextOfSeries =
+        seriesActive() && listing && listing.series && listing.series.id === series.id && listing.series.index === series.index && !listing.claimedAt ? listing : null;
       if (!isSellPage()) {
+        filledHere = false;
+        if (seriesActive()) {
+          // Le brouillon vient d'être enregistré : on ouvre la page Vendre pour l'article suivant dès qu'il est prêt.
+          if (nextOfSeries) {
+            // eslint-disable-next-line @next/next/no-location-assign-relative-destination -- page de Vinted, pas de Pli
+            location.href = `${location.origin}/items/new`;
+            return;
+          }
+          seriesPanel(`Série ${series.index + 1} sur ${series.total} : Pli prépare l'article suivant… Gardez l'onglet Pli ouvert.`);
+          return;
+        }
+        if (series && !series.stopped && series.index >= series.total && Date.now() - series.advancedAt < 10 * 60 * 1000) {
+          seriesPanel(`Série terminée : ${series.total} article(s) traité(s). Retrouvez-les dans vos brouillons Vinted.`, true);
+          return;
+        }
         if (host) {
           host.remove();
           host = null;
@@ -672,12 +889,18 @@
         }
         return;
       }
-      const { [KEY]: raw } = await chrome.storage.local.get(KEY);
-      const listing = normalise(raw);
       const stamp = listing ? listing.sentAt : null;
-      if (host && current && (current.listing ? current.listing.sentAt : null) === stamp) return;
+      if (host && current && current.listing !== undefined && (current.listing ? current.listing.sentAt : null) === stamp) {
+        if (current.series !== JSON.stringify(series)) {
+          current.series = JSON.stringify(series);
+          render();
+        }
+        return;
+      }
       if (current && current.busy) return;
-      current = { listing, report: null, busy: false };
+      // Un article de série n'est jamais rempli par-dessus un autre : il attend une page Vendre neuve.
+      if (listing && listing.series && filledHere) return;
+      current = { listing, report: null, busy: false, series: JSON.stringify(series) };
       render();
 
       // Envoyé depuis « Poster sur Vinted » il y a moins de 3 minutes, et pas encore rempli : on remplit tout de suite.
@@ -694,6 +917,6 @@
   refresh();
   setInterval(refresh, 1000);
   chrome.storage.onChanged.addListener((changes, area) => {
-    if (area === "local" && changes[KEY]) refresh();
+    if (area === "local" && (changes[KEY] || changes[SERIES_KEY])) refresh();
   });
 })();

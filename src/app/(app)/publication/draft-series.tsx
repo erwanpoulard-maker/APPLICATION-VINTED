@@ -1,0 +1,247 @@
+"use client";
+
+import { useCallback, useEffect, useRef, useState } from "react";
+import Link from "next/link";
+import { Button } from "@/components/ui/button";
+import { plural } from "@/lib/text/plural";
+import { VINTED_SELL_URL } from "@/lib/extension/listing";
+import { askExtension, toJpegDataUrl } from "@/lib/extension/bridge";
+import { useExtension } from "@/components/extension/use-extension";
+import { loadVintedListing } from "./serie-actions";
+
+export interface SeriesItem {
+  code: string;
+  title: string;
+  thumbUrl: string | null;
+}
+
+/** Ce que l'extension garde de la série (voir pli-bridge.js). */
+interface ExtSeries {
+  id: string;
+  codes: string[];
+  total: number;
+  index: number;
+  stopped: boolean;
+}
+
+const STORE = "pli-serie-brouillons";
+const newSeriesId = () => Math.random().toString(36).slice(2, 10);
+// Lu seulement côté navigateur ; au premier rendu « series » est encore vide, donc rien ne diffère du serveur.
+const savedSeriesId = () => (typeof window === "undefined" ? null : window.localStorage.getItem(STORE));
+
+/**
+ * Série de brouillons : vous choisissez les articles, Pli les passe à l'extension UN PAR UN.
+ * Pour chaque article, Vinted se remplit et c'est VOUS qui cliquez « Sauvegarder le brouillon » ;
+ * l'article suivant s'ouvre alors tout seul. Aucun clic automatique sur un bouton de Vinted.
+ */
+export function DraftSeries({ items }: { items: SeriesItem[] }) {
+  const ext = useExtension();
+  const [open, setOpen] = useState(false);
+  const [picked, setPicked] = useState<Set<string>>(() => new Set(items.map((i) => i.code)));
+  const [series, setSeries] = useState<ExtSeries | null>(null);
+  const [mine, setMine] = useState<string | null>(savedSeriesId);
+  const [preparing, setPreparing] = useState<string | null>(null);
+  const [problem, setProblem] = useState<string | null>(null);
+  const sent = useRef<string | null>(null);
+
+  const titleOf = useCallback((code: string) => items.find((i) => i.code === code)?.title ?? code, [items]);
+
+  /** Prépare l'article n° index de la série et le passe à l'extension. */
+  const sendItem = useCallback(async (s: ExtSeries) => {
+    const key = `${s.id}:${s.index}`;
+    if (sent.current === key) return;
+    sent.current = key;
+    const code = s.codes[s.index];
+    setProblem(null);
+    try {
+      setPreparing(`Préparation de ${code}…`);
+      const data = await loadVintedListing(code);
+      if (!data) throw new Error(`${code} introuvable dans Pli`);
+      const photos: string[] = [];
+      for (const [i, url] of data.photoUrls.entries()) {
+        setPreparing(`Préparation de ${code} : photo ${i + 1}/${data.photoUrls.length}…`);
+        photos.push(await toJpegDataUrl(url));
+      }
+      const answer = await askExtension<{ type: string; message?: string }>(
+        { type: "listing", autoFill: true, draft: false, series: { id: s.id, index: s.index, total: s.total }, listing: { ...data.listing, photos } },
+        ["stored", "error"],
+        5000,
+      );
+      if (!answer || answer.type === "error") throw new Error(answer?.message ?? "l’extension n’a pas répondu");
+    } catch (e) {
+      sent.current = null;
+      setProblem(e instanceof Error ? e.message : "erreur inconnue");
+    } finally {
+      setPreparing(null);
+    }
+  }, []);
+
+  // L'extension prévient à chaque brouillon enregistré : on prépare le suivant.
+  useEffect(() => {
+    const onMessage = (event: MessageEvent) => {
+      if (event.source !== window || event.data?.source !== "pli-extension" || event.data.type !== "series") return;
+      const s = event.data.series as ExtSeries | null;
+      setSeries(s);
+    };
+    window.addEventListener("message", onMessage);
+    // Au chargement : une série en cours ou arrêtée sur ce PC ?
+    askExtension<{ type: string; series: ExtSeries | null }>({ type: "series-get" }, ["series"], 1500).then((r) => r && setSeries(r.series));
+    return () => window.removeEventListener("message", onMessage);
+  }, []);
+
+  const ours = series && mine && series.id === mine ? series : null;
+  const running = !!ours && !ours.stopped && ours.index < ours.total;
+
+  useEffect(() => {
+    if (ours && running && sent.current !== null && sent.current !== `${ours.id}:${ours.index}`) void sendItem(ours);
+  }, [ours, running, sendItem]);
+
+  /** Lance (ou relance) la série. L'onglet Vinted s'ouvre pendant le clic, sinon Chrome le bloque. */
+  async function start(codes: string[], index: number, id?: string) {
+    const tab = window.open(VINTED_SELL_URL, "_blank");
+    const seriesId = id ?? newSeriesId();
+    window.localStorage.setItem(STORE, seriesId);
+    setMine(seriesId);
+    const r = await askExtension<{ type: string; series: ExtSeries | null }>(
+      { type: "series-start", series: { id: seriesId, codes, index } },
+      ["series"],
+      3000,
+    );
+    if (!r?.series) {
+      tab?.close();
+      setProblem("l’extension n’a pas répondu : rechargez cette page, puis réessayez");
+      return;
+    }
+    setSeries(r.series);
+    sent.current = null;
+    await sendItem(r.series);
+  }
+
+  async function stop() {
+    const r = await askExtension<{ type: string; series: ExtSeries | null }>({ type: "series-stop" }, ["series"], 2000);
+    if (r) setSeries(r.series);
+  }
+
+  if (items.length === 0 && !ours) return null;
+  if (ext.kind === "phone" || ext.kind === "browser" || ext.kind === "missing") {
+    return (
+      <p className="m-0 text-sm text-subtle">
+        Brouillons en série : depuis l’ordinateur, avec l’extension Pli.{" "}
+        {ext.kind === "missing" ? <Link href="/extension">Installer l’extension</Link> : null}
+      </p>
+    );
+  }
+
+  // Série en cours ou arrêtée.
+  if (ours) {
+    const done = ours.index >= ours.total;
+    return (
+      <div className="flex flex-col gap-2 rounded-md border border-line bg-sunken px-3 py-2.5 text-sm">
+        <div className="flex flex-wrap items-center gap-3">
+          <b>
+            {done
+              ? `Série terminée : ${plural(ours.total, "article(s)")}.`
+              : ours.stopped
+                ? `Série arrêtée à ${ours.index + 1} sur ${ours.total}.`
+                : `Série en cours : ${ours.index + 1} sur ${ours.total}`}
+          </b>
+          <progress max={ours.total} value={ours.index} className="h-2 w-40" />
+          {running ? (
+            <>
+              <span className="text-subtle">{preparing ?? `${ours.codes[ours.index]} · ${titleOf(ours.codes[ours.index])}`}</span>
+              <Button type="button" onClick={stop}>
+                Arrêter la série
+              </Button>
+            </>
+          ) : null}
+          {ours.stopped && !done ? (
+            <Button type="button" variant="primary" onClick={() => start(ours.codes, ours.index, ours.id)}>
+              Reprendre ({ours.codes[ours.index]})
+            </Button>
+          ) : null}
+          {done || ours.stopped ? (
+            <Button
+              type="button"
+              onClick={() => {
+                window.localStorage.removeItem(STORE);
+                setMine(null);
+                sent.current = null;
+              }}
+            >
+              Nouvelle série
+            </Button>
+          ) : null}
+        </div>
+        {running ? (
+          <p className="m-0 text-xs text-subtle">
+            Dans l’onglet Vinted, vérifiez l’annonce puis cliquez vous-même « Sauvegarder le brouillon » : l’article suivant s’ouvre tout seul. Gardez cette page Pli
+            ouverte. Si rien ne bouge,{" "}
+            <button type="button" className="underline" onClick={() => start(ours.codes, ours.index, ours.id)}>
+              rouvrir Vinted sur {ours.codes[ours.index]}
+            </button>
+            .
+          </p>
+        ) : null}
+        {problem ? <p className="m-0 text-[#a1281b]">Problème : {problem}.</p> : null}
+      </div>
+    );
+  }
+
+  const chosen = items.filter((i) => picked.has(i.code));
+  return (
+    <div className="flex flex-col gap-2 rounded-md border border-line bg-sunken px-3 py-2.5 text-sm">
+      <div className="flex flex-wrap items-center gap-3">
+        <Button type="button" variant="primary" onClick={() => setOpen((o) => !o)} disabled={ext.kind === "checking"}>
+          Mettre en brouillon en série…
+        </Button>
+        <span className="text-xs text-subtle">
+          Les articles prêts passent dans Vinted l’un après l’autre. Pour chacun, vous vérifiez et cliquez « Sauvegarder le brouillon » ; le suivant s’ouvre tout seul.
+        </span>
+      </div>
+      {open ? (
+        <>
+          <div className="flex gap-3 text-xs">
+            <button type="button" className="underline" onClick={() => setPicked(new Set(items.map((i) => i.code)))}>
+              Tout cocher
+            </button>
+            <button type="button" className="underline" onClick={() => setPicked(new Set())}>
+              Tout décocher
+            </button>
+          </div>
+          <ul className="m-0 flex max-h-80 list-none flex-col overflow-auto p-0">
+            {items.map((i) => (
+              <li key={i.code} className="border-b border-line last:border-0">
+                <label className="flex cursor-pointer items-center gap-3 py-1.5">
+                  <input
+                    type="checkbox"
+                    checked={picked.has(i.code)}
+                    onChange={(e) =>
+                      setPicked((p) => {
+                        const n = new Set(p);
+                        if (e.target.checked) n.add(i.code);
+                        else n.delete(i.code);
+                        return n;
+                      })
+                    }
+                  />
+                  {i.thumbUrl ? (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img src={i.thumbUrl} alt="" className="h-8 w-8 rounded-sm object-cover" />
+                  ) : null}
+                  <span className="font-mono text-xs text-subtle">{i.code}</span>
+                  <span className="truncate">{i.title}</span>
+                </label>
+              </li>
+            ))}
+          </ul>
+          <div>
+            <Button type="button" variant="primary" disabled={!chosen.length} onClick={() => start(chosen.map((i) => i.code), 0)}>
+              Lancer la série ({plural(chosen.length, "article(s)")})
+            </Button>
+          </div>
+        </>
+      ) : null}
+      {problem ? <p className="m-0 text-[#a1281b]">Problème : {problem}.</p> : null}
+    </div>
+  );
+}
