@@ -100,11 +100,15 @@ export function CompletionBoard({ rows }: { rows: CompletionRow[] }) {
   };
 
   const pending = shown.filter((r) => phases[r.id]?.kind === "proposition");
+  const [savingAll, setSavingAll] = useState(false);
+  /** Enregistre d'un coup, pour chaque article relu, les cases restées cochées (rien d'autre). */
   const saveAll = async () => {
+    setSavingAll(true);
     for (const r of pending) {
       const p = phases[r.id];
       if (p?.kind === "proposition") await save(r, p.suggestions);
     }
+    setSavingAll(false);
   };
 
   const edit = (id: string, i: number, patch: Partial<Suggestion & { value: string }>) =>
@@ -116,12 +120,17 @@ export function CompletionBoard({ rows }: { rows: CompletionRow[] }) {
 
   return (
     <div className="flex flex-col gap-4">
-      <section className="flex flex-col gap-3 rounded-lg border border-line bg-surface p-4">
+      <section className="sticky top-0 z-10 flex flex-col gap-3 rounded-lg border border-line bg-surface p-4 shadow-sm">
         <p className="m-0 text-sm text-muted">
           <strong className="text-ink">{incomplete.length}</strong> article{incomplete.length > 1 ? "s" : ""} sur {rows.length} ont des cases vides ·{" "}
           <strong className="text-ink">{rows.filter(canAsk).length}</strong> peuvent être complétés par l’IA · {complete} complet{complete > 1 ? "s" : ""}, rien à faire.
         </p>
         <div className="flex flex-wrap items-center gap-3">
+          {askable.length ? (
+            <Button disabled={running} onClick={() => setPicked(allPicked ? new Set() : new Set(askable.map((r) => r.id)))}>
+              {allPicked ? "Tout désélectionner" : `Tout sélectionner (${askable.length})`}
+            </Button>
+          ) : null}
           <Button variant="primary" disabled={running || !pickedAskable.length} onClick={() => void run(pickedAskable)}>
             {running ? "L’IA lit les photos…" : `✨ Remplir avec l’IA (${pickedAskable.length} article${pickedAskable.length > 1 ? "s" : ""})`}
           </Button>
@@ -131,9 +140,15 @@ export function CompletionBoard({ rows }: { rows: CompletionRow[] }) {
             </Button>
           ) : null}
           {!running && pending.length ? (
-            <Button onClick={() => void saveAll()}>Enregistrer ce qui est coché ({pending.length} article{pending.length > 1 ? "s" : ""})</Button>
+            <Button variant="primary" disabled={savingAll} onClick={() => void saveAll()}>
+              {savingAll ? "Enregistrement…" : `✓ Tout enregistrer (${pending.length} article${pending.length > 1 ? "s" : ""})`}
+            </Button>
           ) : null}
-          <span className="text-xs text-subtle">Un article à la fois. Rien n’est enregistré avant que tu valides. Un article déjà complet n’est jamais relu.</span>
+          <span className="text-xs text-subtle">
+            {pending.length && !running
+              ? "« Tout enregistrer » garde seulement les cases cochées de chaque article. Décoche d’abord ce que tu ne veux pas."
+              : "Un article à la fois. Rien n’est enregistré avant que tu valides. Un article déjà complet n’est jamais relu."}
+          </span>
         </div>
         {progress ? (
           <div className="flex flex-col gap-1">
