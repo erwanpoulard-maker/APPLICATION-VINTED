@@ -13,6 +13,7 @@ import { PhotoCheckNote } from "../articles/photo-check-note";
 import { StepButtons } from "../articles/step-buttons";
 import { MainPhotoOffer } from "../articles/main-photo-offer";
 import { PhotosToggle } from "./photos-toggle";
+import { MarkAllReady } from "./mark-all-ready";
 import { DraftBadge } from "@/components/extension/draft-badge";
 import { PublishSettingsForm } from "./publish-settings-form";
 import { DraftSeries } from "./draft-series";
@@ -57,7 +58,7 @@ async function Plan() {
 
       {readyCount === 0 ? (
         <EmptyState icon={<IconSend />} title="Aucune annonce prête">
-          Une annonce est prête quand elle a un titre, un prix, une catégorie et des photos complètes (vue d’ensemble, dos, étiquettes).
+          Une annonce est prête quand elle a un titre, un prix, une catégorie, un état et une photo du vêtement en entier. Une fiche que tu enregistres est validée telle quelle.
         </EmptyState>
       ) : (
         <div className="grid gap-4 lg:grid-cols-2">
@@ -88,6 +89,10 @@ async function Plan() {
       {notReady.length ? (
         <Card>
           <CardTitle aside="à compléter avant de les publier">Pas encore prêtes</CardTitle>
+          <MarkAllReady
+            ids={notReady.filter((i) => i.missing.every((m) => m === "photos à compléter")).map((i) => i.id)}
+            others={notReady.filter((i) => i.missing.some((m) => m !== "photos à compléter")).length}
+          />
           <ul className="m-0 flex list-none flex-col p-0">
             {notReady.map((i) => (
               <li key={i.id} className="flex flex-wrap items-center gap-3 border-b border-line py-2 last:border-0">

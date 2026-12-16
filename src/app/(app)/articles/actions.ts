@@ -115,6 +115,9 @@ export async function saveItem(_prev: FormState, formData: FormData): Promise<Fo
   }
   if (!id) return { error: "Article introuvable." };
 
+  // Il vient de relire et d'enregistrer sa fiche : ses photos sont validées, on ne lui redemande pas « c'est bon comme ça ».
+  await supabase.from("items").update({ photos_complete: true }).eq("id", id);
+
   // Prix : chaque changement entre dans l'historique (le prix courant suit).
   if (price != null && price !== previousPrice) {
     await supabase.from("price_history").insert({ item_id: id, price_cents: price, kind: previousPrice == null ? "estimation" : price < previousPrice ? "baisse" : "hausse" });

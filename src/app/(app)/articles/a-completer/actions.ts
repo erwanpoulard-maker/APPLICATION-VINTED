@@ -59,6 +59,8 @@ export async function applyCompletion(itemId: string, values: Partial<Record<Pro
 
   const { error } = await supabase.from("items").update(update).eq("id", itemId).is("deleted_at", null);
   if (error) return { error: "Les changements n’ont pas pu être enregistrés. Réessayez." };
+  // Fiche validée par lui : pas de « c'est bon comme ça » à redonner pour les photos.
+  await supabase.from("items").update({ photos_complete: true }).eq("id", itemId);
   refresh();
   return { saved: keys.length };
 }
