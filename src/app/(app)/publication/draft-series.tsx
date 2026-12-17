@@ -224,8 +224,8 @@ export function DraftSeries({ items, noPhoto = 0 }: { items: SeriesItem[]; noPho
         {running ? (
           <p className="m-0 text-xs text-subtle">
             Chaque article est rempli puis enregistré en brouillon, même s’il manque une information, et le suivant s’ouvre tout seul
-            {ours.pauseSec ? ` après une pause de ${pauseLabel(ours.pauseSec)} (compte à rebours dans Vinted, bouton « Passer la pause »)` : ""}. Rien n’est publié. Gardez
-            cette page Pli ouverte et ne touchez pas l’onglet Vinted pendant la série. Si rien ne bouge,{" "}
+            {ours.pauseSec ? ` après une pause de ${pauseLabel(ours.pauseSec)} (compte à rebours dans Vinted, bouton « Passer la pause »)` : ""}. Rien n’est publié. Garde
+            cette page Pli ouverte et ne touche pas l’onglet Vinted pendant la série. Si rien ne bouge,{" "}
             <button type="button" className="underline" onClick={() => start(ours.codes, ours.index, ours.id)}>
               rouvrir Vinted sur {ours.codes[ours.index]}
             </button>
@@ -245,8 +245,8 @@ export function DraftSeries({ items, noPhoto = 0 }: { items: SeriesItem[]; noPho
           Mettre en brouillon en série…
         </Button>
         <span className="text-xs text-subtle">
-          Les articles cochés passent dans Vinted l’un après l’autre et sont enregistrés en brouillon, même incomplets. Rien n’est publié : vous terminez et
-          publiez vous-même depuis vos brouillons Vinted.
+          Les articles cochés passent dans Vinted l’un après l’autre et sont enregistrés en brouillon, même incomplets. Rien n’est publié : tu termines et
+          publies toi-même depuis tes brouillons Vinted.
         </span>
         {noPhoto ? (
           <span className="basis-full text-xs text-warn-ink">
