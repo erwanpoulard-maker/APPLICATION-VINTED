@@ -71,11 +71,11 @@ function DashboardSkeleton() {
 }
 
 const STOCK_BAR: { status: ItemStatus; color: string }[] = [
-  { status: "brouillon", color: "#B9C2BC" },
-  { status: "pret", color: "#5C84E6" },
-  { status: "publie", color: "#0E6B4F" },
-  { status: "reserve", color: "#3A9BB3" },
-  { status: "en_pause", color: "#8E94A3" },
+  { status: "brouillon", color: "#D3CDC2" },
+  { status: "pret", color: "#8FA3FF" },
+  { status: "publie", color: "#1D33F0" },
+  { status: "reserve", color: "#0B0B0C" },
+  { status: "en_pause", color: "#A39E95" },
 ];
 
 async function DashboardData() {

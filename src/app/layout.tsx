@@ -1,7 +1,10 @@
 import type { Metadata, Viewport } from "next";
-import { GeistSans } from "geist/font/sans";
+import { Archivo } from "next/font/google";
 import { GeistMono } from "geist/font/mono";
 import "./globals.css";
+import { ClickFx } from "@/components/ui/click-fx";
+
+const archivo = Archivo({ subsets: ["latin"], axes: ["wdth"], variable: "--font-archivo", display: "swap" });
 
 export const metadata: Metadata = {
   title: { default: "Pli", template: "%s · Pli" },
@@ -14,7 +17,7 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-  themeColor: "#0F1A15",
+  themeColor: "#0B0B0C",
   // Le contenu va jusqu'aux bords arrondis de l'iPhone ; les marges de sécurité sont gérées en CSS.
   viewportFit: "cover",
 };
@@ -22,8 +25,11 @@ export const viewport: Viewport = {
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     // suppressHydrationWarning : l’extension Pli marque <html> (data-pli-extension) avant que React ne prenne la main.
-    <html lang="fr" suppressHydrationWarning className={`${GeistSans.variable} ${GeistMono.variable}`}>
-      <body>{children}</body>
+    <html lang="fr" suppressHydrationWarning className={`${archivo.variable} ${GeistMono.variable}`}>
+      <body>
+        {children}
+        <ClickFx />
+      </body>
     </html>
   );
 }

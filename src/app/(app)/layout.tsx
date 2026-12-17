@@ -7,10 +7,13 @@ import { isSupabaseConfigured } from "@/lib/supabase/env";
 import { ExtensionBanner } from "@/components/extension/extension-banner";
 import { LiveSync } from "@/components/layout/live-sync";
 import { SectionTabs } from "@/components/layout/section-tabs";
+import { PostingPath } from "@/components/layout/posting-path";
+import { IntroOnce } from "@/components/layout/intro-once";
 
 export default function AppLayout({ children }: LayoutProps<"/">) {
   return (
     <div className="flex min-h-dvh flex-col md:flex-row">
+      <IntroOnce />
       <MobileNav />
       <Sidebar />
       <main className="flex min-w-0 flex-1 flex-col">
@@ -19,6 +22,7 @@ export default function AppLayout({ children }: LayoutProps<"/">) {
           <Suspense fallback={null}>
             <ExtensionBanner />
           </Suspense>
+          <PostingPath />
           <SectionTabs />
           {children}
         </div>

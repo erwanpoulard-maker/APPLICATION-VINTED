@@ -92,9 +92,9 @@ export const IconChevronRight = (p: IconProps) => (
 export function LogoMark({ size = 28 }: { size?: number }) {
   return (
     <svg width={size} height={size} viewBox="0 0 28 28" aria-hidden="true">
-      <rect width="28" height="28" rx="7" fill="#0E6B4F" />
-      <path d="M8 7h8l4 4v10H8z" fill="#E6F2ED" />
-      <path d="M16 7v4h4z" fill="#7FC4A8" />
+      <rect width="28" height="28" rx="7" fill="#1D33F0" />
+      <path d="M8 7h8l4 4v10H8z" fill="#FFFFFF" />
+      <path d="M16 7v4h4z" fill="#8FA3FF" />
     </svg>
   );
 }

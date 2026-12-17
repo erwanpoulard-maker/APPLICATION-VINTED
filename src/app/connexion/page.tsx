@@ -23,6 +23,7 @@ export default function LoginPage() {
             La base de données n’est pas encore branchée. Voir le README pour la configuration.
           </p>
         )}
+        <a href="/bienvenue#revoir" className="text-center text-sm font-semibold text-pin-ink">Découvrir Pli en 30 secondes →</a>
       </div>
     </main>
   );
