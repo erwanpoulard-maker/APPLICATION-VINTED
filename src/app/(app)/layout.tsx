@@ -13,7 +13,9 @@ import { IntroOnce } from "@/components/layout/intro-once";
 export default function AppLayout({ children }: LayoutProps<"/">) {
   return (
     <div className="flex min-h-dvh flex-col md:flex-row">
-      <IntroOnce />
+      <Suspense fallback={null}>
+        <IntroOnce />
+      </Suspense>
       <MobileNav />
       <Sidebar />
       <main className="flex min-w-0 flex-1 flex-col">
@@ -22,7 +24,9 @@ export default function AppLayout({ children }: LayoutProps<"/">) {
           <Suspense fallback={null}>
             <ExtensionBanner />
           </Suspense>
-          <PostingPath />
+          <Suspense fallback={null}>
+            <PostingPath />
+          </Suspense>
           <SectionTabs />
           {children}
         </div>
