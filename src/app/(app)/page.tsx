@@ -86,7 +86,7 @@ async function DashboardData() {
   const month = currentMonth();
   const season = monthPlan(month);
 
-  // Premier passage : rien dans Pli. Une seule chose à montrer, par où commencer.
+  // Premier passage : rien dans Vendia. Une seule chose à montrer, par où commencer.
   if (s.inStock === 0 && s.photosToSort === 0 && s.onSale === 0) return <Bienvenue />;
 
   return (
