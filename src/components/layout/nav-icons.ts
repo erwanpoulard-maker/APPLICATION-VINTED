@@ -18,7 +18,8 @@ import {
 } from "@/components/ui/icons";
 import type { NavIcon } from "./nav-items";
 
-export const NAV_ICONS: Record<NavIcon, typeof IconDashboard> = {
+/** Toutes les icônes de pages (le menu n'en utilise qu'une partie). */
+export const NAV_ICONS: Record<NavIcon | (string & {}), typeof IconDashboard> = {
   dashboard: IconDashboard,
   import: IconImport,
   groups: IconGroups,

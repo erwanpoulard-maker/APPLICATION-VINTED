@@ -10,10 +10,10 @@ import { NAV_ICONS } from "./nav-icons";
 
 /** Les quatre pages les plus utiles au téléphone, toujours sous le pouce. */
 const TABS = [
-  { href: "/", label: "Accueil", Icon: IconDashboard },
-  { href: "/rangement", label: "Stock", Icon: IconBox },
-  { href: "/messages", label: "Messages", Icon: IconChat },
-  { href: "/rappels", label: "Rappels", Icon: IconBell },
+  { href: "/", label: "Accueil", Icon: IconDashboard, group: "/" },
+  { href: "/rangement", label: "Stock", Icon: IconBox, group: "/articles" },
+  { href: "/messages", label: "Messages", Icon: IconChat, group: "/messages" },
+  { href: "/rappels", label: "En ligne", Icon: IconBell, group: "/rappels" },
 ] as const;
 
 const SECTIONS = [...new Set(NAV_ITEMS.map((n) => n.section))];
@@ -36,7 +36,7 @@ function Bar({ pathname }: { pathname: string | null }) {
     };
   }, [open]);
 
-  const inTabs = TABS.some((t) => t.href === current?.href);
+  const inTabs = TABS.some((t) => t.group === current?.href);
 
   return (
     <>
@@ -79,8 +79,8 @@ function Bar({ pathname }: { pathname: string | null }) {
         aria-label="Navigation rapide"
         className="fixed inset-x-0 bottom-0 z-30 grid grid-cols-5 border-t border-forest-line bg-forest pb-[env(safe-area-inset-bottom)] md:hidden"
       >
-        {TABS.map(({ href, label, Icon }) => {
-          const on = !open && href === current?.href;
+        {TABS.map(({ href, label, Icon, group }) => {
+          const on = !open && group === current?.href;
           return (
             <Link
               key={href}
