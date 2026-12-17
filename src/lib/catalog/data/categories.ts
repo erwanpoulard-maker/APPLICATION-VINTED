@@ -424,7 +424,7 @@ const ACCESSOIRES: CatalogNode = node(
 
 // ---------------------------------------------------------------- ENFANTS
 // Recopié de la page Vendre de Vinted le 15/12/2026 (vêtements filles et garçons).
-// Les autres rayons Enfants de Vinted (jouets, puériculture…) ne sont pas repris : Pli ne vend que des vêtements.
+// Les autres rayons Enfants de Vinted (jouets, puériculture…) ne sont pas repris : Vendia ne vend que des vêtements.
 
 const ENFANTS: CatalogNode = {
   key: "e",

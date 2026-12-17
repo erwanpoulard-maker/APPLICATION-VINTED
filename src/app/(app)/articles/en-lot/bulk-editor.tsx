@@ -104,7 +104,7 @@ export function BulkEditor({ items, brands }: { items: BulkItem[]; brands: strin
       const res = await bulkEdit(input);
       if (res.error) setMsg({ ok: false, lines: [res.error] });
       else {
-        setMsg({ ok: true, lines: [`${res.changed} article${(res.changed ?? 0) > 1 ? "s" : ""} modifié${(res.changed ?? 0) > 1 ? "s" : ""} dans Pli.`, ...(res.notes ?? [])] });
+        setMsg({ ok: true, lines: [`${res.changed} article${(res.changed ?? 0) > 1 ? "s" : ""} modifié${(res.changed ?? 0) > 1 ? "s" : ""} dans Vendia.`, ...(res.notes ?? [])] });
         setPriceVal("");
         setStorage("");
         setCondition("");

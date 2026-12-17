@@ -1,4 +1,4 @@
-/** Annonce envoyée à l'extension « Pli · Remplir l'annonce Vinted ». */
+/** Annonce envoyée à l'extension « Vendia · Remplir l'annonce Vinted ». */
 export interface ExtensionListing {
   code: string;
   title: string;
@@ -47,7 +47,7 @@ export function categoryForVinted(path: string | null | undefined): string {
 }
 
 /**
- * Taille telle que Vinted l'affiche. Les jeans sont rangés « W33 - 42FR » ou « W33/L34 - 42FR » dans Pli,
+ * Taille telle que Vinted l'affiche. Les jeans sont rangés « W33 - 42FR » ou « W33/L34 - 42FR » dans Vendia,
  * et Vinted propose des pastilles « W33 | FR 42 » (sans la longueur, vu dans la vidéo du 12/12/2026).
  */
 export function sizeForVinted(size: string | null | undefined): string {

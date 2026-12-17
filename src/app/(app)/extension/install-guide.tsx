@@ -89,13 +89,13 @@ function SchemaReload() {
     <Frame title="chrome://extensions">
       <div className="flex items-center justify-between rounded-sm border border-line p-2">
         <span>
-          <b>Pli · Remplir l’annonce Vinted</b>
+          <b>Vendia · Remplir l’annonce Vinted</b>
           <br />
           <span className="text-xs text-muted">Version ancienne</span>
         </span>
         <Hi>↻</Hi>
       </div>
-      <p className="m-0 mt-2 text-xs text-muted">La flèche ronde, en bas de la carte Pli, relit le dossier.</p>
+      <p className="m-0 mt-2 text-xs text-muted">La flèche ronde, en bas de la carte Vendia, relit le dossier.</p>
     </Frame>
   );
 }
@@ -164,7 +164,7 @@ function steps(browser: BrowserKind, update: boolean, onDownload: () => void): S
     body: (
       <>
         Ouvrez un nouvel onglet (<b>Ctrl + T</b>), collez l’adresse <b>{page}</b> dans la barre du haut et appuyez sur Entrée. Pour des raisons de
-        sécurité, Pli ne peut pas ouvrir cette page à votre place.
+        sécurité, Vendia ne peut pas ouvrir cette page à votre place.
       </>
     ),
     schema: <SchemaAddress page={page} />,
@@ -175,7 +175,7 @@ function steps(browser: BrowserKind, update: boolean, onDownload: () => void): S
       download,
       extract,
       open,
-      { title: "Cliquez sur la flèche ronde de la carte Pli", body: <>Chrome relit le dossier et passe à la nouvelle version.</>, schema: <SchemaReload /> },
+      { title: "Cliquez sur la flèche ronde de la carte Vendia", body: <>Chrome relit le dossier et passe à la nouvelle version.</>, schema: <SchemaReload /> },
     ];
   }
   return [
@@ -189,7 +189,7 @@ function steps(browser: BrowserKind, update: boolean, onDownload: () => void): S
     },
     {
       title: "Cliquez « Charger l’extension non empaquetée »",
-      body: <>Ouvrez le dossier pli-extension, puis « Sélectionner un dossier ». La carte « Pli · Remplir l’annonce Vinted » apparaît.</>,
+      body: <>Ouvrez le dossier pli-extension, puis « Sélectionner un dossier ». La carte « Vendia · Remplir l’annonce Vinted » apparaît.</>,
       schema: <SchemaLoad edge={edge} />,
     },
   ];
@@ -219,16 +219,16 @@ export function InstallGuide() {
   if (state.kind === "phone")
     return (
       <Status tone="warn">
-        L’extension s’installe sur un ordinateur, dans Google Chrome ou Microsoft Edge. Sur téléphone, Pli marche normalement, mais l’envoi vers
+        L’extension s’installe sur un ordinateur, dans Google Chrome ou Microsoft Edge. Sur téléphone, Vendia marche normalement, mais l’envoi vers
         Vinted se fait depuis l’ordinateur.
       </Status>
     );
   if (state.kind === "browser")
     return (
       <div className="flex flex-col gap-3">
-        <Status tone="warn">Ce navigateur ne peut pas accueillir l’extension Pli. Il faut Google Chrome ou Microsoft Edge, sur ordinateur.</Status>
+        <Status tone="warn">Ce navigateur ne peut pas accueillir l’extension Vendia. Il faut Google Chrome ou Microsoft Edge, sur ordinateur.</Status>
         <p className="m-0 text-sm">
-          Installez Chrome (gratuit), ouvrez-y Pli et connectez-vous à Vinted, puis revenez sur cette page :{" "}
+          Installez Chrome (gratuit), ouvrez-y Vendia et connectez-vous à Vinted, puis revenez sur cette page :{" "}
           <a href="https://www.google.com/chrome/" target="_blank" rel="noreferrer" className="font-[600]">
             télécharger Google Chrome
           </a>
@@ -239,10 +239,10 @@ export function InstallGuide() {
   if (state.kind === "ok")
     return (
       <div className="flex flex-col gap-2">
-        <Status tone="ok">C’est bon : l’extension Pli version {state.version} est installée et à jour.</Status>
+        <Status tone="ok">C’est bon : l’extension Vendia version {state.version} est installée et à jour.</Status>
         <p className="m-0 text-sm text-muted">
           Ouvrez une fiche article et cliquez « Mettre en brouillon sur Vinted ». Au démarrage, Chrome peut proposer de « désactiver les extensions en
-          mode développeur » : cliquez sur la croix pour garder Pli.
+          mode développeur » : cliquez sur la croix pour garder Vendia.
         </p>
       </div>
     );
@@ -259,11 +259,11 @@ export function InstallGuide() {
     <div className="flex flex-col gap-4">
       {update ? (
         <Status tone="warn">
-          Votre extension a la version {state.version}, Pli attend la {state.expected}. Mettez-la à jour : {list.length} étapes, 2 minutes.
+          Votre extension a la version {state.version}, Vendia attend la {state.expected}. Mettez-la à jour : {list.length} étapes, 2 minutes.
         </Status>
       ) : (
         <Status tone="warn">
-          L’extension Pli n’est pas encore installée sur ce navigateur. Suivez les {list.length} étapes, une seule fois (environ 5 minutes).
+          L’extension Vendia n’est pas encore installée sur ce navigateur. Suivez les {list.length} étapes, une seule fois (environ 5 minutes).
         </Status>
       )}
 
@@ -307,7 +307,7 @@ export function InstallGuide() {
           </div>
           {at === last ? (
             <div className="mt-3 flex flex-col items-start gap-3 pl-11">
-              <p className="m-0 text-sm">Chrome ne montre l’extension qu’aux pages ouvertes après l’installation : ce bouton recharge Pli et vérifie.</p>
+              <p className="m-0 text-sm">Chrome ne montre l’extension qu’aux pages ouvertes après l’installation : ce bouton recharge Vendia et vérifie.</p>
               <Button type="button" variant="primary" onClick={() => {
                   sessionStorage.setItem(STEP_KEY + "-verifie", "1");
                   location.reload();
@@ -319,7 +319,7 @@ export function InstallGuide() {
                   <b>Toujours rien ?</b> Vérifiez dans {extensionsPage(state.browser)} :
                   <ul className="m-0 mt-1 pl-5">
                     <li>le « Mode développeur » est bien activé ;</li>
-                    <li>la carte « Pli » est là et son interrupteur est bleu ;</li>
+                    <li>la carte « Vendia » est là et son interrupteur est bleu ;</li>
                     <li>
                       vous avez choisi le dossier qui contient <b>manifest.json</b> (pas le zip, ni un dossier au-dessus) ;
                     </li>

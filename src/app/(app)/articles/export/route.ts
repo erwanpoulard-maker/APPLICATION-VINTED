@@ -4,7 +4,7 @@ import { CONDITION_LABELS, STATUS_STYLES, type ItemCondition } from "@/lib/domai
 
 /**
  * Sauvegarde de toutes les fiches (sauf corbeille) en un fichier pour Excel.
- * Ce sont les fiches de Pli ; rien n'est lu sur Vinted.
+ * Ce sont les fiches de Vendia ; rien n'est lu sur Vinted.
  */
 export async function GET() {
   const supabase = await createClient();

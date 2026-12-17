@@ -1,51 +1,53 @@
 @import "tailwindcss";
 
 /*
- * Charte « Atelier » (maquette validée le 9 décembre 2026)
- * Fond presque blanc, menu vert forêt très sombre, un seul accent : le vert « Pin ».
+ * Charte « Vitrine » (17 décembre 2026) : magazine de mode, papier, encre, un seul bleu (Klein).
+ * Titres en Archivo très condensé ; grain de papier léger ; les noms de jetons restent ceux d'origine.
  * Les statuts combinent toujours couleur + icône + mot.
  */
 @theme {
-  --font-sans: var(--font-geist-sans), "Inter", system-ui, sans-serif;
+  --font-sans: var(--font-archivo), "Inter", system-ui, sans-serif;
   --font-mono: var(--font-geist-mono), ui-monospace, monospace;
 
-  --color-ground: #f6f7f5;
+  --color-ground: #f5f3ef;
   --color-surface: #ffffff;
-  --color-sunken: #f3f5f3;
-  --color-placeholder: #eef1ee;
-  --color-line: #e4e7e3;
-  --color-line-strong: #dadfda;
-  --color-ink: #0f1712;
-  --color-muted: #4a544e;
-  --color-subtle: #66706a;
+  --color-sunken: #f1eee8;
+  --color-placeholder: #ebe7df;
+  --color-line: #e4dfd6;
+  --color-line-strong: #d3cdc2;
+  --color-ink: #0b0b0c;
+  --color-muted: #45423d;
+  --color-subtle: #5e5a54;
 
-  --color-pin: #0e6b4f;
-  --color-pin-hover: #0a5940;
-  --color-pin-ink: #0b5a42;
-  --color-pin-soft: #e4f2eb;
-  --color-pin-light: #7fc4a8;
-  --color-focus: #2e9c76;
+  /* Action principale et accent : bleu Klein. */
+  --color-pin: #1d33f0;
+  --color-pin-hover: #1426c4;
+  --color-pin-ink: #1a2fd6;
+  --color-pin-soft: #e6e9fe;
+  --color-pin-light: #8fa3ff;
+  --color-focus: #1d33f0;
 
-  --color-forest: #0f1a15;
-  --color-forest-hover: #1a2822;
-  --color-forest-active: #22352c;
-  --color-forest-chip: #2c4237;
-  --color-forest-line: #22322a;
-  --color-forest-text: #b4c0b9;
-  --color-forest-muted: #8fa197;
+  /* Menu : encre. */
+  --color-forest: #0b0b0c;
+  --color-forest-hover: #1a1a1d;
+  --color-forest-active: #1d33f0;
+  --color-forest-chip: #2a2a2e;
+  --color-forest-line: #222226;
+  --color-forest-text: #c9c6c0;
+  --color-forest-muted: #8f8b84;
 
-  --color-warn-ink: #8a4508;
-  --color-warn-soft: #fceedd;
-  --color-warn-line: #f2d3ae;
+  --color-warn-ink: #6b4a00;
+  --color-warn-soft: #fff3c4;
+  --color-warn-line: #f5dc7a;
 
-  --radius-sm: 6px;
-  --radius-md: 8px;
-  --radius-lg: 12px;
-  --radius-xl: 16px;
+  --radius-sm: 8px;
+  --radius-md: 12px;
+  --radius-lg: 20px;
+  --radius-xl: 26px;
 
   --ease-out-soft: cubic-bezier(0.2, 0.8, 0.2, 1);
-  --shadow-card-hover: 0 6px 24px -12px rgb(15 26 21 / 0.25);
-  --shadow-button: inset 0 1px 0 rgb(255 255 255 / 0.15), 0 1px 2px rgb(15 26 21 / 0.2);
+  --shadow-card-hover: 0 14px 34px -18px rgb(11 11 12 / 0.35);
+  --shadow-button: 0 1px 2px rgb(11 11 12 / 0.18);
 }
 
 @layer base {
@@ -65,17 +67,58 @@
   a {
     color: inherit;
   }
+  /* Titres de page : grands, serrés, façon magazine. */
+  h1 {
+    font-weight: 800 !important;
+    font-stretch: 62% !important;
+    font-size: clamp(38px, 4.6vw, 60px) !important;
+    line-height: 0.95 !important;
+    letter-spacing: -0.02em !important;
+  }
+  ::selection {
+    background: #c9cffd;
+  }
+  /* Grain de papier, très léger, au-dessus de tout mais sans bloquer les clics. */
+  body::after {
+    content: "";
+    position: fixed;
+    inset: 0;
+    z-index: 60;
+    pointer-events: none;
+    opacity: 0.05;
+    mix-blend-mode: multiply;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='200' height='200'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  }
+}
+
+/* Effets au clic : onde courte, jamais bloquante. */
+@layer components {
+  .fx-rip {
+    position: absolute;
+    border-radius: 9999px;
+    pointer-events: none;
+    background: currentColor;
+    opacity: 0.22;
+    transform: translate(-50%, -50%) scale(0);
+    animation: fx-rip 0.55s cubic-bezier(0.2, 0.8, 0.2, 1) forwards;
+  }
+  @keyframes fx-rip {
+    to {
+      transform: translate(-50%, -50%) scale(1);
+      opacity: 0;
+    }
+  }
 }
 
 /* Badges de statut : fond + bordure + texte, par tonalité. */
 @layer components {
-  .tone-neutral { color: #4a544e; background: #eef1ee; border-color: #d8ded9; }
-  .tone-blue { color: #1e4fc2; background: #eaf0fd; border-color: #cbd9fa; }
-  .tone-green { color: #0b5a42; background: #e4f2eb; border-color: #bfe0d0; }
-  .tone-orange { color: #8a4508; background: #fceedd; border-color: #f2d3ae; }
+  .tone-neutral { color: #45423d; background: #efece6; border-color: #dcd7ce; }
+  .tone-blue { color: #1a2fd6; background: #e6e9fe; border-color: #c9cffd; }
+  .tone-green { color: #0f5132; background: #def3e6; border-color: #b7e2c6; }
+  .tone-orange { color: #6b4a00; background: #fff3c4; border-color: #f5dc7a; }
   .tone-teal { color: #0a5e72; background: #e2f2f6; border-color: #bce0ea; }
   .tone-slate { color: #4b5160; background: #eff0f3; border-color: #d9dce3; }
-  .tone-violet { color: #5b3aa8; background: #f0ebfb; border-color: #dcd0f5; }
+  .tone-violet { color: #0b0b0c; background: #e9e6e0; border-color: #d3cdc2; }
 }
 
 /* Mouvement : 120 / 200 / 250 ms, désactivé si l'utilisateur le demande. */

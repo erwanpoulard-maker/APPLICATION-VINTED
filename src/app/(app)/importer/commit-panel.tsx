@@ -174,7 +174,7 @@ export function CommitPanel({
             <span className="h-2 w-full overflow-hidden rounded-full bg-sunken md:w-64" aria-hidden="true">
               <span className="block h-full bg-pin transition-[width]" style={{ width: `${progress.total ? Math.round((progress.done / progress.total) * 100) : 0}%` }} />
             </span>
-            <span className="text-xs">Gardez Pli ouvert jusqu’au bout{" "}<span className="md:hidden">et l’écran allumé</span>.</span>
+            <span className="text-xs">Gardez Vendia ouvert jusqu’au bout{" "}<span className="md:hidden">et l’écran allumé</span>.</span>
           </span>
         ) : null}
       </div>

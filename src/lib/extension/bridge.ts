@@ -1,6 +1,6 @@
 "use client";
 
-/** Parle à l'extension Pli (pont « pli-bridge.js ») et attend sa réponse. */
+/** Parle à l'extension Vendia (pont « pli-bridge.js ») et attend sa réponse. */
 export function askExtension<T extends { type: string }>(message: object, expect: string[], timeoutMs: number): Promise<T | null> {
   const requestId = Math.random().toString(36).slice(2);
   return new Promise((resolve) => {
@@ -31,7 +31,7 @@ export async function readVintedDrafts(codes: string[]): Promise<Record<string, 
   return r?.drafts ?? {};
 }
 
-/** Les photos sont en WebP dans Pli : on les convertit en JPEG, le format que tous les sites acceptent. */
+/** Les photos sont en WebP dans Vendia : on les convertit en JPEG, le format que tous les sites acceptent. */
 export async function toJpegDataUrl(url: string): Promise<string> {
   const blob = await fetch(url).then((r) => {
     if (!r.ok) throw new Error("photo introuvable");

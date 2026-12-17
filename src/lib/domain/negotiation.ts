@@ -2,7 +2,7 @@ import { adviseOffer, resolveLevels, type OfferAdvice, type PriceLevels } from "
 import { bundlePercent, type BundleDiscount } from "./replies";
 
 /**
- * Négociation : paliers de contre-offre et prix d'un lot. Pli recommande un
+ * Négociation : paliers de contre-offre et prix d'un lot. Vendia recommande un
  * montant ; il ne répond jamais et n'accepte jamais d'offre à votre place.
  */
 

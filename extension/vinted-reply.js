@@ -1,10 +1,10 @@
-// Pli · réponse prête dans une conversation Vinted.
+// Vendia · réponse prête dans une conversation Vinted.
 //
 // Ce que fait ce script, et rien d'autre :
-// - sur une conversation Vinted que VOUS avez ouverte, il affiche un petit bouton « Pli » ;
+// - sur une conversation Vinted que VOUS avez ouverte, il affiche un petit bouton « Vendia » ;
 // - quand VOUS cliquez dessus, il prend le texte que vous avez sélectionné (le message de
-//   l'acheteur) et le nom de l'article de la conversation, et ouvre Pli avec ;
-// - quand VOUS cliquez « Mettre dans Vinted » dans Pli, il écrit la réponse dans la case
+//   l'acheteur) et le nom de l'article de la conversation, et ouvre Vendia avec ;
+// - quand VOUS cliquez « Mettre dans Vinted » dans Vendia, il écrit la réponse dans la case
 //   de message de cette conversation ;
 // - il n'appuie JAMAIS sur Envoyer : c'est vous qui relisez et envoyez ;
 // - il ne lit pas vos conversations tout seul, ne garde rien d'elles, ne tourne pas en arrière-plan.
@@ -75,7 +75,7 @@
     return { title, id };
   }
 
-  // ---------- Petit cadre Pli ----------
+  // ---------- Petit cadre Vendia ----------
 
   let host = null;
   let shadow = null;
@@ -116,12 +116,12 @@
   }
   const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
 
-  // Repos : juste le bouton « Pli · Répondre ».
+  // Repos : juste le bouton « Vendia · Répondre ».
   function showIdle() {
     show(
-      `<div class="t"><span class="dot"></span>Pli<button class="x" data-a="x" title="Masquer">×</button></div>
+      `<div class="t"><span class="dot"></span>Vendia<button class="x" data-a="x" title="Masquer">×</button></div>
        <p>Sélectionnez le message de l’acheteur, puis :</p>
-       <div class="row"><button class="p" data-a="go">Préparer la réponse dans Pli</button></div>`,
+       <div class="row"><button class="p" data-a="go">Préparer la réponse dans Vendia</button></div>`,
       { '[data-a="go"]': openPli, '[data-a="x"]': () => { hidden = conversationId(); removePanel(); } },
     );
   }
@@ -149,20 +149,20 @@
     url.hash = "repondre";
     window.open(url.toString(), "_blank");
     show(
-      `<div class="t"><span class="dot"></span>Pli<button class="x" data-a="x">×</button></div>
-       <p>${picked ? "Pli s’est ouvert avec ce message." : "Pli s’est ouvert : collez-y le message de l’acheteur."} Cliquez « Mettre dans Vinted » là-bas, la réponse arrivera ici.</p>`,
+      `<div class="t"><span class="dot"></span>Vendia<button class="x" data-a="x">×</button></div>
+       <p>${picked ? "Vendia s’est ouvert avec ce message." : "Vendia s’est ouvert : collez-y le message de l’acheteur."} Cliquez « Mettre dans Vinted » là-bas, la réponse arrivera ici.</p>`,
       { '[data-a="x"]': showIdle },
     );
   }
 
-  // Une réponse est arrivée de Pli.
+  // Une réponse est arrivée de Vendia.
   async function onReply(r) {
     if (!r || typeof r.text !== "string" || !r.text.trim() || Date.now() - (r.at || 0) > FRESH_MS) return;
     const conv = conversationId();
     if (!conv) return;
     const sameConv = r.conversation && r.conversation === conv;
     const box = messageBox();
-    // Cette conversation-ci, case vide : on place directement (c'est vous qui l'avez demandé dans Pli).
+    // Cette conversation-ci, case vide : on place directement (c'est vous qui l'avez demandé dans Vendia).
     if (sameConv && box && !boxValue(box)) {
       writeInto(box, r.text);
       await chrome.storage.local.remove(KEY);
@@ -184,7 +184,7 @@
         '[data-a="put"]': async () => {
           const b = messageBox();
           if (!b) {
-            show(`<div class="t"><span class="dot"></span>Pli</div><p>Case de message introuvable. Copiez la réponse depuis Pli.</p>`, {});
+            show(`<div class="t"><span class="dot"></span>Vendia</div><p>Case de message introuvable. Copiez la réponse depuis Vendia.</p>`, {});
             return;
           }
           writeInto(b, r.text);

@@ -10,7 +10,7 @@ export default function LoginPage() {
       <div className="flex w-full max-w-sm flex-col gap-6 rounded-xl bg-surface p-8 shadow-2xl">
         <div className="flex items-center gap-2.5">
           <LogoMark />
-          <span className="text-[17px] font-[650] tracking-[-0.02em]">Pli</span>
+          <span className="text-[24px] leading-none font-extrabold tracking-[-0.01em] [font-stretch:72%]">vendia</span>
         </div>
         <div className="flex flex-col gap-1">
           <h1 className="m-0 text-[22px] font-[650] tracking-[-0.02em]">Connexion à votre atelier</h1>
@@ -23,6 +23,7 @@ export default function LoginPage() {
             La base de données n’est pas encore branchée. Voir le README pour la configuration.
           </p>
         )}
+        <a href="/bienvenue#revoir" className="text-center text-sm font-semibold text-pin-ink">Découvrir Vendia en 30 secondes →</a>
       </div>
     </main>
   );

@@ -3,7 +3,7 @@ import { parseEurosToCents } from "@/lib/money";
 /**
  * Message reçu d'un acheteur → de quoi il parle, et quelle réponse toute
  * prête proposer. Que des règles, aucune IA : c'est instantané et gratuit.
- * Pli ne lit pas Vinted : l'utilisateur colle le message lui-même, puis
+ * Vendia ne lit pas Vinted : l'utilisateur colle le message lui-même, puis
  * copie la réponse et l'envoie lui-même.
  */
 

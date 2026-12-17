@@ -47,7 +47,7 @@ export function Sidebar({ accountName = "Mon atelier" }: { accountName?: string 
     >
       <Link href="/" className="flex items-center gap-2.5 px-2.5 pt-1 pb-5 text-white no-underline">
         <LogoMark />
-        <span className="text-[17px] font-[650] tracking-[-0.02em]">Pli</span>
+        <span className="text-[24px] leading-none font-extrabold tracking-[-0.01em] [font-stretch:72%]">vendia</span>
         <span className="ml-auto font-mono text-[11px] text-forest-muted">v0.1</span>
       </Link>
 

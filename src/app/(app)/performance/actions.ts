@@ -26,7 +26,7 @@ export async function saveStats(entries: StatEntry[]): Promise<{ error?: string;
     if ((e.views != null && (e.views < 0 || e.views > 9_999_999)) || (e.favorites != null && (e.favorites < 0 || e.favorites > 9_999_999))) continue;
     let listingId = e.listingId;
     if (!listingId) {
-      // Article marqué « en vente » avant que Pli note la date : on la note aujourd'hui.
+      // Article marqué « en vente » avant que Vendia note la date : on la note aujourd'hui.
       const { data: item } = await supabase.from("items").select("current_price_cents").eq("id", e.itemId).single();
       const { data, error } = await supabase
         .from("listings")

@@ -20,7 +20,7 @@ export interface BulkResult {
   notes?: string[];
 }
 
-/** Applique les mêmes changements à tous les articles cochés, dans Pli seulement. */
+/** Applique les mêmes changements à tous les articles cochés, dans Vendia seulement. */
 export async function bulkEdit(input: BulkInput): Promise<BulkResult> {
   const supabase = await createClient();
   const accountId = await getCurrentAccountId();

@@ -14,7 +14,7 @@ export default function TemplatesPage() {
     <>
       <PageHeader
         title="Modèles d’annonce"
-        description="Un modèle par type d’article (« Jean », « Pull laine »…), avec des trous comme {marque} ou {taille} que Pli remplit avec la fiche. Liez un modèle à une catégorie : il servira tout seul à ses articles. Sinon, choisissez-le sur la fiche."
+        description="Un modèle par type d’article (« Jean », « Pull laine »…), avec des trous comme {marque} ou {taille} que Vendia remplit avec la fiche. Liez un modèle à une catégorie : il servira tout seul à ses articles. Sinon, choisissez-le sur la fiche."
         actions={<ButtonLink href="/publication">← À publier</ButtonLink>}
       />
       <Suspense fallback={<Skeleton className="h-96" />}>

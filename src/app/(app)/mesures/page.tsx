@@ -17,7 +17,7 @@ export default function MeasuresPage({ searchParams }: PageProps<"/mesures">) {
     <>
       <PageHeader
         title="Mesures à saisir"
-        description="Deux façons : le fichier Excel (le plus rapide pour un gros lot), ou taper ici le chiffre en cm dans la case qui porte le nom de la mesure. Tout s’enregistre seul et s’ajoute à la description. Pour les jeans et les hauts, Pli en déduit la taille et te dit d’où elle vient ; tu peux toujours la changer."
+        description="Deux façons : le fichier Excel (le plus rapide pour un gros lot), ou taper ici le chiffre en cm dans la case qui porte le nom de la mesure. Tout s’enregistre seul et s’ajoute à la description. Pour les jeans et les hauts, Vendia en déduit la taille et te dit d’où elle vient ; tu peux toujours la changer."
       />
       <Suspense fallback={<Skeleton className="h-80" />}>
         <Sheet searchParams={searchParams} />

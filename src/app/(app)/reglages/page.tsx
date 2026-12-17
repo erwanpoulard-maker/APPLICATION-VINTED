@@ -15,6 +15,9 @@ export default function SettingsPage() {
   return (
     <>
       <PageHeader title="Réglages" description="Modèles d’annonce, marge minimale, rappels, catégories et mesures." />
+      <p className="m-0 text-sm text-subtle">
+        <a href="/bienvenue#revoir" className="font-semibold text-pin-ink">Revoir l’intro de Vendia</a> (l’animation d’entrée, vue une seule fois).
+      </p>
       <Suspense fallback={<Skeleton className="h-96" />}>
         <SettingsContent />
       </Suspense>

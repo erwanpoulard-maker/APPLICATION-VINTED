@@ -1,5 +1,5 @@
-// Pli · pont entre l'application Pli et l'extension.
-// Tourne uniquement sur le site Pli. Reçoit l'annonce envoyée par la fiche article
+// Vendia · pont entre l'application Vendia et l'extension.
+// Tourne uniquement sur le site Vendia. Reçoit l'annonce envoyée par la fiche article
 // et la garde dans le stockage local de l'extension (sur ce PC uniquement).
 (() => {
   const VERSION = chrome.runtime.getManifest().version;
@@ -11,7 +11,7 @@
   mark();
   document.addEventListener("DOMContentLoaded", mark);
 
-  // Quand la série avance (vous avez enregistré un brouillon sur Vinted), Pli est prévenu tout de suite.
+  // Quand la série avance (vous avez enregistré un brouillon sur Vinted), Vendia est prévenu tout de suite.
   chrome.storage.onChanged.addListener((changes, area) => {
     if (area === "local" && changes.pliSeries) reply({ type: "series", series: changes.pliSeries.newValue || null });
   });
@@ -25,7 +25,7 @@
       reply({ type: "pong", version: VERSION });
       return;
     }
-    // Pli demande si des brouillons ont été enregistrés sur Vinted (codes d'articles uniquement).
+    // Vendia demande si des brouillons ont été enregistrés sur Vinted (codes d'articles uniquement).
     if (data.type === "drafts") {
       chrome.storage.local.get("pliDrafts").then(({ pliDrafts = {} }) => {
         const codes = Array.isArray(data.codes) ? data.codes.filter((c) => typeof c === "string").slice(0, 500) : Object.keys(pliDrafts);
@@ -44,13 +44,13 @@
       );
       return;
     }
-    // Série de brouillons : Pli tient la liste, l'extension dit où on en est.
+    // Série de brouillons : Vendia tient la liste, l'extension dit où on en est.
     if (data.type === "series-start" && data.series) {
       const s = data.series;
       const codes = Array.isArray(s.codes) ? s.codes.filter((c) => typeof c === "string").slice(0, 200).map((c) => c.slice(0, 40)) : [];
       if (!codes.length) return;
       const index = Math.max(0, Math.min(codes.length, Number(s.index) || 0));
-      // Pause choisie dans Pli entre deux brouillons (0 = aucune), affichée en compte à rebours.
+      // Pause choisie dans Vendia entre deux brouillons (0 = aucune), affichée en compte à rebours.
       const pauseSec = Math.max(0, Math.min(600, Math.round(Number(s.pauseSec) || 0)));
       const pliSeries = { id: str(s.id, 40), codes, total: codes.length, index, stopped: false, pauseSec, startedAt: Date.now(), advancedAt: Date.now() };
       // Une annonce restée d'avant ne doit pas être remplie à la place du premier article.

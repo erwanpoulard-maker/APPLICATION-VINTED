@@ -10,10 +10,10 @@ import { moveItem } from "./status-actions";
 
 /** Ce qui s'affiche juste après un clic, pour qu'il n'y ait pas de doute sur ce qui a été noté. */
 const DONE_TEXT: Partial<Record<ItemStatus, string>> = {
-  publie: "Noté dans Pli : en vente. Rien n’a changé sur Vinted.",
-  vendu: "Noté dans Pli : vendu, à expédier.",
-  expedie: "Noté dans Pli : expédié.",
-  pret: "Noté dans Pli : de retour en création.",
+  publie: "Noté dans Vendia : en vente. Rien n’a changé sur Vinted.",
+  vendu: "Noté dans Vendia : vendu, à expédier.",
+  expedie: "Noté dans Vendia : expédié.",
+  pret: "Noté dans Vendia : de retour en création.",
 };
 
 /**

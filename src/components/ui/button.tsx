@@ -12,15 +12,15 @@ const VARIANTS: Record<Variant, string> = {
 };
 
 const BASE =
-  "inline-flex h-10 items-center md:h-[38px] justify-center gap-2 rounded-md px-3.5 text-sm font-[550] whitespace-nowrap " +
-  "transition-[background,box-shadow,transform] duration-150 active:translate-y-px disabled:cursor-not-allowed disabled:opacity-50";
+  "relative overflow-hidden inline-flex h-10 items-center md:h-[40px] justify-center gap-2 rounded-full px-4 text-sm font-semibold whitespace-nowrap " +
+  "transition-[background,box-shadow,transform] duration-150 active:scale-[.96] disabled:cursor-not-allowed disabled:opacity-50";
 
 export function Button({
   variant = "secondary",
   className,
   ...props
 }: ComponentProps<"button"> & { variant?: Variant }) {
-  return <button className={cn(BASE, VARIANTS[variant], className)} {...props} />;
+  return <button data-fx className={cn(BASE, VARIANTS[variant], className)} {...props} />;
 }
 
 export function ButtonLink({
@@ -35,7 +35,7 @@ export function ButtonLink({
   children: ReactNode;
 }) {
   return (
-    <Link href={href} className={cn(BASE, "no-underline", VARIANTS[variant], className)}>
+    <Link data-fx href={href} className={cn(BASE, "no-underline", VARIANTS[variant], className)}>
       {children}
     </Link>
   );

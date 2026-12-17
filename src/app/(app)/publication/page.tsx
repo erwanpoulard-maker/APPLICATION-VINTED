@@ -122,7 +122,7 @@ async function Plan() {
       ) : null}
 
       <p className="m-0 text-xs text-subtle">
-        Pli ne publie rien à ta place : il te dit quoi publier et quand. Publier chaque jour un peu, plutôt que tout d’un coup, garde ton dressing en haut des
+        Vendia ne publie rien à ta place : il te dit quoi publier et quand. Publier chaque jour un peu, plutôt que tout d’un coup, garde ton dressing en haut des
         résultats. Tes conseils parlent de 6 à 10 annonces par jour ; règle le rythme ci-dessus.
       </p>
     </div>

@@ -89,12 +89,15 @@ export const IconChevronRight = (p: IconProps) => (
   <svg {...base({ size: 14, ...p })}><path d="M9 6l6 6-6 6" /></svg>
 );
 
+/** Logo Vendia : le V au coin replié (revers), sur tuile bleu Klein. */
 export function LogoMark({ size = 28 }: { size?: number }) {
   return (
-    <svg width={size} height={size} viewBox="0 0 28 28" aria-hidden="true">
-      <rect width="28" height="28" rx="7" fill="#0E6B4F" />
-      <path d="M8 7h8l4 4v10H8z" fill="#E6F2ED" />
-      <path d="M16 7v4h4z" fill="#7FC4A8" />
+    <svg width={size} height={size} viewBox="0 0 100 100" aria-hidden="true">
+      <rect width="100" height="100" rx="22" fill="#1D33F0" />
+      <g transform="translate(17 18) scale(.66)">
+        <polygon points="35.0,14.0 50,57 65,14 90,14 59,87 41,87 20.5,38.8" fill="#FFFFFF" />
+        <polygon points="35.0,14.0 20.5,38.8 47.3,35.7" fill="#0B0B0C" />
+      </g>
     </svg>
   );
 }

@@ -22,7 +22,7 @@ export default function MessagesPage() {
     <>
       <PageHeader
         title="Messages acheteurs"
-        description="Collez le message d’un acheteur : Pli reconnaît la question et écrit la réponse avec les infos de l’article. Vous la copiez et l’envoyez vous-même sur Vinted."
+        description="Collez le message d’un acheteur : Vendia reconnaît la question et écrit la réponse avec les infos de l’article. Vous la copiez et l’envoyez vous-même sur Vinted."
       />
       <Suspense fallback={<Skeleton className="h-96" />}>
         <Messages />
@@ -129,7 +129,7 @@ async function Messages() {
       </Card>
 
       <p className="m-0 text-xs text-subtle">
-        Pli ne lit pas vos conversations Vinted et n’envoie rien : pas de réponse automatique, pas d’offre acceptée à votre place. Les compteurs « copiée » et « a mené à
+        Vendia ne lit pas vos conversations Vinted et n’envoie rien : pas de réponse automatique, pas d’offre acceptée à votre place. Les compteurs « copiée » et « a mené à
         une vente » vous montrent quelles réponses marchent. Les offres se font toujours dans Vinted ; voir aussi la <Link href="/rappels">page Rappels</Link>.
       </p>
     </div>
