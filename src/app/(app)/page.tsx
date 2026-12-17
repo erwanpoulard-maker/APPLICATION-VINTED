@@ -2,10 +2,10 @@ import { plural } from "@/lib/text/plural";
 import { Suspense } from "react";
 import Link from "next/link";
 import { connection } from "next/server";
-import { ButtonLink } from "@/components/ui/button";
+import { Bienvenue, Parcours } from "@/components/home/parcours";
 import { Card, CardTitle, Kpi } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/empty-state";
-import { IconCalendar, IconChevronRight, IconClock, IconGroups, IconImport, IconList, IconPlus, IconSend } from "@/components/ui/icons";
+import { IconCalendar, IconChevronRight, IconClock, IconSend } from "@/components/ui/icons";
 import { currentMonth, monthName, monthPlan } from "@/lib/advice/seasons";
 import { PageHeader } from "@/components/ui/page-header";
 import { StatusBadge } from "@/components/ui/status-badge";
@@ -22,18 +22,6 @@ export default function DashboardPage() {
       <PageHeader
         eyebrow={<Today />}
         title="Bonjour, voici votre atelier"
-        actions={
-          <>
-            <ButtonLink href="/articles/nouveau">
-              <IconPlus />
-              Nouvel article
-            </ButtonLink>
-            <ButtonLink href="/importer" variant="primary">
-              <IconImport size={16} />
-              Importer des photos
-            </ButtonLink>
-          </>
-        }
       />
       <Suspense fallback={<DashboardSkeleton />}>
         <DashboardData />
@@ -98,8 +86,13 @@ async function DashboardData() {
   const month = currentMonth();
   const season = monthPlan(month);
 
+  // Premier passage : rien dans Pli. Une seule chose à montrer, par où commencer.
+  if (s.inStock === 0 && s.photosToSort === 0 && s.onSale === 0) return <Bienvenue />;
+
   return (
     <>
+      <Parcours counts={{ inStock: s.inStock, photosToSort: s.photosToSort, toComplete: s.toPrepare, ready: pub.ready, onSale: s.onSale }} />
+
       <section aria-label="Indicateurs" className="grid grid-cols-2 gap-2.5 sm:grid-cols-[repeat(auto-fit,minmax(210px,1fr))] sm:gap-3">
         <Kpi label="Articles en stock" value={s.inStock} hint={`dont ${s.toPrepare} à préparer`} />
         <Kpi label="En vente sur Vinted" value={s.onSale} hint={`${plural(pub.ready, "annonce(s) prête(s)")} à publier`} />
@@ -118,10 +111,10 @@ async function DashboardData() {
 
       <section className="flex flex-wrap gap-4">
         <Card className="flex-[2_1_520px]">
-          <CardTitle aside={`${s.inStock} articles actifs`}>Répartition du stock</CardTitle>
+          <CardTitle aside={plural(s.inStock, "article(s) actif(s)")}>Répartition du stock</CardTitle>
           {s.inStock === 0 ? (
             <p className="m-0 text-sm text-subtle">
-              Aucun article pour l’instant. Commencez par <Link href="/articles/nouveau" className="font-[550] text-pin">saisir les articles de votre séance</Link>, puis importez les photos.
+              Aucun article actif pour l’instant. <Link href="/importer" className="font-[550] text-pin">Importez une séance photo</Link> : les articles se créent tout seuls.
             </p>
           ) : (
             <div className="flex flex-col gap-4">
@@ -160,8 +153,6 @@ async function DashboardData() {
             title={`${plural(toReview, "annonce(s)")} à réexaminer`}
             hint={pub.lifecycle ? `dont ${plural(pub.lifecycle, "proposition(s)")} de baisse ou de republication` : "baisse ou republication proposée"}
           />
-          <TodoLink href="/regroupement" tone="green" done={s.photosToSort === 0} icon={<IconGroups />} title={`${plural(s.photosToSort, "photo(s)")} à trier`} hint="à rattacher à un article" />
-          <TodoLink href="/articles/a-completer" tone="neutral" done={s.toPrepare === 0} icon={<IconList />} title={`${plural(s.toPrepare, "fiche(s)")} à compléter`} hint="ce qui manque à chacune, et l’IA remplit le reste" />
           <TodoLink
             href="/saisons"
             tone="neutral"
