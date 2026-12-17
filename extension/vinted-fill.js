@@ -349,6 +349,9 @@
     const s = String(size || "").trim();
     if (!s) return [];
     if (/^taille unique$/i.test(s)) return ["Taille unique"];
+    // Jeans : « W33 | FR 42 » chez les hommes ; chez les femmes Vinted n'a que des puces « FR 34 ».
+    const jean = /^W\s*(\d+)\s*\|\s*FR\s*(\d+)/i.exec(s);
+    if (jean) return [s, `FR ${jean[2]}`, `W${jean[1]}`];
     if (/^W\d+/i.test(s)) return [s];
     const out = [];
     const parts = s.split(/\s*\/\s*/).filter(Boolean);
@@ -544,8 +547,36 @@
         add(label, r.ok, r.ok ? r.chip : `« ${values[0]} » introuvable (essayé : ${r.tried.join(", ")}) : choisissez-la vous-même`);
         continue;
       }
+      if (key === "brand") {
+        // « Denizen from Levi's » : Vinted connaît souvent « Denizen » ou « Levi's » seuls.
+        const tries = [...new Set([values[0], ...values[0].split(/\s+(?:from|by|x|pour|par)\s+/i), values[0].split(/\s+/)[0]].map((b) => b.trim()).filter(Boolean))];
+        let got = null;
+        for (const b of tries) {
+          const r = await choose(find(SPECS.brand) || field, [b]);
+          if (r.ok) {
+            got = b;
+            break;
+          }
+          await sleep(300);
+        }
+        const shownBrand = document.querySelector('[data-testid="brand-select-dropdown-input--value"]');
+        const already = shownBrand && !/selectionne/.test(norm(shownBrand.textContent)) ? shownBrand.textContent.trim() : "";
+        if (got) add(label, true, got === values[0] ? got : `${got} (pour « ${values[0]} »)`);
+        else if (already) add(label, false, `« ${values[0]} » introuvable ; Vinted a proposé « ${already} », vérifiez`);
+        else add(label, false, `« ${values[0]} » introuvable dans la liste`);
+        continue;
+      }
       if (key === "color") {
-        const r = await choose(field, values, { close: true });
+        let r = await choose(field, values, { close: true });
+        // La liste des couleurs arrive parfois après la catégorie : un second essai suffit.
+        {
+          const el = document.querySelector('[data-testid="color-select-dropdown-input--value"]');
+          const left = el ? values.filter((c) => !norm(el.textContent).includes(norm(c))) : [];
+          if (left.length) {
+            await sleep(800);
+            r = await choose(find(SPECS.color) || field, left, { close: true });
+          }
+        }
         // On ne coche pas sur parole : on relit ce que Vinted affiche.
         const shownEl = document.querySelector('[data-testid="color-select-dropdown-input--value"]');
         const missing = shownEl

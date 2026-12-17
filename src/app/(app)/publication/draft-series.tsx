@@ -208,7 +208,7 @@ export function DraftSeries({ items, noPhoto = 0 }: { items: SeriesItem[]; noPho
                   <Link href={`/articles/${c}`} className="font-mono">
                     {c}
                   </Link>{" "}
-                  {titleOf(c)} :{" "}
+                  {titleOf(c) !== c ? titleOf(c) : ""} :{" "}
                   {!d ? (
                     <span className="text-subtle">passé, pas de brouillon</span>
                   ) : d.missing.length ? (
