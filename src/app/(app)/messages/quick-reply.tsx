@@ -25,9 +25,9 @@ import { countReply, prepareReplies } from "./actions";
 import { askExtension } from "@/lib/extension/bridge";
 
 /**
- * Répondre à un acheteur en un geste : il colle le message reçu, Pli
+ * Répondre à un acheteur en un geste : il colle le message reçu, Vendia
  * reconnaît la question et propose la réponse remplie avec l'article.
- * Il ajuste le ton, copie, et l'envoie lui-même sur Vinted : Pli ne lit
+ * Il ajuste le ton, copie, et l'envoie lui-même sur Vinted : Vendia ne lit
  * pas ses conversations et n'envoie rien.
  */
 
@@ -45,7 +45,7 @@ interface Entry {
   /** Réponse retouchée à la main dans la case. */
   edited: string | null;
   done: boolean;
-  /** Venu d'une conversation Vinted (bouton Pli de l'extension) : nom et numéro de l'annonce, numéro de la conversation. */
+  /** Venu d'une conversation Vinted (bouton Vendia de l'extension) : nom et numéro de l'annonce, numéro de la conversation. */
   hint?: string;
   vintedId?: string;
   conversation?: string;
@@ -151,7 +151,7 @@ export function QuickReply({
       const saved = JSON.parse(localStorage.getItem(STORAGE) ?? "null") as Entry[] | null;
       let list = Array.isArray(saved) && saved.length ? saved.map((e) => ({ ...newEntry(null, e.id), ...e })) : null;
       let current = list ? (list.find((e) => !e.done) ?? list[0]).id : null;
-      // Ouvert depuis une conversation Vinted par le bouton Pli de l'extension.
+      // Ouvert depuis une conversation Vinted par le bouton Vendia de l'extension.
       const q = new URLSearchParams(window.location.search);
       if (q.get("depuis") === "vinted") {
         const fresh: Entry = {
@@ -382,7 +382,7 @@ export function QuickReply({
                   ))}
                 </ul>
               ) : (
-                <span className="text-xs text-subtle">Choisissez l’article dont parle l’acheteur : Pli remplit la réponse avec ses prix, mesures, taille et état.</span>
+                <span className="text-xs text-subtle">Choisissez l’article dont parle l’acheteur : Vendia remplit la réponse avec ses prix, mesures, taille et état.</span>
               )}
             </>
           )}
@@ -392,7 +392,7 @@ export function QuickReply({
       {hasText ? (
         <div className="flex flex-col gap-1.5 text-[13px]">
           <span className="font-[550]">
-            {r.detected.length ? "L’acheteur parle de" : "Pli n’a pas reconnu la question : choisissez-la"}
+            {r.detected.length ? "L’acheteur parle de" : "Vendia n’a pas reconnu la question : choisissez-la"}
           </span>
           <span className="flex flex-wrap gap-1.5">
             {(Object.keys(INTENT_LABELS) as Intent[]).map((i) => {
@@ -446,7 +446,7 @@ export function QuickReply({
             </span>
           ) : r.firstStep != null ? (
             <span className="text-muted">
-              Pas de montant dans le message : Pli propose votre 1er palier, {formatEuroShort(r.firstStep)}. Faites l’offre dans Vinted.
+              Pas de montant dans le message : Vendia propose votre 1er palier, {formatEuroShort(r.firstStep)}. Faites l’offre dans Vinted.
             </span>
           ) : null}
         </div>
@@ -458,7 +458,7 @@ export function QuickReply({
         </p>
       ) : null}
 
-      {hasText && code && ctxState === "loading" ? <p className="m-0 text-xs text-subtle">Pli prépare la réponse…</p> : null}
+      {hasText && code && ctxState === "loading" ? <p className="m-0 text-xs text-subtle">Vendia prépare la réponse…</p> : null}
       {hasText && code && ctxState === null ? <p className="m-0 text-xs text-warn-ink">Article introuvable ou base pas joignable. Réessayez dans un instant.</p> : null}
       {r.missing.map((m) => (
         <p key={m} className="m-0 text-xs text-warn-ink">
@@ -505,10 +505,10 @@ export function QuickReply({
           </span>
           {sent === "ok" ? (
             <p className="m-0 text-xs text-pin-ink">
-              {entry.conversation ? "La réponse arrive dans la case de la conversation." : "Ouvrez la conversation sur Vinted : un cadre Pli vous propose de mettre la réponse dans la case."} Relisez-la, puis appuyez vous-même sur Envoyer.
+              {entry.conversation ? "La réponse arrive dans la case de la conversation." : "Ouvrez la conversation sur Vinted : un cadre Vendia vous propose de mettre la réponse dans la case."} Relisez-la, puis appuyez vous-même sur Envoyer.
             </p>
           ) : sent === "old" ? (
-            <p className="m-0 text-xs text-warn-ink">Votre extension Pli est trop ancienne pour ça : installez la version 1.4.0 (page Extension), ou copiez la réponse.</p>
+            <p className="m-0 text-xs text-warn-ink">Votre extension Vendia est trop ancienne pour ça : installez la version 1.4.0 (page Extension), ou copiez la réponse.</p>
           ) : sent === "none" ? (
             <p className="m-0 text-xs text-warn-ink">L’extension n’a pas répondu. Rechargez la page, ou copiez la réponse.</p>
           ) : null}

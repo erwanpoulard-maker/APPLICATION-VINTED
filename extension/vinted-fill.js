@@ -1,11 +1,11 @@
-// Pli · remplissage de la page « Vendre » de Vinted.
+// Vendia · remplissage de la page « Vendre » de Vinted.
 //
 // Ce que fait ce script, et rien d'autre :
-// - il remplit le formulaire quand VOUS avez cliqué « Poster sur Vinted » dans Pli
-//   (ou « Remplir l'annonce » dans le cadre Pli) ;
+// - il remplit le formulaire quand VOUS avez cliqué « Poster sur Vinted » dans Vendia
+//   (ou « Remplir l'annonce » dans le cadre Vendia) ;
 // - photos, titre, description, catégorie, marque, taille, état, couleur, matière, prix ;
 // - il ne clique JAMAIS sur le bouton de publication : c'est vous qui relisez et publiez ;
-// - si VOUS avez cliqué « Mettre en brouillon sur Vinted » dans Pli, il clique ensuite sur le
+// - si VOUS avez cliqué « Mettre en brouillon sur Vinted » dans Vendia, il clique ensuite sur le
 //   bouton brouillon de Vinted (un brouillon reste privé, rien n'est publié) ;
 // - il n'envoie rien à Vinted lui-même, ne lit pas vos cookies, ne tourne pas en arrière-plan.
 (() => {
@@ -22,7 +22,7 @@
   let filledHere = false;
   let series = null; // copie de pliSeries
   const seriesActive = () => !!(series && !series.stopped && series.index < series.total);
-  // Pause fixe entre deux brouillons, choisie dans Pli (pas avant le premier).
+  // Pause fixe entre deux brouillons, choisie dans Vendia (pas avant le premier).
   const pauseLeft = () => (series && series.index > 0 && series.pauseSec ? series.advancedAt + series.pauseSec * 1000 - Date.now() : 0);
   const clock = (ms) => {
     const sec = Math.ceil(ms / 1000);
@@ -357,7 +357,7 @@
     const parts = s.split(/\s*\/\s*/).filter(Boolean);
     const letters = parts.find((p) => /^(\d?X{0,3}[SML]|XXXS|XXS|XS|\dXL|XXL|XXXL|XL)$/i.test(p));
     const nums = parts.filter((p) => /^\d{2}$/.test(p));
-    // Fiche Pli « XL / 42 / 14 » ou « 42/44 » : le premier nombre est la taille française.
+    // Fiche Vendia « XL / 42 / 14 » ou « 42/44 » : le premier nombre est la taille française.
     const fr = nums[0];
     if (fr) out.push(`FR ${fr}`, `EU ${fr}`);
     if (letters) out.push(letters.toUpperCase());
@@ -407,7 +407,7 @@
   /**
    * Vinted propose ses propres catégories (« Deux pièces — Femmes > Vêtements > Maillots de bain »)
    * dès que les photos sont là, et a un champ « Trouver une catégorie ».
-   * On prend la ligne dont le chemin est exactement celui de Pli ; sinon on descend dans la liste.
+   * On prend la ligne dont le chemin est exactement celui de Vendia ; sinon on descend dans la liste.
    */
   function categoryRow(path) {
     // Lettres et chiffres seuls : la ligne colle le nom et le chemin, avec ou sans tiret ni espace.
@@ -465,9 +465,9 @@
     // La page Vinted se charge en plusieurs fois : on attend le formulaire.
     await waitFor(() => find(SPECS.title) || photoInput(), 15000, 250);
 
-    // 1. Photos, dans l'ordre de Pli.
+    // 1. Photos, dans l'ordre de Vendia.
     const input = photoInput();
-    if (!listing.photos.length) add("Photos", false, "aucune photo dans la fiche Pli");
+    if (!listing.photos.length) add("Photos", false, "aucune photo dans la fiche Vendia");
     else if (!input) add("Photos", false, "zone photos introuvable : ajoutez-les à la main");
     else {
       const files = await Promise.all(listing.photos.map((p, i) => dataUrlToFile(p, `${listing.code || "pli"}-${i + 1}`)));
@@ -503,7 +503,7 @@
       ["size", "Taille", listing.size ? [listing.size] : []],
       ["condition", "État", listing.condition ? [listing.condition] : []],
       ["color", "Couleur", listing.colors.slice(0, 2)],
-      // Pli envoie les noms de Vinted (« Coton », pas « 100 % coton ») ; l'ancien champ sert de secours.
+      // Vendia envoie les noms de Vinted (« Coton », pas « 100 % coton ») ; l'ancien champ sert de secours.
       ["material", "Matériau", listing.materials.length ? listing.materials : listing.material ? [listing.material] : []],
     ];
     let categoryOk = true;
@@ -527,7 +527,7 @@
         if (!chosen) {
           escape();
           categoryOk = false;
-          add(label, false, `« ${values.join(" › ")} » n'existe pas chez Vinted : choisissez-la vous-même, puis corrigez-la dans la fiche Pli`);
+          add(label, false, `« ${values.join(" › ")} » n'existe pas chez Vinted : choisissez-la vous-même, puis corrigez-la dans la fiche Vendia`);
         } else add(label, true, last);
         continue;
       }
@@ -683,7 +683,7 @@
     }
   }
 
-  // ---------- Panneau Pli (en bas à droite) ----------
+  // ---------- Panneau Vendia (en bas à droite) ----------
 
   let host = null;
   let shadow = null;
@@ -751,12 +751,12 @@
     const state = current || { listing: null };
     const l = state.listing;
     const pos = l && l.series && series && series.id === l.series.id ? `Série ${l.series.index + 1} sur ${l.series.total} · ` : "";
-    const head = `<div class="head"><b>Pli</b><span>${l ? esc(pos + l.code + " · " + (l.title || "")) : "aucune annonce"}</span>
+    const head = `<div class="head"><b>Vendia</b><span>${l ? esc(pos + l.code + " · " + (l.title || "")) : "aucune annonce"}</span>
       <button type="button" data-act="toggle" title="Réduire ou ouvrir">${collapsed ? "▴" : "▾"}</button></div>`;
     let body = "";
     let toCopy = [];
     if (!collapsed && !l) {
-      body = `<div class="body"><p class="muted">Aucune annonce reçue. Dans Pli, ouvrez une fiche et cliquez « Poster sur Vinted ».</p></div>`;
+      body = `<div class="body"><p class="muted">Aucune annonce reçue. Dans Vendia, ouvrez une fiche et cliquez « Poster sur Vinted ».</p></div>`;
     } else if (!collapsed) {
       const rows = state.report
         ? `<ul>${state.report
@@ -782,7 +782,7 @@
         ${toCopy.length ? `<ul>${toCopy.map(([k, v], i) => `<li><span></span><span class="k">${esc(k)}</span><span class="n">${esc(v.length > 60 ? v.slice(0, 60) + "…" : v)} <button type="button" class="copy" data-copy="${i}">Copier</button></span></li>`).join("")}</ul>` : ""}
         ${state.report && !state.busy ? `<button type="button" class="main alt" data-act="fill">Remplir à nouveau</button>` : ""}
         ${pos && seriesActive() && !state.busy ? `<div style="display:flex;gap:8px"><button type="button" class="main alt" style="flex:1" data-act="skip">Passer cet article</button><button type="button" class="main alt" style="flex:1" data-act="stop">Arrêter la série</button></div>` : ""}
-        <p class="muted">Pli ne clique jamais sur « Ajouter » : c'est vous qui publiez.${l.draft ? " En mode brouillon, Pli clique seulement « Sauvegarder le brouillon »." : ""}</p>
+        <p class="muted">Vendia ne clique jamais sur « Ajouter » : c'est vous qui publiez.${l.draft ? " En mode brouillon, Vendia clique seulement « Sauvegarder le brouillon »." : ""}</p>
         <p class="muted">Un champ reste vide ? <button type="button" class="copy" data-act="diag">Copier le diagnostic</button> et collez-le à Claude.</p>
       </div>`;
     }
@@ -869,7 +869,7 @@
       shadow = host.attachShadow({ mode: "open" });
       document.documentElement.appendChild(host);
     }
-    const html = `<style>${STYLE}</style><div class="box"><div class="head"><b>Pli</b><span>Série de brouillons</span></div><div class="body">
+    const html = `<style>${STYLE}</style><div class="box"><div class="head"><b>Vendia</b><span>Série de brouillons</span></div><div class="body">
       <p class="status ${finished ? "done" : "work"}">${esc(text)}</p>
       ${paused ? `<button type="button" class="main" data-act="now">Passer la pause</button>` : ""}
       ${finished ? "" : `<button type="button" class="main alt" data-act="stop">Arrêter la série</button>`}</div></div>`;
@@ -926,12 +926,12 @@
         const prev = drafts[l.code || "?"] || { missing: [] };
         drafts[l.code || "?"] = { at: Date.now(), missing: [...new Set([...(prev.missing || []), "brouillon peut-être pas enregistré"])] };
         await chrome.storage.local.set({ [DRAFTS_KEY]: drafts });
-        // eslint-disable-next-line @next/next/no-location-assign-relative-destination -- page de Vinted, pas de Pli
+        // eslint-disable-next-line @next/next/no-location-assign-relative-destination -- page de Vinted, pas de Vendia
         if (series.index < series.total) location.href = `${location.origin}/items/new`;
       }
     }
     // Passer sans enregistrer : on recharge une page Vendre vierge pour le suivant.
-    // eslint-disable-next-line @next/next/no-location-assign-relative-destination -- page de Vinted, pas de Pli
+    // eslint-disable-next-line @next/next/no-location-assign-relative-destination -- page de Vinted, pas de Vendia
     if (!saved && series.index < series.total) location.href = `${location.origin}/items/new`;
   }
 
@@ -966,11 +966,11 @@
             return;
           }
           if (nextOfSeries) {
-            // eslint-disable-next-line @next/next/no-location-assign-relative-destination -- page de Vinted, pas de Pli
+            // eslint-disable-next-line @next/next/no-location-assign-relative-destination -- page de Vinted, pas de Vendia
             location.href = `${location.origin}/items/new`;
             return;
           }
-          seriesPanel(`Série ${series.index + 1} sur ${series.total} : Pli prépare l'article suivant… Gardez l'onglet Pli ouvert.`);
+          seriesPanel(`Série ${series.index + 1} sur ${series.total} : Vendia prépare l'article suivant… Gardez l'onglet Vendia ouvert.`);
           return;
         }
         if (series && !series.stopped && series.index >= series.total && Date.now() - series.advancedAt < 10 * 60 * 1000) {

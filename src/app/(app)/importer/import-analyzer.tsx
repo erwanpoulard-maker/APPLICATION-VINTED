@@ -366,7 +366,7 @@ export function ImportAnalyzer({
   /**
    * Prépare des photos. Par défaut, une nouvelle séance remplace l'ancienne.
    * `append` : ajoutées à la séance en cours (téléphone : deuxième sélection dans la pellicule, photo prise sur le moment).
-   * `stampNow` : photo prise à l'instant dans Pli. L'appareil photo du navigateur n'écrit pas
+   * `stampNow` : photo prise à l'instant dans Vendia. L'appareil photo du navigateur n'écrit pas
    * d'EXIF ; l'heure d'arrivée est alors l'heure réelle de la prise (à quelques secondes près).
    */
   const analyze = useCallback(
@@ -405,7 +405,7 @@ export function ImportAnalyzer({
           let date = resolveTakenAt(raw);
           if (opts.stampNow && !date.takenAt) {
             // Une milliseconde d'écart par photo pour garder l'ordre de prise.
-            date = { takenAt: new Date(arrivedAt + i + k).toISOString(), source: "manuelle", status: "ok", note: "Heure de la prise dans Pli" };
+            date = { takenAt: new Date(arrivedAt + i + k).toISOString(), source: "manuelle", status: "ok", note: "Heure de la prise dans Vendia" };
           }
           const photo: PreparedPhoto = { id: hash, name: file.name, bytes: file.size, date, model: raw.Model, exif: raw };
           try {

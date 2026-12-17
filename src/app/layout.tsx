@@ -7,11 +7,11 @@ import { ClickFx } from "@/components/ui/click-fx";
 const archivo = Archivo({ subsets: ["latin"], axes: ["wdth"], variable: "--font-archivo", display: "swap" });
 
 export const metadata: Metadata = {
-  title: { default: "Pli", template: "%s · Pli" },
+  title: { default: "Vendia", template: "%s · Vendia" },
   description: "Gestion de la revente de vêtements : photos, articles, prix et rappels.",
   robots: { index: false, follow: false },
-  applicationName: "Pli",
-  appleWebApp: { capable: true, title: "Pli", statusBarStyle: "black" },
+  applicationName: "Vendia",
+  appleWebApp: { capable: true, title: "Vendia", statusBarStyle: "black" },
   icons: { apple: "/icons/apple-touch-icon.png" },
   formatDetection: { telephone: false },
 };
@@ -24,7 +24,7 @@ export const viewport: Viewport = {
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    // suppressHydrationWarning : l’extension Pli marque <html> (data-pli-extension) avant que React ne prenne la main.
+    // suppressHydrationWarning : l’extension Vendia marque <html> (data-pli-extension) avant que React ne prenne la main.
     <html lang="fr" suppressHydrationWarning className={`${archivo.variable} ${GeistMono.variable}`}>
       <body>
         {children}

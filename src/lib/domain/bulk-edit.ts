@@ -1,5 +1,5 @@
 /**
- * Modifier plusieurs fiches d'un coup, dans Pli seulement : rien ne change sur
+ * Modifier plusieurs fiches d'un coup, dans Vendia seulement : rien ne change sur
  * Vinted. Le nouveau prix est arrondi à l'euro et ne passe jamais sous le
  * prix plancher de l'article.
  */

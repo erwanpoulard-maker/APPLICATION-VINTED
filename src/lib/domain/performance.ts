@@ -1,6 +1,6 @@
 /**
  * Performance des annonces et bilan des ventes. Les vues et favoris sont ceux
- * que l'utilisateur recopie depuis Vinted : Pli ne lit jamais Vinted. Le
+ * que l'utilisateur recopie depuis Vinted : Vendia ne lit jamais Vinted. Le
  * conseil dit quoi faire ; c'est l'utilisateur qui le fait, sur Vinted.
  */
 

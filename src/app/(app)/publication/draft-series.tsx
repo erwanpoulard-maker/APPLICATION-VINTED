@@ -49,7 +49,7 @@ const newSeriesId = () => Math.random().toString(36).slice(2, 10);
 const savedSeriesId = () => (typeof window === "undefined" ? null : window.localStorage.getItem(STORE));
 
 /**
- * Série de brouillons : vous choisissez les articles, Pli les passe à l'extension UN PAR UN.
+ * Série de brouillons : vous choisissez les articles, Vendia les passe à l'extension UN PAR UN.
  * Pour chaque article, Vinted se remplit et c'est VOUS qui cliquez « Sauvegarder le brouillon » ;
  * l'article suivant s'ouvre alors tout seul. Aucun clic automatique sur un bouton de Vinted.
  */
@@ -77,7 +77,7 @@ export function DraftSeries({ items, noPhoto = 0 }: { items: SeriesItem[]; noPho
     try {
       setPreparing(`Préparation de ${code}…`);
       const data = await loadVintedListing(code);
-      if (!data) throw new Error(`${code} introuvable dans Pli`);
+      if (!data) throw new Error(`${code} introuvable dans Vendia`);
       const photos: string[] = [];
       for (const [i, url] of data.photoUrls.entries()) {
         setPreparing(`Préparation de ${code} : photo ${i + 1}/${data.photoUrls.length}…`);
@@ -153,7 +153,7 @@ export function DraftSeries({ items, noPhoto = 0 }: { items: SeriesItem[]; noPho
   if (ext.kind === "phone" || ext.kind === "browser" || ext.kind === "missing") {
     return (
       <p className="m-0 text-sm text-subtle">
-        Brouillons en série : depuis l’ordinateur, avec l’extension Pli.{" "}
+        Brouillons en série : depuis l’ordinateur, avec l’extension Vendia.{" "}
         {ext.kind === "missing" ? <Link href="/extension">Installer l’extension</Link> : null}
       </p>
     );
@@ -225,7 +225,7 @@ export function DraftSeries({ items, noPhoto = 0 }: { items: SeriesItem[]; noPho
           <p className="m-0 text-xs text-subtle">
             Chaque article est rempli puis enregistré en brouillon, même s’il manque une information, et le suivant s’ouvre tout seul
             {ours.pauseSec ? ` après une pause de ${pauseLabel(ours.pauseSec)} (compte à rebours dans Vinted, bouton « Passer la pause »)` : ""}. Rien n’est publié. Garde
-            cette page Pli ouverte et ne touche pas l’onglet Vinted pendant la série. Si rien ne bouge,{" "}
+            cette page Vendia ouverte et ne touche pas l’onglet Vinted pendant la série. Si rien ne bouge,{" "}
             <button type="button" className="underline" onClick={() => start(ours.codes, ours.index, ours.id)}>
               rouvrir Vinted sur {ours.codes[ours.index]}
             </button>

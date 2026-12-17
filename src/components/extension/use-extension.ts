@@ -24,8 +24,8 @@ async function detect(): Promise<ExtensionState> {
 }
 
 /**
- * L'extension Pli est-elle là, et à jour ? Revérifie quand on revient sur l'onglet.
- * (Chrome n'ajoute l'extension qu'aux pages chargées APRÈS son installation : il faut recharger Pli.)
+ * L'extension Vendia est-elle là, et à jour ? Revérifie quand on revient sur l'onglet.
+ * (Chrome n'ajoute l'extension qu'aux pages chargées APRÈS son installation : il faut recharger Vendia.)
  */
 export function useExtension(): ExtensionState {
   const [state, setState] = useState<ExtensionState>({ kind: "checking" });

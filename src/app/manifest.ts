@@ -1,11 +1,11 @@
 import type { MetadataRoute } from "next";
 
-/** Permet d'ajouter Pli à l'écran d'accueil du téléphone et de l'ouvrir comme une application. */
+/** Permet d'ajouter Vendia à l'écran d'accueil du téléphone et de l'ouvrir comme une application. */
 export default function manifest(): MetadataRoute.Manifest {
   return {
     id: "/",
-    name: "Pli",
-    short_name: "Pli",
+    name: "Vendia",
+    short_name: "Vendia",
     description: "Gestion de la revente de vêtements : stock, fiches, prix, messages et rappels.",
     lang: "fr",
     start_url: "/",

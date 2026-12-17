@@ -1,6 +1,6 @@
 import manifest from "../../../extension/manifest.json";
 
-/** Version de l'extension livrée avec cette version de Pli (lue dans extension/manifest.json). */
+/** Version de l'extension livrée avec cette version de Vendia (lue dans extension/manifest.json). */
 export const EXTENSION_VERSION: string = manifest.version;
 
 /** -1 si a est plus ancienne que b, 0 si égale, 1 si plus récente. */

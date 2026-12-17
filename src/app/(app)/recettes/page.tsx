@@ -21,7 +21,7 @@ export default function BooksPage({ searchParams }: PageProps<"/recettes">) {
     <>
       <PageHeader
         title="Livre des recettes"
-        description="Chaque vente notée « Vendu » dans Pli, dans l’ordre, avec l’acheteur et le mode de règlement. Exportable pour Excel, avec le registre des achats."
+        description="Chaque vente notée « Vendu » dans Vendia, dans l’ordre, avec l’acheteur et le mode de règlement. Exportable pour Excel, avec le registre des achats."
       />
       <Suspense fallback={<Skeleton className="h-96" />}>
         <Books searchParams={searchParams} />
@@ -132,7 +132,7 @@ async function Books({ searchParams }: { searchParams: PageProps<"/recettes">["s
 
       <p className="m-0 text-xs text-subtle">
         En micro-entreprise d’achat-revente, le livre des recettes et le registre des achats sont obligatoires : date, référence, client, montant, mode de règlement.
-        Pli les tient à partir de ce que vous notez ; vérifiez-les avant de les utiliser. C’est une aide, pas un conseil fiscal : en cas de doute, voyez un comptable
+        Vendia les tient à partir de ce que vous notez ; vérifiez-les avant de les utiliser. C’est une aide, pas un conseil fiscal : en cas de doute, voyez un comptable
         ou l’URSSAF. {!sales?.withBuyer ? "Pour noter le nom des acheteurs, passez d’abord ajout-argent.sql dans Supabase." : null}
       </p>
     </div>

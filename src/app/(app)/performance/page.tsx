@@ -19,7 +19,7 @@ export default function PerformancePage({
     <>
       <PageHeader
         title="Performance"
-        description="Recopie ici les vues et favoris que Vinted affiche sous chaque annonce : Pli te dit quoi faire de chacune. Plus bas, ce qui se vend le mieux. Pli ne lit pas Vinted et n’y change rien."
+        description="Recopie ici les vues et favoris que Vinted affiche sous chaque annonce : Vendia te dit quoi faire de chacune. Plus bas, ce qui se vend le mieux. Vendia ne lit pas Vinted et n’y change rien."
       />
       <Suspense fallback={<Skeleton className="h-96" />}>
         <Listings />
@@ -129,7 +129,7 @@ async function Report({
         <div className="grid gap-2 sm:grid-cols-[2fr_1fr]">
           <Card className="justify-center">
             <p className="m-0 text-sm font-[550]">
-              Pas encore de vente notée dans Pli.
+              Pas encore de vente notée dans Vendia.
             </p>
             <p className="m-0 mt-1 text-sm text-muted">
               Dès que tu cliques « Marquer vendu » sur une fiche, tu verras ici

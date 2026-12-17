@@ -22,7 +22,7 @@ export interface LifecycleRowData {
   atFloor: boolean;
 }
 
-/** Une étape du cycle de vie : Pli propose, vous le faites sur Vinted, puis vous cliquez. */
+/** Une étape du cycle de vie : Vendia propose, vous le faites sur Vinted, puis vous cliquez. */
 export function LifecycleRow({ r }: { r: LifecycleRowData }) {
   const router = useRouter();
   const [pending, start] = useTransition();

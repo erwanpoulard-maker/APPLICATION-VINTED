@@ -7,11 +7,11 @@ import { createClient } from "@/lib/supabase/client";
 import { plural } from "@/lib/text/plural";
 
 /**
- * Pli ouvert sur deux appareils (téléphone + PC) : ce qui est fait sur l'un
+ * Vendia ouvert sur deux appareils (téléphone + PC) : ce qui est fait sur l'un
  * apparaît sur l'autre sans recharger.
  *
  * Toutes les 10 secondes, tant que l'onglet est visible (et tout de suite au
- * retour sur l'onglet), Pli regarde trois repères très légers : la dernière
+ * retour sur l'onglet), Vendia regarde trois repères très légers : la dernière
  * modification d'un article, la dernière photo arrivée et le nombre de
  * photos. Si l'un bouge, la page se met à jour d'elle-même et un petit
  * message dit ce qui est arrivé.

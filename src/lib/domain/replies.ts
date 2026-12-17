@@ -1,5 +1,5 @@
 /**
- * Réponses toutes prêtes aux acheteurs. Pli remplit les trous avec la fiche
+ * Réponses toutes prêtes aux acheteurs. Vendia remplit les trous avec la fiche
  * de l'article ; l'utilisateur copie, relit et envoie lui-même sur Vinted.
  * Rien n'est envoyé automatiquement, et aucune variante n'est tirée au hasard
  * « pour paraître humain » : c'est lui qui écrit, avec ses phrases.

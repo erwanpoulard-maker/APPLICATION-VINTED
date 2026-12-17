@@ -16,7 +16,7 @@ export default function LotsPage() {
     <>
       <PageHeader
         title="Lots fournisseur"
-        description="Un lot = un achat groupé (« PRL1 », 40 pièces pour 120 €). Rattachez-y les articles par leurs numéros : Pli suit combien est vendu, combien est rentré et si le lot est rentable."
+        description="Un lot = un achat groupé (« PRL1 », 40 pièces pour 120 €). Rattachez-y les articles par leurs numéros : Vendia suit combien est vendu, combien est rentré et si le lot est rentable."
       />
       <Suspense fallback={<Skeleton className="h-96" />}>
         <Lots />

@@ -87,7 +87,7 @@ async function ReminderList() {
   );
 }
 
-/** Cycle de vie : Pli propose une baisse ou une republication, vous la faites sur Vinted, puis vous cliquez. */
+/** Cycle de vie : Vendia propose une baisse ou une republication, vous la faites sur Vinted, puis vous cliquez. */
 async function Lifecycle() {
   const data = await getLifecycleToDo();
   if (!data) return null;
@@ -126,7 +126,7 @@ async function Lifecycle() {
         </div>
       </details>
       <p className="m-0 mt-3 text-xs text-subtle">
-        Pli ne change rien sur Vinted : la baisse est proposée, jamais sous votre prix plancher. Vous changez le prix vous-même, puis vous confirmez ici pour garder
+        Vendia ne change rien sur Vinted : la baisse est proposée, jamais sous votre prix plancher. Vous changez le prix vous-même, puis vous confirmez ici pour garder
         l’historique juste.
       </p>
     </Card>

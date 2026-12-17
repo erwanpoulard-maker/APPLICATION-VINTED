@@ -20,7 +20,7 @@ type Step =
 
 /**
  * « Poster sur Vinted » : ouvre la page Vendre de Vinted dans un nouvel onglet et
- * passe l'annonce à l'extension Pli, qui remplit tout. Il reste à relire et cliquer « Ajouter ».
+ * passe l'annonce à l'extension Vendia, qui remplit tout. Il reste à relire et cliquer « Ajouter ».
  */
 export function SendToVinted({
   itemId,
@@ -85,10 +85,10 @@ export function SendToVinted({
   if (blocked && step.kind !== "ready") {
     const why =
       ext.kind === "phone"
-        ? "L’envoi vers Vinted se fait depuis un ordinateur, dans Google Chrome ou Microsoft Edge, avec l’extension Pli. Ouvrez cette fiche sur votre ordinateur."
+        ? "L’envoi vers Vinted se fait depuis un ordinateur, dans Google Chrome ou Microsoft Edge, avec l’extension Vendia. Ouvrez cette fiche sur votre ordinateur."
         : ext.kind === "browser"
-          ? "L’envoi vers Vinted demande Google Chrome ou Microsoft Edge : ce navigateur ne peut pas accueillir l’extension Pli."
-          : "Pour envoyer cet article vers Vinted, il faut d’abord installer l’extension Pli sur ce navigateur. C’est à faire une seule fois, environ 5 minutes, guidé pas à pas.";
+          ? "L’envoi vers Vinted demande Google Chrome ou Microsoft Edge : ce navigateur ne peut pas accueillir l’extension Vendia."
+          : "Pour envoyer cet article vers Vinted, il faut d’abord installer l’extension Vendia sur ce navigateur. C’est à faire une seule fois, environ 5 minutes, guidé pas à pas.";
     return (
       <div className="flex flex-col items-start gap-2 rounded-md border border-[#f0c48a] bg-[#fdf1e2] px-3 py-2.5 text-sm text-[#5a3405]">
         <b>« Mettre en brouillon » et « Poster sur Vinted » ne peuvent pas marcher ici.</b>
@@ -125,7 +125,7 @@ export function SendToVinted({
       </div>
       {ext.kind === "outdated" ? (
         <p className="m-0 text-sm text-[#6b3d06]">
-          Votre extension est ancienne (version {ext.version}, Pli attend la {ext.expected}) : certains champs peuvent rester vides.{" "}
+          Votre extension est ancienne (version {ext.version}, Vendia attend la {ext.expected}) : certains champs peuvent rester vides.{" "}
           <Link href="/extension">La mettre à jour (2 minutes)</Link>
         </p>
       ) : null}
@@ -146,7 +146,7 @@ export function SendToVinted({
                 , elle se remplira toute seule.{" "}
               </>
             )}
-            Le cadre Pli, en bas à droite, dit ce qui est rempli et ce qui reste à faire.
+            Le cadre Vendia, en bas à droite, dit ce qui est rempli et ce qui reste à faire.
           </p>
           {canMarkOnSale && !step.draft ? (
             <p className="m-0 flex flex-wrap items-center gap-2">

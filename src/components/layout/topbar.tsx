@@ -40,7 +40,7 @@ function Breadcrumb() {
 export function Topbar({ notice }: { notice?: React.ReactNode }) {
   return (
     <header className="flex flex-wrap items-center gap-x-3 gap-y-2.5 border-b border-line bg-surface px-4 pt-[calc(0.75rem+env(safe-area-inset-top))] pb-3 sm:px-5 md:gap-x-4 md:px-8 md:py-3.5">
-      <Link href="/" aria-label="Pli, tableau de bord" className="shrink-0 md:hidden">
+      <Link href="/" aria-label="Vendia, tableau de bord" className="shrink-0 md:hidden">
         <LogoMark size={26} />
       </Link>
       <Suspense fallback={<div className="h-5 w-40" />}>

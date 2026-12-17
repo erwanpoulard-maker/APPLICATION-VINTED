@@ -11,7 +11,7 @@ export default function BulkPage() {
     <>
       <PageHeader
         title="Modifier plusieurs articles"
-        description="Coche les articles, choisis ce qui change (prix, bac, état, marque, prix d’achat), valide : tout change d’un coup dans Pli. Sur Vinted, c’est toi qui reportes les nouveaux prix."
+        description="Coche les articles, choisis ce qui change (prix, bac, état, marque, prix d’achat), valide : tout change d’un coup dans Vendia. Sur Vinted, c’est toi qui reportes les nouveaux prix."
       />
       <Suspense fallback={<Skeleton className="h-96" />}>
         <Editor />

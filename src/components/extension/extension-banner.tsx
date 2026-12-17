@@ -9,7 +9,7 @@ const LATER_KEY = "pli-extension-plus-tard";
 const today = () => new Date().toISOString().slice(0, 10);
 
 /**
- * Bandeau en haut de Pli tant que l'extension manque ou est trop ancienne.
+ * Bandeau en haut de Vendia tant que l'extension manque ou est trop ancienne.
  * Insistant mais jamais bloquant : « Plus tard » le cache jusqu'au lendemain.
  */
 export function ExtensionBanner() {
@@ -26,15 +26,15 @@ export function ExtensionBanner() {
   const text =
     state.kind === "missing" ? (
       <>
-        <b>Installez l’extension Pli</b> pour envoyer vos annonces vers Vinted en un clic. Une seule fois, environ 5 minutes, guidé pas à pas.
+        <b>Installez l’extension Vendia</b> pour envoyer vos annonces vers Vinted en un clic. Une seule fois, environ 5 minutes, guidé pas à pas.
       </>
     ) : state.kind === "outdated" ? (
       <>
-        <b>Mettez à jour l’extension Pli</b> : vous avez la version {state.version}, Pli attend la {state.expected}. 2 minutes.
+        <b>Mettez à jour l’extension Vendia</b> : vous avez la version {state.version}, Vendia attend la {state.expected}. 2 minutes.
       </>
     ) : (
       <>
-        <b>L’envoi vers Vinted demande Google Chrome ou Microsoft Edge</b> sur ordinateur. Ce navigateur ne peut pas accueillir l’extension Pli.
+        <b>L’envoi vers Vinted demande Google Chrome ou Microsoft Edge</b> sur ordinateur. Ce navigateur ne peut pas accueillir l’extension Vendia.
       </>
     );
 
