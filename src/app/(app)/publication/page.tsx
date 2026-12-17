@@ -27,7 +27,7 @@ export default function PublicationPage() {
     <>
       <PageHeader
         title="À publier"
-        description="Vos annonces prêtes, réparties sur la semaine. Publiez celles du jour sur Vinted, puis cliquez « Marquer en vente » : le planning se recalcule tout seul."
+        description="Tes annonces prêtes, réparties sur la semaine. Publie celles du jour sur Vinted, puis clique « Marquer en vente » : le planning se recalcule tout seul."
         actions={<ButtonLink href="/publication/modeles">Modèles d’annonce</ButtonLink>}
       />
       <Suspense fallback={<Skeleton className="h-96" />}>
@@ -122,8 +122,8 @@ async function Plan() {
       ) : null}
 
       <p className="m-0 text-xs text-subtle">
-        Pli ne publie rien à votre place : il vous dit quoi publier et quand. Publier chaque jour un peu, plutôt que tout d’un coup, garde votre dressing en haut des
-        résultats. Vos conseils parlent de 6 à 10 annonces par jour ; réglez le rythme ci-dessus.
+        Pli ne publie rien à ta place : il te dit quoi publier et quand. Publier chaque jour un peu, plutôt que tout d’un coup, garde ton dressing en haut des
+        résultats. Tes conseils parlent de 6 à 10 annonces par jour ; règle le rythme ci-dessus.
       </p>
     </div>
   );
