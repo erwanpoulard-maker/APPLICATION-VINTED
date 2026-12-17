@@ -10,6 +10,7 @@ import { listItems } from "@/lib/data/queries";
 import { displayStatus, ITEM_STATUSES, STATUS_STYLES, type ItemStatus } from "@/lib/domain/status";
 import { formatCents } from "@/lib/money";
 import { ItemPanel } from "./_panel/item-panel";
+import { EditableRow } from "@/components/ui/edit-on-double-click";
 
 export const metadata = { title: "Articles" };
 
@@ -27,7 +28,7 @@ export default function ArticlesPage({ searchParams }: PageProps<"/articles">) {
     <>
       <PageHeader
         title="Articles"
-        description="Le tableau de tout votre stock. Le plus simple : importez une séance photo, les articles se créent tout seuls."
+        description="Le tableau de tout votre stock. Un clic sur un article l’ouvre à droite ; un double-clic l’ouvre directement en modification."
         actions={
           <>
             <ButtonLink href="/articles/a-completer">✨ Compléter avec l’IA</ButtonLink>
@@ -146,8 +147,10 @@ async function ArticlesTable({ searchParams }: { searchParams: PageProps<"/artic
             </thead>
             <tbody>
               {items.map((it) => (
-                <tr
+                <EditableRow
                   key={it.id}
+                  code={it.code}
+                  back={base}
                   aria-current={it.code === open ? "true" : undefined}
                   className={cn("border-b border-line last:border-0 hover:bg-[#f8faf8]", it.code === open && "bg-pin-soft hover:bg-pin-soft")}
                 >
@@ -175,7 +178,7 @@ async function ArticlesTable({ searchParams }: { searchParams: PageProps<"/artic
                   <td className="px-4 py-2.5">
                     <StatusBadge status={displayStatus(it.status, it.dueReminder)} />
                   </td>
-                </tr>
+                </EditableRow>
               ))}
             </tbody>
           </table>

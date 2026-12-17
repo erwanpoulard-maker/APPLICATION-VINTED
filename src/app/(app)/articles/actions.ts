@@ -149,7 +149,7 @@ export async function saveItem(_prev: FormState, formData: FormData): Promise<Fo
 
   // Retour vers la liste (article ouvert dans le panneau) si on venait de là.
   const back = text("retour");
-  redirect(back && back.startsWith("/articles") && !back.startsWith("//") ? back : `/articles/${code}`);
+  redirect(back && /^\/(articles|rangement)(?=[/?]|$)/.test(back) ? back : `/articles/${code}`);
 }
 
 /** Colonne inconnue de la base (migration pas encore passée dans Supabase). */

@@ -21,7 +21,7 @@ export default function EditItemPage({ params, searchParams }: PageProps<"/artic
 
 async function Edit({ params, searchParams }: Pick<PageProps<"/articles/[code]/modifier">, "params" | "searchParams">) {
   const [{ code }, query] = await Promise.all([params, searchParams]);
-  const retour = typeof query.retour === "string" && query.retour.startsWith("/articles") ? query.retour : undefined;
+  const retour = typeof query.retour === "string" && /^\/(articles|rangement)(?=[/?]|$)/.test(query.retour) ? query.retour : undefined;
   const [data, templates, minMarginCents] = await Promise.all([getItemByCode(decodeURIComponent(code)), getTextTemplates(), getMinMarginCents()]);
   if (data === null) return <EmptyState title="Base de données non branchée">La fiche sera modifiable dès que Supabase sera configuré.</EmptyState>;
   if (!data.item) notFound();
