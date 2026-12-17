@@ -24,9 +24,26 @@ interface ExtSeries {
   total: number;
   index: number;
   stopped: boolean;
+  pauseSec?: number;
 }
 
 const STORE = "pli-serie-brouillons";
+const PAUSE_STORE = "pli-serie-pause";
+/** Pause fixe entre deux brouillons : choisie ici, affichée en compte à rebours dans Vinted. */
+const PAUSES: [number, string][] = [
+  [0, "aucune pause"],
+  [30, "30 secondes"],
+  [60, "1 minute"],
+  [90, "1 minute 30"],
+  [120, "2 minutes"],
+  [180, "3 minutes"],
+  [300, "5 minutes"],
+];
+const savedPause = () => {
+  const v = typeof window === "undefined" ? null : Number(window.localStorage.getItem(PAUSE_STORE));
+  return v !== null && PAUSES.some(([s]) => s === v) ? v : 90;
+};
+const pauseLabel = (sec: number) => PAUSES.find(([s]) => s === sec)?.[1] ?? `${sec} s`;
 const newSeriesId = () => Math.random().toString(36).slice(2, 10);
 // Lu seulement côté navigateur ; au premier rendu « series » est encore vide, donc rien ne diffère du serveur.
 const savedSeriesId = () => (typeof window === "undefined" ? null : window.localStorage.getItem(STORE));
@@ -42,6 +59,7 @@ export function DraftSeries({ items }: { items: SeriesItem[] }) {
   const [picked, setPicked] = useState<Set<string>>(() => new Set(items.map((i) => i.code)));
   const [series, setSeries] = useState<ExtSeries | null>(null);
   const [mine, setMine] = useState<string | null>(savedSeriesId);
+  const [pauseSec, setPauseSec] = useState<number>(savedPause);
   const [preparing, setPreparing] = useState<string | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
   const sent = useRef<string | null>(null);
@@ -112,7 +130,7 @@ export function DraftSeries({ items }: { items: SeriesItem[] }) {
     window.localStorage.setItem(STORE, seriesId);
     setMine(seriesId);
     const r = await askExtension<{ type: string; series: ExtSeries | null }>(
-      { type: "series-start", series: { id: seriesId, codes, index } },
+      { type: "series-start", series: { id: seriesId, codes, index, pauseSec } },
       ["series"],
       3000,
     );
@@ -205,7 +223,8 @@ export function DraftSeries({ items }: { items: SeriesItem[] }) {
         ) : null}
         {running ? (
           <p className="m-0 text-xs text-subtle">
-            Chaque article est rempli puis enregistré en brouillon, même s’il manque une information, et le suivant s’ouvre tout seul. Rien n’est publié. Gardez
+            Chaque article est rempli puis enregistré en brouillon, même s’il manque une information, et le suivant s’ouvre tout seul
+            {ours.pauseSec ? ` après une pause de ${pauseLabel(ours.pauseSec)} (compte à rebours dans Vinted, bouton « Passer la pause »)` : ""}. Rien n’est publié. Gardez
             cette page Pli ouverte et ne touchez pas l’onglet Vinted pendant la série. Si rien ne bouge,{" "}
             <button type="button" className="underline" onClick={() => start(ours.codes, ours.index, ours.id)}>
               rouvrir Vinted sur {ours.codes[ours.index]}
@@ -267,7 +286,29 @@ export function DraftSeries({ items }: { items: SeriesItem[] }) {
               </li>
             ))}
           </ul>
-          <div>
+          <div className="flex flex-wrap items-center gap-3">
+            <label className="flex items-center gap-2 text-sm">
+              Pause entre deux brouillons :
+              <select
+                value={pauseSec}
+                onChange={(e) => {
+                  setPauseSec(Number(e.target.value));
+                  window.localStorage.setItem(PAUSE_STORE, e.target.value);
+                }}
+                className="h-[34px] rounded-md border border-line bg-surface px-2"
+              >
+                {PAUSES.map(([sec, label]) => (
+                  <option key={sec} value={sec}>
+                    {label}
+                  </option>
+                ))}
+              </select>
+            </label>
+            {chosen.length > 1 ? (
+              <span className="text-xs text-subtle">
+                Environ {Math.max(1, Math.round((chosen.length * 12 + (chosen.length - 1) * pauseSec) / 60))} min pour {plural(chosen.length, "article(s)")}.
+              </span>
+            ) : null}
             <Button type="button" variant="primary" disabled={!chosen.length} onClick={() => start(chosen.map((i) => i.code), 0)}>
               Lancer la série ({plural(chosen.length, "article(s)")})
             </Button>

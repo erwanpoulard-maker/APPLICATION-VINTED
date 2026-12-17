@@ -50,7 +50,9 @@
       const codes = Array.isArray(s.codes) ? s.codes.filter((c) => typeof c === "string").slice(0, 200).map((c) => c.slice(0, 40)) : [];
       if (!codes.length) return;
       const index = Math.max(0, Math.min(codes.length, Number(s.index) || 0));
-      const pliSeries = { id: str(s.id, 40), codes, total: codes.length, index, stopped: false, startedAt: Date.now(), advancedAt: Date.now() };
+      // Pause choisie dans Pli entre deux brouillons (0 = aucune), affichée en compte à rebours.
+      const pauseSec = Math.max(0, Math.min(600, Math.round(Number(s.pauseSec) || 0)));
+      const pliSeries = { id: str(s.id, 40), codes, total: codes.length, index, stopped: false, pauseSec, startedAt: Date.now(), advancedAt: Date.now() };
       // Une annonce restée d'avant ne doit pas être remplie à la place du premier article.
       chrome.storage.local
         .remove("pliListing")

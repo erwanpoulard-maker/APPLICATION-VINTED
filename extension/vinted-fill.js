@@ -22,6 +22,12 @@
   let filledHere = false;
   let series = null; // copie de pliSeries
   const seriesActive = () => !!(series && !series.stopped && series.index < series.total);
+  // Pause fixe entre deux brouillons, choisie dans Pli (pas avant le premier).
+  const pauseLeft = () => (series && series.index > 0 && series.pauseSec ? series.advancedAt + series.pauseSec * 1000 - Date.now() : 0);
+  const clock = (ms) => {
+    const sec = Math.ceil(ms / 1000);
+    return `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, "0")}`;
+  };
 
   // ---------- Outils ----------
 
@@ -824,7 +830,7 @@
 
   // ---------- Série de brouillons ----------
 
-  function seriesPanel(text, finished = false) {
+  function seriesPanel(text, finished = false, paused = false) {
     current = null;
     if (!host) {
       host = document.createElement("div");
@@ -834,11 +840,22 @@
     }
     const html = `<style>${STYLE}</style><div class="box"><div class="head"><b>Pli</b><span>Série de brouillons</span></div><div class="body">
       <p class="status ${finished ? "done" : "work"}">${esc(text)}</p>
+      ${paused ? `<button type="button" class="main" data-act="now">Passer la pause</button>` : ""}
       ${finished ? "" : `<button type="button" class="main alt" data-act="stop">Arrêter la série</button>`}</div></div>`;
     if (shadow.innerHTML === html) return;
     shadow.innerHTML = html;
+    const nowBtn = shadow.querySelector('[data-act="now"]');
+    if (nowBtn) nowBtn.addEventListener("click", () => skipPause());
     const stopBtn = shadow.querySelector('[data-act="stop"]');
     if (stopBtn) stopBtn.addEventListener("click", () => stopSeries());
+  }
+
+  async function skipPause() {
+    const { [SERIES_KEY]: s } = await chrome.storage.local.get(SERIES_KEY);
+    if (!s) return;
+    series = { ...s, advancedAt: 0 };
+    await chrome.storage.local.set({ [SERIES_KEY]: series });
+    refresh();
   }
 
   async function stopSeries() {
@@ -913,6 +930,10 @@
         filledHere = false;
         if (seriesActive()) {
           // Le brouillon vient d'être enregistré : on ouvre la page Vendre pour l'article suivant dès qu'il est prêt.
+          if (nextOfSeries && pauseLeft() > 0) {
+            seriesPanel(`Pause : article suivant (${series.index + 1} sur ${series.total}) dans ${clock(pauseLeft())}.`, false, true);
+            return;
+          }
           if (nextOfSeries) {
             // eslint-disable-next-line @next/next/no-location-assign-relative-destination -- page de Vinted, pas de Pli
             location.href = `${location.origin}/items/new`;
@@ -943,11 +964,15 @@
       if (current && current.busy) return;
       // Un article de série n'est jamais rempli par-dessus un autre : il attend une page Vendre neuve.
       if (listing && listing.series && filledHere) return;
+      if (nextOfSeries && pauseLeft() > 0) {
+        seriesPanel(`Pause : article suivant (${series.index + 1} sur ${series.total}) dans ${clock(pauseLeft())}.`, false, true);
+        return;
+      }
       current = { listing, report: null, busy: false, series: JSON.stringify(series) };
       render();
 
       // Envoyé depuis « Poster sur Vinted » il y a moins de 3 minutes, et pas encore rempli : on remplit tout de suite.
-      if (listing && listing.autoFill && !listing.claimedAt && Date.now() - listing.sentAt < AUTO_FILL_WINDOW_MS) {
+      if (listing && listing.autoFill && !listing.claimedAt && Date.now() - listing.sentAt < AUTO_FILL_WINDOW_MS + (listing.series && series ? (series.pauseSec || 0) * 1000 : 0)) {
         await chrome.storage.local.set({ [KEY]: { ...raw, claimedAt: Date.now() } });
         run(true);
       }
