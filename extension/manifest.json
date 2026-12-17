@@ -2,8 +2,8 @@
   "manifest_version": 3,
   "name": "Vendia · Remplir l'annonce Vinted",
   "short_name": "Vendia",
-  "version": "1.6.3",
-  "description": "Remplit vos annonces et place vos réponses aux acheteurs dans Vinted. Vous relisez, publiez et envoyez vous-même.",
+  "version": "1.6.4",
+  "description": "Remplit vos annonces Vinted et les enregistre en brouillon. Vous relisez et publiez vous-même.",
   "permissions": ["storage", "unlimitedStorage"],
   "icons": { "16": "icon-16.png", "48": "icon-48.png", "128": "icon-128.png" },
   "action": { "default_title": "Vendia", "default_popup": "popup.html", "default_icon": { "16": "icon-16.png", "48": "icon-48.png" } },
@@ -15,7 +15,7 @@
     },
     {
       "matches": ["https://www.vinted.fr/*", "https://www.vinted.be/*", "https://www.vinted.lu/*"],
-      "js": ["vinted-fill.js", "vinted-reply.js"],
+      "js": ["vinted-fill.js"],
       "run_at": "document_idle"
     }
   ]
