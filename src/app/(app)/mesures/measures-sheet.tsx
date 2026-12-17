@@ -248,15 +248,23 @@ function SizeFromMeasures({
   const result = measuredSize(guides, { categoryKey: row.categoryKey, brand: row.brand, sizeLabel: row.size }, measures);
   if (!result) return null;
   const value = draft ?? row.size ?? "";
-  // Jean sans taille, case pas touchée : la taille du barème s'enregistre toute seule.
-  const autoJean = result.kind === "jean" && draft === undefined && !row.size && !!result.proposed;
-  const offer = result.proposed && value !== result.proposed && !autoJean ? result.proposed : null;
+  // Taille sûre et case pas touchée : elle s'enregistre toute seule avec les mesures.
+  const auto = result.autoFill && draft === undefined && !!result.proposed;
+  const offer = result.proposed && value !== result.proposed && !auto ? result.proposed : null;
   return (
     <div className="flex flex-col gap-1.5 rounded-md border border-pin/30 bg-pin-soft/50 p-2.5 text-sm">
       {result.label ? (
         <span>
-          Taille d’après tes mesures : <strong className="font-[650]">{result.label}</strong>
+          Taille d’après tes mesures : <strong className="font-[650]">{result.label}</strong>{" "}
+          {result.precise ? (
+            <span className="rounded bg-pin px-1.5 py-0.5 text-xs font-[550] text-white">sûre</span>
+          ) : (
+            <span className="rounded bg-warn-soft px-1.5 py-0.5 text-xs font-[550] text-warn-ink">approximative</span>
+          )}
         </span>
+      ) : null}
+      {!result.precise && result.missing.length ? (
+        <span className="text-xs text-warn-ink">Pour une taille sûre, ajoute : {result.missing.join(", ")}.</span>
       ) : null}
       <span className="text-xs text-subtle">{result.source}</span>
       {[...result.notes, ...(result.conflict ? [result.conflict] : [])].map((n) => (
@@ -270,7 +278,7 @@ function SizeFromMeasures({
           <input
             value={value}
             onChange={(e) => onChange(e.target.value)}
-            placeholder={autoJean ? result.proposed! : "vide"}
+            placeholder={auto ? result.proposed! : "vide"}
             aria-label={`Taille de ${row.code}`}
             className="h-8 w-44 rounded-md border border-line-strong bg-surface px-2 text-sm font-normal outline-none focus:border-pin"
           />
@@ -278,9 +286,10 @@ function SizeFromMeasures({
         {offer ? (
           <Button type="button" variant="ghost" className="h-8" onClick={() => onChange(offer)}>
             Prendre {offer}
+            {result.precise ? "" : " (approx.)"}
           </Button>
         ) : null}
-        {autoJean ? <span className="text-xs text-subtle">s’enregistrera : {result.proposed} (tu peux la changer)</span> : null}
+        {auto ? <span className="text-xs text-subtle">s’enregistrera toute seule : {result.proposed} (tu peux la changer)</span> : null}
       </span>
     </div>
   );

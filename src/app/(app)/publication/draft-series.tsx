@@ -13,7 +13,7 @@ export interface SeriesItem {
   code: string;
   title: string;
   thumbUrl: string | null;
-  /** Ce qui manque dans Pli ; l'article part quand même, en brouillon incomplet. */
+  /** Ce qui manque encore : l'article part quand même, Vinted gardera un brouillon incomplet. */
   missing?: string[];
 }
 
@@ -53,7 +53,7 @@ const savedSeriesId = () => (typeof window === "undefined" ? null : window.local
  * Pour chaque article, Vinted se remplit et c'est VOUS qui cliquez « Sauvegarder le brouillon » ;
  * l'article suivant s'ouvre alors tout seul. Aucun clic automatique sur un bouton de Vinted.
  */
-export function DraftSeries({ items }: { items: SeriesItem[] }) {
+export function DraftSeries({ items, noPhoto = 0 }: { items: SeriesItem[]; noPhoto?: number }) {
   const ext = useExtension();
   const [open, setOpen] = useState(false);
   const [picked, setPicked] = useState<Set<string>>(() => new Set(items.map((i) => i.code)));
@@ -248,6 +248,11 @@ export function DraftSeries({ items }: { items: SeriesItem[] }) {
           Les articles cochés passent dans Vinted l’un après l’autre et sont enregistrés en brouillon, même incomplets. Rien n’est publié : vous terminez et
           publiez vous-même depuis vos brouillons Vinted.
         </span>
+        {noPhoto ? (
+          <span className="basis-full text-xs text-warn-ink">
+            Mis de côté : {plural(noPhoto, "article(s)")} sans aucune photo. Vinted n’enregistre pas une annonce sans photo, ajoute au moins une photo d’abord.
+          </span>
+        ) : null}
       </div>
       {open ? (
         <>
@@ -281,7 +286,7 @@ export function DraftSeries({ items }: { items: SeriesItem[] }) {
                   ) : null}
                   <span className="font-mono text-xs text-subtle">{i.code}</span>
                   <span className="truncate">{i.title}</span>
-                  {i.missing?.length ? <span className="text-xs whitespace-nowrap text-[#6b3d06]">incomplet : {i.missing.join(", ")}</span> : null}
+                  {i.missing?.length ? <span className="shrink-0 text-xs text-warn-ink">incomplet : manque {i.missing.join(", ")}</span> : null}
                 </label>
               </li>
             ))}

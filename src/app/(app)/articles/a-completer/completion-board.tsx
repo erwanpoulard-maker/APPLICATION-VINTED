@@ -1,12 +1,12 @@
 "use client";
 
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/components/ui/cn";
-import { suggestionsFor, type AiField, type Suggestion } from "@/lib/domain/completion";
+import { suggestionsFor, type ProposalField, type Suggestion } from "@/lib/domain/completion";
 import type { CompletionRow } from "@/lib/data/completion";
-import { proposeFromPhotos } from "../ai-actions";
+import type { ItemProposal } from "../ai-actions";
 import { applyCompletion } from "./actions";
 
 type Phase =
@@ -18,7 +18,7 @@ type Phase =
   | { kind: "enregistre"; count: number }
   | { kind: "refuse" };
 
-const LABELS: Record<AiField, string> = {
+const LABELS: Record<ProposalField, string> = {
   titre: "Titre",
   catégorie: "Catégorie",
   marque: "Marque",
@@ -26,7 +26,38 @@ const LABELS: Record<AiField, string> = {
   matière: "Matière",
   taille: "Taille (lue sur l’étiquette)",
   présentation: "Phrase de présentation",
+  état: "État",
 };
+
+/** Lecture par l'IA via une route : ne bloque pas les « Enregistrer » cliqués pendant ce temps. */
+async function readPhotos(itemId: string): Promise<{ proposal?: ItemProposal; error?: string }> {
+  try {
+    const res = await fetch("/api/vision/proposer", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ itemId }) });
+    return (await res.json()) as { proposal?: ItemProposal; error?: string };
+  } catch {
+    return { error: "Le service ne répond pas, réessaie." };
+  }
+}
+
+/**
+ * Articles déjà relus par l'IA sur cet ordinateur (et leur nombre de photos) :
+ * on ne les recoche pas d'office, pour ne pas payer deux fois la même lecture.
+ */
+const SEEN_KEY = "pli-ia-relus";
+function loadSeen(): Record<string, number> {
+  try {
+    return JSON.parse(localStorage.getItem(SEEN_KEY) ?? "{}") as Record<string, number>;
+  } catch {
+    return {};
+  }
+}
+function markSeen(id: string, photoCount: number) {
+  try {
+    localStorage.setItem(SEEN_KEY, JSON.stringify({ ...loadSeen(), [id]: photoCount }));
+  } catch {
+    /* navigation privée : tant pis */
+  }
+}
 
 const field = "w-full rounded-md border border-line-strong bg-surface px-2.5 py-2 text-sm outline-none focus:border-pin";
 
@@ -39,6 +70,15 @@ export function CompletionBoard({ rows }: { rows: CompletionRow[] }) {
   const [phases, setPhases] = useState<Record<string, Phase>>({});
   const [progress, setProgress] = useState<{ done: number; total: number; current: string | null } | null>(null);
   const stopRef = useRef(false);
+  const [seen, setSeen] = useState<Record<string, number>>({});
+  // Après le premier affichage (le navigateur seul connaît cette liste) : un article déjà relu, sans nouvelle photo, n'est plus coché d'office.
+  useEffect(() => {
+    const s = loadSeen();
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- localStorage n'existe qu'après l'affichage
+    setSeen(s);
+    setPicked((p) => new Set([...p].filter((id) => s[id] !== rows.find((r) => r.id === id)?.item.photoCount)));
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- une seule fois, au chargement
+  }, []);
 
   const incomplete = rows.filter((r) => r.gaps.ai.length + r.gaps.own.length > 0 || phases[r.id]);
   const forAi = incomplete.filter((r) => canAsk(r) || phases[r.id]);
@@ -77,11 +117,13 @@ export function CompletionBoard({ rows }: { rows: CompletionRow[] }) {
       }
       setProgress({ done: i, total: targets.length, current: r.code });
       setPhase(r.id, { kind: "lecture" });
-      const res = await proposeFromPhotos(r.id).catch(() => ({ proposal: undefined, error: "Le service ne répond pas, réessaie." }));
+      const res = await readPhotos(r.id);
       if (!res.proposal) {
         setPhase(r.id, { kind: "erreur", message: res.error ?? "L’analyse n’a pas abouti." });
         continue;
       }
+      markSeen(r.id, r.item.photoCount);
+      setSeen((s) => ({ ...s, [r.id]: r.item.photoCount }));
       const suggestions = suggestionsFor(r.item, res.proposal).map((s) => ({ ...s, value: s.proposed }));
       setPhase(r.id, { kind: "proposition", suggestions });
     }
@@ -99,12 +141,23 @@ export function CompletionBoard({ rows }: { rows: CompletionRow[] }) {
     else setPhase(r.id, { kind: "enregistre", count: res.saved ?? kept.length });
   };
 
+  /** Un article validé ou refusé : on descend au suivant qui attend d'être vérifié. */
+  const goNext = (fromId: string) => {
+    const order = shown.map((r) => r.id);
+    const next = order.slice(order.indexOf(fromId) + 1).find((id) => phases[id]?.kind === "proposition");
+    if (next) requestAnimationFrame(() => document.getElementById(`a-${next}`)?.scrollIntoView({ behavior: "smooth", block: "start" }));
+  };
+
   const pending = shown.filter((r) => phases[r.id]?.kind === "proposition");
+  const [savingAll, setSavingAll] = useState(false);
+  /** Enregistre d'un coup, pour chaque article relu, les cases restées cochées (rien d'autre). */
   const saveAll = async () => {
+    setSavingAll(true);
     for (const r of pending) {
       const p = phases[r.id];
       if (p?.kind === "proposition") await save(r, p.suggestions);
     }
+    setSavingAll(false);
   };
 
   const edit = (id: string, i: number, patch: Partial<Suggestion & { value: string }>) =>
@@ -116,12 +169,17 @@ export function CompletionBoard({ rows }: { rows: CompletionRow[] }) {
 
   return (
     <div className="flex flex-col gap-4">
-      <section className="flex flex-col gap-3 rounded-lg border border-line bg-surface p-4">
+      <section className="sticky top-0 z-10 flex flex-col gap-3 rounded-lg border border-line bg-surface p-4 shadow-sm">
         <p className="m-0 text-sm text-muted">
           <strong className="text-ink">{incomplete.length}</strong> article{incomplete.length > 1 ? "s" : ""} sur {rows.length} ont des cases vides ·{" "}
           <strong className="text-ink">{rows.filter(canAsk).length}</strong> peuvent être complétés par l’IA · {complete} complet{complete > 1 ? "s" : ""}, rien à faire.
         </p>
         <div className="flex flex-wrap items-center gap-3">
+          {askable.length ? (
+            <Button disabled={running} onClick={() => setPicked(allPicked ? new Set() : new Set(askable.map((r) => r.id)))}>
+              {allPicked ? "Tout désélectionner" : `Tout sélectionner (${askable.length})`}
+            </Button>
+          ) : null}
           <Button variant="primary" disabled={running || !pickedAskable.length} onClick={() => void run(pickedAskable)}>
             {running ? "L’IA lit les photos…" : `✨ Remplir avec l’IA (${pickedAskable.length} article${pickedAskable.length > 1 ? "s" : ""})`}
           </Button>
@@ -131,9 +189,15 @@ export function CompletionBoard({ rows }: { rows: CompletionRow[] }) {
             </Button>
           ) : null}
           {!running && pending.length ? (
-            <Button onClick={() => void saveAll()}>Enregistrer ce qui est coché ({pending.length} article{pending.length > 1 ? "s" : ""})</Button>
+            <Button variant="primary" disabled={savingAll} onClick={() => void saveAll()}>
+              {savingAll ? "Enregistrement…" : `✓ Tout enregistrer (${pending.length} article${pending.length > 1 ? "s" : ""})`}
+            </Button>
           ) : null}
-          <span className="text-xs text-subtle">Un article à la fois. Rien n’est enregistré avant que tu valides. Un article déjà complet n’est jamais relu.</span>
+          <span className="text-xs text-subtle">
+            {pending.length && !running
+              ? "« Tout enregistrer » garde seulement les cases cochées de chaque article. Décoche d’abord ce que tu ne veux pas."
+              : "Un article à la fois. Rien n’est enregistré avant que tu valides. Un article déjà complet n’est jamais relu."}
+          </span>
         </div>
         {progress ? (
           <div className="flex flex-col gap-1">
@@ -199,8 +263,15 @@ export function CompletionBoard({ rows }: { rows: CompletionRow[] }) {
                 onToggle={() => toggle(r.id)}
                 onRetry={() => void run([r])}
                 onEdit={(i, patch) => edit(r.id, i, patch)}
-                onSave={(s) => void save(r, s)}
-                onRefuse={() => setPhase(r.id, { kind: "refuse" })}
+                seen={seen[r.id] === r.item.photoCount}
+                onSave={(s) => {
+                  goNext(r.id);
+                  void save(r, s);
+                }}
+                onRefuse={() => {
+                  goNext(r.id);
+                  setPhase(r.id, { kind: "refuse" });
+                }}
               />
             ))}
           </ul>
@@ -220,7 +291,9 @@ function Row({
   onEdit,
   onSave,
   onRefuse,
+  seen,
 }: {
+  seen: boolean;
   row: CompletionRow;
   phase: Phase | undefined;
   picked: boolean;
@@ -234,7 +307,7 @@ function Row({
   const ask = canAsk(r);
   const why = r.gaps.ai.length === 0 ? "rien pour l’IA" : r.item.photoCount === 0 ? "pas de photo" : null;
   return (
-    <li className={cn("flex flex-col gap-2 border-b border-line px-3 py-3 last:border-0", picked && !phase && "bg-pin-soft/50")}>
+    <li id={`a-${r.id}`} className={cn("scroll-mt-56 flex flex-col gap-2 border-b border-line px-3 py-3 last:border-0", picked && !phase && "bg-pin-soft/50")}>
       <div className="flex items-start gap-3">
         <input
           type="checkbox"
@@ -266,6 +339,7 @@ function Row({
             {r.gaps.own.length ? (
               <span className="rounded bg-warn-soft px-1.5 py-0.5 text-warn-ink">À toi : {r.gaps.own.join(", ")}</span>
             ) : null}
+            {seen && ask && !phase ? <span className="rounded bg-sunken px-1.5 py-0.5 text-subtle">Déjà relu par l’IA : rien trouvé de plus, pas recoché</span> : null}
             {why === "pas de photo" ? <span className="rounded bg-sunken px-1.5 py-0.5 text-subtle">Pas de photo : l’IA ne peut rien lire</span> : null}
           </span>
         </div>
@@ -298,7 +372,7 @@ function Row({
                       ) : null}
                       {s.note ? <span className="font-normal text-warn-ink"> · {s.note}</span> : null}
                     </span>
-                    {s.field === "catégorie" ? (
+                    {s.field === "catégorie" || s.field === "état" ? (
                       <span className="text-sm">{s.display}</span>
                     ) : s.field === "présentation" ? (
                       <textarea rows={2} value={s.value} onChange={(e) => onEdit(i, { value: e.target.value, checked: true })} className={field} />

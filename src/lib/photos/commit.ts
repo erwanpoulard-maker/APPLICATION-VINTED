@@ -184,6 +184,8 @@ export async function commitSession(
         .insert({
           account_id: accountId,
           status: "brouillon",
+          // Son choix de vendeur : « Très bon état » par défaut, il le change article par article.
+          condition: "tres_bon",
           title,
           // La description reste automatique : elle reprendra les mesures saisies plus tard.
           presentation: info?.details ?? null,

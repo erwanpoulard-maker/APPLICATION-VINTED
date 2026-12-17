@@ -16,3 +16,14 @@ export async function setPhotosComplete(itemId: string, complete: boolean): Prom
   }
   return {};
 }
+
+/** « Tout marquer prêt » : les photos de tous ces articles sont validées d'un coup. */
+export async function setPhotosCompleteMany(itemIds: string[]): Promise<{ error?: string; count?: number }> {
+  const supabase = await createClient();
+  if (!supabase) return { error: "Base de données non branchée." };
+  const ids = [...new Set(itemIds)].filter((id) => /^[0-9a-f-]{36}$/i.test(id)).slice(0, 500);
+  if (!ids.length) return { count: 0 };
+  const { error } = await supabase.from("items").update({ photos_complete: true }).in("id", ids);
+  if (error) return { error: "Non enregistré, réessayez." };
+  return { count: ids.length };
+}

@@ -69,10 +69,11 @@ describe("propositions de l'IA", () => {
     expect(other?.checked).toBe(false);
   });
 
-  it("ne propose jamais état, prix, bac ou mesures", () => {
+  it("ne propose jamais prix, bac ou mesures ; un état vide reçoit seulement « Très bon état »", () => {
     const s = suggestionsFor({ ...base, condition: null, priceCents: null, storage: null, measureCount: 0 }, reading);
-    expect(s.map((x) => x.field)).not.toEqual(expect.arrayContaining(["état"]));
-    expect(s.some((x) => ["état", "prix", "bac", "mesures"].includes(x.field))).toBe(false);
+    expect(s.some((x) => ["prix", "bac", "mesures"].includes(x.field))).toBe(false);
+    expect(s.find((x) => x.field === "état")).toMatchObject({ proposed: "tres_bon", checked: true });
+    expect(suggestionsFor({ ...base, condition: "bon" }, reading).find((x) => x.field === "état")).toBeUndefined();
   });
 });
 
