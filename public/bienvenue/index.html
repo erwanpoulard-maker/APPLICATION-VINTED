@@ -90,6 +90,7 @@ body.fine,body.fine *{cursor:none!important}
 #cur{position:fixed;left:0;top:0;width:34px;height:34px;margin:-17px 0 0 -17px;border-radius:50%;border:1.5px solid var(--k);z-index:30;pointer-events:none;transition:width .25s,height .25s,margin .25s,background .25s;display:none}
 #dot{position:fixed;left:0;top:0;width:6px;height:6px;margin:-3px 0 0 -3px;border-radius:50%;background:var(--k);z-index:30;pointer-events:none;display:none}
 body.fine #cur,body.fine #dot{display:block}
+body.out #cur,body.out #dot,body.out #thread{opacity:0}
 #cur.hov{width:64px;height:64px;margin:-32px 0 0 -32px;background:rgba(29,51,240,.08)}
 #thread{position:fixed;inset:0;z-index:4;pointer-events:none}
 .disc{padding:5px;background:conic-gradient(from 210deg,#fff,#ffd6e6,#cfd8ff,#d9fff2,#fff,#ffe7c2,#fff)}
@@ -142,7 +143,7 @@ body.fine #cur,body.fine #dot{display:block}
 </defs></svg>
 <canvas id="thread" aria-hidden="true"></canvas>
 <div id="cur"></div><div id="dot"></div>
-<div id="side" class="mono">PLI — ATELIER DE SECONDE MAIN — <span id="sn">01</span> / 05</div>
+<div id="side" class="mono">VENDIA — ATELIER DE SECONDE MAIN — <span id="sn">01</span> / 05</div>
 <div id="bignum" aria-hidden="true">01</div>
 <div id="hud">
   <button class="chip" id="snd" aria-label="Son" aria-pressed="false"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path id="wv" d="M3 12h18"/></svg></button>
@@ -203,9 +204,10 @@ const texts=[...document.querySelectorAll('[data-r]')].map(el=>{const [a,b]=el.d
 
 let mx=.5,my=.5,cx=innerWidth/2,cy=innerHeight/2,rx=cx,ry=cy;const TR=[];
 if(matchMedia('(pointer:fine)').matches&&!RM)document.body.classList.add('fine');
-addEventListener('pointermove',e=>{cx=e.clientX;cy=e.clientY;mx=cx/innerWidth;my=cy/innerHeight;$('dot').style.transform=`translate(${cx}px,${cy}px)`;$('cur').classList.toggle('hov',!!e.target.closest('button,[role=button]'))});
+document.addEventListener('mouseout',e=>{if(!e.relatedTarget){document.body.classList.add('out');TR.length=0}});addEventListener('blur',()=>{document.body.classList.add('out');TR.length=0});
+addEventListener('pointermove',e=>{document.body.classList.remove('out');if(e.pointerType!=='mouse'){TR.length=0;return}if(Math.hypot(e.clientX-cx,e.clientY-cy)>160){TR.length=0;rx=e.clientX;ry=e.clientY}cx=e.clientX;cy=e.clientY;mx=cx/innerWidth;my=cy/innerHeight;$('dot').style.transform=`translate(${cx}px,${cy}px)`;$('cur').classList.toggle('hov',!!e.target.closest('button,[role=button]'))});
 const th=$('thread'),tg=th.getContext('2d');function sizeTh(){th.width=innerWidth*devicePixelRatio;th.height=innerHeight*devicePixelRatio;tg.setTransform(devicePixelRatio,0,0,devicePixelRatio,0,0)}sizeTh();addEventListener('resize',sizeTh);
-function thread(){rx+=(cx-rx)*.18;ry+=(cy-ry)*.18;$('cur').style.transform=`translate(${rx}px,${ry}px)`;TR.unshift([rx,ry]);TR.length=Math.min(TR.length,28);tg.clearRect(0,0,innerWidth,innerHeight);if(RM||TR.length<3)return;tg.lineCap='round';tg.setLineDash([7,6]);tg.lineDashOffset=-performance.now()/40;tg.lineWidth=2;for(let i=1;i<TR.length-1;i++){const a=TR[i],b=TR[i+1];tg.strokeStyle=`rgba(29,51,240,${.55*(1-i/TR.length)})`;tg.beginPath();tg.moveTo((TR[i-1][0]+a[0])/2,(TR[i-1][1]+a[1])/2);tg.quadraticCurveTo(a[0],a[1],(a[0]+b[0])/2,(a[1]+b[1])/2);tg.stroke()}}
+function thread(){rx+=(cx-rx)*.4;ry+=(cy-ry)*.4;$('cur').style.transform=`translate(${rx}px,${ry}px)`;TR.unshift([rx,ry]);TR.length=Math.min(TR.length,28);tg.clearRect(0,0,innerWidth,innerHeight);if(RM||TR.length<3)return;tg.lineCap='round';tg.setLineDash([7,6]);tg.lineDashOffset=-performance.now()/40;tg.lineWidth=2;for(let i=1;i<TR.length-1;i++){const a=TR[i],b=TR[i+1];tg.strokeStyle=`rgba(29,51,240,${.55*(1-i/TR.length)})`;tg.beginPath();tg.moveTo((TR[i-1][0]+a[0])/2,(TR[i-1][1]+a[1])/2);tg.quadraticCurveTo(a[0],a[1],(a[0]+b[0])/2,(a[1]+b[1])/2);tg.stroke()}}
 let cur=0,tgt=0,t0=performance.now(),lastScore=0,started=false;
 const SC=[[0,0],[.5,24],[.78,119]];
 function score(p){let v=0;for(const[s,n]of SC)if(p>=s)v=n;if(v!==lastScore){const el=$('score');el.classList.remove('pop');void el.offsetWidth;el.classList.add('pop');chime(v>100?1046:784);const from=lastScore,ts=performance.now();lastScore=v;(function up(t){const a=cl((t-ts)/600);$('sc').textContent=Math.round(mix(from,v,1-(1-a)**3))+' €';if(a<1)requestAnimationFrame(up)})(ts)}}
@@ -243,6 +245,7 @@ function drawTrail(){tx.clearRect(0,0,W(),H());if(pts.length<2)return;tx.lineCap
 L.addEventListener('pointerdown',e=>{if(!ready||e.target.closest('.alt'))return;down=true;pts=[[e.clientX,e.clientY]];L.setPointerCapture(e.pointerId)});
 L.addEventListener('pointermove',e=>{if(!down)return;pts.push([e.clientX,e.clientY]);drawTrail()});
 L.addEventListener('pointerup',()=>{if(!down)return;down=false;const a=pts[0],b=pts[pts.length-1];const len=Math.hypot(b[0]-a[0],b[1]-a[1]);if(len>Math.min(W(),H())*.2)fold(a,b);else{pts=[];drawTrail()}});
+const reset=()=>{if(!down)return;down=false;pts=[];drawTrail()};L.addEventListener('pointercancel',reset);L.addEventListener('lostpointercapture',()=>setTimeout(reset,0));
 L.addEventListener('keydown',e=>{if(ready&&(e.key==='Enter'||e.key===' ')){e.preventDefault();fold([0,H()*.6],[W(),H()*.4])}});
 $('enter').onclick=e=>{e.stopPropagation();fold([0,H()*.62],[W(),H()*.38])};
 
