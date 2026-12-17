@@ -6,6 +6,7 @@ import { SetupNotice } from "@/components/layout/setup-notice";
 import { isSupabaseConfigured } from "@/lib/supabase/env";
 import { ExtensionBanner } from "@/components/extension/extension-banner";
 import { LiveSync } from "@/components/layout/live-sync";
+import { SectionTabs } from "@/components/layout/section-tabs";
 
 export default function AppLayout({ children }: LayoutProps<"/">) {
   return (
@@ -18,6 +19,7 @@ export default function AppLayout({ children }: LayoutProps<"/">) {
           <Suspense fallback={null}>
             <ExtensionBanner />
           </Suspense>
+          <SectionTabs />
           {children}
         </div>
         {isSupabaseConfigured ? (
