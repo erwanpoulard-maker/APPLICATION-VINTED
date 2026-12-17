@@ -4,7 +4,7 @@ import { cn } from "@/components/ui/cn";
 import { plural } from "@/lib/text/plural";
 
 export type ParcoursCounts = {
-  /** Articles qui existent dans Pli (hors vendus/archivés). */
+  /** Articles qui existent dans Vendia (hors vendus/archivés). */
   inStock: number;
   /** Photos importées pas encore rattachées à un article. */
   photosToSort: number;
@@ -21,7 +21,7 @@ type Step = { n: number; title: string; what: string; count: number; countLabel:
 /** La prochaine chose utile à faire, en donnant toujours la priorité à « poster ». */
 function nextStep(c: ParcoursCounts): { href: string; label: string; why: string } {
   if (c.ready > 0)
-    return { href: "/publication", label: `Envoyer ${plural(c.ready, "article(s)")} sur Vinted`, why: "Ils sont prêts : Pli remplit les brouillons sur Vinted, vous n’avez plus qu’à publier." };
+    return { href: "/publication", label: `Envoyer ${plural(c.ready, "article(s)")} sur Vinted`, why: "Ils sont prêts : Vendia remplit les brouillons sur Vinted, vous n’avez plus qu’à publier." };
   if (c.toComplete > 0)
     return { href: "/articles/a-completer", label: `Compléter ${plural(c.toComplete, "article(s)")}`, why: "Il leur manque quelques infos avant de pouvoir partir sur Vinted. L’IA peut en remplir une bonne partie." };
   if (c.photosToSort > 0)
@@ -30,7 +30,7 @@ function nextStep(c: ParcoursCounts): { href: string; label: string; why: string
 }
 
 /**
- * Le fil conducteur de Pli : photos → articles → Vinted.
+ * Le fil conducteur de Vendia : photos → articles → Vinted.
  * Trois étapes numérotées, ce qu'il reste à chacune, et un seul grand bouton : la prochaine chose à faire.
  */
 export function Parcours({ counts }: { counts: ParcoursCounts }) {
@@ -39,7 +39,7 @@ export function Parcours({ counts }: { counts: ParcoursCounts }) {
     {
       n: 1,
       title: "Photos",
-      what: "Glissez les photos d’une séance : Pli reconnaît chaque vêtement et crée les articles.",
+      what: "Glissez les photos d’une séance : Vendia reconnaît chaque vêtement et crée les articles.",
       count: counts.photosToSort,
       countLabel: counts.photosToSort ? `${plural(counts.photosToSort, "photo(s)")} à trier` : "rien en attente",
       href: counts.photosToSort ? "/regroupement" : "/importer",
@@ -57,7 +57,7 @@ export function Parcours({ counts }: { counts: ParcoursCounts }) {
     {
       n: 3,
       title: "Sur Vinted",
-      what: "Pli remplit les brouillons sur Vinted à votre place. Vous relisez et cliquez « Publier ».",
+      what: "Vendia remplit les brouillons sur Vinted à votre place. Vous relisez et cliquez « Publier ».",
       count: counts.ready,
       countLabel: counts.ready ? `${plural(counts.ready, "article(s)")} prêt(s) à envoyer` : `${plural(counts.onSale, "article(s)")} en vente`,
       href: "/publication",
@@ -113,22 +113,22 @@ export function Parcours({ counts }: { counts: ParcoursCounts }) {
   );
 }
 
-/** Premier passage : rien dans Pli. On explique en trois phrases, et un seul bouton. */
+/** Premier passage : rien dans Vendia. On explique en trois phrases, et un seul bouton. */
 export function Bienvenue() {
   return (
     <section aria-label="Bienvenue" className="flex flex-col gap-5 rounded-xl border border-line bg-surface p-5 md:p-8">
       <div className="flex flex-col gap-2">
-        <h2 className="m-0 text-[22px] font-[650] tracking-[-0.02em] md:text-[26px]">Bienvenue sur Pli</h2>
+        <h2 className="m-0 text-[22px] font-[650] tracking-[-0.02em] md:text-[26px]">Bienvenue sur Vendia</h2>
         <p className="m-0 max-w-[620px] text-[15px] text-muted">
-          Pli sert à une chose : mettre vos vêtements en vente sur Vinted beaucoup plus vite. Vous prenez les photos, Pli prépare les annonces, vous
+          Vendia sert à une chose : mettre vos vêtements en vente sur Vinted beaucoup plus vite. Vous prenez les photos, Vendia prépare les annonces, vous
           cliquez « Publier ».
         </p>
       </div>
       <ol className="m-0 grid list-none gap-3 p-0 md:grid-cols-3">
         {[
-          ["Importez vos photos", "Toutes les photos d’une séance d’un coup. Pli reconnaît chaque vêtement et crée un article par vêtement."],
+          ["Importez vos photos", "Toutes les photos d’une séance d’un coup. Vendia reconnaît chaque vêtement et crée un article par vêtement."],
           ["Vérifiez les articles", "Taille, marque, prix : l’IA lit les étiquettes, vous corrigez ce qui ne va pas."],
-          ["Envoyez sur Vinted", "Pli remplit les brouillons sur Vinted (il faut l’extension Chrome, installée une seule fois). Vous publiez."],
+          ["Envoyez sur Vinted", "Vendia remplit les brouillons sur Vinted (il faut l’extension Chrome, installée une seule fois). Vous publiez."],
         ].map(([title, text], i) => (
           <li key={title} className="flex gap-3 rounded-lg bg-sunken p-3.5">
             <span className="flex size-7 shrink-0 items-center justify-center rounded-full bg-pin text-sm font-[650] text-white">{i + 1}</span>
