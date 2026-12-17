@@ -34,6 +34,23 @@ export const TOP_CHART: Record<"homme" | "femme", TopRow[]> = {
   ],
 };
 
+/** Repères moyens pour recouper la largeur : épaules à plat, et longueur (homme seulement, les coupes femme varient trop). Même ordre que TOP_CHART. */
+const CROSS: Record<"homme" | "femme", { epaules: [number, number][]; longueur?: [number, number][] }> = {
+  homme: {
+    epaules: [[39, 42.9], [43, 44.9], [45, 46.9], [47, 48.9], [49, 50.9], [51, 52.9], [53, 56]],
+    longueur: [[62, 67.9], [68, 69.9], [70, 71.9], [72, 73.9], [74, 75.9], [76, 77.9], [78, 82]],
+  },
+  femme: { epaules: [[33, 36.9], [37, 38.4], [38.5, 39.9], [40, 41.4], [41.5, 42.9], [43, 46]] },
+};
+
+/** Taille (rang dans TOP_CHART) qu'indique une mesure de recoupement, ou null hors repère. */
+export function topIndex(audience: "homme" | "femme", key: "epaules" | "longueur", cm: number): number | null {
+  const rows = CROSS[audience][key];
+  if (!rows) return null;
+  const i = rows.findIndex(([min, max]) => cm >= min && cm < max + 0.1);
+  return i < 0 ? null : i;
+}
+
 export interface TopSize {
   /** « M », ou « S/M » quand la mesure tombe à la limite. */
   label: string;

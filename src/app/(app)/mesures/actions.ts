@@ -3,7 +3,8 @@
 import { createClient, getCurrentAccountId } from "@/lib/supabase/server";
 import { ensureCategory } from "@/lib/catalog/ensure";
 import { MEASURE_LABELS, resolveCategory, type MeasureKey } from "@/lib/catalog/vinted";
-import { loadSizeGuides, sizingForItem } from "@/lib/sizing/for-item";
+import { loadSizeGuides } from "@/lib/sizing/for-item";
+import { measuredSize } from "@/lib/sizing/measured";
 
 /** Enregistre les mesures d'un article (en cm). Une case vide efface la mesure. */
 export async function saveMeasures(
@@ -55,8 +56,10 @@ export async function saveMeasures(
 }
 
 /**
- * Jeans : la taille se déduit des mesures (barème en base). Une taille vide est
- * remplie ; une taille d'étiquette garde son W et reçoit seulement L et FR.
+ * Taille d'après les mesures (jeans : barème en base ; hauts : repère moyen).
+ * Elle ne s'écrit seule que si elle est sûre (toutes les mesures utiles, qui
+ * concordent). Une taille d'étiquette n'est jamais remplacée : un jean garde
+ * son W et reçoit seulement L et FR.
  */
 export async function sizeFromMeasures(itemId: string): Promise<string | null> {
   const supabase = await createClient();
@@ -68,13 +71,12 @@ export async function sizeFromMeasures(itemId: string): Promise<string | null> {
     .single();
   if (!item) return null;
   const guides = await loadSizeGuides(supabase);
-  if (!guides?.length) return null;
   const measures: Record<string, number> = {};
   for (const m of item.item_measurements ?? []) if (m.measure_definitions?.key) measures[m.measure_definitions.key] = Number(m.value_cm);
-  const sizing = sizingForItem(guides, { categoryKey: item.categories?.key, brand: item.brands?.name, sizeLabel: item.size_label }, measures);
-  if (!sizing?.proposed) return null;
-  const { error } = await supabase.from("items").update({ size_label: sizing.proposed }).eq("id", itemId);
-  return error ? null : sizing.proposed;
+  const sized = measuredSize(guides, { categoryKey: item.categories?.key, brand: item.brands?.name, sizeLabel: item.size_label }, measures);
+  if (!sized?.autoFill || !sized.proposed || sized.proposed === item.size_label) return null;
+  const { error } = await supabase.from("items").update({ size_label: sized.proposed }).eq("id", itemId);
+  return error ? null : sized.proposed;
 }
 
 /**

@@ -305,7 +305,7 @@ export function ItemForm({
           <input name="material" list="matieres" defaultValue={initial.material ?? ""} placeholder="Coton" className={INPUT} />
         </Field>
         <Field label="État">
-          <select name="condition" className={INPUT} defaultValue={initial.condition ?? ""}>
+          <select name="condition" className={INPUT} defaultValue={initial.condition ?? "tres_bon"}>
             <option value="">À préciser</option>
             {Object.entries(CONDITION_LABELS).map(([value, label]) => (
               <option key={value} value={value}>

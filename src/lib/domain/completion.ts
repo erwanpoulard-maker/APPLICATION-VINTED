@@ -9,6 +9,10 @@ import { vintedColor } from "@/lib/catalog/attributes";
  */
 
 export const AI_FIELDS = ["titre", "catégorie", "marque", "couleur", "matière", "taille", "présentation"] as const;
+/** Cases qu'une proposition peut remplir : celles de l'IA, plus l'état par défaut choisi par le vendeur. */
+export type ProposalField = (typeof AI_FIELDS)[number] | "état";
+/** Son choix de vendeur : tout article est en « Très bon état » sauf s'il dit autre chose. */
+export const DEFAULT_CONDITION = "tres_bon";
 export type AiField = (typeof AI_FIELDS)[number];
 export const OWN_FIELDS = ["état", "prix", "bac", "mesures"] as const;
 export type OwnField = (typeof OWN_FIELDS)[number];
@@ -70,7 +74,7 @@ export interface AiReading {
 }
 
 export interface Suggestion {
-  field: AiField;
+  field: ProposalField;
   /** Valeur déjà sur la fiche (null si vide). */
   current: string | null;
   /** Valeur proposée, prête à enregistrer (clé du catalogue pour la catégorie). */
@@ -92,11 +96,11 @@ export interface Suggestion {
 export function suggestionsFor(item: CompletionItem, reading: AiReading): Suggestion[] {
   const gaps = new Set(completionGaps(item).ai);
   const out: Suggestion[] = [];
-  const push = (field: AiField, current: string | null, proposed: string | null, display?: string) => {
+  const push = (field: ProposalField, current: string | null, proposed: string | null, display?: string) => {
     if (!proposed || !proposed.trim()) return;
     const cur = current && current.trim() ? current.trim() : null;
     if (cur && same(cur, proposed)) return;
-    out.push({ field, current: cur, proposed: proposed.trim(), display: (display ?? proposed).trim(), checked: gaps.has(field) });
+    out.push({ field, current: cur, proposed: proposed.trim(), display: (display ?? proposed).trim(), checked: gaps.has(field as AiField) });
   };
 
   // Catégorie : une catégorie déjà choisie n'est remplacée que si l'IA la précise (même branche, plus fine).
@@ -126,6 +130,9 @@ export function suggestionsFor(item: CompletionItem, reading: AiReading): Sugges
     }
   }
   push("présentation", item.presentation, reading.details);
+
+  // État vide : son réglage par défaut, jamais lu sur les photos.
+  if (!item.condition) out.push({ field: "état", current: null, proposed: DEFAULT_CONDITION, display: "Très bon état (ton état par défaut)", checked: true });
 
   // Un titre déjà personnalisé n'est jamais coché d'office, même s'il ressemblait à la catégorie.
   return out.map((s) => (s.field === "titre" && s.current && !gaps.has("titre") ? { ...s, checked: false } : s));

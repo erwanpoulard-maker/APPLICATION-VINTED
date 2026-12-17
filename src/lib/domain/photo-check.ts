@@ -1,14 +1,15 @@
 /**
- * Photos à compléter : repère un article dont il manque des vues avant de le
- * publier (vue d'ensemble, dos, étiquettes, gros plan du défaut).
+ * Photos à compléter : repère un article dont il manque une vue qui compte
+ * vraiment avant de le publier : le vêtement EN ENTIER (un jean en longueur,
+ * un pull vu en entier), et le gros plan d'un défaut noté.
+ * Le nombre de photos ne compte plus : 3 photos suffisent souvent (son choix,
+ * 2026-12-16), et le dos ou les étiquettes ne bloquent rien.
  *
  * Ce n'est qu'un signalement : rien n'est bloqué ni modifié tout seul, et la
  * personne peut marquer l'article « complet malgré tout ».
  * Les vues viennent de ce que l'IA a vu sur chaque photo à l'import.
  */
 
-/** En dessous, une annonce paraît pauvre, même si toutes les vues sont là. */
-export const MIN_PHOTOS = 4;
 
 export interface PhotoCheckInput {
   /** Vue de chaque photo de l'article (null = pas analysée). */
@@ -27,7 +28,7 @@ export interface PhotoCheck {
   needsWork: boolean;
   /** Vues manquantes, en mots simples (« le dos », « l'étiquette de taille »). */
   missing: string[];
-  /** Moins de MIN_PHOTOS photos. */
+  /** Gardé pour l'affichage existant : toujours faux, le nombre de photos ne compte plus. */
   few: boolean;
   count: number;
   /** Au moins une photo a une vue connue : sinon on ne juge que le nombre. */
@@ -51,33 +52,31 @@ export function checkPhotos(input: PhotoCheckInput): PhotoCheck {
   const missing: string[] = [];
 
   if (count > 0 && analysed) {
-    if (!known.some((v) => ENSEMBLE.has(v))) missing.push("la vue d’ensemble");
-    if (isGarmentCategory(input.categoryKey)) {
-      if (!has("dos")) missing.push("le dos");
-      if (!has("etiquette_marque")) missing.push("l’étiquette de marque");
-      // Sur un jean, l'étiquette cuir porte souvent la marque ET la taille.
-      const sizeSeen = has("etiquette_taille") || (has("etiquette_marque") && !!input.sizeLabel?.trim());
-      if (!sizeSeen) missing.push("l’étiquette de taille");
-    }
+    if (!known.some((v) => ENSEMBLE.has(v))) missing.push(wholeView(input.categoryKey));
     if (input.defects > 0 && !has("defaut")) missing.push("un gros plan du défaut");
   }
 
-  const few = count > 0 && count < MIN_PHOTOS;
   return {
-    needsWork: !input.complete && count > 0 && (few || missing.length > 0),
+    needsWork: !input.complete && count > 0 && missing.length > 0,
     missing,
-    few,
+    few: false,
     count,
     analysed,
     forced: input.complete,
   };
 }
 
+/** « le jean en entier (photo en longueur) », « le pull en entier »… selon la catégorie. */
+function wholeView(key: string | null): string {
+  if (key && /\.(jeans|pantalons)(\.|$)/.test(key)) return "une photo du pantalon en entier, en longueur";
+  if (key && !isGarmentCategory(key)) return "une vue d’ensemble de l’article";
+  return "une photo du vêtement en entier";
+}
+
 /** Une ligne courte : « Il manque le dos et l’étiquette de taille ». */
 export function photoCheckSentence(check: PhotoCheck): string {
   const parts: string[] = [];
   if (check.missing.length) parts.push(`il manque ${joinFr(check.missing)}`);
-  if (check.few) parts.push(`seulement ${check.count} photo${check.count > 1 ? "s" : ""}`);
   const text = parts.join(", ");
   return text ? text[0].toUpperCase() + text.slice(1) : "";
 }
