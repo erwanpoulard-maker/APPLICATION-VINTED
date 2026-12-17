@@ -50,7 +50,9 @@
       const codes = Array.isArray(s.codes) ? s.codes.filter((c) => typeof c === "string").slice(0, 200).map((c) => c.slice(0, 40)) : [];
       if (!codes.length) return;
       const index = Math.max(0, Math.min(codes.length, Number(s.index) || 0));
-      const pliSeries = { id: str(s.id, 40), codes, total: codes.length, index, stopped: false, startedAt: Date.now(), advancedAt: Date.now() };
+      // Pause choisie dans Pli entre deux brouillons (0 = aucune), affichée en compte à rebours.
+      const pauseSec = Math.max(0, Math.min(600, Math.round(Number(s.pauseSec) || 0)));
+      const pliSeries = { id: str(s.id, 40), codes, total: codes.length, index, stopped: false, pauseSec, startedAt: Date.now(), advancedAt: Date.now() };
       // Une annonce restée d'avant ne doit pas être remplie à la place du premier article.
       chrome.storage.local
         .remove("pliListing")
@@ -87,6 +89,7 @@
       color: str(l.color, 120),
       condition: str(l.condition, 80),
       material: str(l.material, 120),
+      materials: Array.isArray(l.materials) ? l.materials.filter((x) => typeof x === "string").slice(0, 3).map((x) => x.slice(0, 40)) : [],
       categoryPath: Array.isArray(l.categoryPath) ? l.categoryPath.filter((x) => typeof x === "string").slice(0, 8).map((x) => x.slice(0, 80)) : [],
       colors: Array.isArray(l.colors) ? l.colors.filter((x) => typeof x === "string").slice(0, 2).map((x) => x.slice(0, 40)) : [],
       autoFill: data.autoFill === true,

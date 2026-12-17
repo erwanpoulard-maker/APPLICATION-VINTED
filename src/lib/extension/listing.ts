@@ -14,6 +14,8 @@ export interface ExtensionListing {
   colors: string[];
   condition: string;
   material: string;
+  /** Matières avec les noms de Vinted, la principale d'abord (« 80 % coton, 20 % lin » → Coton, Lin). */
+  materials: string[];
 }
 
 export const VINTED_SELL_URL = "https://www.vinted.fr/items/new";
@@ -54,6 +56,63 @@ export function sizeForVinted(size: string | null | undefined): string {
   return jean ? `W${jean[1]} | FR ${jean[2]}` : s;
 }
 
+// Mots qui ne font pas partie du nom de la matière chez Vinted.
+const MATERIAL_FILLER = /\b(100|pur|pure|bio|biologique|organique|recycl[ée]e?s?|naturel(le)?|majoritairement|principalement|env(iron)?|de|du|en|la|le)\b/gi;
+// Écritures courantes → nom de la liste de Vinted.
+const MATERIAL_ALIASES: [RegExp, string][] = [
+  [/^(coton|cotton)$/, "Coton"],
+  [/^(laine|wool)$/, "Laine"],
+  [/^(laine )?m[ée]rinos$/, "Mérinos"],
+  [/^(cachemire|cashmere)$/, "Cachemire"],
+  [/^(lin|linen)$/, "Lin"],
+  [/^(soie|silk)$/, "Soie"],
+  [/^(polyester|poly)$/, "Polyester"],
+  [/^([ée]lasthann?e|spandex|lycra)$/, "Élasthanne"],
+  [/^(nylon|polyamide)$/, "Nylon"],
+  [/^(acrylique|acrylic)$/, "Acrylique"],
+  [/^(viscose|rayonne)$/, "Viscose"],
+  [/^(cuir|leather)$/, "Cuir"],
+  [/^(simili ?cuir|cuir synth[ée]tique|faux cuir)$/, "Similicuir"],
+  [/^(alpaga|alpaca)$/, "Alpaga"],
+  [/^mohair$/, "Mohair"],
+  [/^(denim|jean)$/, "Denim"],
+  [/^(lyocell|tencel)$/, "Lyocell"],
+];
+
+/**
+ * Matière(s) telles que Vinted les nomme : « 100 % coton » → ["Coton"],
+ * « 20 % polyester, 80 % coton » → ["Coton", "Polyester"] (la plus présente d'abord), au plus 3,
+ * sans les traces de moins de 15 % (« 98 % coton, 2 % élasthanne » → ["Coton"]).
+ */
+export function materialsForVinted(raw: string | null | undefined): string[] {
+  const s = raw?.trim() ?? "";
+  if (!s) return [];
+  const parts = s
+    // « 98% coton 2% élasthanne » : chaque pourcentage ouvre une nouvelle matière.
+    .replace(/\s+(?=\d+(?:[.,]\d+)?\s*%)/g, ",")
+    .split(/\s*(?:,|;|\/|\+|\bet\b|\n)\s*/i)
+    .map((p, i) => {
+      const pct = /(\d+(?:[.,]\d+)?)\s*%/.exec(p);
+      const name = p
+        .replace(/\d+(?:[.,]\d+)?\s*%?/g, " ")
+        .replace(MATERIAL_FILLER, " ")
+        .replace(/[^\p{L}' -]/gu, " ")
+        .replace(/\s+/g, " ")
+        .trim();
+      return { name, pct: pct ? Number(pct[1].replace(",", ".")) : null, i };
+    })
+    .filter((p) => p.name);
+  parts.sort((a, b) => (b.pct ?? -1) - (a.pct ?? -1) || a.i - b.i);
+  // Un petit pourcentage (2 % d'élasthanne) n'est pas « la matière » de l'article pour un acheteur.
+  const main = parts.filter((p, i) => i === 0 || p.pct === null || p.pct >= 15);
+  const names = main.map(({ name }) => {
+    const low = name.toLowerCase();
+    const alias = MATERIAL_ALIASES.find(([re]) => re.test(low));
+    return alias ? alias[1] : low.charAt(0).toUpperCase() + low.slice(1);
+  });
+  return names.filter((n, i) => names.indexOf(n) === i).slice(0, 3);
+}
+
 export function toExtensionListing(input: {
   code: string;
   title: string;
@@ -79,6 +138,7 @@ export function toExtensionListing(input: {
     color: input.color?.trim() ?? "",
     colors: (input.colors ?? []).slice(0, 2),
     condition: input.condition ?? "",
-    material: input.material?.trim() ?? "",
+    material: materialsForVinted(input.material).join(", ") || (input.material?.trim() ?? ""),
+    materials: materialsForVinted(input.material),
   };
 }

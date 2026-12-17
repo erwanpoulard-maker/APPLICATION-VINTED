@@ -5,7 +5,7 @@ import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { plural } from "@/lib/text/plural";
 import { VINTED_SELL_URL } from "@/lib/extension/listing";
-import { askExtension, toJpegDataUrl } from "@/lib/extension/bridge";
+import { askExtension, readVintedDrafts, toJpegDataUrl, type VintedDraft } from "@/lib/extension/bridge";
 import { useExtension } from "@/components/extension/use-extension";
 import { loadVintedListing } from "./serie-actions";
 
@@ -24,9 +24,26 @@ interface ExtSeries {
   total: number;
   index: number;
   stopped: boolean;
+  pauseSec?: number;
 }
 
 const STORE = "pli-serie-brouillons";
+const PAUSE_STORE = "pli-serie-pause";
+/** Pause fixe entre deux brouillons : choisie ici, affichée en compte à rebours dans Vinted. */
+const PAUSES: [number, string][] = [
+  [0, "aucune pause"],
+  [30, "30 secondes"],
+  [60, "1 minute"],
+  [90, "1 minute 30"],
+  [120, "2 minutes"],
+  [180, "3 minutes"],
+  [300, "5 minutes"],
+];
+const savedPause = () => {
+  const v = typeof window === "undefined" ? null : Number(window.localStorage.getItem(PAUSE_STORE));
+  return v !== null && PAUSES.some(([s]) => s === v) ? v : 90;
+};
+const pauseLabel = (sec: number) => PAUSES.find(([s]) => s === sec)?.[1] ?? `${sec} s`;
 const newSeriesId = () => Math.random().toString(36).slice(2, 10);
 // Lu seulement côté navigateur ; au premier rendu « series » est encore vide, donc rien ne diffère du serveur.
 const savedSeriesId = () => (typeof window === "undefined" ? null : window.localStorage.getItem(STORE));
@@ -42,9 +59,11 @@ export function DraftSeries({ items, noPhoto = 0 }: { items: SeriesItem[]; noPho
   const [picked, setPicked] = useState<Set<string>>(() => new Set(items.map((i) => i.code)));
   const [series, setSeries] = useState<ExtSeries | null>(null);
   const [mine, setMine] = useState<string | null>(savedSeriesId);
+  const [pauseSec, setPauseSec] = useState<number>(savedPause);
   const [preparing, setPreparing] = useState<string | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
   const sent = useRef<string | null>(null);
+  const [summary, setSummary] = useState<Record<string, VintedDraft> | null>(null);
 
   const titleOf = useCallback((code: string) => items.find((i) => i.code === code)?.title ?? code, [items]);
 
@@ -65,7 +84,8 @@ export function DraftSeries({ items, noPhoto = 0 }: { items: SeriesItem[]; noPho
         photos.push(await toJpegDataUrl(url));
       }
       const answer = await askExtension<{ type: string; message?: string }>(
-        { type: "listing", autoFill: true, draft: false, series: { id: s.id, index: s.index, total: s.total }, listing: { ...data.listing, photos } },
+        // Brouillon enregistré tout seul, même incomplet, puis article suivant : la série ne s'arrête pas.
+        { type: "listing", autoFill: true, draft: true, series: { id: s.id, index: s.index, total: s.total }, listing: { ...data.listing, photos } },
         ["stored", "error"],
         5000,
       );
@@ -94,6 +114,11 @@ export function DraftSeries({ items, noPhoto = 0 }: { items: SeriesItem[]; noPho
   const ours = series && mine && series.id === mine ? series : null;
   const running = !!ours && !ours.stopped && ours.index < ours.total;
 
+  const finished = !!ours && ours.index >= ours.total;
+  useEffect(() => {
+    if (finished && ours) void readVintedDrafts(ours.codes).then(setSummary);
+  }, [finished, ours]);
+
   useEffect(() => {
     if (ours && running && sent.current !== null && sent.current !== `${ours.id}:${ours.index}`) void sendItem(ours);
   }, [ours, running, sendItem]);
@@ -105,7 +130,7 @@ export function DraftSeries({ items, noPhoto = 0 }: { items: SeriesItem[]; noPho
     window.localStorage.setItem(STORE, seriesId);
     setMine(seriesId);
     const r = await askExtension<{ type: string; series: ExtSeries | null }>(
-      { type: "series-start", series: { id: seriesId, codes, index } },
+      { type: "series-start", series: { id: seriesId, codes, index, pauseSec } },
       ["series"],
       3000,
     );
@@ -174,10 +199,33 @@ export function DraftSeries({ items, noPhoto = 0 }: { items: SeriesItem[]; noPho
             </Button>
           ) : null}
         </div>
+        {summary && ours ? (
+          <ul className="m-0 flex list-none flex-col gap-0.5 p-0 text-xs">
+            {ours.codes.map((c) => {
+              const d = summary[c];
+              return (
+                <li key={c}>
+                  <Link href={`/articles/${c}`} className="font-mono">
+                    {c}
+                  </Link>{" "}
+                  {titleOf(c)} :{" "}
+                  {!d ? (
+                    <span className="text-subtle">passé, pas de brouillon</span>
+                  ) : d.missing.length ? (
+                    <span className="text-[#6b3d06]">à compléter sur Vinted : {d.missing.join(", ")}</span>
+                  ) : (
+                    <span className="text-[#14432f]">brouillon complet</span>
+                  )}
+                </li>
+              );
+            })}
+          </ul>
+        ) : null}
         {running ? (
           <p className="m-0 text-xs text-subtle">
-            Dans l’onglet Vinted, vérifiez l’annonce puis cliquez vous-même « Sauvegarder le brouillon » : l’article suivant s’ouvre tout seul. Gardez cette page Pli
-            ouverte. Si rien ne bouge,{" "}
+            Chaque article est rempli puis enregistré en brouillon, même s’il manque une information, et le suivant s’ouvre tout seul
+            {ours.pauseSec ? ` après une pause de ${pauseLabel(ours.pauseSec)} (compte à rebours dans Vinted, bouton « Passer la pause »)` : ""}. Rien n’est publié. Gardez
+            cette page Pli ouverte et ne touchez pas l’onglet Vinted pendant la série. Si rien ne bouge,{" "}
             <button type="button" className="underline" onClick={() => start(ours.codes, ours.index, ours.id)}>
               rouvrir Vinted sur {ours.codes[ours.index]}
             </button>
@@ -197,8 +245,8 @@ export function DraftSeries({ items, noPhoto = 0 }: { items: SeriesItem[]; noPho
           Mettre en brouillon en série…
         </Button>
         <span className="text-xs text-subtle">
-          Les articles passent dans Vinted l’un après l’autre, même incomplets : Pli remplit ce qu’il a, le reste se complète plus tard dans le brouillon. Pour
-          chacun, cliquez « Sauvegarder le brouillon » (ou « Passer cet article ») ; le suivant s’ouvre tout seul.
+          Les articles cochés passent dans Vinted l’un après l’autre et sont enregistrés en brouillon, même incomplets. Rien n’est publié : vous terminez et
+          publiez vous-même depuis vos brouillons Vinted.
         </span>
         {noPhoto ? (
           <span className="basis-full text-xs text-warn-ink">
@@ -243,7 +291,29 @@ export function DraftSeries({ items, noPhoto = 0 }: { items: SeriesItem[]; noPho
               </li>
             ))}
           </ul>
-          <div>
+          <div className="flex flex-wrap items-center gap-3">
+            <label className="flex items-center gap-2 text-sm">
+              Pause entre deux brouillons :
+              <select
+                value={pauseSec}
+                onChange={(e) => {
+                  setPauseSec(Number(e.target.value));
+                  window.localStorage.setItem(PAUSE_STORE, e.target.value);
+                }}
+                className="h-[34px] rounded-md border border-line bg-surface px-2"
+              >
+                {PAUSES.map(([sec, label]) => (
+                  <option key={sec} value={sec}>
+                    {label}
+                  </option>
+                ))}
+              </select>
+            </label>
+            {chosen.length > 1 ? (
+              <span className="text-xs text-subtle">
+                Environ {Math.max(1, Math.round((chosen.length * 12 + (chosen.length - 1) * pauseSec) / 60))} min pour {plural(chosen.length, "article(s)")}.
+              </span>
+            ) : null}
             <Button type="button" variant="primary" disabled={!chosen.length} onClick={() => start(chosen.map((i) => i.code), 0)}>
               Lancer la série ({plural(chosen.length, "article(s)")})
             </Button>

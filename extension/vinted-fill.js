@@ -22,6 +22,12 @@
   let filledHere = false;
   let series = null; // copie de pliSeries
   const seriesActive = () => !!(series && !series.stopped && series.index < series.total);
+  // Pause fixe entre deux brouillons, choisie dans Pli (pas avant le premier).
+  const pauseLeft = () => (series && series.index > 0 && series.pauseSec ? series.advancedAt + series.pauseSec * 1000 - Date.now() : 0);
+  const clock = (ms) => {
+    const sec = Math.ceil(ms / 1000);
+    return `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, "0")}`;
+  };
 
   // ---------- Outils ----------
 
@@ -494,7 +500,8 @@
       ["size", "Taille", listing.size ? [listing.size] : []],
       ["condition", "État", listing.condition ? [listing.condition] : []],
       ["color", "Couleur", listing.colors.slice(0, 2)],
-      ["material", "Matériau", listing.material ? [listing.material] : []],
+      // Pli envoie les noms de Vinted (« Coton », pas « 100 % coton ») ; l'ancien champ sert de secours.
+      ["material", "Matériau", listing.materials.length ? listing.materials : listing.material ? [listing.material] : []],
     ];
     let categoryOk = true;
     for (const [key, label, values] of lists) {
@@ -547,6 +554,19 @@
         if (!r.ok) add(label, false, `« ${r.missing} » introuvable dans la liste : choisissez-la vous-même`);
         else if (missing.length) add(label, false, `${missing.join(", ")} pas cochée : choisissez-la vous-même`);
         else add(label, true, values.join(", "));
+        continue;
+      }
+      if (key === "material") {
+        // Cases à cocher : chaque matière est cherchée seule, une matière absente n'empêche pas les autres.
+        const got = [];
+        const miss = [];
+        for (const m of values) {
+          const r = await choose(field, [m], { close: true });
+          (r.ok ? got : miss).push(m);
+          await sleep(200);
+        }
+        if (!got.length) add(label, false, `« ${miss.join(", ")} » introuvable dans la liste de Vinted : choisissez-la vous-même`);
+        else add(label, true, miss.length ? `${got.join(", ")} (pas trouvé : ${miss.join(", ")})` : got.join(", "));
         continue;
       }
       const r = await choose(field, values);
@@ -671,6 +691,13 @@
 
   function statusLine(state) {
     if (!state.report) return "";
+    if (state.listing && state.listing.series && state.listing.draft && state.busy)
+      return `<p class="status work">Remplissage puis brouillon… ne touchez à rien, l'article suivant s'ouvre tout seul.</p>`;
+    if (state.listing && state.listing.series && state.listing.draft && !state.busy) {
+      const d = state.report.find((r) => r.label === "Brouillon");
+      if (d && d.ok)
+        return `<p class="status done">Brouillon enregistré. ${series && series.index >= series.total ? "Série terminée : retrouvez vos brouillons sur Vinted." : "Ouverture de l'article suivant…"}</p>`;
+    }
     if (state.listing && state.listing.series && !state.busy && seriesActive())
       return `<p class="status ${state.report.some((r) => r.ok === false) ? "part" : "done"}">${
         state.report.some((r) => r.ok === false) ? `À faire vous-même : ${esc(state.report.filter((r) => r.ok === false).map((r) => r.label).join(", "))}. Puis` : "Vérifiez, puis"
@@ -775,6 +802,13 @@
       if (mine.listing.draft && mine.autoRun) {
         const d = await saveDraft(mine.listing, report);
         mine.report = [...report, { label: "Brouillon", ok: d.ok, note: d.note }];
+        // Série : le brouillon part tel quel, même incomplet, et on passe au suivant.
+        if (d.ok && mine.listing.series) {
+          mine.busy = false;
+          if (current === mine) render();
+          await advanceSeries(true, { leaveIfStuck: true });
+          return;
+        }
       }
     } catch (e) {
       mine.report = [...(mine.report || []), { label: "Erreur", ok: false, note: String((e && e.message) || e) }];
@@ -790,12 +824,13 @@
       photos: Array.isArray(listing.photos) ? listing.photos : [],
       categoryPath: Array.isArray(listing.categoryPath) ? listing.categoryPath : [],
       colors: Array.isArray(listing.colors) ? listing.colors : listing.color ? [listing.color] : [],
+      materials: Array.isArray(listing.materials) ? listing.materials : [],
     };
   }
 
   // ---------- Série de brouillons ----------
 
-  function seriesPanel(text, finished = false) {
+  function seriesPanel(text, finished = false, paused = false) {
     current = null;
     if (!host) {
       host = document.createElement("div");
@@ -805,11 +840,22 @@
     }
     const html = `<style>${STYLE}</style><div class="box"><div class="head"><b>Pli</b><span>Série de brouillons</span></div><div class="body">
       <p class="status ${finished ? "done" : "work"}">${esc(text)}</p>
+      ${paused ? `<button type="button" class="main" data-act="now">Passer la pause</button>` : ""}
       ${finished ? "" : `<button type="button" class="main alt" data-act="stop">Arrêter la série</button>`}</div></div>`;
     if (shadow.innerHTML === html) return;
     shadow.innerHTML = html;
+    const nowBtn = shadow.querySelector('[data-act="now"]');
+    if (nowBtn) nowBtn.addEventListener("click", () => skipPause());
     const stopBtn = shadow.querySelector('[data-act="stop"]');
     if (stopBtn) stopBtn.addEventListener("click", () => stopSeries());
+  }
+
+  async function skipPause() {
+    const { [SERIES_KEY]: s } = await chrome.storage.local.get(SERIES_KEY);
+    if (!s) return;
+    series = { ...s, advancedAt: 0 };
+    await chrome.storage.local.set({ [SERIES_KEY]: series });
+    refresh();
   }
 
   async function stopSeries() {
@@ -826,7 +872,7 @@
   }
 
   /** Passe à l'article suivant de la série ; `saved` : vous venez d'enregistrer le brouillon. */
-  async function advanceSeries(saved) {
+  async function advanceSeries(saved, { leaveIfStuck = false } = {}) {
     const l = current && current.listing;
     const { [SERIES_KEY]: s } = await chrome.storage.local.get(SERIES_KEY);
     if (!l || !l.series || !s || s.id !== l.series.id || s.index !== l.series.index) return;
@@ -839,6 +885,20 @@
     }
     series = { ...s, index: s.index + 1, advancedAt: Date.now() };
     await chrome.storage.local.set({ [SERIES_KEY]: series });
+    if (current) render();
+    // Vinted quitte la page Vendre après un brouillon enregistré. S'il reste dessus (refus, souci de réseau),
+    // on le note pour cet article et on passe quand même au suivant : la série ne reste jamais bloquée.
+    if (saved && leaveIfStuck) {
+      const left = await waitFor(() => !isSellPage(), 12000, 300);
+      if (!left) {
+        const { [DRAFTS_KEY]: drafts = {} } = await chrome.storage.local.get(DRAFTS_KEY);
+        const prev = drafts[l.code || "?"] || { missing: [] };
+        drafts[l.code || "?"] = { at: Date.now(), missing: [...new Set([...(prev.missing || []), "brouillon peut-être pas enregistré"])] };
+        await chrome.storage.local.set({ [DRAFTS_KEY]: drafts });
+        // eslint-disable-next-line @next/next/no-location-assign-relative-destination -- page de Vinted, pas de Pli
+        if (series.index < series.total) location.href = `${location.origin}/items/new`;
+      }
+    }
     // Passer sans enregistrer : on recharge une page Vendre vierge pour le suivant.
     // eslint-disable-next-line @next/next/no-location-assign-relative-destination -- page de Vinted, pas de Pli
     if (!saved && series.index < series.total) location.href = `${location.origin}/items/new`;
@@ -870,6 +930,10 @@
         filledHere = false;
         if (seriesActive()) {
           // Le brouillon vient d'être enregistré : on ouvre la page Vendre pour l'article suivant dès qu'il est prêt.
+          if (nextOfSeries && pauseLeft() > 0) {
+            seriesPanel(`Pause : article suivant (${series.index + 1} sur ${series.total}) dans ${clock(pauseLeft())}.`, false, true);
+            return;
+          }
           if (nextOfSeries) {
             // eslint-disable-next-line @next/next/no-location-assign-relative-destination -- page de Vinted, pas de Pli
             location.href = `${location.origin}/items/new`;
@@ -900,11 +964,15 @@
       if (current && current.busy) return;
       // Un article de série n'est jamais rempli par-dessus un autre : il attend une page Vendre neuve.
       if (listing && listing.series && filledHere) return;
+      if (nextOfSeries && pauseLeft() > 0) {
+        seriesPanel(`Pause : article suivant (${series.index + 1} sur ${series.total}) dans ${clock(pauseLeft())}.`, false, true);
+        return;
+      }
       current = { listing, report: null, busy: false, series: JSON.stringify(series) };
       render();
 
       // Envoyé depuis « Poster sur Vinted » il y a moins de 3 minutes, et pas encore rempli : on remplit tout de suite.
-      if (listing && listing.autoFill && !listing.claimedAt && Date.now() - listing.sentAt < AUTO_FILL_WINDOW_MS) {
+      if (listing && listing.autoFill && !listing.claimedAt && Date.now() - listing.sentAt < AUTO_FILL_WINDOW_MS + (listing.series && series ? (series.pauseSec || 0) * 1000 : 0)) {
         await chrome.storage.local.set({ [KEY]: { ...raw, claimedAt: Date.now() } });
         run(true);
       }
