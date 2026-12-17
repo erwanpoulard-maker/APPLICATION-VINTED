@@ -29,7 +29,7 @@ export const NAV_ITEMS = [
   },
   {
     href: "/publication",
-    label: "À publier",
+    label: "Publier sur Vinted",
     icon: "send",
     section: "Atelier",
     pages: [
@@ -37,7 +37,6 @@ export const NAV_ITEMS = [
       { href: "/publication/modeles", label: "Modèles d’annonce" },
     ],
   },
-  { href: "/messages", label: "Messages", icon: "chat", section: "Suivi", pages: [{ href: "/messages", label: "Messages acheteurs" }] },
   {
     href: "/rappels",
     label: "En ligne",
@@ -121,5 +120,6 @@ export function breadcrumbFor(pathname: string): { href: string; label: string; 
   if (other) return other;
   const hit = find(pathname);
   if (!hit) return { href: "/", label: "Accueil", section: "Atelier" };
-  return { href: hit.page.href, label: hit.page.label, section: hit.item.label };
+  // Rubrique d'une seule page : « Atelier / Accueil » plutôt que « Accueil / Accueil ».
+  return { href: hit.page.href, label: hit.page.label, section: hit.item.pages.length > 1 ? hit.item.label : hit.item.section };
 }

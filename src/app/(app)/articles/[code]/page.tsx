@@ -26,10 +26,7 @@ import { SizeAdvice } from "./size-advice";
 import { StepButtons } from "../step-buttons";
 import { TemplateChooser } from "./template-chooser";
 import { SimilarItems } from "./similar-items";
-import { ReplyBox } from "./reply-box";
 import { getSimilarItems } from "@/lib/data/publishing";
-import { fillReplies } from "@/lib/data/item-replies";
-import { similarMessage } from "@/lib/domain/similar";
 import { CREATION_STATUSES, getReadiness, readyStatus } from "@/lib/data/readiness";
 import type { ItemStatus } from "@/lib/domain/status";
 import { PhotoCheckNote } from "../photo-check-note";
@@ -89,7 +86,6 @@ async function ItemSheet({ params }: { params: PageProps<"/articles/[code]">["pa
   ]);
   const status = displayStatus(readyStatus(item.status, readiness ?? undefined), reminders.some((r) => new Date(r.due_at) <= new Date()));
   const toFill = (readiness?.missing ?? []).filter((m) => m !== "photos à compléter");
-  const replies = await fillReplies(data, similarMessage(similar));
 
   return (
     <>
@@ -181,23 +177,6 @@ async function ItemSheet({ params }: { params: PageProps<"/articles/[code]">["pa
                 </p>
               ) : null}
             </div>
-          </Card>
-
-          <Card>
-            <CardTitle aside={<Link href="/messages#reponses">modifier les réponses</Link>}>Répondre à un acheteur</CardTitle>
-            <ReplyBox
-              itemId={item.id}
-              replies={replies.map(({ key, label, text }) => ({ key, label, text }))}
-              context={{
-                itemId: item.id,
-                code: item.code,
-                title: item.title,
-                levels: item.current_price_cents
-                  ? { listed: item.current_price_cents, target: item.target_price_cents ?? null, floor: item.floor_price_cents ?? null, purchase: item.purchase_price_cents, minMargin }
-                  : null,
-                replies: replies.map(({ key, label, text }) => ({ key, label, text })),
-              }}
-            />
           </Card>
 
           <SimilarItems items={similar} />

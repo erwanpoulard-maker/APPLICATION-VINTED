@@ -21,7 +21,7 @@ export default function manifest(): MetadataRoute.Manifest {
     ],
     shortcuts: [
       { name: "Stock", url: "/rangement", icons: [{ src: "/icons/icon-192.png", sizes: "192x192" }] },
-      { name: "Messages acheteurs", short_name: "Messages", url: "/messages", icons: [{ src: "/icons/icon-192.png", sizes: "192x192" }] },
+      { name: "Publier sur Vinted", short_name: "Publier", url: "/publication", icons: [{ src: "/icons/icon-192.png", sizes: "192x192" }] },
       { name: "Rappels", url: "/rappels", icons: [{ src: "/icons/icon-192.png", sizes: "192x192" }] },
     ],
   };

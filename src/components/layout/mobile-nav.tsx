@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { Suspense, useEffect, useState } from "react";
 import { usePathname } from "next/navigation";
-import { IconBell, IconBox, IconChat, IconDashboard, IconList } from "@/components/ui/icons";
+import { IconBell, IconBox, IconSend, IconDashboard, IconList } from "@/components/ui/icons";
 import { cn } from "@/components/ui/cn";
 import { activeNav, NAV_ITEMS } from "./nav-items";
 import { NAV_ICONS } from "./nav-icons";
@@ -12,7 +12,7 @@ import { NAV_ICONS } from "./nav-icons";
 const TABS = [
   { href: "/", label: "Accueil", Icon: IconDashboard, group: "/" },
   { href: "/rangement", label: "Stock", Icon: IconBox, group: "/articles" },
-  { href: "/messages", label: "Messages", Icon: IconChat, group: "/messages" },
+  { href: "/publication", label: "Publier", Icon: IconSend, group: "/publication" },
   { href: "/rappels", label: "En ligne", Icon: IconBell, group: "/rappels" },
 ] as const;
 
