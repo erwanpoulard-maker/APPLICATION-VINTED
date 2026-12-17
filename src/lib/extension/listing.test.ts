@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { categoryForVinted, categorySteps, priceForVinted, sizeForVinted, toExtensionListing } from "./listing";
+import { categoryForVinted, categorySteps, materialsForVinted, priceForVinted, sizeForVinted, toExtensionListing } from "./listing";
 
 describe("annonce pour l'extension", () => {
   it("écrit le prix comme on le tape dans Vinted", () => {
@@ -27,5 +27,16 @@ describe("annonce pour l'extension", () => {
     expect(sizeForVinted("W33/L34 - 42FR")).toBe("W33 | FR 42");
     expect(sizeForVinted("XS / 34 / 6")).toBe("XS / 34 / 6");
     expect(sizeForVinted(null)).toBe("");
+  });
+  it("écrit la matière avec les noms de Vinted", () => {
+    expect(materialsForVinted("100% coton")).toEqual(["Coton"]);
+    expect(materialsForVinted("100 % Coton bio")).toEqual(["Coton"]);
+    expect(materialsForVinted("20% polyester, 80% coton")).toEqual(["Coton", "Polyester"]);
+    expect(materialsForVinted("98% coton 2% élasthanne")).toEqual(["Coton"]);
+    expect(materialsForVinted("Laine et cachemire")).toEqual(["Laine", "Cachemire"]);
+    expect(materialsForVinted("70% laine mérinos / 30% polyamide")).toEqual(["Mérinos", "Nylon"]);
+    expect(materialsForVinted("Coton")).toEqual(["Coton"]);
+    expect(materialsForVinted("")).toEqual([]);
+    expect(toExtensionListing({ code: "A", title: "t", description: "", priceCents: 100, material: "100% coton" }).material).toBe("Coton");
   });
 });

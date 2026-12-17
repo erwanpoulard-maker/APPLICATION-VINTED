@@ -87,6 +87,7 @@
       color: str(l.color, 120),
       condition: str(l.condition, 80),
       material: str(l.material, 120),
+      materials: Array.isArray(l.materials) ? l.materials.filter((x) => typeof x === "string").slice(0, 3).map((x) => x.slice(0, 40)) : [],
       categoryPath: Array.isArray(l.categoryPath) ? l.categoryPath.filter((x) => typeof x === "string").slice(0, 8).map((x) => x.slice(0, 80)) : [],
       colors: Array.isArray(l.colors) ? l.colors.filter((x) => typeof x === "string").slice(0, 2).map((x) => x.slice(0, 40)) : [],
       autoFill: data.autoFill === true,

@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "Pli · Remplir l'annonce Vinted",
   "short_name": "Pli",
-  "version": "1.5.0",
+  "version": "1.5.1",
   "description": "Remplit vos annonces et place vos réponses aux acheteurs dans Vinted. Vous relisez, publiez et envoyez vous-même.",
   "permissions": ["storage", "unlimitedStorage"],
   "icons": { "16": "icon-16.png", "48": "icon-48.png", "128": "icon-128.png" },

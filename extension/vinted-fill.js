@@ -494,7 +494,8 @@
       ["size", "Taille", listing.size ? [listing.size] : []],
       ["condition", "État", listing.condition ? [listing.condition] : []],
       ["color", "Couleur", listing.colors.slice(0, 2)],
-      ["material", "Matériau", listing.material ? [listing.material] : []],
+      // Pli envoie les noms de Vinted (« Coton », pas « 100 % coton ») ; l'ancien champ sert de secours.
+      ["material", "Matériau", listing.materials.length ? listing.materials : listing.material ? [listing.material] : []],
     ];
     let categoryOk = true;
     for (const [key, label, values] of lists) {
@@ -547,6 +548,19 @@
         if (!r.ok) add(label, false, `« ${r.missing} » introuvable dans la liste : choisissez-la vous-même`);
         else if (missing.length) add(label, false, `${missing.join(", ")} pas cochée : choisissez-la vous-même`);
         else add(label, true, values.join(", "));
+        continue;
+      }
+      if (key === "material") {
+        // Cases à cocher : chaque matière est cherchée seule, une matière absente n'empêche pas les autres.
+        const got = [];
+        const miss = [];
+        for (const m of values) {
+          const r = await choose(field, [m], { close: true });
+          (r.ok ? got : miss).push(m);
+          await sleep(200);
+        }
+        if (!got.length) add(label, false, `« ${miss.join(", ")} » introuvable dans la liste de Vinted : choisissez-la vous-même`);
+        else add(label, true, miss.length ? `${got.join(", ")} (pas trouvé : ${miss.join(", ")})` : got.join(", "));
         continue;
       }
       const r = await choose(field, values);
@@ -790,6 +804,7 @@
       photos: Array.isArray(listing.photos) ? listing.photos : [],
       categoryPath: Array.isArray(listing.categoryPath) ? listing.categoryPath : [],
       colors: Array.isArray(listing.colors) ? listing.colors : listing.color ? [listing.color] : [],
+      materials: Array.isArray(listing.materials) ? listing.materials : [],
     };
   }
 
