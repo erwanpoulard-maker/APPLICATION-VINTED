@@ -9,6 +9,7 @@ import { cn } from "@/components/ui/cn";
 import type { StorageRow } from "@/lib/data/storage";
 import { PhotoCheckNote } from "../articles/photo-check-note";
 import { saveLocation } from "./actions";
+import { EditableRow } from "@/components/ui/edit-on-double-click";
 
 type RowState = "saving" | "saved" | { error: string };
 
@@ -140,8 +141,9 @@ export function StorageSheet({ rows, known }: { rows: StorageRow[]; known: strin
               const st = state[r.id];
               const dirty = (values[r.id] ?? "").trim() !== (saved[r.id] ?? "").trim();
               return (
-                <tr
+                <EditableRow
                   key={r.id}
+                  code={r.code}
                   className={cn(
                     // Téléphone : chaque ligne devient une carte (case + article, puis statut, étape et emplacement).
                     "flex flex-wrap items-center gap-x-3 gap-y-2 border-b border-line px-3 py-3 last:border-0 md:table-row md:p-0",
@@ -239,7 +241,7 @@ export function StorageSheet({ rows, known }: { rows: StorageRow[]; known: strin
                       {st === "saving" ? "Enregistrement…" : st === "saved" ? "✓ Rangé" : typeof st === "object" ? st.error : dirty ? "à enregistrer" : ""}
                     </span>
                   </td>
-                </tr>
+                </EditableRow>
               );
             })}
           </tbody>
