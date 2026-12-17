@@ -5,7 +5,7 @@ import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { plural } from "@/lib/text/plural";
 import { VINTED_SELL_URL } from "@/lib/extension/listing";
-import { askExtension, toJpegDataUrl } from "@/lib/extension/bridge";
+import { askExtension, readVintedDrafts, toJpegDataUrl, type VintedDraft } from "@/lib/extension/bridge";
 import { useExtension } from "@/components/extension/use-extension";
 import { loadVintedListing } from "./serie-actions";
 
@@ -13,6 +13,8 @@ export interface SeriesItem {
   code: string;
   title: string;
   thumbUrl: string | null;
+  /** Ce qui manque dans Pli ; l'article part quand même, en brouillon incomplet. */
+  missing?: string[];
 }
 
 /** Ce que l'extension garde de la série (voir pli-bridge.js). */
@@ -43,6 +45,7 @@ export function DraftSeries({ items }: { items: SeriesItem[] }) {
   const [preparing, setPreparing] = useState<string | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
   const sent = useRef<string | null>(null);
+  const [summary, setSummary] = useState<Record<string, VintedDraft> | null>(null);
 
   const titleOf = useCallback((code: string) => items.find((i) => i.code === code)?.title ?? code, [items]);
 
@@ -63,7 +66,8 @@ export function DraftSeries({ items }: { items: SeriesItem[] }) {
         photos.push(await toJpegDataUrl(url));
       }
       const answer = await askExtension<{ type: string; message?: string }>(
-        { type: "listing", autoFill: true, draft: false, series: { id: s.id, index: s.index, total: s.total }, listing: { ...data.listing, photos } },
+        // Brouillon enregistré tout seul, même incomplet, puis article suivant : la série ne s'arrête pas.
+        { type: "listing", autoFill: true, draft: true, series: { id: s.id, index: s.index, total: s.total }, listing: { ...data.listing, photos } },
         ["stored", "error"],
         5000,
       );
@@ -91,6 +95,11 @@ export function DraftSeries({ items }: { items: SeriesItem[] }) {
 
   const ours = series && mine && series.id === mine ? series : null;
   const running = !!ours && !ours.stopped && ours.index < ours.total;
+
+  const finished = !!ours && ours.index >= ours.total;
+  useEffect(() => {
+    if (finished && ours) void readVintedDrafts(ours.codes).then(setSummary);
+  }, [finished, ours]);
 
   useEffect(() => {
     if (ours && running && sent.current !== null && sent.current !== `${ours.id}:${ours.index}`) void sendItem(ours);
@@ -172,10 +181,32 @@ export function DraftSeries({ items }: { items: SeriesItem[] }) {
             </Button>
           ) : null}
         </div>
+        {summary && ours ? (
+          <ul className="m-0 flex list-none flex-col gap-0.5 p-0 text-xs">
+            {ours.codes.map((c) => {
+              const d = summary[c];
+              return (
+                <li key={c}>
+                  <Link href={`/articles/${c}`} className="font-mono">
+                    {c}
+                  </Link>{" "}
+                  {titleOf(c)} :{" "}
+                  {!d ? (
+                    <span className="text-subtle">passé, pas de brouillon</span>
+                  ) : d.missing.length ? (
+                    <span className="text-[#6b3d06]">à compléter sur Vinted : {d.missing.join(", ")}</span>
+                  ) : (
+                    <span className="text-[#14432f]">brouillon complet</span>
+                  )}
+                </li>
+              );
+            })}
+          </ul>
+        ) : null}
         {running ? (
           <p className="m-0 text-xs text-subtle">
-            Dans l’onglet Vinted, vérifiez l’annonce puis cliquez vous-même « Sauvegarder le brouillon » : l’article suivant s’ouvre tout seul. Gardez cette page Pli
-            ouverte. Si rien ne bouge,{" "}
+            Chaque article est rempli puis enregistré en brouillon, même s’il manque une information, et le suivant s’ouvre tout seul. Rien n’est publié. Gardez
+            cette page Pli ouverte et ne touchez pas l’onglet Vinted pendant la série. Si rien ne bouge,{" "}
             <button type="button" className="underline" onClick={() => start(ours.codes, ours.index, ours.id)}>
               rouvrir Vinted sur {ours.codes[ours.index]}
             </button>
@@ -195,7 +226,8 @@ export function DraftSeries({ items }: { items: SeriesItem[] }) {
           Mettre en brouillon en série…
         </Button>
         <span className="text-xs text-subtle">
-          Les articles prêts passent dans Vinted l’un après l’autre. Pour chacun, vous vérifiez et cliquez « Sauvegarder le brouillon » ; le suivant s’ouvre tout seul.
+          Les articles cochés passent dans Vinted l’un après l’autre et sont enregistrés en brouillon, même incomplets. Rien n’est publié : vous terminez et
+          publiez vous-même depuis vos brouillons Vinted.
         </span>
       </div>
       {open ? (
@@ -230,6 +262,7 @@ export function DraftSeries({ items }: { items: SeriesItem[] }) {
                   ) : null}
                   <span className="font-mono text-xs text-subtle">{i.code}</span>
                   <span className="truncate">{i.title}</span>
+                  {i.missing?.length ? <span className="text-xs whitespace-nowrap text-[#6b3d06]">incomplet : {i.missing.join(", ")}</span> : null}
                 </label>
               </li>
             ))}

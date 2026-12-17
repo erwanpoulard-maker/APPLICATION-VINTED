@@ -685,6 +685,13 @@
 
   function statusLine(state) {
     if (!state.report) return "";
+    if (state.listing && state.listing.series && state.listing.draft && state.busy)
+      return `<p class="status work">Remplissage puis brouillon… ne touchez à rien, l'article suivant s'ouvre tout seul.</p>`;
+    if (state.listing && state.listing.series && state.listing.draft && !state.busy) {
+      const d = state.report.find((r) => r.label === "Brouillon");
+      if (d && d.ok)
+        return `<p class="status done">Brouillon enregistré. ${series && series.index >= series.total ? "Série terminée : retrouvez vos brouillons sur Vinted." : "Ouverture de l'article suivant…"}</p>`;
+    }
     if (state.listing && state.listing.series && !state.busy && seriesActive())
       return `<p class="status ${state.report.some((r) => r.ok === false) ? "part" : "done"}">${
         state.report.some((r) => r.ok === false) ? `À faire vous-même : ${esc(state.report.filter((r) => r.ok === false).map((r) => r.label).join(", "))}. Puis` : "Vérifiez, puis"
@@ -789,6 +796,13 @@
       if (mine.listing.draft && mine.autoRun) {
         const d = await saveDraft(mine.listing, report);
         mine.report = [...report, { label: "Brouillon", ok: d.ok, note: d.note }];
+        // Série : le brouillon part tel quel, même incomplet, et on passe au suivant.
+        if (d.ok && mine.listing.series) {
+          mine.busy = false;
+          if (current === mine) render();
+          await advanceSeries(true, { leaveIfStuck: true });
+          return;
+        }
       }
     } catch (e) {
       mine.report = [...(mine.report || []), { label: "Erreur", ok: false, note: String((e && e.message) || e) }];
@@ -841,7 +855,7 @@
   }
 
   /** Passe à l'article suivant de la série ; `saved` : vous venez d'enregistrer le brouillon. */
-  async function advanceSeries(saved) {
+  async function advanceSeries(saved, { leaveIfStuck = false } = {}) {
     const l = current && current.listing;
     const { [SERIES_KEY]: s } = await chrome.storage.local.get(SERIES_KEY);
     if (!l || !l.series || !s || s.id !== l.series.id || s.index !== l.series.index) return;
@@ -854,6 +868,20 @@
     }
     series = { ...s, index: s.index + 1, advancedAt: Date.now() };
     await chrome.storage.local.set({ [SERIES_KEY]: series });
+    if (current) render();
+    // Vinted quitte la page Vendre après un brouillon enregistré. S'il reste dessus (refus, souci de réseau),
+    // on le note pour cet article et on passe quand même au suivant : la série ne reste jamais bloquée.
+    if (saved && leaveIfStuck) {
+      const left = await waitFor(() => !isSellPage(), 12000, 300);
+      if (!left) {
+        const { [DRAFTS_KEY]: drafts = {} } = await chrome.storage.local.get(DRAFTS_KEY);
+        const prev = drafts[l.code || "?"] || { missing: [] };
+        drafts[l.code || "?"] = { at: Date.now(), missing: [...new Set([...(prev.missing || []), "brouillon peut-être pas enregistré"])] };
+        await chrome.storage.local.set({ [DRAFTS_KEY]: drafts });
+        // eslint-disable-next-line @next/next/no-location-assign-relative-destination -- page de Vinted, pas de Pli
+        if (series.index < series.total) location.href = `${location.origin}/items/new`;
+      }
+    }
     // Passer sans enregistrer : on recharge une page Vendre vierge pour le suivant.
     // eslint-disable-next-line @next/next/no-location-assign-relative-destination -- page de Vinted, pas de Pli
     if (!saved && series.index < series.total) location.href = `${location.origin}/items/new`;

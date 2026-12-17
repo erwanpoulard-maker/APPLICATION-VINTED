@@ -49,9 +49,13 @@ async function Plan() {
         <PublishSettingsForm initial={settings.publish} dbReady={settings.dbReady} />
       </Card>
 
-      {readyCount > 0 ? (
+      {readyCount > 0 || notReady.length > 0 ? (
         <DraftSeries
-          items={[...plan.days.flatMap((d) => d.items), ...plan.later].map((i) => ({ code: i.code, title: i.title ?? "Sans titre", thumbUrl: i.thumbUrl }))}
+          items={[
+            ...[...plan.days.flatMap((d) => d.items), ...plan.later].map((i) => ({ code: i.code, title: i.title ?? "Sans titre", thumbUrl: i.thumbUrl })),
+            // Les articles incomplets partent aussi : un brouillon a le droit d'être incomplet.
+            ...notReady.map((i) => ({ code: i.code, title: i.title ?? "Sans titre", thumbUrl: i.thumbUrl, missing: i.missing.filter((m) => m !== "photos à compléter") })),
+          ]}
         />
       ) : null}
 
