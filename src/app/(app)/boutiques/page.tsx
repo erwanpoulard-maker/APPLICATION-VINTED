@@ -5,7 +5,8 @@ import { PageHeader } from "@/components/ui/page-header";
 import { Button } from "@/components/ui/button";
 import { listShops } from "@/lib/data/shops";
 import { switchShop, unlinkVinted } from "./actions";
-import { CreateShopForm, RenameShopForm } from "./shop-forms";
+import { RenameShopForm } from "./shop-forms";
+import { NewShopForm } from "@/components/shops/new-shop-form";
 
 export const metadata = { title: "Boutiques" };
 
@@ -57,7 +58,7 @@ async function ShopsContent() {
                   </form>
                 </>
               ) : (
-                <span>pas encore relié. Au premier article envoyé vers Vinted, l’extension vous demandera de confirmer le compte ouvert.</span>
+                <span>pas encore relié. Rien à faire : au premier article envoyé, connectez-vous sur Vinted au compte de {s.name}, l’extension vous demandera juste « C’est bien son compte ? ».</span>
               )}
             </div>
             <RenameShopForm id={s.id} name={s.name} />
@@ -72,7 +73,9 @@ async function ShopsContent() {
       ))}
       <Card id="nouvelle">
         <CardTitle aside="elle s’ouvre tout de suite, vide">Nouvelle boutique</CardTitle>
-        <CreateShopForm used={shops.map((s) => s.prefix)} />
+        <div className="max-w-sm">
+          <NewShopForm used={shops.map((s) => s.prefix)} />
+        </div>
       </Card>
       <p className="m-0 text-xs text-subtle">
         Vous restez le seul à vous connecter à Vendia. Sur Vinted, rien ne change : Chrome reste connecté à un compte à la fois, et l’extension refuse de remplir un article si le compte Vinted ouvert n’est pas celui de sa boutique.

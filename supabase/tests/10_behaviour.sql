@@ -144,3 +144,22 @@ set role authenticated;
 select set_config('request.jwt.claim.sub', '11111111-1111-1111-1111-111111111111', false);
 select pg_temp.check((select string_agg(prefix || ':' || active::text, ',' order by sort_order) from my_shops()) = 'A:true,M:false', 'liste des boutiques avec la boutique ouverte');
 reset role;
+
+-- Déplacer un article vers la boutique de Maman.
+set role authenticated;
+select set_config('request.jwt.claim.sub', '11111111-1111-1111-1111-111111111111', false);
+update items set brand_id = (select id from brands limit 1) where title = 'Pull Tommy';
+select pg_temp.check(move_item_to_shop((select id from items where title = 'Pull Tommy'), (select id from accounts where name = 'Maman')) = 'M-0002', 'article déplacé : nouveau numéro M-0002');
+select pg_temp.check(not exists (select 1 from items where title = 'Pull Tommy'), 'il quitte la boutique ouverte');
+select set_active_account((select id from accounts where name = 'Maman'));
+select pg_temp.check((select b.normalized from items i join brands b on b.id = i.brand_id where i.title = 'Pull Tommy') = 'ralph lauren', 'sa marque le suit dans la boutique de Maman');
+select pg_temp.check((select count(*) from price_history p join items i on i.id = p.item_id where i.title = 'Pull Tommy') >= 1, 'son historique de prix le suit');
+select pg_temp.check((select string_agg(prefix || ':' || a_preparer || '/' || en_vente, ',' order by prefix) from shops_overview()) is not null, 'vue d''ensemble des boutiques');
+do $$ begin
+  update items set code = 'X-1' where title = 'Pull Tommy';
+  raise exception 'code modifié à la main';
+exception when others then
+  if sqlerrm = 'code modifié à la main' then raise; end if;
+end $$;
+reset role;
+select pg_temp.check(true, 'le numéro reste protégé hors déplacement');

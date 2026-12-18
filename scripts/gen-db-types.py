@@ -96,6 +96,8 @@ w("""    Functions: {
       set_active_account: { Args: { p_account: string }; Returns: undefined };
       create_shop: { Args: { p_name: string; p_prefix: string }; Returns: string };
       my_shops: { Args: Record<PropertyKey, never>; Returns: { id: string; name: string; prefix: string | null; vinted_member_id: string | null; vinted_login: string | null; active: boolean; sort_order: number }[] };
+      move_item_to_shop: { Args: { p_item: string; p_target: string }; Returns: string };
+      shops_overview: { Args: Record<PropertyKey, never>; Returns: { id: string; name: string; prefix: string | null; active: boolean; a_preparer: number; prets: number; en_vente: number; a_expedier: number }[] };
       link_vinted_account: { Args: { p_account: string; p_member_id: string; p_login: string }; Returns: undefined };
     };""")
 w("    Enums: {")

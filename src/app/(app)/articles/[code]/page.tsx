@@ -18,6 +18,7 @@ import { ButtonLink } from "@/components/ui/button";
 import { listingTexts } from "@/lib/text/item-text";
 import { extensionListingFor } from "@/lib/extension/item-listing";
 import { SendToVinted } from "./send-to-vinted";
+import { ItemShop } from "./item-shop";
 import { LabelLink } from "./label-link";
 import { DuplicateButton } from "./duplicate-button";
 import { MainPhotoOffer } from "../main-photo-offer";
@@ -95,6 +96,9 @@ async function ItemSheet({ params }: { params: PageProps<"/articles/[code]">["pa
           <span className="font-mono text-[13px] text-subtle">
             N° {item.code} · ajouté le {dateFmt.format(new Date(item.created_at))}
           </span>
+          <Suspense fallback={null}>
+            <ItemShop itemId={item.id} />
+          </Suspense>
           <h1 className="m-0 text-[28px] font-[650] tracking-[-0.025em]">{item.title ?? "Sans titre"}</h1>
           <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
             <StatusBadge status={status} />

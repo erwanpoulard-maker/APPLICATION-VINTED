@@ -7,6 +7,7 @@ import { Card, CardTitle, Kpi } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/empty-state";
 import { IconCalendar, IconChevronRight, IconClock, IconSend } from "@/components/ui/icons";
 import { currentMonth, monthName, monthPlan } from "@/lib/advice/seasons";
+import { ShopsOverview } from "@/components/home/shops-overview";
 import { PageHeader } from "@/components/ui/page-header";
 import { StatusBadge } from "@/components/ui/status-badge";
 import { getDashboardStats } from "@/lib/data/queries";
@@ -23,6 +24,9 @@ export default function DashboardPage() {
         eyebrow={<Today />}
         title="Bonjour, voici votre atelier"
       />
+      <Suspense fallback={null}>
+        <ShopsOverview />
+      </Suspense>
       <Suspense fallback={<DashboardSkeleton />}>
         <DashboardData />
       </Suspense>

@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
+import { suggestPrefix } from "@/lib/shops/prefix";
 
 export interface ShopFormState {
   error?: string;
@@ -20,15 +21,22 @@ export async function switchShop(formData: FormData): Promise<void> {
   revalidatePath("/", "layout");
   // Une fiche d'article de l'ancienne boutique n'existe pas dans la nouvelle : retour à l'accueil.
   const back = String(formData.get("back") ?? "/");
-  redirect(back === "/boutiques" ? "/boutiques" : "/");
+  // Après un déplacement : on ouvre directement la fiche dans sa nouvelle boutique.
+  if (/^\/articles\/[A-Z]{1,3}-\d{1,6}$/.test(back)) redirect(back);
+  redirect(back === "/boutiques" || back === "/importer" ? back : "/");
 }
 
 export async function createShop(_prev: ShopFormState, formData: FormData): Promise<ShopFormState> {
   const supabase = await createClient();
   if (!supabase) return { error: NOT_READY };
   const name = String(formData.get("name") ?? "").trim();
-  const prefix = String(formData.get("prefix") ?? "").trim().toUpperCase();
-  if (!name) return { error: "Donnez un nom à la boutique (par exemple « Maman »)." };
+  if (!name) return { error: "Tapez un prénom (par exemple « Maman »)." };
+  let prefix = String(formData.get("prefix") ?? "").trim().toUpperCase();
+  // Lettre non tapée : proposée à partir du prénom, jamais à deviner.
+  if (!prefix) {
+    const { data } = await supabase.rpc("my_shops");
+    prefix = suggestPrefix(name, (data ?? []).map((s) => s.prefix ?? ""));
+  }
   if (!/^[A-Z]{1,3}$/.test(prefix)) return { error: "La lettre des numéros : 1 à 3 lettres, sans chiffre (par exemple M)." };
   const { error } = await supabase.rpc("create_shop", { p_name: name, p_prefix: prefix });
   if (error) {
@@ -73,4 +81,15 @@ export async function linkVinted(shopId: string, memberId: string, login: string
   if (error) return { ok: false, error: error.message };
   revalidatePath("/", "layout");
   return { ok: true };
+}
+
+/** Article rangé dans la mauvaise boutique : il part dans l'autre, avec tout ce qui va avec. */
+export async function moveItemToShop(itemId: string, targetId: string): Promise<{ code?: string; error?: string }> {
+  const supabase = await createClient();
+  if (!supabase) return { error: NOT_READY };
+  const { data, error } = await supabase.rpc("move_item_to_shop", { p_item: itemId, p_target: targetId });
+  if (error) return { error: /function|schema cache/i.test(error.message) ? NOT_READY : "Déplacement impossible, réessayez dans un instant." };
+  // Pas de rafraîchissement ici : la fiche n'existe plus dans cette boutique, on garde le message
+  // « Déplacé… » à l'écran. La boutique est relue au prochain changement de page.
+  return { code: data ?? undefined };
 }
