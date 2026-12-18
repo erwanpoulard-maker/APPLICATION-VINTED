@@ -12,7 +12,7 @@ export default function LabelsPage() {
     <>
       <PageHeader
         title="Bordereaux"
-        description="Déposez les bordereaux téléchargés depuis Vinted : Vendia en fait un seul PDF à imprimer d’un coup, précédé d’une fiche de préparation (article, bac, bordereau), et garde chaque bordereau sur la fiche de son article pour le réimprimer ou en cas de litige."
+        description="Quand vous téléchargez un bordereau sur Vinted, l’extension le garde et Vendia le range tout seul sur la fiche de l’article, marqué vendu. Ici : imprimer plusieurs bordereaux d’un coup avec la fiche de préparation, ou relier à la main un bordereau dont l’article n’a pas été retrouvé."
       />
       <Suspense fallback={<Skeleton className="h-72" />}>
         <Content />
