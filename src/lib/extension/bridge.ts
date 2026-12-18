@@ -60,6 +60,8 @@ export type ExtensionShop = {
   vintedLogin: string | null;
   /** Comptes Vinted reliés aux autres boutiques. */
   others: { name: string; vintedMemberId: string }[];
+  /** Nombre de boutiques. */
+  total: number;
 };
 
 /**
@@ -74,5 +76,5 @@ export async function shopForExtension(): Promise<ExtensionShop | null> {
   if (error || !data?.length) return null;
   const s = data.find((x) => x.active) ?? data[0];
   const others = data.filter((x) => x.id !== s.id && x.vinted_member_id).map((x) => ({ name: x.name, vintedMemberId: x.vinted_member_id as string }));
-  return { id: s.id, name: s.name, vintedMemberId: s.vinted_member_id, vintedLogin: s.vinted_login, others };
+  return { id: s.id, name: s.name, vintedMemberId: s.vinted_member_id, vintedLogin: s.vinted_login, others, total: data.length };
 }

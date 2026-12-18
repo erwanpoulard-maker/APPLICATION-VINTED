@@ -1,12 +1,12 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useEffect, useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { plural } from "@/lib/text/plural";
 import { MAX_VINTED_PHOTOS, VINTED_SELL_URL, type ExtensionListing } from "@/lib/extension/listing";
-import { askExtension, toJpegDataUrl, shopForExtension } from "@/lib/extension/bridge";
+import { askExtension, toJpegDataUrl, shopForExtension, type ExtensionShop } from "@/lib/extension/bridge";
 import { DraftBadge } from "@/components/extension/draft-badge";
 import { useExtension } from "@/components/extension/use-extension";
 import { moveItem } from "../status-actions";
@@ -38,6 +38,11 @@ export function SendToVinted({
   const ext = useExtension();
   const [noAnswer, setNoAnswer] = useState(false);
   const [step, setStep] = useState<Step>({ kind: "idle" });
+  // Avec plusieurs boutiques : rappel du compte Vinted à ouvrir, juste au-dessus des boutons.
+  const [shop, setShop] = useState<ExtensionShop | null>(null);
+  useEffect(() => {
+    void shopForExtension().then(setShop);
+  }, []);
   const [marking, startMarking] = useTransition();
   const [marked, setMarked] = useState<string | null>(null);
 
@@ -110,6 +115,14 @@ export function SendToVinted({
 
   return (
     <div className="flex flex-col gap-2 rounded-md border border-line bg-sunken px-3 py-2.5">
+      {shop && shop.total > 1 ? (
+        <p className="m-0 text-sm">
+          🛍️ Article de la boutique <b>{shop.name}</b>.{" "}
+          {shop.vintedLogin
+            ? `Il partira sur son compte Vinted « ${shop.vintedLogin} » : si un autre compte est ouvert sur Vinted, Vendia ne remplira rien et vous le dira.`
+            : `Avant d’envoyer, connectez-vous sur Vinted au compte de ${shop.name}. La première fois, Vendia vous demandera juste « C’est bien son compte ? ».`}
+        </p>
+      ) : null}
       <div className="flex flex-wrap items-center gap-3">
         <Button type="button" variant="primary" onClick={() => post(true)} disabled={working || ext.kind === "checking"}>
           {working ? step.text : "Mettre en brouillon sur Vinted"}

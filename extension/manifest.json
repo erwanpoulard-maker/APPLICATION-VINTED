@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "Vendia · Remplir l'annonce Vinted",
   "short_name": "Vendia",
-  "version": "1.8.0",
+  "version": "1.8.1",
   "description": "Remplit vos annonces Vinted en brouillon, dans la bonne boutique Vendia, et garde le bordereau des ventes quand vous le téléchargez. Vous relisez et publiez vous-même.",
   "permissions": [
     "storage",

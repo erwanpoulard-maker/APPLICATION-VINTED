@@ -712,6 +712,9 @@
     .status.done { background: #e4f3ea; color: #14432f; }
     .status.part { background: #fdf1e2; color: #6b3d06; }
     .status.work { background: #eef2f0; color: #1c2321; }
+    .status.stop { background: #fde8e6; color: #7a1d12; border: 2px solid #c0392b; }
+    ol.steps { margin: 0; padding-left: 20px; display: flex; flex-direction: column; gap: 4px; }
+    ol.steps li { display: list-item; }
     ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 3px; }
     li { display: grid; grid-template-columns: 16px 74px 1fr; gap: 6px; }
     .ok { color: #1f5a44; } .ko { color: #a1281b; } .k { color: #5d6a66; } .n { overflow-wrap: anywhere; }
@@ -760,15 +763,17 @@
     } else if (!collapsed && state.ask) {
       const shopName = (l.shop && l.shop.name) || "cette boutique";
       body = `<div class="body">
-        <p class="status work">Premier article de la boutique « ${esc(shopName)} » envoyé sur Vinted. Le compte Vinted ouvert est ${esc(state.ask.who)}. C'est bien le compte de « ${esc(shopName)} » ?</p>
-        <button type="button" class="main" data-act="yes">Oui, c'est le compte de « ${esc(shopName)} »</button>
-        <button type="button" class="main alt" data-act="no">Non, ce n'est pas le bon compte</button>
-        <p class="muted">Vendia le retient : les prochains articles de « ${esc(shopName)} » ne seront remplis que sur ce compte Vinted.</p>
+        <p class="status work">Sur Vinted, vous êtes connecté en tant que <b>${esc(state.ask.who)}</b>.<br>Cet article est à <b>${esc(shopName)}</b>.<br>Est-ce bien le compte Vinted de ${esc(shopName)} ?</p>
+        <button type="button" class="main" data-act="yes">Oui, c'est le compte de ${esc(shopName)}</button>
+        <button type="button" class="main alt" data-act="no">Non, je dois changer de compte</button>
+        <p class="muted">Une seule fois : ensuite, Vendia remplira les articles de ${esc(shopName)} uniquement sur ce compte.</p>
       </div>`;
     } else if (!collapsed && state.blocked && !state.busy) {
+      const bl = state.blocked;
       body = `<div class="body">
-        <p class="status part">${esc(state.blocked)}</p>
-        <button type="button" class="main alt" data-act="fill">Remplir à nouveau</button>
+        <p class="status stop"><b>⛔ ${esc(bl.title)}</b><br>${esc(bl.text)}</p>
+        <ol class="steps">${(bl.steps || []).map((t) => `<li>${esc(t)}</li>`).join("")}</ol>
+        <button type="button" class="main alt" data-act="fill">C'est fait, remplir maintenant</button>
       </div>`;
     } else if (!collapsed) {
       const rows = state.report
@@ -839,6 +844,7 @@
   // Avant de remplir, on vérifie que le compte Vinted ouvert dans cet onglet est le sien.
   const LINKS_KEY = "pliShopLinks";
 
+  // blocked = { title, text, steps[] } : affiché en rouge, avec quoi faire.
   async function accountGate(listing) {
     const shop = listing.shop;
     if (!shop || !shop.id) return { ok: true };
@@ -848,12 +854,20 @@
     const who = me.login ? `« ${me.login} »` : `n° ${me.id}`;
     const mine = links[shop.id] || {};
     const expected = shop.vintedMemberId || mine.memberId || "";
-    const again = "Changez de compte sur Vinted (menu en haut à droite), puis cliquez « Remplir à nouveau ».";
+    const steps = (target) => [
+      "En haut à droite de Vinted, cliquez sur votre photo puis « Se déconnecter ».",
+      `Connectez-vous au compte Vinted de ${shop.name}${target ? ` (${target})` : ""}.`,
+      "Retournez dans Vendia et cliquez à nouveau « Mettre en brouillon » ou « Poster sur Vinted ».",
+    ];
     if (expected) {
       if (expected === me.id) return { ok: true, row: { label: "Compte", ok: true, note: `${who}, boutique « ${shop.name} »` } };
       const expLogin = shop.vintedLogin || mine.login || "";
       return {
-        blocked: `Mauvais compte Vinted. Cet article est de la boutique « ${shop.name} »${expLogin ? ` (compte « ${expLogin} »)` : ""}, mais c'est le compte ${who} qui est ouvert. Rien n'a été rempli. ${again}`,
+        blocked: {
+          title: "Mauvais compte Vinted : rien n'a été rempli",
+          text: `Cet article est à ${shop.name}, mais vous êtes connecté sur Vinted au compte ${who}.`,
+          steps: steps(expLogin ? `« ${expLogin} »` : ""),
+        },
       };
     }
     const others = [
@@ -863,7 +877,11 @@
     const taken = others.find(([, id]) => id && id === me.id);
     if (taken)
       return {
-        blocked: `Le compte Vinted ouvert (${who}) est celui de la boutique « ${taken[0]} ». Cet article est de la boutique « ${shop.name} » : rien n'a été rempli. ${again}`,
+        blocked: {
+          title: "Mauvais compte Vinted : rien n'a été rempli",
+          text: `Cet article est à ${shop.name}, mais le compte Vinted ouvert (${who}) est celui de ${taken[0]}.`,
+          steps: steps(""),
+        },
       };
     return { ask: { id: me.id, login: me.login, who } };
   }
@@ -890,7 +908,15 @@
     }
     const stopped = mine.listing.series ? await stopSeriesQuietly() : false;
     mine.ask = null;
-    mine.blocked = `D'accord, rien n'a été rempli${stopped ? " et la série est arrêtée" : ""}. Connectez-vous sur Vinted au compte de « ${shop.name} », puis cliquez « Remplir à nouveau ».`;
+    mine.blocked = {
+      title: `D'accord, rien n'a été rempli${stopped ? " et la série est arrêtée" : ""}`,
+      text: `Il faut être connecté sur Vinted au compte de ${shop.name}.`,
+      steps: [
+        "En haut à droite de Vinted, cliquez sur votre photo puis « Se déconnecter ».",
+        `Connectez-vous au compte Vinted de ${shop.name}.`,
+        "Retournez dans Vendia et cliquez à nouveau « Mettre en brouillon » ou « Poster sur Vinted ».",
+      ],
+    };
     render();
   }
 
@@ -902,7 +928,7 @@
     mine.blocked = gate.blocked || null;
     mine.ask = gate.ask || null;
     if (!gate.ok) {
-      if (gate.blocked && mine.listing.series && (await stopSeriesQuietly())) mine.blocked += " La série de brouillons est arrêtée : relancez-la depuis Vendia.";
+      if (gate.blocked && mine.listing.series && (await stopSeriesQuietly())) mine.blocked.text += " La série de brouillons est arrêtée : relancez-la depuis Vendia.";
       mine.report = null;
       if (current === mine) render();
       return;
