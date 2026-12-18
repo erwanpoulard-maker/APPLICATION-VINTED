@@ -5,7 +5,7 @@ import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { plural } from "@/lib/text/plural";
 import { VINTED_SELL_URL } from "@/lib/extension/listing";
-import { askExtension, readVintedDrafts, toJpegDataUrl, type VintedDraft } from "@/lib/extension/bridge";
+import { askExtension, readVintedDrafts, toJpegDataUrl, type VintedDraft, shopForExtension } from "@/lib/extension/bridge";
 import { useExtension } from "@/components/extension/use-extension";
 import { loadVintedListing } from "./serie-actions";
 
@@ -85,7 +85,7 @@ export function DraftSeries({ items, noPhoto = 0 }: { items: SeriesItem[]; noPho
       }
       const answer = await askExtension<{ type: string; message?: string }>(
         // Brouillon enregistré tout seul, même incomplet, puis article suivant : la série ne s'arrête pas.
-        { type: "listing", autoFill: true, draft: true, series: { id: s.id, index: s.index, total: s.total }, listing: { ...data.listing, photos } },
+        { type: "listing", autoFill: true, draft: true, series: { id: s.id, index: s.index, total: s.total }, listing: { ...data.listing, photos }, shop: await shopForExtension() },
         ["stored", "error"],
         5000,
       );

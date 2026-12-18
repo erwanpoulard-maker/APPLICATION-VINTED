@@ -101,18 +101,27 @@ export type Database = {
           name: string;
           plan: string;
           created_at: string;
+          vinted_member_id: string | null;
+          vinted_login: string | null;
+          sort_order: number;
         };
         Insert: {
           id?: string;
           name: string;
           plan?: string;
           created_at?: string;
+          vinted_member_id?: string | null;
+          vinted_login?: string | null;
+          sort_order?: number;
         };
         Update: {
           id?: string;
           name?: string;
           plan?: string;
           created_at?: string;
+          vinted_member_id?: string | null;
+          vinted_login?: string | null;
+          sort_order?: number;
         };
         Relationships: [];
       };
@@ -1673,7 +1682,13 @@ export type Database = {
       };
     };
     Views: { [_ in never]: never };
-    Functions: { [_ in never]: never };
+    Functions: {
+      current_account_id: { Args: Record<PropertyKey, never>; Returns: string };
+      set_active_account: { Args: { p_account: string }; Returns: undefined };
+      create_shop: { Args: { p_name: string; p_prefix: string }; Returns: string };
+      my_shops: { Args: Record<PropertyKey, never>; Returns: { id: string; name: string; prefix: string | null; vinted_member_id: string | null; vinted_login: string | null; active: boolean; sort_order: number }[] };
+      link_vinted_account: { Args: { p_account: string; p_member_id: string; p_login: string }; Returns: undefined };
+    };
     Enums: {
       item_condition: "neuf_etiquette" | "neuf" | "tres_bon" | "bon" | "satisfaisant";
       item_status: "brouillon" | "photos_a_valider" | "pret" | "publie" | "reserve" | "en_pause" | "vendu" | "expedie" | "termine" | "retire";

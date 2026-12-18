@@ -1,6 +1,7 @@
 "use client";
 
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { activeAccountId } from "@/lib/supabase/active-account";
 import type { Database } from "@/lib/supabase/database.types";
 import { photoExtension, type PhotoVersions } from "./decode";
 import type { ResolvedDate, RawExifDates } from "./exif-date";
@@ -70,8 +71,7 @@ export async function commitSession(
     retouch?: (display: Blob, photo: { id: string; displayPath: string }) => Promise<void>;
   },
 ): Promise<CommitResult> {
-  const { data: member } = await supabase.from("account_members").select("account_id").limit(1).maybeSingle();
-  const accountId = member?.account_id;
+  const accountId = await activeAccountId(supabase);
   if (!accountId) throw new CommitError("Compte introuvable : reconnectez-vous.");
 
   const allIds = [...input.targets.flatMap((t) => t.group.photoIds), ...input.unplaced];

@@ -751,12 +751,25 @@
     const state = current || { listing: null };
     const l = state.listing;
     const pos = l && l.series && series && series.id === l.series.id ? `Série ${l.series.index + 1} sur ${l.series.total} · ` : "";
-    const head = `<div class="head"><b>Vendia</b><span>${l ? esc(pos + l.code + " · " + (l.title || "")) : "aucune annonce"}</span>
+    const head = `<div class="head"><b>Vendia</b><span>${l ? esc(pos + (l.shop && l.shop.name ? l.shop.name + " · " : "") + l.code + " · " + (l.title || "")) : "aucune annonce"}</span>
       <button type="button" data-act="toggle" title="Réduire ou ouvrir">${collapsed ? "▴" : "▾"}</button></div>`;
     let body = "";
     let toCopy = [];
     if (!collapsed && !l) {
       body = `<div class="body"><p class="muted">Aucune annonce reçue. Dans Vendia, ouvrez une fiche et cliquez « Poster sur Vinted ».</p></div>`;
+    } else if (!collapsed && state.ask) {
+      const shopName = (l.shop && l.shop.name) || "cette boutique";
+      body = `<div class="body">
+        <p class="status work">Premier article de la boutique « ${esc(shopName)} » envoyé sur Vinted. Le compte Vinted ouvert est ${esc(state.ask.who)}. C'est bien le compte de « ${esc(shopName)} » ?</p>
+        <button type="button" class="main" data-act="yes">Oui, c'est le compte de « ${esc(shopName)} »</button>
+        <button type="button" class="main alt" data-act="no">Non, ce n'est pas le bon compte</button>
+        <p class="muted">Vendia le retient : les prochains articles de « ${esc(shopName)} » ne seront remplis que sur ce compte Vinted.</p>
+      </div>`;
+    } else if (!collapsed && state.blocked && !state.busy) {
+      body = `<div class="body">
+        <p class="status part">${esc(state.blocked)}</p>
+        <button type="button" class="main alt" data-act="fill">Remplir à nouveau</button>
+      </div>`;
     } else if (!collapsed) {
       const rows = state.report
         ? `<ul>${state.report
@@ -802,6 +815,10 @@
     if (skipBtn) skipBtn.addEventListener("click", () => advanceSeries(false));
     const stopBtn = shadow.querySelector('[data-act="stop"]');
     if (stopBtn) stopBtn.addEventListener("click", () => stopSeries());
+    const yesBtn = shadow.querySelector('[data-act="yes"]');
+    if (yesBtn) yesBtn.addEventListener("click", () => confirmAccount(true));
+    const noBtn = shadow.querySelector('[data-act="no"]');
+    if (noBtn) noBtn.addEventListener("click", () => confirmAccount(false));
     const fillBtn = shadow.querySelector('[data-act="fill"]');
     if (fillBtn) fillBtn.addEventListener("click", () => run());
     const diagBtn = shadow.querySelector('[data-act="diag"]');
@@ -817,21 +834,93 @@
       });
   }
 
+  // ---------- Bonne boutique, bon compte Vinted ----------
+  // Chaque article vient d'une boutique Vendia (la vôtre, celle de votre frère, de votre mère).
+  // Avant de remplir, on vérifie que le compte Vinted ouvert dans cet onglet est le sien.
+  const LINKS_KEY = "pliShopLinks";
+
+  async function accountGate(listing) {
+    const shop = listing.shop;
+    if (!shop || !shop.id) return { ok: true };
+    const me = window.__vendiaVintedMe ? window.__vendiaVintedMe() : null;
+    if (!me) return { ok: true, row: { label: "Compte", ok: null, note: "compte Vinted non vérifié" } };
+    const { [LINKS_KEY]: links = {} } = await chrome.storage.local.get(LINKS_KEY);
+    const who = me.login ? `« ${me.login} »` : `n° ${me.id}`;
+    const mine = links[shop.id] || {};
+    const expected = shop.vintedMemberId || mine.memberId || "";
+    const again = "Changez de compte sur Vinted (menu en haut à droite), puis cliquez « Remplir à nouveau ».";
+    if (expected) {
+      if (expected === me.id) return { ok: true, row: { label: "Compte", ok: true, note: `${who}, boutique « ${shop.name} »` } };
+      const expLogin = shop.vintedLogin || mine.login || "";
+      return {
+        blocked: `Mauvais compte Vinted. Cet article est de la boutique « ${shop.name} »${expLogin ? ` (compte « ${expLogin} »)` : ""}, mais c'est le compte ${who} qui est ouvert. Rien n'a été rempli. ${again}`,
+      };
+    }
+    const others = [
+      ...(Array.isArray(shop.others) ? shop.others.map((o) => [o.name, o.vintedMemberId]) : []),
+      ...Object.entries(links).filter(([id]) => id !== shop.id).map(([, l]) => [l.shopName || "une autre boutique", l.memberId]),
+    ];
+    const taken = others.find(([, id]) => id && id === me.id);
+    if (taken)
+      return {
+        blocked: `Le compte Vinted ouvert (${who}) est celui de la boutique « ${taken[0]} ». Cet article est de la boutique « ${shop.name} » : rien n'a été rempli. ${again}`,
+      };
+    return { ask: { id: me.id, login: me.login, who } };
+  }
+
+  async function stopSeriesQuietly() {
+    const { [SERIES_KEY]: s } = await chrome.storage.local.get(SERIES_KEY);
+    if (!s || s.stopped) return false;
+    series = { ...s, stopped: true };
+    await chrome.storage.local.set({ [SERIES_KEY]: series });
+    return true;
+  }
+
+  async function confirmAccount(yes) {
+    const mine = current;
+    if (!mine || !mine.ask || !mine.listing.shop) return;
+    const shop = mine.listing.shop;
+    if (yes) {
+      const { [LINKS_KEY]: links = {} } = await chrome.storage.local.get(LINKS_KEY);
+      links[shop.id] = { memberId: mine.ask.id, login: mine.ask.login, shopName: shop.name, at: Date.now(), synced: false };
+      await chrome.storage.local.set({ [LINKS_KEY]: links });
+      mine.ask = null;
+      run(mine.autoRun);
+      return;
+    }
+    const stopped = mine.listing.series ? await stopSeriesQuietly() : false;
+    mine.ask = null;
+    mine.blocked = `D'accord, rien n'a été rempli${stopped ? " et la série est arrêtée" : ""}. Connectez-vous sur Vinted au compte de « ${shop.name} », puis cliquez « Remplir à nouveau ».`;
+    render();
+  }
+
   async function run(autoRun = false) {
     if (!current || !current.listing || current.busy) return;
     const mine = current;
     mine.autoRun = autoRun;
+    const gate = await accountGate(mine.listing);
+    mine.blocked = gate.blocked || null;
+    mine.ask = gate.ask || null;
+    if (!gate.ok) {
+      if (gate.blocked && mine.listing.series && (await stopSeriesQuietly())) mine.blocked += " La série de brouillons est arrêtée : relancez-la depuis Vendia.";
+      mine.report = null;
+      if (current === mine) render();
+      return;
+    }
+    const lead = gate.row ? [gate.row] : [];
     mine.busy = true;
     filledHere = true;
-    mine.report = [];
+    mine.report = [...lead];
     render();
     try {
-      const report = await fill(mine.listing, (r) => {
-        mine.report = r;
+      const filled = await fill(mine.listing, (r) => {
+        mine.report = [...lead, ...r];
         if (current === mine) render();
       });
+      const report = [...lead, ...filled];
+      mine.report = report;
       if (mine.listing.draft && mine.autoRun) {
-        const d = await saveDraft(mine.listing, report);
+        const d = await saveDraft(mine.listing, filled);
         mine.report = [...report, { label: "Brouillon", ok: d.ok, note: d.note }];
         // Série : le brouillon part tel quel, même incomplet, et on passe au suivant.
         if (d.ok && mine.listing.series) {

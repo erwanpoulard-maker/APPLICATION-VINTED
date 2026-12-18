@@ -6,7 +6,7 @@ import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { plural } from "@/lib/text/plural";
 import { MAX_VINTED_PHOTOS, VINTED_SELL_URL, type ExtensionListing } from "@/lib/extension/listing";
-import { askExtension, toJpegDataUrl } from "@/lib/extension/bridge";
+import { askExtension, toJpegDataUrl, shopForExtension } from "@/lib/extension/bridge";
 import { DraftBadge } from "@/components/extension/draft-badge";
 import { useExtension } from "@/components/extension/use-extension";
 import { moveItem } from "../status-actions";
@@ -53,7 +53,7 @@ export function SendToVinted({
       }
       setStep({ kind: "working", text: "Envoi à Vinted…" });
       const answer = await askExtension<{ type: string; message?: string }>(
-        { type: "listing", autoFill: true, draft, listing: { ...listing, photos } },
+        { type: "listing", autoFill: true, draft, listing: { ...listing, photos }, shop: await shopForExtension() },
         ["stored", "error"],
         4000,
       );

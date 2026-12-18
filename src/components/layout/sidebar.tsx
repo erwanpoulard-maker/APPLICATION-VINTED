@@ -39,7 +39,7 @@ function NavLinks({ pathname }: { pathname: string | null }) {
   );
 }
 
-export function Sidebar({ accountName = "Mon atelier" }: { accountName?: string }) {
+export function Sidebar() {
   return (
     <nav
       aria-label="Navigation principale"
@@ -55,20 +55,6 @@ export function Sidebar({ accountName = "Mon atelier" }: { accountName?: string 
         <CurrentNavLinks />
       </Suspense>
 
-      <div className="mt-auto flex items-center gap-2.5 border-t border-forest-line px-2.5 pt-3.5 text-[13px]">
-        <span className="flex size-[30px] items-center justify-center rounded-full bg-forest-chip text-xs font-semibold text-[#e6f2ed]">
-          {accountName
-            .split(/\s+/)
-            .map((w) => w[0])
-            .join("")
-            .slice(0, 2)
-            .toUpperCase()}
-        </span>
-        <span className="flex flex-col">
-          <span className="font-medium text-[#f2f5f3]">{accountName}</span>
-          <span className="text-xs text-forest-muted">Compte unique</span>
-        </span>
-      </div>
     </nav>
   );
 }

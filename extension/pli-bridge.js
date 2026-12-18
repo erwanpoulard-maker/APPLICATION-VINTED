@@ -74,6 +74,20 @@
       chrome.storage.local.get("pliSeries").then(({ pliSeries = null }) => reply({ type: "series", requestId: data.requestId, series: pliSeries }));
       return;
     }
+    // Comptes Vinted que VOUS avez confirmés sur Vinted (« c'est bien le compte de … ») : Vendia les enregistre.
+    if (data.type === "links-get") {
+      chrome.storage.local.get("pliShopLinks").then(({ pliShopLinks = {} }) =>
+        reply({ type: "links", requestId: data.requestId, links: Object.entries(pliShopLinks).filter(([, l]) => !l.synced).map(([shopId, l]) => ({ shopId, ...l })) }),
+      );
+      return;
+    }
+    if (data.type === "links-done" && Array.isArray(data.shopIds)) {
+      chrome.storage.local.get("pliShopLinks").then(({ pliShopLinks = {} }) => {
+        for (const id of data.shopIds) if (pliShopLinks[id]) pliShopLinks[id] = { ...pliShopLinks[id], synced: true };
+        chrome.storage.local.set({ pliShopLinks }).then(() => reply({ type: "links-done", requestId: data.requestId }));
+      });
+      return;
+    }
     if (data.type !== "listing" || !data.listing) return;
 
     const l = data.listing;
@@ -98,6 +112,23 @@
       // Article d'une série : rempli tout seul, mais c'est vous qui cliquez « Sauvegarder le brouillon ».
       series: data.series && typeof data.series.id === "string" ? { id: str(data.series.id, 40), index: Number(data.series.index) || 0, total: Number(data.series.total) || 0 } : null,
       draft: data.autoFill === true && data.draft === true,
+      // Boutique Vendia de l'article : sur Vinted, le compte ouvert doit être le sien.
+      shop:
+        data.shop && typeof data.shop.id === "string"
+          ? {
+              id: str(data.shop.id, 40),
+              name: str(data.shop.name, 60),
+              vintedMemberId: /^\d{1,20}$/.test(String(data.shop.vintedMemberId || "")) ? String(data.shop.vintedMemberId) : "",
+              vintedLogin: str(data.shop.vintedLogin, 80),
+              // Comptes Vinted déjà reliés aux autres boutiques : jamais remplis pour celle-ci.
+              others: Array.isArray(data.shop.others)
+                ? data.shop.others
+                    .filter((o) => o && /^\d{1,20}$/.test(String(o.vintedMemberId || "")))
+                    .slice(0, 20)
+                    .map((o) => ({ name: str(o.name, 60), vintedMemberId: String(o.vintedMemberId) }))
+                : [],
+            }
+          : null,
       photos,
       sentAt: Date.now(),
     };
