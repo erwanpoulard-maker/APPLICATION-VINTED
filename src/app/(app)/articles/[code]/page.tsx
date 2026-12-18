@@ -18,6 +18,7 @@ import { ButtonLink } from "@/components/ui/button";
 import { listingTexts } from "@/lib/text/item-text";
 import { extensionListingFor } from "@/lib/extension/item-listing";
 import { SendToVinted } from "./send-to-vinted";
+import { LabelLink } from "./label-link";
 import { DuplicateButton } from "./duplicate-button";
 import { MainPhotoOffer } from "../main-photo-offer";
 import { createClient } from "@/lib/supabase/server";
@@ -129,6 +130,11 @@ async function ItemSheet({ params }: { params: PageProps<"/articles/[code]">["pa
               </div>
             ) : null}
             <ItemPhotos itemId={item.id} photos={photos} loose={loose ?? []} retouchReady={data.retouchReady} />
+            {item.label_path ? (
+              <div className="mt-3">
+                <LabelLink path={item.label_path} savedAt={item.label_saved_at} />
+              </div>
+            ) : null}
             {readiness?.photoCheck?.forced ? (
               <div className="mt-2">
                 <PhotoCheckNote itemId={item.id} sentence="" forced />
