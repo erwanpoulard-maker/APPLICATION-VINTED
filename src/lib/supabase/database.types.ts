@@ -50,6 +50,8 @@ export type Database = {
           shipping_days: number[];
           shipping_cutoff: string;
           vinted_bundle_discounts: Json;
+          sourcing_min_profit_cents: number;
+          sourcing_cost_per_sale_cents: number;
         };
         Insert: {
           account_id: string;
@@ -67,6 +69,8 @@ export type Database = {
           shipping_days?: number[];
           shipping_cutoff?: string;
           vinted_bundle_discounts?: Json;
+          sourcing_min_profit_cents?: number;
+          sourcing_cost_per_sale_cents?: number;
         };
         Update: {
           account_id?: string;
@@ -84,6 +88,8 @@ export type Database = {
           shipping_days?: number[];
           shipping_cutoff?: string;
           vinted_bundle_discounts?: Json;
+          sourcing_min_profit_cents?: number;
+          sourcing_cost_per_sale_cents?: number;
         };
         Relationships: [
           {
@@ -124,6 +130,32 @@ export type Database = {
           sort_order?: number;
         };
         Relationships: [];
+      };
+      active_accounts: {
+        Row: {
+          user_id: string;
+          account_id: string;
+          updated_at: string;
+        };
+        Insert: {
+          user_id: string;
+          account_id: string;
+          updated_at?: string;
+        };
+        Update: {
+          user_id?: string;
+          account_id?: string;
+          updated_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "active_accounts_account_id_fkey";
+            columns: ["account_id"];
+            isOneToOne: false;
+            referencedRelation: "accounts";
+            referencedColumns: ["id"];
+          },
+        ];
       };
       advice_sheets: {
         Row: {
@@ -721,13 +753,13 @@ export type Database = {
           deleted_at: string | null;
           version: number;
           presentation: string | null;
-          label_path: string | null;
-          label_saved_at: string | null;
-          photos_complete: boolean;
           target_price_cents: number | null;
           floor_price_cents: number | null;
           listing_template_id: string | null;
           lot_id: string | null;
+          photos_complete: boolean;
+          label_path: string | null;
+          label_saved_at: string | null;
         };
         Insert: {
           id?: string;
@@ -757,13 +789,13 @@ export type Database = {
           deleted_at?: string | null;
           version?: number;
           presentation?: string | null;
-          label_path?: string | null;
-          label_saved_at?: string | null;
-          photos_complete?: boolean;
           target_price_cents?: number | null;
           floor_price_cents?: number | null;
           listing_template_id?: string | null;
           lot_id?: string | null;
+          photos_complete?: boolean;
+          label_path?: string | null;
+          label_saved_at?: string | null;
         };
         Update: {
           id?: string;
@@ -793,13 +825,13 @@ export type Database = {
           deleted_at?: string | null;
           version?: number;
           presentation?: string | null;
-          label_path?: string | null;
-          label_saved_at?: string | null;
-          photos_complete?: boolean;
           target_price_cents?: number | null;
           floor_price_cents?: number | null;
           listing_template_id?: string | null;
           lot_id?: string | null;
+          photos_complete?: boolean;
+          label_path?: string | null;
+          label_saved_at?: string | null;
         };
         Relationships: [
           {
@@ -1233,13 +1265,13 @@ export type Database = {
           display_path: string | null;
           display_bytes: number | null;
           thumb_path: string;
-          view: string | null;
           thumb_bytes: number | null;
           trashed_at: string | null;
           trash_reason: string | null;
           released_at: string | null;
-          retouch: Json | null;
           created_at: string;
+          view: string | null;
+          retouch: Json | null;
         };
         Insert: {
           id?: string;
@@ -1261,13 +1293,13 @@ export type Database = {
           display_path?: string | null;
           display_bytes?: number | null;
           thumb_path: string;
-          view?: string | null;
           thumb_bytes?: number | null;
           trashed_at?: string | null;
           trash_reason?: string | null;
           released_at?: string | null;
-          retouch?: Json | null;
           created_at?: string;
+          view?: string | null;
+          retouch?: Json | null;
         };
         Update: {
           id?: string;
@@ -1289,13 +1321,13 @@ export type Database = {
           display_path?: string | null;
           display_bytes?: number | null;
           thumb_path?: string;
-          view?: string | null;
           thumb_bytes?: number | null;
           trashed_at?: string | null;
           trash_reason?: string | null;
           released_at?: string | null;
-          retouch?: Json | null;
           created_at?: string;
+          view?: string | null;
+          retouch?: Json | null;
         };
         Relationships: [
           {
@@ -1558,6 +1590,104 @@ export type Database = {
         Relationships: [
           {
             foreignKeyName: "size_guides_account_id_fkey";
+            columns: ["account_id"];
+            isOneToOne: false;
+            referencedRelation: "accounts";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      sourcing_products: {
+        Row: {
+          id: string;
+          account_id: string;
+          source: string;
+          title: string;
+          category: string | null;
+          search_query: string | null;
+          temu_url: string | null;
+          temu_goods_id: string | null;
+          image_url: string | null;
+          temu_price_cents: number | null;
+          temu_sales: string | null;
+          resale_low_cents: number | null;
+          resale_high_cents: number | null;
+          resale_cents: number | null;
+          demand: number | null;
+          sell_speed: string | null;
+          risk_level: string;
+          risk_note: string | null;
+          reasoning: string | null;
+          vinted_prices_cents: number[];
+          vinted_checked_at: string | null;
+          analyzed_at: string | null;
+          status: string;
+          bought_price_cents: number | null;
+          notes: string | null;
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: {
+          id?: string;
+          account_id: string;
+          source?: string;
+          title: string;
+          category?: string | null;
+          search_query?: string | null;
+          temu_url?: string | null;
+          temu_goods_id?: string | null;
+          image_url?: string | null;
+          temu_price_cents?: number | null;
+          temu_sales?: string | null;
+          resale_low_cents?: number | null;
+          resale_high_cents?: number | null;
+          resale_cents?: number | null;
+          demand?: number | null;
+          sell_speed?: string | null;
+          risk_level?: string;
+          risk_note?: string | null;
+          reasoning?: string | null;
+          vinted_prices_cents?: number[];
+          vinted_checked_at?: string | null;
+          analyzed_at?: string | null;
+          status?: string;
+          bought_price_cents?: number | null;
+          notes?: string | null;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Update: {
+          id?: string;
+          account_id?: string;
+          source?: string;
+          title?: string;
+          category?: string | null;
+          search_query?: string | null;
+          temu_url?: string | null;
+          temu_goods_id?: string | null;
+          image_url?: string | null;
+          temu_price_cents?: number | null;
+          temu_sales?: string | null;
+          resale_low_cents?: number | null;
+          resale_high_cents?: number | null;
+          resale_cents?: number | null;
+          demand?: number | null;
+          sell_speed?: string | null;
+          risk_level?: string;
+          risk_note?: string | null;
+          reasoning?: string | null;
+          vinted_prices_cents?: number[];
+          vinted_checked_at?: string | null;
+          analyzed_at?: string | null;
+          status?: string;
+          bought_price_cents?: number | null;
+          notes?: string | null;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "sourcing_products_account_id_fkey";
             columns: ["account_id"];
             isOneToOne: false;
             referencedRelation: "accounts";

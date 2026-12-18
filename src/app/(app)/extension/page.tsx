@@ -43,6 +43,9 @@ export default function ExtensionPage() {
               <li>Elle ne lit pas vos mots de passe ni vos cookies Vinted, et n’envoie rien à Vinted elle-même.</li>
               <li>Elle ne republie pas et ne tourne pas en arrière-plan. Elle ne touche pas à vos messages Vinted.</li>
               <li>L’annonce reçue reste sur ce PC, dans Chrome, jusqu’au prochain envoi.</li>
+              <li>
+                Recherche de produits : sur Temu et sur une recherche Vinted, un bouton bleu note les produits ou les prix <em>affichés</em>, seulement quand vous cliquez. Vendia les récupère dans « Trouver des produits ».
+              </li>
             </ul>
           </Card>
         </div>
