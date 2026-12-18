@@ -712,6 +712,8 @@ export type Database = {
           deleted_at: string | null;
           version: number;
           presentation: string | null;
+          label_path: string | null;
+          label_saved_at: string | null;
           photos_complete: boolean;
           target_price_cents: number | null;
           floor_price_cents: number | null;
@@ -746,6 +748,8 @@ export type Database = {
           deleted_at?: string | null;
           version?: number;
           presentation?: string | null;
+          label_path?: string | null;
+          label_saved_at?: string | null;
           photos_complete?: boolean;
           target_price_cents?: number | null;
           floor_price_cents?: number | null;
@@ -780,6 +784,8 @@ export type Database = {
           deleted_at?: string | null;
           version?: number;
           presentation?: string | null;
+          label_path?: string | null;
+          label_saved_at?: string | null;
           photos_complete?: boolean;
           target_price_cents?: number | null;
           floor_price_cents?: number | null;

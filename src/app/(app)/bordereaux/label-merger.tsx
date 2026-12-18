@@ -1,8 +1,11 @@
 "use client";
 
 import { plural } from "@/lib/text/plural";
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { askExtension } from "@/lib/extension/bridge";
 import { Button } from "@/components/ui/button";
+import { createClient } from "@/lib/supabase/client";
+import { storeLabel } from "@/lib/labels/store";
 
 interface ShipItem {
   id: string;
@@ -16,6 +19,8 @@ interface Dropped {
   name: string;
   bytes: ArrayBuffer;
   itemId: string;
+  /** Gardé par l'extension sur Vinted, article pas retrouvé tout seul. */
+  fromVinted?: string;
 }
 
 /**
@@ -30,6 +35,20 @@ export function LabelMerger({ items }: { items: ShipItem[] }) {
   const [report, setReport] = useState<string[]>([]);
   const [over, setOver] = useState(false);
 
+  // Bordereaux reçus de Vinted dont l'article n'a pas été retrouvé : à relier ici.
+  useEffect(() => {
+    void askExtension<{ type: string; labels?: { id: string; title: string; pdf: string }[] }>({ type: "labels-get" }, ["labels"], 1500).then((got) => {
+      const list = got?.labels ?? [];
+      if (!list.length) return;
+      setFiles((cur) => [
+        ...list
+          .filter((l) => !cur.some((f) => f.fromVinted === l.id))
+          .map((l) => ({ name: `Vinted : ${l.title || "vente"}`, bytes: Uint8Array.from(atob(l.pdf), (c) => c.charCodeAt(0)).buffer, itemId: "", fromVinted: l.id })),
+        ...cur,
+      ]);
+    });
+  }, []);
+
   const add = async (list: FileList | null) => {
     if (!list) return;
     const pdfs = [...list].filter((f) => f.type === "application/pdf" || f.name.toLowerCase().endsWith(".pdf")).sort((a, b) => a.lastModified - b.lastModified);
@@ -40,6 +59,25 @@ export function LabelMerger({ items }: { items: ShipItem[] }) {
     }
     setFiles(next);
     setReport([]);
+  };
+
+  /** Chaque bordereau relié à un article est gardé dans Vendia, sur sa fiche. */
+  const keep = async (): Promise<string[]> => {
+    const supabase = createClient();
+    const linked = files.filter((f) => f.itemId);
+    if (!supabase || !linked.length) return [];
+    let ok = 0;
+    let off = false;
+    for (const f of linked) {
+      const r = await storeLabel(supabase, f.itemId, f.bytes);
+      if (r === "ok") ok++;
+      else if (r === "pas-active") off = true;
+    }
+    const fromVinted = linked.filter((f) => f.fromVinted).map((f) => f.fromVinted!);
+    if (!off && fromVinted.length) await askExtension({ type: "labels-done", ids: fromVinted }, ["labels-done"], 1500);
+    if (off) return ["Les bordereaux ne sont pas encore gardés dans Vendia : il manque une mise à jour de la base (fichier ajout-bordereaux.sql)."];
+    const lost = linked.length - ok;
+    return [`${ok} ${ok > 1 ? "bordereaux rangés" : "bordereau rangé"} avec ${ok > 1 ? "leurs articles" : "son article"} : retrouvez-les sur la fiche.`, ...(lost ? [`${lost} ${lost > 1 ? "bordereaux pas enregistrés" : "bordereau pas enregistré"} : réessayez.`] : [])];
   };
 
   const build = async () => {
@@ -57,7 +95,8 @@ export function LabelMerger({ items }: { items: ShipItem[] }) {
       a.download = `bordereaux-${new Date().toISOString().slice(0, 10)}.pdf`;
       a.click();
       setTimeout(() => URL.revokeObjectURL(url), 10_000);
-      setReport([`PDF créé : ${plural(r.pages, "page(s)")}.`, ...r.errors]);
+      const kept = await keep();
+      setReport([`PDF créé : ${plural(r.pages, "page(s)")}.`, ...kept, ...r.errors]);
     } catch {
       setReport(["Le PDF n’a pas pu être créé. Réessayez, ou imprimez les bordereaux un par un."]);
     } finally {
@@ -81,7 +120,7 @@ export function LabelMerger({ items }: { items: ShipItem[] }) {
         className={`flex cursor-pointer flex-col items-center gap-1 rounded-lg border-2 border-dashed px-6 py-8 text-center text-sm ${over ? "border-pin bg-pin-soft" : "border-line-strong bg-sunken"}`}
       >
         <span className="font-[550]">Glissez ici les bordereaux PDF téléchargés depuis Vinted</span>
-        <span className="text-xs text-subtle">ou cliquez pour les choisir · ils restent sur votre ordinateur</span>
+        <span className="text-xs text-subtle">ou cliquez pour les choisir · chacun est gardé sur la fiche de son article</span>
         <input type="file" accept="application/pdf,.pdf" multiple className="sr-only" onChange={(e) => void add(e.target.files)} />
       </label>
 
@@ -123,7 +162,20 @@ export function LabelMerger({ items }: { items: ShipItem[] }) {
           <input type="checkbox" checked={thermal} onChange={(e) => setThermal(e.target.checked)} />
           format 10 × 15 cm (imprimante thermique)
         </label>
-        <Button type="button" variant="primary" className="ml-auto" disabled={!files.length || busy} onClick={() => void build()}>
+        <Button
+          type="button"
+          className="ml-auto"
+          disabled={!files.some((f) => f.itemId) || busy}
+          onClick={() => {
+            setBusy(true);
+            void keep()
+              .then(setReport)
+              .finally(() => setBusy(false));
+          }}
+        >
+          Ranger sans imprimer
+        </Button>
+        <Button type="button" variant="primary" disabled={!files.length || busy} onClick={() => void build()}>
           {busy ? "Création…" : `Créer un seul PDF (${files.length})`}
         </Button>
       </div>

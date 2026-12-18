@@ -14,6 +14,7 @@
   // Quand la série avance (vous avez enregistré un brouillon sur Vinted), Vendia est prévenu tout de suite.
   chrome.storage.onChanged.addListener((changes, area) => {
     if (area === "local" && changes.pliSeries) reply({ type: "series", series: changes.pliSeries.newValue || null });
+    if (area === "local" && changes.pliLabels) reply({ type: "labels-changed" });
   });
 
   window.addEventListener("message", (event) => {
@@ -33,14 +34,15 @@
       });
       return;
     }
-    // Réponse à un acheteur : gardée ici le temps que VOUS la placiez dans la conversation Vinted.
-    if (data.type === "reply") {
-      const text = str(data.text, 3000).trim();
-      if (!text) return;
-      const pliReply = { text, code: str(data.code, 40), conversation: /^\d{1,20}$/.test(String(data.conversation || "")) ? String(data.conversation) : "", at: Date.now() };
-      chrome.storage.local.set({ pliReply }).then(
-        () => reply({ type: "reply-stored", requestId: data.requestId }),
-        (err) => reply({ type: "error", requestId: data.requestId, message: String((err && err.message) || err) }),
+    // Bordereaux gardés sur Vinted à votre clic : Vendia les range, puis les efface d'ici.
+    if (data.type === "labels-get") {
+      chrome.storage.local.get("pliLabels").then(({ pliLabels = [] }) => reply({ type: "labels", requestId: data.requestId, labels: pliLabels }));
+      return;
+    }
+    if (data.type === "labels-done" && Array.isArray(data.ids)) {
+      const ids = new Set(data.ids.map(String));
+      chrome.storage.local.get("pliLabels").then(({ pliLabels = [] }) =>
+        chrome.storage.local.set({ pliLabels: pliLabels.filter((l) => !ids.has(l.id)) }).then(() => reply({ type: "labels-done", requestId: data.requestId })),
       );
       return;
     }

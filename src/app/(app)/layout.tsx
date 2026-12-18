@@ -5,6 +5,7 @@ import { Topbar } from "@/components/layout/topbar";
 import { SetupNotice } from "@/components/layout/setup-notice";
 import { isSupabaseConfigured } from "@/lib/supabase/env";
 import { ExtensionBanner } from "@/components/extension/extension-banner";
+import { LabelInbox } from "@/components/extension/label-inbox";
 import { LiveSync } from "@/components/layout/live-sync";
 import { SectionTabs } from "@/components/layout/section-tabs";
 import { PostingPath } from "@/components/layout/posting-path";
@@ -24,6 +25,7 @@ export default function AppLayout({ children }: LayoutProps<"/">) {
           <Suspense fallback={null}>
             <ExtensionBanner />
           </Suspense>
+          <LabelInbox />
           <Suspense fallback={null}>
             <PostingPath />
           </Suspense>

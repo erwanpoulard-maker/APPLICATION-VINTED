@@ -22,7 +22,6 @@ import type { ReplyContext } from "@/lib/domain/reply-context";
 import { parseEurosToCents } from "@/lib/money";
 import { copyText } from "@/lib/text/copy-text";
 import { countReply, prepareReplies } from "./actions";
-import { askExtension } from "@/lib/extension/bridge";
 
 /**
  * Répondre à un acheteur en un geste : il colle le message reçu, Vendia
@@ -113,16 +112,6 @@ function buildReply(entry: Entry, ctx: ReplyContext | null) {
 
 type Item = PickableItem & { online?: boolean; vintedId?: string | null };
 
-/** Version de l'extension qui sait placer une réponse dans Vinted. */
-const REPLY_EXTENSION = [1, 4, 0];
-function extensionCanReply(): boolean | null {
-  const v = typeof document !== "undefined" ? document.documentElement.dataset.pliExtension : undefined;
-  if (!v) return null;
-  const parts = v.split(".").map(Number);
-  for (let i = 0; i < 3; i++) if ((parts[i] ?? 0) !== REPLY_EXTENSION[i]) return (parts[i] ?? 0) > REPLY_EXTENSION[i];
-  return true;
-}
-
 export function QuickReply({
   items,
   fixed,
@@ -137,8 +126,6 @@ export function QuickReply({
   const [currentId, setCurrentId] = useState(entries[0].id);
   const [contexts, setContexts] = useState<Record<string, ReplyContext | null | "loading">>(fixed ? { [fixed.code]: fixed } : {});
   const [copied, setCopied] = useState<"ok" | "ko" | null>(null);
-  const [sent, setSent] = useState<"ok" | "old" | "none" | null>(null);
-  const [extension, setExtension] = useState<boolean | null>(null);
   const [search, setSearch] = useState("");
   const loaded = useRef(false);
   const textRef = useRef<HTMLTextAreaElement>(null);
@@ -174,12 +161,6 @@ export function QuickReply({
       // stockage illisible : on repart de zéro
     }
   }, [fixed]);
-  useEffect(() => {
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- l'extension marque la page après son chargement
-    setExtension(extensionCanReply());
-    const t = setTimeout(() => setExtension(extensionCanReply()), 1500);
-    return () => clearTimeout(t);
-  }, []);
   useEffect(() => {
     if (fixed || !loaded.current) return;
     const keep = entries.filter((e) => e.text.trim());
@@ -237,24 +218,6 @@ export function QuickReply({
     if (!fixed) update({ done: true, code });
   };
 
-  // Place la réponse dans la conversation Vinted, par l'extension. Vinted n'envoie rien : c'est lui qui appuie sur Envoyer.
-  const putInVinted = async () => {
-    const ack = await askExtension<{ type: string }>({ type: "reply", text: r.text, code: code ?? "", conversation: entry.conversation ?? "" }, ["reply-stored", "error"], 1500);
-    if (!ack) {
-      setSent(extension === false ? "old" : "none");
-      return;
-    }
-    if (ack.type !== "reply-stored") {
-      setSent("none");
-      return;
-    }
-    setSent("ok");
-    for (const k of r.used) void countReply(k, "use");
-    if (!fixed) update({ done: true, code });
-    // Ouvert depuis Vinted : on ferme cet onglet pour revenir à la conversation.
-    if (entry.conversation) setTimeout(() => window.close(), 900);
-  };
-
   const goNext = () => {
     const next = entries.find((e) => e.id !== entry.id && !e.done && e.text.trim());
     if (next) {
@@ -265,7 +228,6 @@ export function QuickReply({
       setCurrentId(fresh.id);
     }
     setCopied(null);
-    setSent(null);
     setTimeout(() => textRef.current?.focus(), 0);
   };
 
@@ -330,8 +292,7 @@ export function QuickReply({
             // Un message déjà traité qu'on réécrit : c'est un nouveau message, plus celui de la conversation Vinted.
             const reuse = entry.done ? { hint: undefined, vintedId: undefined, conversation: undefined, code: null, codeByHand: false } : {};
             update({ text: e.target.value, intents: null, offer: null, edited: null, done: false, ...reuse });
-            setSent(null);
-          }}
+                  }}
           rows={3}
           placeholder="Collez ici le message de l’acheteur, ex. « Bonjour, tu me le fais à 15 € ? »"
           className={INPUT}
@@ -488,12 +449,7 @@ export function QuickReply({
             </button>
           ) : null}
           <span className="flex flex-wrap items-center gap-2">
-            {extension !== null ? (
-              <Button type="button" variant="primary" onClick={putInVinted}>
-                {sent === "ok" ? "Dans Vinted ✓" : "Mettre dans Vinted"}
-              </Button>
-            ) : null}
-            <Button type="button" variant={extension !== null ? "secondary" : "primary"} onClick={copy}>
+            <Button type="button" variant="primary" onClick={copy}>
               {copied === "ok" ? "Copié ✓ collez-le dans Vinted" : "Copier la réponse"}
             </Button>
             {!fixed ? (
@@ -503,15 +459,6 @@ export function QuickReply({
             ) : null}
             {copied === "ko" ? <span className="text-xs text-warn-ink">La copie n’a pas marché : sélectionnez le texte et copiez-le à la main.</span> : null}
           </span>
-          {sent === "ok" ? (
-            <p className="m-0 text-xs text-pin-ink">
-              {entry.conversation ? "La réponse arrive dans la case de la conversation." : "Ouvrez la conversation sur Vinted : un cadre Vendia vous propose de mettre la réponse dans la case."} Relisez-la, puis appuyez vous-même sur Envoyer.
-            </p>
-          ) : sent === "old" ? (
-            <p className="m-0 text-xs text-warn-ink">Votre extension Vendia est trop ancienne pour ça : installez la version 1.4.0 (page Extension), ou copiez la réponse.</p>
-          ) : sent === "none" ? (
-            <p className="m-0 text-xs text-warn-ink">L’extension n’a pas répondu. Rechargez la page, ou copiez la réponse.</p>
-          ) : null}
         </div>
       ) : hasText && ctx && !r.intents.length ? (
         <p className="m-0 text-xs text-subtle">Choisissez de quoi parle l’acheteur ci-dessus, la réponse s’écrit toute seule.</p>
