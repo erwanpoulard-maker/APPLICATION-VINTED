@@ -41,13 +41,25 @@ describe("computeMargin", () => {
 });
 
 describe("scoreOf", () => {
+  const base = { profitCents: 1000, roi: 1, saleCents: 2000, demand: 3, quality: 5, shippingSize: "petit" as const, risk: "ok" as const };
   it("reste entre 0 et 100", () => {
-    expect(scoreOf(100000, 10, 5, "ok")).toBe(100);
-    expect(scoreOf(-5, 1, 5, "ok")).toBe(0);
-    expect(scoreOf(1000, 1, 3, "interdit")).toBe(0);
+    expect(scoreOf({ ...base, profitCents: 100000, roi: 10, demand: 5, quality: 10 })).toBe(100);
+    expect(scoreOf({ ...base, profitCents: -5 })).toBe(0);
+    expect(scoreOf({ ...base, risk: "interdit" })).toBe(0);
   });
   it("pénalise « attention »", () => {
-    expect(scoreOf(1000, 1, 3, "attention")).toBeLessThan(scoreOf(1000, 1, 3, "ok"));
+    expect(scoreOf({ ...base, risk: "attention" })).toBeLessThan(scoreOf(base));
+  });
+  it("récompense la qualité, la zone 15-30 € et le petit colis", () => {
+    expect(scoreOf({ ...base, quality: 9 })).toBeGreaterThan(scoreOf({ ...base, quality: 2 }));
+    expect(scoreOf(base)).toBeGreaterThan(scoreOf({ ...base, saleCents: 9000 }));
+    expect(scoreOf(base)).toBeGreaterThan(scoreOf({ ...base, shippingSize: "grand" }));
+  });
+});
+
+describe("verdict et qualité", () => {
+  it("une qualité trop basse ne passe pas en « à acheter »", () => {
+    expect(computeMargin({ temuPriceCents: 500, resaleCents: 1500, demand: 4, quality: 2 }).verdict).toBe("tester");
   });
 });
 

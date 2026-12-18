@@ -10,6 +10,31 @@
   const MAX = 400;
   const PRICE = /(\d{1,4}(?:[.,]\d{1,2})?)\s?€|€\s?(\d{1,4}(?:[.,]\d{1,2})?)/;
   const SALES = /(\d[\d.,]*\s?[kK]?\+?)\s*(vendus?|sold)/;
+  const RATING = /(\d[.,]\d)\s*(?:étoiles?|etoiles?|stars?|\/\s*5|★)/i;
+  const REVIEWS = /(\d[\d\s.,]*[kK]?)\s*(?:avis|reviews?|évaluations?)/i;
+  const SPEC = /^(composition|mati[eè]re|mat[ée]riau|tissu|doublure|rembourrage|material|fabric|composants?)\b/i;
+
+  const num = (t) => {
+    if (!t) return null;
+    const k = /k/i.test(t);
+    const n = Number.parseFloat(t.replace(/\s/g, "").replace(/[kK+]/g, "").replace(",", "."));
+    return Number.isFinite(n) ? Math.round(k ? n * 1000 : n) : null;
+  };
+  const ratingOf = (text) => {
+    const r = (text.match(RATING) || [])[1];
+    return r ? Number.parseFloat(r.replace(",", ".")) : null;
+  };
+
+  /** Fiche technique d'une page produit : les lignes « Composition », « Matière »… et leur valeur. */
+  function specsOfPage() {
+    const lines = (document.body.innerText || "").split("\n").map((l) => l.trim()).filter(Boolean);
+    const out = [];
+    lines.forEach((l, i) => {
+      if (!SPEC.test(l)) return;
+      out.push(l.length > 14 || !lines[i + 1] ? l : `${l} ${lines[i + 1]}`);
+    });
+    return [...new Set(out)].join(" ; ").slice(0, 1500);
+  }
 
   const goodsId = (href) => ((href || "").match(/-g-(\d{6,20})\.html/) || [])[1] || null;
 
@@ -44,8 +69,12 @@
       const title = titleOf(a, card);
       if (!title) continue;
       const img = card.querySelector("img[src^='https']");
-      const sales = ((card.innerText || "").match(SALES) || [])[0] || "";
-      found.set(id, { id, title, price: priceOf(card), url: new URL(a.getAttribute("href"), location.origin).href.split("?")[0], image: img ? img.src : "", sales });
+      const text = card.innerText || "";
+      const sales = (text.match(SALES) || [])[0] || "";
+      found.set(id, {
+        id, title, price: priceOf(card), url: new URL(a.getAttribute("href"), location.origin).href.split("?")[0], image: img ? img.src : "", sales,
+        rating: ratingOf(text), reviews: num((text.match(REVIEWS) || [])[1]), specs: "",
+      });
     }
     // Page d'un seul produit : son titre et son prix en haut de page.
     const own = goodsId(location.pathname);
@@ -53,16 +82,28 @@
       const h1 = document.querySelector("h1");
       const og = document.querySelector('meta[property="og:image"]');
       const block = h1 ? h1.closest("div") : null;
-      if (h1 && h1.innerText.trim()) found.set(own, { id: own, title: h1.innerText.trim().slice(0, 200), price: block ? priceOf(block.parentElement || block) : "", url: location.href.split("?")[0], image: og ? og.content : "", sales: "" });
+      const page = document.body.innerText || "";
+      if (h1 && h1.innerText.trim())
+        found.set(own, {
+          id: own, title: h1.innerText.trim().slice(0, 200), price: block ? priceOf(block.parentElement || block) : "", url: location.href.split("?")[0], image: og ? og.content : "",
+          sales: (page.match(SALES) || [])[0] || "", rating: ratingOf(page), reviews: num((page.match(REVIEWS) || [])[1]), specs: specsOfPage(),
+        });
+    } else if (own && found.has(own)) {
+      found.get(own).specs = specsOfPage();
     }
+    // Page d'un produit : on garde ce produit seul (avec sa fiche), pas les suggestions autour.
+    if (own && found.has(own)) return [found.get(own)];
     return [...found.values()];
   }
 
   async function keep(products) {
     const { [KEY]: list = [] } = await chrome.storage.local.get(KEY);
+    const byId = new Map(products.map((p) => [p.id, p]));
+    // Un produit déjà gardé reçoit sa fiche technique si on ouvre ensuite sa page.
+    const merged = list.map((p) => (byId.get(p.id) && byId.get(p.id).specs ? { ...p, specs: byId.get(p.id).specs } : p));
     const known = new Set(list.map((p) => p.id));
     const fresh = products.filter((p) => !known.has(p.id));
-    const next = [...list, ...fresh].slice(-MAX);
+    const next = [...merged, ...fresh].slice(-MAX);
     await chrome.storage.local.set({ [KEY]: next });
     return { added: fresh.length, total: next.length };
   }

@@ -1,6 +1,6 @@
 // Vendia · relevé des prix d'une recherche Vinted, pour la recherche de produits.
 // Ne fait rien tout seul : sur une page de recherche Vinted (« Vérifier sur Vinted » dans Vendia),
-// un bouton apparaît. Quand VOUS cliquez, il note les prix des annonces AFFICHÉES et les garde ;
+// un bouton apparaît. Quand VOUS cliquez, il note prix, favoris et état des annonces AFFICHÉES ;
 // Vendia s'en sert à la place de son estimation. Aucune autre page n'est chargée.
 (() => {
   if (window.__vendiaPrices) return;
@@ -11,21 +11,35 @@
   const query = () => new URLSearchParams(location.search).get("search_text") || "";
   const onCatalog = () => location.pathname.startsWith("/catalog") && query().trim().length > 1;
 
-  function prices() {
-    const nodes = document.querySelectorAll('[data-testid$="--price-text"]');
-    return [...nodes]
-      .filter((n) => !n.closest('[data-testid*="closet"], [data-testid*="promoted"]'))
-      .map((n) => (n.innerText || "").trim())
-      .filter((t) => /\d/.test(t))
-      .slice(0, 200);
+  /** Les annonces affichées : numéro, prix, favoris, état. Les carrousels « dressing » sont ignorés. */
+  function items() {
+    const out = [];
+    const seen = new Set();
+    for (const n of document.querySelectorAll('[data-testid$="--price-text"]')) {
+      if (n.closest('[data-testid^="closet-item"], [data-testid*="promoted"]')) continue;
+      let box = n;
+      for (let i = 0; i < 10 && box.parentElement && !box.querySelector('a[href*="/items/"]'); i++) box = box.parentElement;
+      const link = box.querySelector('a[href*="/items/"]');
+      const id = link ? ((link.getAttribute("href") || "").match(/\/items\/(\d+)/) || [])[1] || "" : "";
+      if (id && seen.has(id)) continue;
+      if (id) seen.add(id);
+      const price = (n.innerText || "").trim();
+      if (!/\d/.test(price)) continue;
+      const fav = box.querySelector('[data-testid="favourite-count-text"]');
+      const cond = box.querySelector('[data-testid$="--description-subtitle"]');
+      // Sans compteur affiché, l'annonce n'a pas de favori.
+      out.push({ id, price, favs: fav ? Number.parseInt(fav.innerText, 10) || 0 : 0, condition: cond ? cond.innerText.trim().slice(0, 40) : "" });
+      if (out.length >= 200) break;
+    }
+    return out;
   }
 
   async function keep() {
-    const entry = { query: query().trim().slice(0, 120), prices: prices(), at: Date.now() };
+    const entry = { query: query().trim().slice(0, 120), items: items(), at: Date.now() };
     const { [KEY]: list = [] } = await chrome.storage.local.get(KEY);
     const next = [...list.filter((s) => s.query.toLowerCase() !== entry.query.toLowerCase()), entry].slice(-MAX);
     await chrome.storage.local.set({ [KEY]: next });
-    return entry.prices.length;
+    return entry.items.length;
   }
 
   const button = document.createElement("button");
@@ -38,8 +52,8 @@
     if (!onCatalog()) return button.remove();
     if (document.body && !button.isConnected) document.body.appendChild(button);
     if (button.dataset.busy) return;
-    const n = prices().length;
-    button.textContent = n ? `Vendia : relever ${n} prix` : "Vendia : aucune annonce visible";
+    const n = items().length;
+    button.textContent = n ? `Vendia : relever ${n} annonces` : "Vendia : aucune annonce visible";
     button.disabled = !n;
     button.style.opacity = n ? "1" : ".6";
   };
@@ -47,7 +61,7 @@
     button.dataset.busy = "1";
     try {
       const n = await keep();
-      button.textContent = `✓ ${n} prix gardés pour Vendia`;
+      button.textContent = `✓ ${n} annonces relevées pour Vendia`;
     } catch {
       button.textContent = "Extension rechargée : rechargez la page Vinted";
     }

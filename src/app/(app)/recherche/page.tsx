@@ -21,6 +21,15 @@ const VIEWS = [
 ] as const;
 type View = (typeof VIEWS)[number]["key"];
 
+const SORTS = [
+  { key: "note", label: "Meilleure note" },
+  { key: "benefice", label: "Bénéfice" },
+  { key: "qualite", label: "Qualité" },
+  { key: "demande", label: "Demande" },
+  { key: "recent", label: "Plus récents" },
+] as const;
+type Sort = (typeof SORTS)[number]["key"];
+
 export default function RecherchePage({ searchParams }: PageProps<"/recherche">) {
   return (
     <>
@@ -38,6 +47,7 @@ export default function RecherchePage({ searchParams }: PageProps<"/recherche">)
 async function Results({ searchParams }: { searchParams: PageProps<"/recherche">["searchParams"] }) {
   const params = await searchParams;
   const view: View = VIEWS.some((v) => v.key === params.vue) ? (params.vue as View) : "acheter";
+  const sort: Sort = SORTS.some((x) => x.key === params.tri) ? (params.tri as Sort) : "note";
   const { rows, settings, dbReady } = await listSourcing();
   const pending = rows.filter((r) => !r.analyzed_at).length;
 
@@ -47,7 +57,15 @@ async function Results({ searchParams }: { searchParams: PageProps<"/recherche">
       if (view === "acheter") return r.status !== "ecarte" && r.status !== "achete" && r.margin.verdict === "acheter";
       return r.status === view;
     })
-    .sort((a, b) => b.margin.score - a.margin.score || (b.margin.profitCents ?? -1e9) - (a.margin.profitCents ?? -1e9));
+    .sort((a, b) => {
+      const byScore = b.margin.score - a.margin.score;
+      const byProfit = (b.margin.profitCents ?? -1e9) - (a.margin.profitCents ?? -1e9);
+      if (sort === "benefice") return byProfit || byScore;
+      if (sort === "qualite") return (b.quality_score ?? 0) - (a.quality_score ?? 0) || byScore;
+      if (sort === "demande") return (b.demand ?? 0) - (a.demand ?? 0) || byScore;
+      if (sort === "recent") return b.created_at.localeCompare(a.created_at);
+      return byScore || byProfit;
+    });
 
   const toBuy = rows.filter((r) => r.status !== "ecarte" && r.margin.verdict === "acheter");
   const top = [...toBuy].sort((a, b) => b.margin.score - a.margin.score).slice(0, 10);
@@ -79,7 +97,7 @@ async function Results({ searchParams }: { searchParams: PageProps<"/recherche">
         {VIEWS.map((v) => (
           <Link
             key={v.key}
-            href={`/recherche?vue=${v.key}`}
+            href={`/recherche?vue=${v.key}&tri=${sort}`}
             className={cn(
               "rounded-full border px-3 py-1.5 text-sm no-underline",
               v.key === view ? "border-pin bg-pin text-white" : "border-line-strong bg-surface text-ink hover:bg-sunken",
@@ -88,6 +106,14 @@ async function Results({ searchParams }: { searchParams: PageProps<"/recherche">
             {v.label} <span className="tabular-nums opacity-70">{count(v.key)}</span>
           </Link>
         ))}
+        <span className="ml-auto flex flex-wrap items-center gap-1 text-xs text-subtle">
+          Trier :
+          {SORTS.map((x) => (
+            <Link key={x.key} href={`/recherche?vue=${view}&tri=${x.key}`} className={cn("rounded-full px-2 py-1 no-underline", x.key === sort ? "bg-sunken font-semibold text-ink" : "text-subtle")}>
+              {x.label}
+            </Link>
+          ))}
+        </span>
       </nav>
 
       {visible.length === 0 ? (
@@ -108,6 +134,8 @@ async function Results({ searchParams }: { searchParams: PageProps<"/recherche">
         <CardTitle aside="utilisés pour le verdict « À acheter »">Réglages du calcul</CardTitle>
         <SettingsForm minProfit={formatCentsInput(settings.minProfitCents) ?? "5"} costPerSale={formatCentsInput(settings.costPerSaleCents) ?? "0,30"} />
         <p className="m-0 mt-3 text-xs text-subtle">
+          La note sur 100 suit les critères des outils de recherche produits, adaptés à l’occasion : bénéfice (35), rentabilité de la mise (15), demande et favoris Vinted (20), qualité qui tient à l’usage (15), prix de revente entre 15 et 30 €, là où Vinted vend le plus vite (10), petit colis (5).
+          La qualité se lit d’abord sur la composition (fiche Temu), puis l’IA l’affine d’après les finitions et les avis.
           Bénéfice = prix de revente − prix payé sur Temu − frais par vente (emballage). Sur Vinted, un particulier ne paie pas de frais de vente : l’acheteur paie la protection et le port.
           Les prix relevés sur Vinted sont des prix demandés : Vendia compte 15 % de moins pour les offres. Au-delà de 30 ventes ou 2 000 € par an, Vinted transmet vos ventes aux impôts (DAC7) : c’est le moment de regarder le statut de micro-entrepreneur.
         </p>

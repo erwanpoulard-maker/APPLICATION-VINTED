@@ -1626,6 +1626,19 @@ export type Database = {
           notes: string | null;
           created_at: string;
           updated_at: string;
+          materials: string | null;
+          quality_score: number | null;
+          quality_tier: string | null;
+          quality_note: string | null;
+          durability: string | null;
+          season: string | null;
+          shipping_size: string | null;
+          temu_rating: number | null;
+          temu_reviews: number | null;
+          temu_specs: string | null;
+          vinted_snapshot: Json | null;
+          deep_analysis: Json | null;
+          deep_at: string | null;
         };
         Insert: {
           id?: string;
@@ -1655,6 +1668,19 @@ export type Database = {
           notes?: string | null;
           created_at?: string;
           updated_at?: string;
+          materials?: string | null;
+          quality_score?: number | null;
+          quality_tier?: string | null;
+          quality_note?: string | null;
+          durability?: string | null;
+          season?: string | null;
+          shipping_size?: string | null;
+          temu_rating?: number | null;
+          temu_reviews?: number | null;
+          temu_specs?: string | null;
+          vinted_snapshot?: Json | null;
+          deep_analysis?: Json | null;
+          deep_at?: string | null;
         };
         Update: {
           id?: string;
@@ -1684,6 +1710,19 @@ export type Database = {
           notes?: string | null;
           created_at?: string;
           updated_at?: string;
+          materials?: string | null;
+          quality_score?: number | null;
+          quality_tier?: string | null;
+          quality_note?: string | null;
+          durability?: string | null;
+          season?: string | null;
+          shipping_size?: string | null;
+          temu_rating?: number | null;
+          temu_reviews?: number | null;
+          temu_specs?: string | null;
+          vinted_snapshot?: Json | null;
+          deep_analysis?: Json | null;
+          deep_at?: string | null;
         };
         Relationships: [
           {

@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { Card, CardTitle } from "@/components/ui/card";
 import { askExtension } from "@/lib/extension/bridge";
-import { saveVintedSnapshots, type VintedSnapshot } from "./actions";
+import { saveVintedSnapshots } from "./actions";
 
 type Busy = null | { label: string; detail?: string };
 
@@ -47,7 +47,7 @@ export function SearchWorkspace({ pending }: { pending: number }) {
     const check = async () => {
       const [t, p] = await Promise.all([
         askExtension<{ type: string; products?: TemuProduct[] }>({ type: "temu-get" }, ["temu"], 1200),
-        askExtension<{ type: string; snapshots?: VintedSnapshot[] }>({ type: "prices-get" }, ["prices"], 1200),
+        askExtension<{ type: string; snapshots?: unknown[] }>({ type: "prices-get" }, ["prices"], 1200),
       ]);
       if (alive) setExt(t || p ? { temu: t?.products?.length ?? 0, prices: p?.snapshots?.length ?? 0 } : null);
     };
@@ -140,7 +140,7 @@ export function SearchWorkspace({ pending }: { pending: number }) {
         notes.push(`${r.added} produits Temu ajoutés${r.skipped ? ` (${r.skipped} déjà connus)` : ""}`);
         if (r.added) notes.push(`${await analyzeAll()} analysés`);
       }
-      const p = await askExtension<{ type: string; snapshots?: VintedSnapshot[] }>({ type: "prices-get" }, ["prices"], 2000);
+      const p = await askExtension<{ type: string; snapshots?: unknown[] }>({ type: "prices-get" }, ["prices"], 2000);
       if (p?.snapshots?.length) {
         const r = await saveVintedSnapshots(p.snapshots);
         if (r.error) throw new Error(r.error);

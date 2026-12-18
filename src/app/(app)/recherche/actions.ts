@@ -1,8 +1,7 @@
 "use server";
 
 import { refresh } from "next/cache";
-import { NOT_READY, sourcingContext } from "@/lib/sourcing/store";
-import { normalizeQuery, parsePriceToCents } from "@/lib/sourcing/margin";
+import { NOT_READY, saveSnapshots, sourcingContext } from "@/lib/sourcing/store";
 import { parseEurosToCents } from "@/lib/money";
 
 type Status = "nouveau" | "garde" | "ecarte" | "achete";
@@ -50,32 +49,13 @@ export async function saveSourcingSettings(_prev: { error?: string; saved?: bool
   return { saved: true };
 }
 
-export interface VintedSnapshot {
-  query: string;
-  prices: string[] | number[];
-}
-
-/**
- * Prix relevés par l'extension sur des pages de recherche Vinted : rangés sur
- * les produits dont la recherche (ou le nom) correspond. Renvoie le nombre de produits mis à jour.
- */
-export async function saveVintedSnapshots(snapshots: VintedSnapshot[]): Promise<{ error?: string; updated: number }> {
-  const c = await sourcingContext();
-  if (!c) return { error: "Base de données non branchée.", updated: 0 };
-  const { data, error } = await c.supabase.from("sourcing_products").select("id, title, search_query");
-  if (error) return { error: NOT_READY, updated: 0 };
-  let updated = 0;
-  for (const s of snapshots.slice(0, 50)) {
-    const q = normalizeQuery(String(s.query ?? ""));
-    if (!q) continue;
-    const prices = (Array.isArray(s.prices) ? s.prices : []).map((p) => parsePriceToCents(p)).filter((p): p is number => p != null && p > 0).slice(0, 200);
-    if (!prices.length) continue;
-    const match = (data ?? []).filter((r) => normalizeQuery(r.search_query ?? "") === q || normalizeQuery(r.title) === q);
-    for (const r of match) {
-      const { error: e } = await c.supabase.from("sourcing_products").update({ vinted_prices_cents: prices, vinted_checked_at: new Date().toISOString() }).eq("id", r.id);
-      if (!e) updated++;
-    }
+/** Relevés Vinted faits par l'extension (prix, favoris, état des annonces). Renvoie le nombre de produits mis à jour. */
+export async function saveVintedSnapshots(snapshots: unknown[]): Promise<{ error?: string; updated: number }> {
+  try {
+    const updated = await saveSnapshots(Array.isArray(snapshots) ? snapshots : []);
+    if (updated) refresh();
+    return { updated };
+  } catch {
+    return { error: NOT_READY, updated: 0 };
   }
-  if (updated) refresh();
-  return { updated };
 }

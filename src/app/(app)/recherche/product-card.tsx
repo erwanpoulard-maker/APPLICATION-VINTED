@@ -5,7 +5,10 @@ import { useRouter } from "next/navigation";
 import { Card } from "@/components/ui/card";
 import { cn } from "@/components/ui/cn";
 import { formatCents, formatCentsInput } from "@/lib/money";
-import { temuSearchUrl, vintedSearchUrl, typicalPrice, type MarginResult } from "@/lib/sourcing/margin";
+import { temuSearchUrl, vintedSearchUrl, type MarginResult } from "@/lib/sourcing/margin";
+import { TIER_LABEL, TIER_REFERENCE, type QualityTier } from "@/lib/sourcing/quality";
+import type { VintedSummary } from "@/lib/sourcing/vinted";
+import type { DeepAnalysis } from "@/lib/sourcing/agents";
 import { deleteSourcing, saveBoughtPrice, setSourcingStatus } from "./actions";
 
 export interface ProductRow {
@@ -29,7 +32,77 @@ export interface ProductRow {
   analyzed_at: string | null;
   status: string;
   bought_price_cents: number | null;
+  materials: string | null;
+  quality_score: number | null;
+  quality_tier: string | null;
+  quality_note: string | null;
+  durability: string | null;
+  season: string | null;
+  shipping_size: string | null;
+  temu_rating: number | null;
+  temu_reviews: number | null;
+  deep_analysis: unknown;
+  deep_at: string | null;
+  vinted: VintedSummary | null;
   margin: MarginResult;
+}
+
+const QUALITY_CLS: Record<QualityTier, string> = {
+  tres_bas: "bg-[#fdeceb] text-[#a1281b]",
+  entree: "bg-[#fff3d6] text-[#7a5300]",
+  milieu: "bg-sunken text-ink",
+  bon: "bg-[#e3f4e8] text-[#1d6b37]",
+  premium: "bg-[#e6e9ff] text-[#2f3fe0]",
+};
+
+const SHIP: Record<string, string> = { petit: "petit colis", moyen: "colis moyen", grand: "grand colis" };
+
+function DeepBlock({ deep }: { deep: DeepAnalysis }) {
+  const q = deep.quality;
+  return (
+    <div className="flex flex-col gap-2 rounded-md bg-sunken p-3 text-[13px] leading-snug">
+      <p className="m-0 font-semibold">{deep.verdict}</p>
+      <div>
+        <p className="m-0 text-xs font-semibold text-subtle">Qualité</p>
+        {q.materials ? <p className="m-0">Matières : {q.materials}</p> : null}
+        <p className="m-0">Finitions : {q.finishing}</p>
+        <p className="m-0">Face à Zara / H&amp;M : {q.vs_mid_market}</p>
+        <p className="m-0">Face au haut de gamme : {q.vs_premium}</p>
+        <p className="m-0">À l’usage : {q.durability}</p>
+        <p className="m-0 text-subtle">Pour le revendre en très bon état : {q.care_tips}</p>
+      </div>
+      <div>
+        <p className="m-0 text-xs font-semibold text-subtle">Marché</p>
+        <p className="m-0">{deep.market.competition}</p>
+        <p className="m-0">Acheteur type : {deep.market.buyer_profile}</p>
+        {deep.market.season ? <p className="m-0">Saison : {deep.market.season}</p> : null}
+      </div>
+      <div>
+        <p className="m-0 text-xs font-semibold text-subtle">Acheter sur Temu</p>
+        <p className="m-0">{deep.buy_advice}</p>
+      </div>
+      <div>
+        <p className="m-0 text-xs font-semibold text-subtle">Annonce Vinted</p>
+        <p className="m-0 font-semibold">{deep.listing.vinted_title}</p>
+        <ul className="m-0 pl-4">
+          {deep.listing.selling_points.map((x) => (
+            <li key={x}>{x}</li>
+          ))}
+        </ul>
+        <p className="m-0 text-subtle">Photos : {deep.listing.photo_tips.join(" · ")}</p>
+      </div>
+      {deep.red_flags.length ? (
+        <div>
+          <p className="m-0 text-xs font-semibold text-[#a1281b]">Points de vigilance</p>
+          <ul className="m-0 pl-4">
+            {deep.red_flags.map((x) => (
+              <li key={x}>{x}</li>
+            ))}
+          </ul>
+        </div>
+      ) : null}
+    </div>
+  );
 }
 
 const VERDICT = {
@@ -48,7 +121,9 @@ export function ProductCard({ row }: { row: ProductRow }) {
   const m = row.margin;
   const verdict = row.analyzed_at ? VERDICT[m.verdict] : null;
   const query = row.search_query || row.title;
-  const vintedTypical = typicalPrice(row.vinted_prices_cents);
+  const tier = row.quality_tier && row.quality_tier in TIER_LABEL ? (row.quality_tier as QualityTier) : null;
+  const deep = row.deep_analysis && typeof row.deep_analysis === "object" ? (row.deep_analysis as DeepAnalysis) : null;
+  const [deepBusy, setDeepBusy] = useState(false);
 
   const run = (fn: () => Promise<{ error?: string }>) =>
     start(async () => {
@@ -56,6 +131,19 @@ export function ProductCard({ row }: { row: ProductRow }) {
       const r = await fn();
       if (r.error) setError(r.error);
     });
+
+  const runDeep = async () => {
+    setDeepBusy(true);
+    setError(null);
+    try {
+      const res = await fetch("/api/recherche/fiche", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ id: row.id }) });
+      const json = (await res.json().catch(() => null)) as { error?: string } | null;
+      if (!res.ok || json?.error) setError(json?.error ?? "L’analyse n’a pas abouti, réessayez.");
+      router.refresh();
+    } finally {
+      setDeepBusy(false);
+    }
+  };
 
   const reanalyze = () =>
     start(async () => {
@@ -102,7 +190,7 @@ export function ProductCard({ row }: { row: ProductRow }) {
           <dd className="m-0 font-semibold tabular-nums">{formatCents(m.saleCents)}</dd>
           <dd className="m-0 text-xs text-subtle">
             {m.saleSource === "vinted"
-              ? `relevé : ${row.vinted_prices_cents.length} annonces, ${formatCents(vintedTypical)} demandé`
+              ? `relevé : ${row.vinted?.prices.length ?? row.vinted_prices_cents.length} annonces, ${formatCents(row.vinted?.typicalCents ?? null)} demandé`
               : row.resale_low_cents != null && row.resale_high_cents != null
                 ? `estimé ${formatCents(row.resale_low_cents, { round: true })} à ${formatCents(row.resale_high_cents, { round: true })}`
                 : "estimation"}
@@ -123,7 +211,56 @@ export function ProductCard({ row }: { row: ProductRow }) {
         </p>
       ) : null}
 
+      {tier || row.materials ? (
+        <div className="flex flex-col gap-1 text-xs">
+          <p className="m-0 flex flex-wrap items-center gap-1.5">
+            {tier ? (
+              <span className={cn("rounded-full px-2 py-0.5 font-semibold", QUALITY_CLS[tier])} title={TIER_REFERENCE[tier]}>
+                Qualité {row.quality_score ?? "?"}/10 · {TIER_LABEL[tier]}
+              </span>
+            ) : null}
+            {tier ? <span className="text-subtle">{TIER_REFERENCE[tier]}</span> : null}
+            {row.materials ? <span className="text-subtle">· {row.materials}</span> : null}
+          </p>
+          {row.quality_note ? <p className="m-0 text-subtle">{row.quality_note}</p> : null}
+          {row.durability ? <p className="m-0 text-subtle">À l’usage : {row.durability}</p> : null}
+        </div>
+      ) : null}
+
+      {row.season || row.shipping_size || row.temu_rating || row.vinted ? (
+        <p className="m-0 text-xs text-subtle">
+          {[
+            row.season ? `Saison : ${row.season}` : null,
+            row.shipping_size ? SHIP[row.shipping_size] : null,
+            row.temu_rating ? `Temu ${row.temu_rating}/5${row.temu_reviews ? ` (${row.temu_reviews} avis)` : ""}` : null,
+            row.vinted
+              ? `Vinted : ${row.vinted.count} annonces, ${Math.round(row.vinted.newShare * 100)} % en neuf${row.vinted.favAvg != null ? `, ${row.vinted.favAvg} favoris par annonce (médiane)` : ""}`
+              : null,
+          ]
+            .filter(Boolean)
+            .join(" · ")}
+        </p>
+      ) : null}
+
+      {deep ? (
+        <details open={false}>
+          <summary className="cursor-pointer text-xs font-semibold">Analyse approfondie</summary>
+          <div className="mt-2">
+            <DeepBlock deep={deep} />
+          </div>
+        </details>
+      ) : null}
+
       <div className="flex flex-wrap items-center gap-1.5 text-sm">
+        <button
+          type="button"
+          disabled={deepBusy}
+          className="rounded-full bg-pin px-3 py-1 font-semibold text-white disabled:opacity-60"
+          onClick={runDeep}
+          title="Recherche web, photo et matières : 1 à 2 minutes"
+        >
+          {deepBusy ? "Analyse en cours (1 à 2 min)…" : deep ? "Refaire l’analyse approfondie" : "Analyse approfondie"}
+        </button>
         <a className="rounded-full border border-line-strong px-3 py-1 no-underline hover:bg-sunken" href={row.temu_url ?? temuSearchUrl(query)} target="_blank" rel="noreferrer">
           Voir sur Temu
         </a>

@@ -18,6 +18,9 @@ export interface MarginInput {
   vintedPricesCents?: number[];
   demand?: number | null;
   riskLevel?: "ok" | "attention" | "interdit";
+  /** Qualité sur 10 (matières et finitions) : un produit fragile se revend mal après usage. */
+  quality?: number | null;
+  shippingSize?: "petit" | "moyen" | "grand" | null;
 }
 
 export interface MarginSettings {
@@ -62,26 +65,50 @@ export function computeMargin(input: MarginInput, settings: MarginSettings = DEF
 
   const profitCents = saleCents - cost - settings.costPerSaleCents;
   const roi = cost > 0 ? profitCents / cost : null;
-  const score = scoreOf(profitCents, roi, input.demand ?? null, input.riskLevel ?? "ok");
+  const risk = input.riskLevel ?? "ok";
+  const score = scoreOf({ profitCents, roi, saleCents, demand: input.demand ?? null, quality: input.quality ?? null, shippingSize: input.shippingSize ?? null, risk });
   let verdict: Verdict;
-  if (input.riskLevel === "interdit" || profitCents <= 0) verdict = "eviter";
-  else if (profitCents >= settings.minProfitCents && (roi == null || roi >= 0.5) && (input.demand ?? 3) >= 3 && input.riskLevel !== "attention") verdict = "acheter";
+  if (risk === "interdit" || profitCents <= 0) verdict = "eviter";
+  else if (
+    profitCents >= settings.minProfitCents &&
+    (roi == null || roi >= 0.5) &&
+    (input.demand ?? 3) >= 3 &&
+    (input.quality ?? 5) >= 3 &&
+    risk !== "attention"
+  )
+    verdict = "acheter";
   else verdict = "tester";
   return { saleCents, saleSource, profitCents, roi, score, verdict };
 }
 
 /**
- * Note sur 100 : bénéfice en euros (jusqu'à 45 pts, plafonné à 20 €),
- * rentabilité de la mise (jusqu'à 25 pts, plafonnée à x3), demande (jusqu'à 30 pts).
- * Un produit « attention » perd un tiers, un produit interdit vaut 0.
+ * Note sur 100, d'après ce qui fait un bon achat-revente :
+ *   bénéfice en euros (35 pts, plafonné à 20 €), rentabilité de la mise (15 pts, plafonnée à x3),
+ *   demande (20 pts), qualité qui tient à l'usage (15 pts),
+ *   prix de vente dans la zone où Vinted vend le plus vite, 15 à 30 € (10 pts),
+ *   petit colis, moins cher et plus simple à envoyer (5 pts).
+ * Un produit « attention » perd un tiers, un produit interdit ou à perte vaut 0.
  */
-export function scoreOf(profitCents: number, roi: number | null, demand: number | null, risk: "ok" | "attention" | "interdit"): number {
-  if (risk === "interdit" || profitCents <= 0) return 0;
-  const profitPts = Math.min(profitCents / 2000, 1) * 45;
-  const roiPts = roi == null ? 12 : Math.min(Math.max(roi, 0) / 3, 1) * 25;
-  const demandPts = ((Math.min(Math.max(demand ?? 3, 1), 5) - 1) / 4) * 30;
-  const raw = profitPts + roiPts + demandPts;
-  return Math.round(risk === "attention" ? raw * (2 / 3) : raw);
+export function scoreOf(p: {
+  profitCents: number;
+  roi: number | null;
+  saleCents?: number | null;
+  demand: number | null;
+  quality?: number | null;
+  shippingSize?: "petit" | "moyen" | "grand" | null;
+  risk: "ok" | "attention" | "interdit";
+}): number {
+  if (p.risk === "interdit" || p.profitCents <= 0) return 0;
+  const clamp = (v: number, lo: number, hi: number) => Math.min(Math.max(v, lo), hi);
+  const profitPts = Math.min(p.profitCents / 2000, 1) * 35;
+  const roiPts = p.roi == null ? 7 : clamp(p.roi / 3, 0, 1) * 15;
+  const demandPts = ((clamp(p.demand ?? 3, 1, 5) - 1) / 4) * 20;
+  const qualityPts = ((clamp(p.quality ?? 5, 1, 10) - 1) / 9) * 15;
+  const sale = p.saleCents ?? null;
+  const bandPts = sale == null ? 5 : sale >= 1500 && sale <= 3000 ? 10 : sale >= 800 && sale <= 6000 ? 6 : 3;
+  const shipPts = p.shippingSize === "petit" ? 5 : p.shippingSize === "grand" ? 0 : 3;
+  const raw = profitPts + roiPts + demandPts + qualityPts + bandPts + shipPts;
+  return Math.round(p.risk === "attention" ? raw * (2 / 3) : raw);
 }
 
 /**
