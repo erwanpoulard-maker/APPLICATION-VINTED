@@ -15,6 +15,7 @@ import {
   IconList,
   IconRuler,
   IconSettings,
+  IconSearch,
 } from "@/components/ui/icons";
 import type { NavIcon } from "./nav-items";
 
@@ -36,4 +37,5 @@ export const NAV_ICONS: Record<NavIcon | (string & {}), typeof IconDashboard> = 
   euro: IconEuro,
   layers: IconLayers,
   chart: IconChart,
+  search: IconSearch,
 };

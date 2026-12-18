@@ -88,6 +88,23 @@
       });
       return;
     }
+    // Recherche de produits : produits Temu et prix Vinted gardés à votre clic.
+    if (data.type === "temu-get") {
+      chrome.storage.local.get("pliTemu").then(({ pliTemu = [] }) => reply({ type: "temu", requestId: data.requestId, products: pliTemu }));
+      return;
+    }
+    if (data.type === "temu-done") {
+      chrome.storage.local.remove("pliTemu").then(() => reply({ type: "temu-done", requestId: data.requestId }));
+      return;
+    }
+    if (data.type === "prices-get") {
+      chrome.storage.local.get("pliVintedPrices").then(({ pliVintedPrices = [] }) => reply({ type: "prices", requestId: data.requestId, snapshots: pliVintedPrices }));
+      return;
+    }
+    if (data.type === "prices-done") {
+      chrome.storage.local.remove("pliVintedPrices").then(() => reply({ type: "prices-done", requestId: data.requestId }));
+      return;
+    }
     if (data.type !== "listing" || !data.listing) return;
 
     const l = data.listing;

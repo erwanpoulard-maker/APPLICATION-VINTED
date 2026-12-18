@@ -2,8 +2,8 @@
   "manifest_version": 3,
   "name": "Vendia · Remplir l'annonce Vinted",
   "short_name": "Vendia",
-  "version": "1.8.1",
-  "description": "Remplit vos annonces Vinted en brouillon, dans la bonne boutique Vendia, et garde le bordereau des ventes quand vous le téléchargez. Vous relisez et publiez vous-même.",
+  "version": "1.10.0",
+  "description": "Remplit vos brouillons Vinted, garde vos bordereaux, et note à votre clic les produits Temu et les prix Vinted. Vous publiez vous-même.",
   "permissions": [
     "storage",
     "unlimitedStorage"
@@ -41,7 +41,17 @@
       "js": [
         "vinted-account.js",
         "vinted-fill.js",
-        "vinted-sale.js"
+        "vinted-sale.js",
+        "vinted-prices.js"
+      ],
+      "run_at": "document_idle"
+    },
+    {
+      "matches": [
+        "https://www.temu.com/*"
+      ],
+      "js": [
+        "temu-capture.js"
       ],
       "run_at": "document_idle"
     }

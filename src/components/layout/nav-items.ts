@@ -6,6 +6,13 @@
 export const NAV_ITEMS = [
   { href: "/", label: "Accueil", icon: "dashboard", section: "Atelier", pages: [{ href: "/", label: "Accueil" }] },
   {
+    href: "/recherche",
+    label: "Trouver des produits",
+    icon: "search",
+    section: "Atelier",
+    pages: [{ href: "/recherche", label: "Trouver des produits" }],
+  },
+  {
     href: "/importer",
     label: "Importer",
     icon: "import",
