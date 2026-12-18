@@ -66,6 +66,7 @@ function fakeSupabase() {
   };
   const client = {
     from: builder,
+    rpc: async () => ({ data: "acc", error: null }),
     storage: { from: () => ({ upload: async (path: string) => (uploads.push(path), { error: null }) }) },
   };
   return { client: client as never, tables, uploads };

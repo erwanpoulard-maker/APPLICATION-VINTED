@@ -1,5 +1,7 @@
 "use client";
 
+import { createClient } from "@/lib/supabase/client";
+
 /** Parle à l'extension Vendia (pont « pli-bridge.js ») et attend sa réponse. */
 export function askExtension<T extends { type: string }>(message: object, expect: string[], timeoutMs: number): Promise<T | null> {
   const requestId = Math.random().toString(36).slice(2);
@@ -50,3 +52,27 @@ export async function toJpegDataUrl(url: string): Promise<string> {
   return canvas.toDataURL("image/jpeg", 0.92);
 }
 
+
+export type ExtensionShop = {
+  id: string;
+  name: string;
+  vintedMemberId: string | null;
+  vintedLogin: string | null;
+  /** Comptes Vinted reliés aux autres boutiques. */
+  others: { name: string; vintedMemberId: string }[];
+};
+
+/**
+ * Boutique ouverte dans Vendia, jointe à chaque annonce envoyée à l'extension :
+ * sur Vinted, l'extension vérifie que le compte ouvert est bien celui de cette boutique
+ * (et vous demande de le confirmer la première fois). null si la base n'a pas encore les boutiques.
+ */
+export async function shopForExtension(): Promise<ExtensionShop | null> {
+  const supabase = createClient();
+  if (!supabase) return null;
+  const { data, error } = await supabase.rpc("my_shops");
+  if (error || !data?.length) return null;
+  const s = data.find((x) => x.active) ?? data[0];
+  const others = data.filter((x) => x.id !== s.id && x.vinted_member_id).map((x) => ({ name: x.name, vintedMemberId: x.vinted_member_id as string }));
+  return { id: s.id, name: s.name, vintedMemberId: s.vinted_member_id, vintedLogin: s.vinted_login, others };
+}

@@ -3,6 +3,7 @@ import "server-only";
 import { createServerClient } from "@supabase/ssr";
 import { cookies } from "next/headers";
 import { connection } from "next/server";
+import { activeAccountId } from "./active-account";
 import type { Database } from "./database.types";
 import { isSupabaseConfigured, supabasePublishableKey, supabaseUrl } from "./env";
 
@@ -32,10 +33,9 @@ export async function createClient() {
   });
 }
 
-/** Compte de l'utilisateur connecté (une personne = un compte pour l'instant). */
+/** Boutique ouverte de l'utilisateur connecté (voir activeAccountId). */
 export async function getCurrentAccountId(): Promise<string | null> {
   const supabase = await createClient();
   if (!supabase) return null;
-  const { data } = await supabase.from("account_members").select("account_id").limit(1).maybeSingle();
-  return data?.account_id ?? null;
+  return activeAccountId(supabase);
 }

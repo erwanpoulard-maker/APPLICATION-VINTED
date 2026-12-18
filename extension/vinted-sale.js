@@ -54,7 +54,17 @@
 
   async function keep(pdf, item) {
     const { [KEY]: list = [] } = await chrome.storage.local.get(KEY);
-    const entry = { id: `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`, at: Date.now(), vintedId: item ? item.vintedId : "", title: item ? item.title : "", pdf };
+    // Le compte Vinted ouvert : Vendia range le bordereau dans la boutique de ce compte, jamais ailleurs.
+    const me = window.__vendiaVintedMe ? window.__vendiaVintedMe() : null;
+    const entry = {
+      id: `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+      at: Date.now(),
+      vintedId: item ? item.vintedId : "",
+      title: item ? item.title : "",
+      vintedMemberId: me ? me.id : "",
+      vintedLogin: me ? me.login : "",
+      pdf,
+    };
     const next = [...list.filter((l) => !(item && l.vintedId === item.vintedId)), entry].slice(-MAX);
     await chrome.storage.local.set({ [KEY]: next });
     toast(item && item.title ? `Bordereau gardé pour Vendia : « ${item.title} »` : "Bordereau gardé pour Vendia");

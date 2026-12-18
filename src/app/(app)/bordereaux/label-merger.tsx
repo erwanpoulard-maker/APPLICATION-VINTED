@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 import { askExtension } from "@/lib/extension/bridge";
 import { Button } from "@/components/ui/button";
 import { createClient } from "@/lib/supabase/client";
+import { splitLabelsByShop } from "@/lib/labels/shop-split";
 import { storeLabel } from "@/lib/labels/store";
 
 interface ShipItem {
@@ -37,8 +38,13 @@ export function LabelMerger({ items }: { items: ShipItem[] }) {
 
   // Bordereaux reçus de Vinted dont l'article n'a pas été retrouvé : à relier ici.
   useEffect(() => {
-    void askExtension<{ type: string; labels?: { id: string; title: string; pdf: string }[] }>({ type: "labels-get" }, ["labels"], 1500).then((got) => {
-      const list = got?.labels ?? [];
+    void askExtension<{ type: string; labels?: { id: string; title: string; pdf: string; vintedMemberId?: string }[] }>({ type: "labels-get" }, ["labels"], 1500).then(async (got) => {
+      const all = got?.labels ?? [];
+      if (!all.length) return;
+      // Plusieurs boutiques : on ne montre que les bordereaux du compte Vinted de la boutique ouverte.
+      const res = await createClient()?.rpc("my_shops");
+      const shops = res && !res.error ? (res.data ?? []).map((s) => ({ id: s.id, name: s.name, vintedMemberId: s.vinted_member_id, active: s.active })) : [];
+      const list = splitLabelsByShop(all, shops).here;
       if (!list.length) return;
       setFiles((cur) => [
         ...list

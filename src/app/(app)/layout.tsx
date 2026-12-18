@@ -10,6 +10,7 @@ import { LiveSync } from "@/components/layout/live-sync";
 import { SectionTabs } from "@/components/layout/section-tabs";
 import { PostingPath } from "@/components/layout/posting-path";
 import { IntroOnce } from "@/components/layout/intro-once";
+import { ShopSwitcher } from "@/components/layout/shop-switcher";
 
 export default function AppLayout({ children }: LayoutProps<"/">) {
   return (
@@ -20,7 +21,16 @@ export default function AppLayout({ children }: LayoutProps<"/">) {
       <MobileNav />
       <Sidebar />
       <main className="flex min-w-0 flex-1 flex-col">
-        <Topbar notice={isSupabaseConfigured ? null : <SetupNotice />} />
+        <Topbar
+          notice={isSupabaseConfigured ? null : <SetupNotice />}
+          shop={
+            isSupabaseConfigured ? (
+              <Suspense fallback={null}>
+                <ShopSwitcher />
+              </Suspense>
+            ) : null
+          }
+        />
         <div className="flex w-full max-w-[1240px] flex-col gap-6 px-4 pt-5 pb-[calc(6rem+env(safe-area-inset-bottom))] sm:px-5 md:px-8 md:pt-7 md:pb-12">
           <Suspense fallback={null}>
             <ExtensionBanner />

@@ -1,6 +1,7 @@
 "use client";
 
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { activeAccountId } from "@/lib/supabase/active-account";
 import type { Database } from "@/lib/supabase/database.types";
 import { makeVersions, photoExtension } from "./decode";
 import { uploadWithRetry } from "./commit";
@@ -20,8 +21,7 @@ export async function uploadPhotosForItem(
   files: File[],
   onProgress?: (done: number, total: number) => void,
 ): Promise<{ photoIds: string[]; skipped: string[] }> {
-  const { data: member } = await supabase.from("account_members").select("account_id").limit(1).maybeSingle();
-  const accountId = member?.account_id;
+  const accountId = await activeAccountId(supabase);
   if (!accountId) throw new Error("Compte introuvable : reconnectez-vous.");
 
   const photoIds: string[] = [];

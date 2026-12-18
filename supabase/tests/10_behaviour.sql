@@ -90,3 +90,57 @@ select pg_temp.check(true, 'B ne peut pas écrire chez A');
 select pg_temp.check(private.generate_due_reminders() = 1, 'rappel créé à J-1 de l''échéance de 21 jours');
 select pg_temp.check(private.generate_due_reminders() = 0, 'relancer la tâche ne crée pas de doublon');
 select pg_temp.check((select count(*) from job_runs where status = 'ok') = 2, 'exécutions journalisées');
+
+-- Plusieurs boutiques : A crée la boutique de sa mère.
+set role authenticated;
+select set_config('request.jwt.claim.sub', '11111111-1111-1111-1111-111111111111', false);
+select pg_temp.check((select count(*) from items) = 2, 'boutique de départ : ses 2 articles');
+do $$ begin
+  perform create_shop('Maman', 'a');
+  raise exception 'lettre en double acceptée';
+exception when others then
+  if sqlerrm = 'lettre en double acceptée' then raise; end if;
+end $$;
+select create_shop('Maman', 'm');
+select pg_temp.check((select count(*) from accounts) = 2, 'les deux boutiques sont listées');
+select pg_temp.check((select count(*) from items) = 0, 'la nouvelle boutique ouverte est vide');
+insert into items (account_id, title) values (current_account_id(), 'Robe Maman');
+select pg_temp.check((select code from items) = 'M-0001', 'numéro M-0001 dans la boutique de Maman');
+select pg_temp.check((select count(*) from text_templates) = 2, 'modèles copiés dans la nouvelle boutique');
+do $$
+declare first uuid;
+begin
+  select a.id into first from accounts a where a.name <> 'Maman';
+  begin
+    insert into items (account_id, title) values (first, 'mauvaise boutique');
+    raise exception 'écriture hors boutique ouverte acceptée';
+  exception when others then
+    if sqlerrm = 'écriture hors boutique ouverte acceptée' then raise; end if;
+  end;
+  perform set_active_account(first);
+end $$;
+select pg_temp.check((select count(*) from items) = 2 and not exists (select 1 from items where title = 'Robe Maman'), 'retour à sa boutique : rien de Maman');
+select link_vinted_account((select id from accounts where name = 'Maman'), '123', 'maman.v');
+do $$ begin
+  perform link_vinted_account(current_account_id(), '123', 'x');
+  raise exception 'compte Vinted relié deux fois';
+exception when others then
+  if sqlerrm = 'compte Vinted relié deux fois' then raise; end if;
+end $$;
+select pg_temp.check((select vinted_login from accounts where name = 'Maman') = 'maman.v', 'compte Vinted relié à Maman');
+reset role;
+set role authenticated;
+select set_config('request.jwt.claim.sub', '22222222-2222-2222-2222-222222222222', false);
+select pg_temp.check((select count(*) from accounts) = 1, 'B ne voit pas les boutiques de A');
+do $$ begin
+  perform set_active_account((select account_id from account_members where user_id = '11111111-1111-1111-1111-111111111111' limit 1));
+  raise exception 'B ouvre une boutique de A';
+exception when others then
+  if sqlerrm = 'B ouvre une boutique de A' then raise; end if;
+end $$;
+reset role;
+select pg_temp.check(true, 'B ne peut pas ouvrir une boutique de A');
+set role authenticated;
+select set_config('request.jwt.claim.sub', '11111111-1111-1111-1111-111111111111', false);
+select pg_temp.check((select string_agg(prefix || ':' || active::text, ',' order by sort_order) from my_shops()) = 'A:true,M:false', 'liste des boutiques avec la boutique ouverte');
+reset role;

@@ -91,7 +91,13 @@ for name, cs in tables.items():
     w("      };")
 w("    };")
 w("    Views: { [_ in never]: never };")
-w("    Functions: { [_ in never]: never };")
+w("""    Functions: {
+      current_account_id: { Args: Record<PropertyKey, never>; Returns: string };
+      set_active_account: { Args: { p_account: string }; Returns: undefined };
+      create_shop: { Args: { p_name: string; p_prefix: string }; Returns: string };
+      my_shops: { Args: Record<PropertyKey, never>; Returns: { id: string; name: string; prefix: string | null; vinted_member_id: string | null; vinted_login: string | null; active: boolean; sort_order: number }[] };
+      link_vinted_account: { Args: { p_account: string; p_member_id: string; p_login: string }; Returns: undefined };
+    };""")
 w("    Enums: {")
 for e in enums:
     w(f"      {e['name']}: " + " | ".join(json.dumps(v) for v in e["values"]) + ";")

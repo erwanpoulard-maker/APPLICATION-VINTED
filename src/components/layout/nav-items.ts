@@ -75,6 +75,7 @@ export const NAV_ITEMS = [
     section: "Compte",
     pages: [
       { href: "/reglages", label: "Réglages" },
+      { href: "/boutiques", label: "Boutiques" },
       { href: "/extension", label: "Extension Vinted" },
     ],
   },
