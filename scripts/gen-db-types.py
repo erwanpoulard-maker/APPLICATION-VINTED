@@ -99,6 +99,9 @@ w("""    Functions: {
       move_item_to_shop: { Args: { p_item: string; p_target: string }; Returns: string };
       shops_overview: { Args: Record<PropertyKey, never>; Returns: { id: string; name: string; prefix: string | null; active: boolean; a_preparer: number; prets: number; en_vente: number; a_expedier: number }[] };
       link_vinted_account: { Args: { p_account: string; p_member_id: string; p_login: string }; Returns: undefined };
+      stock_watchlist: { Args: Record<PropertyKey, never>; Returns: { id: string; title: string; temu_url: string | null; temu_goods_id: string | null; stock_choice: Json; stock_state: string; stock_checked_at: string | null; check_hours: number }[] };
+      stock_targets: { Args: { p_ids: string[] }; Returns: { id: string; title: string; stock_choice: Json; stock_state: string; stock_left: number | null; stock_price_cents: number | null; stock_checked_at: string | null; stock_watch: boolean }[] };
+      stock_record: { Args: { p_id: string; p_checked_at: string; p_prev_state: string; p_state: string | null; p_left: number | null; p_price_cents: number | null; p_snapshot: Json | null; p_problem: string | null; p_alerts: Json | null; p_goods_id?: string | null }; Returns: Database["public"]["Tables"]["stock_alerts"]["Row"][] };
     };""")
 w("    Enums: {")
 for e in enums:

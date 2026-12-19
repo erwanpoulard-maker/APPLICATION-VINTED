@@ -15,7 +15,20 @@
   chrome.storage.onChanged.addListener((changes, area) => {
     if (area === "local" && changes.pliSeries) reply({ type: "series", series: changes.pliSeries.newValue || null });
     if (area === "local" && changes.pliLabels) reply({ type: "labels-changed" });
+    // Suivi du stock : un relevé vient d'arriver dans Vendia, la page peut se mettre à jour.
+    if (area === "local" && changes.pliStock) {
+      const before = changes.pliStock.oldValue || {};
+      const after = changes.pliStock.newValue || {};
+      if (before.lastOkAt !== after.lastOkAt || before.unseen !== after.unseen) reply({ type: "stock-changed" });
+    }
   });
+
+  // Le suivi du stock (en arrière-plan) parle à ce Vendia-ci : site en ligne, ou version d'essai sur ce PC.
+  try {
+    chrome.runtime.sendMessage({ type: "app-origin", origin: location.origin }).catch(() => {});
+  } catch {
+    // extension en cours de rechargement
+  }
 
   window.addEventListener("message", (event) => {
     if (event.source !== window || event.origin !== location.origin) return;
@@ -24,6 +37,22 @@
 
     if (data.type === "ping") {
       reply({ type: "pong", version: VERSION });
+      return;
+    }
+    // Suivi du stock : où en est la vérification en arrière-plan, « Vérifier maintenant », alertes vues.
+    if (data.type === "stock-status" || data.type === "stock-run" || data.type === "stock-seen") {
+      const ids = Array.isArray(data.ids) ? data.ids.filter((x) => typeof x === "string").slice(0, 50) : [];
+      const ask = data.type === "stock-run" ? { type: "stock-run", ids, origin: location.origin } : { type: data.type };
+      let sent;
+      try {
+        sent = chrome.runtime.sendMessage(ask);
+      } catch (err) {
+        sent = Promise.reject(err);
+      }
+      sent.then(
+        (result) => reply({ type: data.type, requestId: data.requestId, result: result || null }),
+        (err) => reply({ type: data.type, requestId: data.requestId, result: null, error: String((err && err.message) || err) }),
+      );
       return;
     }
     // Vendia demande si des brouillons ont été enregistrés sur Vinted (codes d'articles uniquement).

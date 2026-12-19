@@ -2,12 +2,24 @@
   "manifest_version": 3,
   "name": "Vendia · Remplir l'annonce Vinted",
   "short_name": "Vendia",
-  "version": "1.10.0",
-  "description": "Remplit vos brouillons Vinted, garde vos bordereaux, et note à votre clic les produits Temu et les prix Vinted. Vous publiez vous-même.",
+  "version": "1.11.0",
+  "description": "Remplit vos brouillons Vinted, garde vos bordereaux, note produits Temu et prix Vinted, suit leur stock. Vous publiez vous-même.",
   "permissions": [
     "storage",
-    "unlimitedStorage"
+    "unlimitedStorage",
+    "alarms",
+    "notifications",
+    "idle"
   ],
+  "host_permissions": [
+    "https://www.temu.com/*",
+    "https://temu.to/*",
+    "https://application-vinted.vercel.app/*",
+    "http://localhost:3000/*"
+  ],
+  "background": {
+    "service_worker": "background.js"
+  },
   "icons": {
     "16": "icon-16.png",
     "48": "icon-48.png",
@@ -51,9 +63,21 @@
         "https://www.temu.com/*"
       ],
       "js": [
+        "temu-parse.js",
+        "temu-stock.js",
         "temu-capture.js"
       ],
       "run_at": "document_idle"
+    },
+    {
+      "matches": [
+        "https://www.temu.com/*"
+      ],
+      "js": [
+        "temu-main.js"
+      ],
+      "run_at": "document_idle",
+      "world": "MAIN"
     }
   ]
 }

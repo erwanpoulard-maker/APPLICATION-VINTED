@@ -52,6 +52,7 @@ export type Database = {
           vinted_bundle_discounts: Json;
           sourcing_min_profit_cents: number;
           sourcing_cost_per_sale_cents: number;
+          stock_check_hours: number;
         };
         Insert: {
           account_id: string;
@@ -71,6 +72,7 @@ export type Database = {
           vinted_bundle_discounts?: Json;
           sourcing_min_profit_cents?: number;
           sourcing_cost_per_sale_cents?: number;
+          stock_check_hours?: number;
         };
         Update: {
           account_id?: string;
@@ -90,6 +92,7 @@ export type Database = {
           vinted_bundle_discounts?: Json;
           sourcing_min_profit_cents?: number;
           sourcing_cost_per_sale_cents?: number;
+          stock_check_hours?: number;
         };
         Relationships: [
           {
@@ -1388,6 +1391,60 @@ export type Database = {
           },
         ];
       };
+      push_keys: {
+        Row: {
+          user_id: string;
+          public_key: string;
+          private_key: string;
+          created_at: string;
+        };
+        Insert: {
+          user_id?: string;
+          public_key: string;
+          private_key: string;
+          created_at?: string;
+        };
+        Update: {
+          user_id?: string;
+          public_key?: string;
+          private_key?: string;
+          created_at?: string;
+        };
+        Relationships: [];
+      };
+      push_subscriptions: {
+        Row: {
+          id: string;
+          user_id: string;
+          endpoint: string;
+          p256dh: string;
+          auth: string;
+          device: string | null;
+          created_at: string;
+          last_ok_at: string | null;
+        };
+        Insert: {
+          id?: string;
+          user_id?: string;
+          endpoint: string;
+          p256dh: string;
+          auth: string;
+          device?: string | null;
+          created_at?: string;
+          last_ok_at?: string | null;
+        };
+        Update: {
+          id?: string;
+          user_id?: string;
+          endpoint?: string;
+          p256dh?: string;
+          auth?: string;
+          device?: string | null;
+          created_at?: string;
+          last_ok_at?: string | null;
+        };
+        Relationships: [];
+      };
       reminders: {
         Row: {
           id: string;
@@ -1639,6 +1696,16 @@ export type Database = {
           vinted_snapshot: Json | null;
           deep_analysis: Json | null;
           deep_at: string | null;
+          stock_watch: boolean;
+          stock_choice: Json;
+          stock_state: string;
+          stock_left: number | null;
+          stock_price_cents: number | null;
+          stock_snapshot: Json | null;
+          stock_checked_at: string | null;
+          stock_since: string | null;
+          stock_problem: string | null;
+          stock_problem_at: string | null;
         };
         Insert: {
           id?: string;
@@ -1681,6 +1748,16 @@ export type Database = {
           vinted_snapshot?: Json | null;
           deep_analysis?: Json | null;
           deep_at?: string | null;
+          stock_watch?: boolean;
+          stock_choice?: Json;
+          stock_state?: string;
+          stock_left?: number | null;
+          stock_price_cents?: number | null;
+          stock_snapshot?: Json | null;
+          stock_checked_at?: string | null;
+          stock_since?: string | null;
+          stock_problem?: string | null;
+          stock_problem_at?: string | null;
         };
         Update: {
           id?: string;
@@ -1723,6 +1800,16 @@ export type Database = {
           vinted_snapshot?: Json | null;
           deep_analysis?: Json | null;
           deep_at?: string | null;
+          stock_watch?: boolean;
+          stock_choice?: Json;
+          stock_state?: string;
+          stock_left?: number | null;
+          stock_price_cents?: number | null;
+          stock_snapshot?: Json | null;
+          stock_checked_at?: string | null;
+          stock_since?: string | null;
+          stock_problem?: string | null;
+          stock_problem_at?: string | null;
         };
         Relationships: [
           {
@@ -1730,6 +1817,57 @@ export type Database = {
             columns: ["account_id"];
             isOneToOne: false;
             referencedRelation: "accounts";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      stock_alerts: {
+        Row: {
+          id: string;
+          account_id: string;
+          product_id: string | null;
+          kind: string;
+          title: string;
+          body: string;
+          shop_name: string | null;
+          created_at: string;
+          seen_at: string | null;
+        };
+        Insert: {
+          id?: string;
+          account_id: string;
+          product_id?: string | null;
+          kind: string;
+          title: string;
+          body?: string;
+          shop_name?: string | null;
+          created_at?: string;
+          seen_at?: string | null;
+        };
+        Update: {
+          id?: string;
+          account_id?: string;
+          product_id?: string | null;
+          kind?: string;
+          title?: string;
+          body?: string;
+          shop_name?: string | null;
+          created_at?: string;
+          seen_at?: string | null;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "stock_alerts_account_id_fkey";
+            columns: ["account_id"];
+            isOneToOne: false;
+            referencedRelation: "accounts";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "stock_alerts_product_id_fkey";
+            columns: ["product_id"];
+            isOneToOne: false;
+            referencedRelation: "sourcing_products";
             referencedColumns: ["id"];
           },
         ];
@@ -1859,6 +1997,9 @@ export type Database = {
       move_item_to_shop: { Args: { p_item: string; p_target: string }; Returns: string };
       shops_overview: { Args: Record<PropertyKey, never>; Returns: { id: string; name: string; prefix: string | null; active: boolean; a_preparer: number; prets: number; en_vente: number; a_expedier: number }[] };
       link_vinted_account: { Args: { p_account: string; p_member_id: string; p_login: string }; Returns: undefined };
+      stock_watchlist: { Args: Record<PropertyKey, never>; Returns: { id: string; title: string; temu_url: string | null; temu_goods_id: string | null; stock_choice: Json; stock_state: string; stock_checked_at: string | null; check_hours: number }[] };
+      stock_targets: { Args: { p_ids: string[] }; Returns: { id: string; title: string; stock_choice: Json; stock_state: string; stock_left: number | null; stock_price_cents: number | null; stock_checked_at: string | null; stock_watch: boolean }[] };
+      stock_record: { Args: { p_id: string; p_checked_at: string; p_prev_state: string; p_state: string | null; p_left: number | null; p_price_cents: number | null; p_snapshot: Json | null; p_problem: string | null; p_alerts: Json | null; p_goods_id?: string | null }; Returns: Database["public"]["Tables"]["stock_alerts"]["Row"][] };
     };
     Enums: {
       item_condition: "neuf_etiquette" | "neuf" | "tres_bon" | "bon" | "satisfaisant";

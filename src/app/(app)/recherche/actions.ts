@@ -13,6 +13,9 @@ export async function setSourcingStatus(id: string, status: Status): Promise<{ e
   if (!STATUSES.has(status)) return { error: "Statut inconnu." };
   const { error } = await c.supabase.from("sourcing_products").update({ status }).eq("id", id);
   if (error) return { error: NOT_READY };
+  // Gardé = choisi pour être vendu : son stock Temu est suivi (page « Suivi du stock »). Écarté : plus de suivi.
+  // Séparé du statut : sans le fichier ajout-suivi-stock.sql, la colonne manque mais le statut est bien enregistré.
+  if (status === "garde" || status === "ecarte") await c.supabase.from("sourcing_products").update({ stock_watch: status === "garde" }).eq("id", id);
   refresh();
   return {};
 }

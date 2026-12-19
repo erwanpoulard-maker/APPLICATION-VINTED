@@ -3,17 +3,32 @@
 <head>
 <meta charset="utf-8">
 <style>
-  body { font: 14px/1.45 "Segoe UI", system-ui, sans-serif; width: 280px; margin: 0; padding: 14px 16px; color: #1c2321; }
+  body { font: 14px/1.45 "Segoe UI", system-ui, sans-serif; width: 300px; margin: 0; padding: 14px 16px; color: #1c2321; }
   h1 { font-size: 15px; margin: 0 0 8px; }
+  h2 { font-size: 14px; margin: 14px 0 6px; padding-top: 12px; border-top: 1px solid #e3e7e5; }
   p { margin: 0 0 8px; }
   .muted { color: #5d6a66; font-size: 12.5px; }
+  .warn { color: #9a3412; font-weight: 600; }
   a { color: #1f5a44; }
+  .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+  button { font: inherit; font-size: 13px; border-radius: 8px; padding: 6px 10px; cursor: pointer; border: 1px solid #1f5a44; background: #1f5a44; color: #fff; }
+  button.ghost { background: #fff; color: #1f5a44; }
+  button:disabled { opacity: .6; cursor: default; }
 </style>
 </head>
 <body>
   <h1>Vendia · Remplir l'annonce</h1>
   <p id="state">Lecture…</p>
   <p class="muted">Dans Vendia, « Poster sur Vinted » ouvre Vinted et remplit l'annonce. Vous relisez et vous cliquez vous-même sur « Ajouter ».</p>
+
+  <h2>Suivi du stock Temu</h2>
+  <p id="stock">Lecture…</p>
+  <p id="stock-warn" class="warn" hidden></p>
+  <div class="row">
+    <button id="run" type="button">Vérifier maintenant</button>
+    <button id="diag" type="button" class="ghost">Copier le diagnostic</button>
+  </div>
+  <p id="stock-note" class="muted" style="margin-top:8px">Tant que Chrome est ouvert, l'extension relit la page Temu des produits que vous suivez, toutes les quelques heures. Elle n'achète rien et ne fait rien sur Vinted.</p>
   <script src="popup.js"></script>
 </body>
 </html>
