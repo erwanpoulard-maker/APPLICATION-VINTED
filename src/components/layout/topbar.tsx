@@ -39,7 +39,7 @@ function Breadcrumb() {
 
 export function Topbar({ notice, shop }: { notice?: React.ReactNode; shop?: React.ReactNode }) {
   return (
-    <header className="flex flex-wrap items-center gap-x-3 gap-y-2.5 border-b border-line bg-surface px-4 pt-[calc(0.75rem+env(safe-area-inset-top))] pb-3 sm:px-5 md:gap-x-4 md:px-8 md:py-3.5">
+    <header className="vd-glass z-20 flex flex-wrap items-center gap-x-3 gap-y-2.5 border-b border-line/80 px-4 md:sticky md:top-0 pt-[calc(0.75rem+env(safe-area-inset-top))] pb-3 sm:px-5 md:gap-x-4 md:px-8 md:py-3.5">
       <Link href="/" aria-label="Vendia, tableau de bord" className="shrink-0 md:hidden">
         <LogoMark size={26} />
       </Link>
@@ -69,7 +69,7 @@ function SearchBox() {
   }, []);
   return (
     <Form action="/rangement" className="w-full md:ml-auto md:w-[300px]">
-      <label className="flex items-center gap-2 rounded-md border border-line bg-sunken px-2.5 py-[7px] text-[13px] text-subtle focus-within:border-pin max-md:h-11">
+      <label className="vd-field flex items-center gap-2 rounded-full border border-line bg-sunken/80 px-3.5 py-[7px] text-[13px] text-subtle transition-[border-color,box-shadow,background-color] duration-200 focus-within:border-pin focus-within:bg-surface max-md:h-11">
         <IconSearch />
         <span className="sr-only">Retrouver un article</span>
         <input

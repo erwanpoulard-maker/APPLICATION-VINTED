@@ -10,7 +10,7 @@ function Tabs() {
   const tabs = sectionTabs(usePathname());
   if (!tabs) return null;
   return (
-    <nav aria-label="Pages de cette rubrique" className="-mx-4 -mb-2 flex gap-1 overflow-x-auto border-b border-line px-4 sm:mx-0 sm:px-0">
+    <nav aria-label="Pages de cette rubrique" className="vd-rise -mx-4 -mb-2 flex gap-1 overflow-x-auto px-4 shadow-[inset_0_-1px_0_var(--color-line)] [scrollbar-width:none] sm:mx-0 sm:px-0">
       {tabs.pages.map((p) => {
         const on = p.href === tabs.current;
         return (
@@ -19,11 +19,12 @@ function Tabs() {
             href={p.href}
             aria-current={on ? "page" : undefined}
             className={cn(
-              "-mb-px shrink-0 border-b-2 px-3 py-2.5 text-[14px] font-[550] whitespace-nowrap no-underline transition-colors",
-              on ? "border-pin text-ink" : "border-transparent text-muted hover:text-ink",
+              "relative shrink-0 px-3 py-2.5 text-[14px] font-[550] whitespace-nowrap no-underline transition-colors duration-200",
+              on ? "text-ink" : "text-muted hover:text-ink",
             )}
           >
             {p.label}
+            {on ? <span aria-hidden="true" className="vd-tab-line absolute inset-x-2 bottom-0 h-[3px] rounded-full bg-[image:var(--pin-grad)]" /> : null}
           </Link>
         );
       })}
