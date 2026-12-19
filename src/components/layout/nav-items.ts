@@ -10,7 +10,10 @@ export const NAV_ITEMS = [
     label: "Trouver des produits",
     icon: "search",
     section: "Atelier",
-    pages: [{ href: "/recherche", label: "Trouver des produits" }],
+    pages: [
+      { href: "/recherche", label: "Trouver des produits" },
+      { href: "/recherche/stock", label: "Suivi du stock" },
+    ],
   },
   {
     href: "/importer",

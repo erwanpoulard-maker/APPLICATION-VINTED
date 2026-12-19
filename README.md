@@ -52,10 +52,17 @@ src/
   lib/text/           titres et descriptions par modèles (sans IA)
   lib/domain/         statuts, rappels
   lib/supabase/       clients Supabase et types de la base
+  lib/stock/          suivi du stock Temu : état de la taille voulue, alertes, notifications
+extension/            extension Chrome (remplissage Vinted, Temu, suivi du stock en arrière-plan)
+public/sw.js          service worker : alertes sur le téléphone (Web Push)
 supabase/
   migrations/         schéma, fonctions, règles de sécurité, tâches, catégories par défaut
   tests/              vérification des migrations sur un PostgreSQL ordinaire
 ```
+
+## Suivi du stock Temu
+
+Un produit « Gardé » dans *Trouver des produits* est suivi (page *Suivi du stock*). Temu n’a pas d’API : c’est l’extension, dans le Chrome de la personne, qui relit la page produit toutes les quelques heures (6 h par défaut, au plus une page toutes les 8 minutes et 40 par jour) et lit `window.rawData` (variantes, `isOnsale`, `stockQuantity`). Vendia compare avec le relevé précédent (`src/lib/stock/evaluate.ts`, même règle dans `extension/temu-parse.js`) et crée une alerte seulement quand l’état change : taille épuisée, produit épuisé ou retiré, presque épuisé, retour en stock, prix ±20 %. Les alertes s’affichent dans Vendia, sur le PC (notification de l’extension) et sur le téléphone (Web Push ; clés VAPID créées au premier usage, rangées dans `push_keys`). Si Temu demande une vérification ou une connexion, le suivi se met en pause et prévient : jamais de contournement.
 
 ## Démarrer en local
 

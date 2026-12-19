@@ -41,10 +41,14 @@ export default function ExtensionPage() {
               <li>Elle ne fait rien tant que vous ne cliquez pas sur « Poster sur Vinted » dans Vendia.</li>
               <li>Elle ne clique jamais sur « Ajouter » : c’est toujours vous qui publiez. En mode brouillon, elle clique seulement « Sauvegarder le brouillon ».</li>
               <li>Elle ne lit pas vos mots de passe ni vos cookies Vinted, et n’envoie rien à Vinted elle-même.</li>
-              <li>Elle ne republie pas et ne tourne pas en arrière-plan. Elle ne touche pas à vos messages Vinted.</li>
+              <li>Elle ne republie pas et ne fait rien en arrière-plan sur Vinted. Elle ne touche pas à vos messages Vinted.</li>
               <li>L’annonce reçue reste sur ce PC, dans Chrome, jusqu’au prochain envoi.</li>
               <li>
                 Recherche de produits : sur Temu et sur une recherche Vinted, un bouton bleu note les produits ou les prix <em>affichés</em>, seulement quand vous cliquez. Vendia les récupère dans « Trouver des produits ».
+              </li>
+              <li>
+                Suivi du stock : pour les produits Temu que vous gardez (page « Suivi du stock »), elle relit leur page Temu toutes les quelques heures tant que Chrome est ouvert, et prévient Vendia quand votre taille ou le produit n’est plus en stock. Elle n’achète rien et ne clique sur rien. Si Temu
+                demande une vérification, elle s’arrête et vous prévient : c’est vous qui la faites.
               </li>
             </ul>
           </Card>
