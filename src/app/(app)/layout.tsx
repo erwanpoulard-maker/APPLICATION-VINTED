@@ -12,6 +12,7 @@ import { PostingPath } from "@/components/layout/posting-path";
 import { IntroOnce } from "@/components/layout/intro-once";
 import { ShopSwitcher } from "@/components/layout/shop-switcher";
 import { ShopBanner } from "@/components/layout/shop-banner";
+import { StockBanner } from "@/components/stock/stock-banner";
 
 export default function AppLayout({ children }: LayoutProps<"/">) {
   return (
@@ -36,6 +37,11 @@ export default function AppLayout({ children }: LayoutProps<"/">) {
           {isSupabaseConfigured ? (
             <Suspense fallback={null}>
               <ShopBanner />
+            </Suspense>
+          ) : null}
+          {isSupabaseConfigured ? (
+            <Suspense fallback={null}>
+              <StockBanner />
             </Suspense>
           ) : null}
           <Suspense fallback={null}>

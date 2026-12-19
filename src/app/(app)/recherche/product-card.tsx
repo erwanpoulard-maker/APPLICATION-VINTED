@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useTransition } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Card } from "@/components/ui/card";
 import { cn } from "@/components/ui/cn";
@@ -9,7 +10,11 @@ import { temuSearchUrl, vintedSearchUrl, type MarginResult } from "@/lib/sourcin
 import { TIER_LABEL, TIER_REFERENCE, type QualityTier } from "@/lib/sourcing/quality";
 import type { VintedSummary } from "@/lib/sourcing/vinted";
 import type { DeepAnalysis } from "@/lib/sourcing/agents";
+import { cleanChoice, choiceLabel, STATE_LABEL, type StockState } from "@/lib/stock/evaluate";
+import { isStockLink } from "@/lib/stock/link";
 import { deleteSourcing, saveBoughtPrice, setSourcingStatus } from "./actions";
+import { setStockWatch } from "./stock/actions";
+import { STATE_CLS } from "./stock/stock-product";
 
 export interface ProductRow {
   id: string;
@@ -45,6 +50,28 @@ export interface ProductRow {
   deep_at: string | null;
   vinted: VintedSummary | null;
   margin: MarginResult;
+  /** Suivi du stock Temu (absent tant que la base n'a pas reçu ajout-suivi-stock.sql). */
+  stock_watch?: boolean;
+  stock_state?: string;
+  stock_choice?: unknown;
+  stock_left?: number | null;
+}
+
+/** Ligne « Stock : … » d'un produit suivi : mène à sa place dans « Suivi du stock ». */
+function StockLine({ row }: { row: ProductRow }) {
+  const linked = isStockLink(row.temu_url);
+  const state = (row.stock_state && row.stock_state in STATE_LABEL ? row.stock_state : "inconnu") as StockState;
+  const wanted = choiceLabel(cleanChoice(row.stock_choice));
+  return (
+    <Link href={`/recherche/stock#p-${row.id}`} className="flex flex-wrap items-center gap-1.5 self-start text-xs no-underline">
+      <span className={cn("rounded-full px-2 py-0.5 font-semibold", linked ? STATE_CLS[state] : "bg-[#fff3d6] text-[#7a5300]")}>
+        {linked ? `Stock Temu : ${STATE_LABEL[state].toLowerCase()}` : "Stock : ajoutez le lien Temu"}
+        {linked && state === "stock_faible" && row.stock_left != null ? ` (${row.stock_left})` : ""}
+      </span>
+      {wanted ? <span className="text-subtle">{wanted}</span> : null}
+      <span className="text-subtle underline">suivi du stock</span>
+    </Link>
+  );
 }
 
 const QUALITY_CLS: Record<QualityTier, string> = {
@@ -176,6 +203,7 @@ export function ProductCard({ row }: { row: ProductRow }) {
               {row.risk_note ?? "à vérifier avant d’acheter."}
             </p>
           ) : null}
+          {row.stock_watch ? <StockLine row={row} /> : null}
         </div>
       </div>
 
@@ -268,8 +296,13 @@ export function ProductCard({ row }: { row: ProductRow }) {
           Vérifier sur Vinted
         </a>
         {row.status !== "garde" && row.status !== "achete" ? (
-          <button type="button" className="rounded-full border border-line-strong px-3 py-1 hover:bg-sunken" onClick={() => run(() => setSourcingStatus(row.id, "garde"))}>
+          <button type="button" title="Vous le choisissez pour le vendre : son stock Temu sera suivi" className="rounded-full border border-line-strong px-3 py-1 hover:bg-sunken" onClick={() => run(() => setSourcingStatus(row.id, "garde"))}>
             Garder
+          </button>
+        ) : null}
+        {row.stock_watch === false && (row.status === "garde" || row.status === "achete") ? (
+          <button type="button" className="rounded-full border border-line-strong px-3 py-1 hover:bg-sunken" onClick={() => run(() => setStockWatch(row.id, true))}>
+            Suivre le stock
           </button>
         ) : null}
         {row.status !== "ecarte" ? (
@@ -302,6 +335,11 @@ export function ProductCard({ row }: { row: ProductRow }) {
             <button type="button" className="text-left text-xs underline" onClick={reanalyze}>
               Refaire l’estimation
             </button>
+            {row.stock_watch ? (
+              <button type="button" className="text-left text-xs underline" onClick={() => run(() => setStockWatch(row.id, false))}>
+                Arrêter le suivi du stock
+              </button>
+            ) : null}
             <button type="button" className="text-left text-xs text-[#a1281b] underline" onClick={() => run(() => deleteSourcing([row.id]))}>
               Supprimer de la liste
             </button>

@@ -163,3 +163,52 @@ exception when others then
 end $$;
 reset role;
 select pg_temp.check(true, 'le numéro reste protégé hors déplacement');
+
+-- Suivi du stock Temu : la surveillance continue quelle que soit la boutique ouverte,
+-- un relevé plus ancien ne remplace pas le dernier, et une alerte n'est jamais créée deux fois.
+set role authenticated;
+select set_config('request.jwt.claim.sub', '11111111-1111-1111-1111-111111111111', false);
+select set_active_account((select a.id from accounts a where a.name <> 'Maman'));
+insert into sourcing_products (account_id, title, temu_url, temu_goods_id, stock_watch, stock_choice)
+  values (current_account_id(), 'Pull col roulé', 'https://www.temu.com/fr/pull-g-601099111111111.html', '601099111111111', true, '{"Taille": "M"}');
+insert into sourcing_products (account_id, title, stock_watch) values (current_account_id(), 'Sans lien Temu', true);
+select pg_temp.check((select count(*) from stock_watchlist()) = 1, 'surveillance : seulement les produits avec un lien Temu');
+select pg_temp.check((select check_hours from stock_watchlist()) = 6, 'vérification toutes les 6 h par défaut');
+select set_active_account((select id from accounts where name = 'Maman'));
+select pg_temp.check((select count(*) from sourcing_products) = 0, 'la boutique de Maman ne voit pas le produit');
+select pg_temp.check((select count(*) from stock_watchlist()) = 1, 'la surveillance continue dans une autre boutique');
+select pg_temp.check((select stock_state from stock_targets(array(select id from stock_watchlist()))) = 'inconnu', 'état de départ : inconnu');
+select pg_temp.check((select count(*) from stock_record((select id from stock_watchlist()), now() - interval '2 hours', 'inconnu', 'en_stock', 12, 849, '{"variants": []}', null, '[]')) = 0, 'premier relevé rangé, sans alerte');
+select pg_temp.check((select count(*) from stock_record((select id from stock_watchlist()), now() - interval '1 hour', 'en_stock', 'taille_epuisee', 0, 849, '{"variants": []}', null,
+  '[{"kind": "taille_epuisee", "title": "Plus en stock en M", "body": "Pull col roulé"}]')) = 1, 'taille épuisée : une alerte');
+select pg_temp.check((select count(*) from stock_record((select id from stock_watchlist()), now() - interval '30 minutes', 'en_stock', 'taille_epuisee', 0, 849, '{}', null,
+  '[{"kind": "taille_epuisee", "title": "Plus en stock en M", "body": "Pull col roulé"}]')) = 0, 'pas d''alerte en double');
+select stock_record((select id from stock_watchlist()), now() - interval '3 hours', 'taille_epuisee', 'en_stock', 5, 849, '{}', null, '[]');
+select pg_temp.check((select stock_state from stock_targets(array(select id from stock_watchlist()))) = 'taille_epuisee', 'un relevé plus ancien ne remplace pas le dernier');
+select stock_record((select id from stock_watchlist()), now(), 'taille_epuisee', null, null, null, null, 'verification', null);
+select pg_temp.check((select stock_state from stock_targets(array(select id from stock_watchlist()))) = 'taille_epuisee', 'vérification ratée : l''état est gardé');
+select pg_temp.check((select count(*) from stock_alerts where seen_at is null) = 1, 'l''alerte se voit depuis la boutique de Maman');
+select pg_temp.check((select shop_name from stock_alerts) <> 'Maman', 'l''alerte dit de quelle boutique elle vient');
+update stock_alerts set seen_at = now();
+select pg_temp.check((select count(*) from stock_alerts where seen_at is null) = 0, 'alerte marquée comme vue');
+select set_active_account((select a.id from accounts a where a.name <> 'Maman'));
+insert into sourcing_products (account_id, title, temu_url, stock_watch) values (current_account_id(), 'Lien partagé', 'https://temu.to/k/abc123', true);
+insert into sourcing_products (account_id, title, temu_url, stock_watch) values (current_account_id(), 'Doublon partagé', 'https://temu.to/k/def456', true);
+select stock_record((select id from sourcing_products where title = 'Lien partagé'), now(), 'inconnu', 'en_stock', null, 500, '{}', null, '[]', '601099222222222');
+select pg_temp.check((select temu_goods_id from sourcing_products where title = 'Lien partagé') = '601099222222222', 'lien de partage : le numéro Temu est appris à la lecture');
+select stock_record((select id from sourcing_products where title = 'Doublon partagé'), now(), 'inconnu', 'en_stock', null, 500, '{}', null, '[]', '601099222222222');
+select pg_temp.check((select temu_goods_id from sourcing_products where title = 'Doublon partagé') is null and (select stock_state from sourcing_products where title = 'Doublon partagé') = 'en_stock',
+  'numéro déjà pris dans la boutique : relevé rangé, sans doublon');
+insert into push_keys (public_key, private_key) values ('cle-publique', 'cle-privee');
+insert into push_subscriptions (endpoint, p256dh, auth, device) values ('https://web.push.apple.com/abc', 'p', 'a', 'iPhone');
+reset role;
+select id as stock_pid from sourcing_products where title = 'Pull col roulé' \gset
+set role authenticated;
+select set_config('request.jwt.claim.sub', '22222222-2222-2222-2222-222222222222', false);
+select pg_temp.check((select count(*) from stock_watchlist()) = 0, 'B ne voit pas la surveillance de A');
+select pg_temp.check((select count(*) from stock_targets(array[:'stock_pid'::uuid])) = 0, 'B ne lit pas l''état d''un produit de A');
+select pg_temp.check((select count(*) from stock_alerts) = 0, 'B ne voit pas les alertes de A');
+select pg_temp.check((select count(*) from push_keys) + (select count(*) from push_subscriptions) = 0, 'B ne voit pas les notifications de A');
+select stock_record(:'stock_pid'::uuid, now(), 'taille_epuisee', 'epuise', null, null, null, null, '[{"kind": "epuise", "title": "intrus"}]');
+reset role;
+select pg_temp.check((select stock_state from sourcing_products where id = :'stock_pid'::uuid) = 'taille_epuisee' and (select count(*) from stock_alerts) = 1, 'B ne peut rien ranger chez A');
