@@ -140,7 +140,7 @@ export function LiveSync() {
     <div
       role="status"
       aria-live="polite"
-      className="fixed inset-x-3 bottom-[calc(5.5rem+env(safe-area-inset-bottom))] z-40 flex flex-wrap items-center gap-x-3 gap-y-2 rounded-lg border border-pin bg-surface px-4 py-3 text-sm shadow-lg md:inset-x-auto md:right-6 md:bottom-6 md:max-w-md"
+      className="vd-rise fixed inset-x-3 bottom-[calc(5.75rem+env(safe-area-inset-bottom))] z-40 flex flex-wrap items-center gap-x-3 gap-y-2 rounded-2xl border border-pin bg-surface px-4 py-3 text-sm shadow-lg md:inset-x-auto md:right-6 md:bottom-6 md:max-w-md"
     >
       <span className="min-w-0 flex-1">
         <b className="font-[550]">{notice.kind === "done" ? "À jour · " : ""}</b>

@@ -39,11 +39,11 @@ export function ExtensionBanner() {
     );
 
   return (
-    <div role="status" className="flex flex-wrap items-center gap-3 rounded-md border border-[#f0c48a] bg-[#fdf1e2] px-4 py-3 text-sm text-[#5a3405]">
-      <span className="min-w-0 flex-1">{text}</span>
+    <div role="status" className="flex flex-wrap items-center gap-3 vd-rise rounded-2xl border border-[#f0c48a] bg-[#fdf1e2]/95 px-4 py-3 text-sm text-[#5a3405]">
+      <span className="min-w-0 flex-1 basis-full sm:basis-0">{text}</span>
       <Link
         href="/extension"
-        className="inline-flex h-[34px] items-center rounded-md bg-pin px-3 text-sm font-[550] text-white no-underline hover:bg-pin-hover"
+        className="vd-btn vd-btn-primary relative inline-flex h-[38px] items-center overflow-hidden rounded-full bg-pin px-4 text-sm font-[550] text-white no-underline"
       >
         {state.kind === "outdated" ? "Mettre à jour" : state.kind === "missing" ? "Installer maintenant" : "Voir comment faire"}
       </Link>

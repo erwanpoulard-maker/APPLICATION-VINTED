@@ -165,7 +165,7 @@ export function StatsSheet({ rows }: { rows: StatsRow[] }) {
         ))}
       </ul>
 
-      <div className="sticky bottom-[calc(env(safe-area-inset-bottom)+68px)] z-10 flex flex-wrap items-center gap-3 rounded-lg border border-line bg-surface/95 p-3 shadow-card-hover backdrop-blur md:bottom-3">
+      <div className="sticky bottom-[calc(env(safe-area-inset-bottom)+84px)] z-10 flex flex-wrap items-center gap-3 rounded-lg border border-line bg-surface/95 p-3 shadow-card-hover backdrop-blur md:bottom-3">
         <Button variant="primary" onClick={save} disabled={pending || touched.length === 0}>
           {pending ? "Enregistrement…" : touched.length ? `Enregistrer ${touched.length} annonce${touched.length > 1 ? "s" : ""}` : "Enregistrer"}
         </Button>

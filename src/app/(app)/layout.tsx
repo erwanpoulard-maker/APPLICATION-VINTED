@@ -13,10 +13,12 @@ import { IntroOnce } from "@/components/layout/intro-once";
 import { ShopSwitcher } from "@/components/layout/shop-switcher";
 import { ShopBanner } from "@/components/layout/shop-banner";
 import { StockBanner } from "@/components/stock/stock-banner";
+import { Ambient } from "@/components/ui/ambient";
 
 export default function AppLayout({ children }: LayoutProps<"/">) {
   return (
     <div className="flex min-h-dvh flex-col md:flex-row">
+      <Ambient />
       <Suspense fallback={null}>
         <IntroOnce />
       </Suspense>
@@ -33,7 +35,7 @@ export default function AppLayout({ children }: LayoutProps<"/">) {
             ) : null
           }
         />
-        <div className="flex w-full max-w-[1240px] flex-col gap-6 px-4 pt-5 pb-[calc(6rem+env(safe-area-inset-bottom))] sm:px-5 md:px-8 md:pt-7 md:pb-12">
+        <div className="flex w-full max-w-[1240px] flex-col gap-6 px-4 pt-5 pb-[calc(7.5rem+env(safe-area-inset-bottom))] sm:px-5 md:px-8 md:pt-7 md:pb-12">
           {isSupabaseConfigured ? (
             <Suspense fallback={null}>
               <ShopBanner />

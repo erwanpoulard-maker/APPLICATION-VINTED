@@ -18,7 +18,7 @@ export function LoginForm() {
           name="email"
           required
           autoComplete="email"
-          className="h-[38px] rounded-md border border-line-strong px-3 text-sm outline-none focus:border-pin"
+          className="h-11 rounded-xl border border-line-strong bg-white px-3.5 text-sm outline-none focus:border-pin"
         />
       </label>
       {state.error ? <p className="m-0 text-sm text-warn-ink">{state.error}</p> : null}

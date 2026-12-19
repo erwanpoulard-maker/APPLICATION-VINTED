@@ -99,8 +99,8 @@ async function Results({ searchParams }: { searchParams: PageProps<"/recherche">
             key={v.key}
             href={`/recherche?vue=${v.key}&tri=${sort}`}
             className={cn(
-              "rounded-full border px-3 py-1.5 text-sm no-underline",
-              v.key === view ? "border-pin bg-pin text-white" : "border-line-strong bg-surface text-ink hover:bg-sunken",
+              "rounded-full border px-3 py-1.5 text-sm no-underline transition-[background-color,box-shadow,transform] duration-300 active:scale-95",
+              v.key === view ? "border-pin bg-pin bg-[image:var(--pin-grad)] text-white shadow-[0_8px_20px_-12px_rgb(29_51_240/0.9)]" : "border-line-strong bg-surface text-ink hover:bg-sunken",
             )}
           >
             {v.label} <span className="tabular-nums opacity-70">{count(v.key)}</span>

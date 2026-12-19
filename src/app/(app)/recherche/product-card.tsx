@@ -185,8 +185,10 @@ export function ProductCard({ row }: { row: ProductRow }) {
     <Card className={cn("gap-3", row.status === "ecarte" && "opacity-60", pending && "opacity-70")}>
       <div className="flex gap-3">
         {row.image_url ? (
-          // eslint-disable-next-line @next/next/no-img-element
-          <img src={row.image_url} alt="" referrerPolicy="no-referrer" className="size-20 shrink-0 rounded-md bg-sunken object-cover" />
+          <span className="size-20 shrink-0 overflow-hidden rounded-xl bg-sunken shadow-[inset_0_0_0_1px_rgb(11_11_12/0.06)]">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src={row.image_url} alt="" referrerPolicy="no-referrer" className="vd-zoom size-full object-cover" />
+          </span>
         ) : null}
         <div className="flex min-w-0 flex-1 flex-col gap-1">
           <div className="flex flex-wrap items-center gap-1.5">
