@@ -1,7 +1,8 @@
 // Vendia · quel compte Vinted est ouvert dans cet onglet ?
 // Lu dans la page elle-même (le numéro et le pseudo du compte connecté, que Vinted met dans
-// sa page), seulement au moment où vous remplissez une annonce ou gardez un bordereau.
-// Aucun appel à Vinted, aucun cookie lu, rien en arrière-plan.
+// sa page). Aucun appel à Vinted, aucun cookie lu.
+// Quand vous ouvrez une page Vinted, le compte connecté est noté sur ce PC : à la prochaine
+// ouverture de Vendia, un compte encore inconnu reçoit sa boutique (Boutique 2, 3…).
 (() => {
   if (window.__vendiaVintedMe) return;
   window.__vendiaVintedMe = function vintedMe() {
@@ -30,4 +31,29 @@
     }
     return id ? { id, login } : null;
   };
+
+  // Compte vu sur Vinted → noté pour Vendia (une seule fois par compte, sauf changement de pseudo).
+  const SEEN_KEY = "pliVintedSeen";
+  async function remember() {
+    let me = null;
+    try {
+      me = window.__vendiaVintedMe();
+    } catch {
+      return false;
+    }
+    if (!me || !me.id) return false;
+    try {
+      const { [SEEN_KEY]: seen = {} } = await chrome.storage.local.get(SEEN_KEY);
+      const old = seen[me.id];
+      if (old && (old.login || "") === (me.login || "")) return true;
+      seen[me.id] = { login: me.login || "", at: Date.now(), synced: false };
+      await chrome.storage.local.set({ [SEEN_KEY]: seen });
+    } catch {
+      // extension en cours de rechargement
+    }
+    return true;
+  }
+  remember().then((ok) => {
+    if (!ok) setTimeout(remember, 4000);
+  });
 })();

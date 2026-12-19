@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "Vendia · Remplir l'annonce Vinted",
   "short_name": "Vendia",
-  "version": "1.11.0",
+  "version": "1.12.0",
   "description": "Remplit vos brouillons Vinted, garde vos bordereaux, note produits Temu et prix Vinted, suit leur stock. Vous publiez vous-même.",
   "permissions": [
     "storage",
