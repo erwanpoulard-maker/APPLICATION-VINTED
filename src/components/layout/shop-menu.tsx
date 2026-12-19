@@ -1,24 +1,24 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef } from "react";
 import { usePathname } from "next/navigation";
 import { switchShop } from "@/app/(app)/boutiques/actions";
 import { cn } from "@/components/ui/cn";
 import { NewShopForm } from "@/components/shops/new-shop-form";
+import { nextShopName } from "@/lib/shops/prefix";
 
 type MenuShop = { id: string; name: string; prefix: string; active: boolean };
 
 /**
- * « Boutique : Maman ▾ ». Toujours visible : on sait à tout moment dans quelle boutique on travaille.
- * Avec une seule boutique, le menu propose d'en créer une autre.
+ * « Boutique : Boutique 2 ▾ ». Toujours visible : on sait à tout moment dans quelle boutique on travaille.
+ * Les boutiques se créent toutes seules (un compte Vinted = une boutique) ; le bouton reste en secours.
  */
 export function ShopMenu({ shops }: { shops: MenuShop[] }) {
   const ref = useRef<HTMLDetailsElement>(null);
   const pathname = usePathname();
   const current = shops.find((s) => s.active) ?? shops[0];
   const several = shops.length > 1;
-  const [adding, setAdding] = useState(false);
 
   useEffect(() => {
     const close = (e: MouseEvent) => {
@@ -65,19 +65,12 @@ export function ShopMenu({ shops }: { shops: MenuShop[] }) {
           ),
         )}
         <div className="my-1 border-t border-line" />
-        {adding ? (
-          <div className="px-2.5 pt-1 pb-2">
-            <NewShopForm used={shops.map((s) => s.prefix)} autoFocus />
-          </div>
-        ) : (
-          <button
-            type="button"
-            onClick={() => setAdding(true)}
-            className="cursor-pointer rounded-md border-0 bg-transparent px-2.5 py-2 text-left text-[13.5px] font-[600] text-pin-ink hover:bg-sunken"
-          >
-            ＋ Nouvelle boutique{several ? "" : " (frère, mère…)"}
-          </button>
-        )}
+        <p className="m-0 px-2.5 pt-1 text-[11.5px] text-subtle">
+          Un autre compte Vinted ? Connectez-vous-y sur Vinted : sa boutique se crée toute seule.
+        </p>
+        <div className="px-2.5 pt-1.5 pb-2">
+          <NewShopForm nextName={nextShopName(shops.map((s) => s.name))} />
+        </div>
         {several ? (
           <Link href="/boutiques" className="rounded-md px-2.5 py-1.5 text-xs text-subtle no-underline hover:bg-sunken" onClick={() => ref.current && (ref.current.open = false)}>
             Renommer, voir les comptes Vinted reliés

@@ -10,6 +10,7 @@ import { listPurchases, listSales } from "@/lib/data/books";
 import { DAC7, dac7Progress, dayKey, monthKey, totalsByMonth } from "@/lib/domain/books";
 import { formatCents } from "@/lib/money";
 import { BuyerCell } from "./buyer-cell";
+import { AllShopsMoney } from "@/components/shops/all-shops-money";
 
 export const metadata = { title: "Livre des recettes" };
 
@@ -62,6 +63,8 @@ async function Books({ searchParams }: { searchParams: PageProps<"/recettes">["s
           </a>
         </span>
       </div>
+
+      <AllShopsMoney period={`année ${year}`} from={`${year}-01-01T00:00:00+01:00`} to={`${year + 1}-01-01T00:00:00+01:00`} />
 
       <section className="grid grid-cols-2 gap-2.5 sm:grid-cols-[repeat(auto-fit,minmax(190px,1fr))] sm:gap-3">
         {year === thisYear ? <Kpi label="Aujourd’hui" value={formatCents(todayTotal, { round: true })} hint={`${plural(rows.filter((r) => dayKey(r.soldAt) === today).length, "vente(s)")}`} /> : null}

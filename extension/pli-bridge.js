@@ -15,6 +15,7 @@
   chrome.storage.onChanged.addListener((changes, area) => {
     if (area === "local" && changes.pliSeries) reply({ type: "series", series: changes.pliSeries.newValue || null });
     if (area === "local" && changes.pliLabels) reply({ type: "labels-changed" });
+    if (area === "local" && changes.pliVintedSeen) reply({ type: "seen-changed" });
     // Suivi du stock : un relevé vient d'arriver dans Vendia, la page peut se mettre à jour.
     if (area === "local" && changes.pliStock) {
       const before = changes.pliStock.oldValue || {};
@@ -101,6 +102,20 @@
     }
     if (data.type === "series-get") {
       chrome.storage.local.get("pliSeries").then(({ pliSeries = null }) => reply({ type: "series", requestId: data.requestId, series: pliSeries }));
+      return;
+    }
+    // Comptes Vinted vus sur Vinted et pas encore traités par Vendia (boutique créée ou reliée).
+    if (data.type === "seen-get") {
+      chrome.storage.local.get("pliVintedSeen").then(({ pliVintedSeen = {} }) =>
+        reply({ type: "seen", requestId: data.requestId, accounts: Object.entries(pliVintedSeen).filter(([, a]) => !a.synced).map(([memberId, a]) => ({ memberId, login: a.login || "", at: a.at })) }),
+      );
+      return;
+    }
+    if (data.type === "seen-done" && Array.isArray(data.memberIds)) {
+      chrome.storage.local.get("pliVintedSeen").then(({ pliVintedSeen = {} }) => {
+        for (const id of data.memberIds) if (pliVintedSeen[id]) pliVintedSeen[id] = { ...pliVintedSeen[id], synced: true };
+        chrome.storage.local.set({ pliVintedSeen }).then(() => reply({ type: "seen-done", requestId: data.requestId }));
+      });
       return;
     }
     // Comptes Vinted que VOUS avez confirmés sur Vinted (« c'est bien le compte de … ») : Vendia les enregistre.

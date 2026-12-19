@@ -212,3 +212,21 @@ select pg_temp.check((select count(*) from push_keys) + (select count(*) from pu
 select stock_record(:'stock_pid'::uuid, now(), 'taille_epuisee', 'epuise', null, null, null, null, '[{"kind": "epuise", "title": "intrus"}]');
 reset role;
 select pg_temp.check((select stock_state from sourcing_products where id = :'stock_pid'::uuid) = 'taille_epuisee' and (select count(*) from stock_alerts) = 1, 'B ne peut rien ranger chez A');
+
+-- Boutiques numérotées, créées toutes seules pour un nouveau compte Vinted ; argent de toutes les boutiques.
+set role authenticated;
+select set_config('request.jwt.claim.sub', '11111111-1111-1111-1111-111111111111', false);
+select pg_temp.check((select name from accounts order by sort_order, created_at limit 1) = 'Boutique 1', 'la boutique de départ s''appelle Boutique 1');
+select set_active_account((select id from accounts where name = 'Boutique 1'));
+select pg_temp.check((select name || ':' || created::text from create_shop_for_vinted('555', 'cousin.v')) = 'Boutique 2:true', 'nouveau compte Vinted : Boutique 2 créée');
+select pg_temp.check((select active from my_shops() where name = 'Boutique 1'), 'la boutique ouverte ne change pas');
+select pg_temp.check((select prefix || ':' || vinted_login from my_shops() where name = 'Boutique 2') = 'B:cousin.v', 'lettre B et compte relié');
+select pg_temp.check((select created from create_shop_for_vinted('555', 'cousin.v')) = false, 'même compte revu : pas de doublon');
+select pg_temp.check((select name from create_shop_for_vinted('123', 'maman.v')) = 'Maman', 'compte déjà relié : sa boutique existante');
+select pg_temp.check((select count(*) from money_by_shop()) = 3, 'argent : une ligne par boutique');
+select pg_temp.check((select sum(stock) from money_by_shop()) >= (select count(*) from items where status in ('brouillon', 'pret')), 'argent : le stock de toutes les boutiques');
+reset role;
+select set_config('request.jwt.claim.sub', '22222222-2222-2222-2222-222222222222', false);
+set role authenticated;
+select pg_temp.check((select count(*) from money_by_shop()) = 1, 'B ne voit que l''argent de sa boutique');
+reset role;

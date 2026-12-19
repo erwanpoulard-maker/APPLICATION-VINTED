@@ -9,6 +9,7 @@ import { listPerformance, listSalesReport } from "@/lib/data/performance";
 import { groupStats, stockAges } from "@/lib/domain/performance";
 import { formatCents } from "@/lib/money";
 import { StatsSheet } from "./stats-sheet";
+import { AllShopsMoney } from "@/components/shops/all-shops-money";
 
 export const metadata = { title: "Performance" };
 
@@ -21,6 +22,9 @@ export default function PerformancePage({
         title="Performance"
         description="Recopie ici les vues et favoris que Vinted affiche sous chaque annonce : Vendia te dit quoi faire de chacune. Plus bas, ce qui se vend le mieux. Vendia ne lit pas Vinted et n’y change rien."
       />
+      <Suspense fallback={null}>
+        <AllShopsMoney period="depuis le début" />
+      </Suspense>
       <Suspense fallback={<Skeleton className="h-96" />}>
         <Listings />
       </Suspense>

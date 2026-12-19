@@ -6,7 +6,7 @@ import { moveItemToShop, switchShop } from "@/app/(app)/boutiques/actions";
 type Target = { id: string; name: string; prefix: string };
 
 /**
- * « Boutique : Mon atelier · changer » sous le numéro de l'article.
+ * « Boutique : Boutique 1 · changer » sous le numéro de l'article.
  * Un clic sur une autre boutique : l'article y part avec ses photos, mesures, prix et ventes.
  */
 export function MoveToShop({ itemId, current, others }: { itemId: string; current: string; others: Target[] }) {

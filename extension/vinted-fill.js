@@ -763,7 +763,7 @@
     } else if (!collapsed && state.ask) {
       const shopName = (l.shop && l.shop.name) || "cette boutique";
       body = `<div class="body">
-        <p class="status work">Sur Vinted, vous êtes connecté en tant que <b>${esc(state.ask.who)}</b>.<br>Cet article est à <b>${esc(shopName)}</b>.<br>Est-ce bien le compte Vinted de ${esc(shopName)} ?</p>
+        <p class="status work">Sur Vinted, vous êtes connecté en tant que <b>${esc(state.ask.who)}</b>.<br>Cet article est rangé dans <b>${esc(shopName)}</b>.<br>Est-ce bien le compte Vinted de ${esc(shopName)} ?</p>
         <button type="button" class="main" data-act="yes">Oui, c'est le compte de ${esc(shopName)}</button>
         <button type="button" class="main alt" data-act="no">Non, je dois changer de compte</button>
         <p class="muted">Une seule fois : ensuite, Vendia remplira les articles de ${esc(shopName)} uniquement sur ce compte.</p>
@@ -840,7 +840,7 @@
   }
 
   // ---------- Bonne boutique, bon compte Vinted ----------
-  // Chaque article vient d'une boutique Vendia (la vôtre, celle de votre frère, de votre mère).
+  // Chaque article vient d'une boutique Vendia (Boutique 1, Boutique 2…, une par compte Vinted).
   // Avant de remplir, on vérifie que le compte Vinted ouvert dans cet onglet est le sien.
   const LINKS_KEY = "pliShopLinks";
 
@@ -865,7 +865,7 @@
       return {
         blocked: {
           title: "Mauvais compte Vinted : rien n'a été rempli",
-          text: `Cet article est à ${shop.name}, mais vous êtes connecté sur Vinted au compte ${who}.`,
+          text: `Cet article est rangé dans ${shop.name}, mais vous êtes connecté sur Vinted au compte ${who}.`,
           steps: steps(expLogin ? `« ${expLogin} »` : ""),
         },
       };
@@ -879,7 +879,7 @@
       return {
         blocked: {
           title: "Mauvais compte Vinted : rien n'a été rempli",
-          text: `Cet article est à ${shop.name}, mais le compte Vinted ouvert (${who}) est celui de ${taken[0]}.`,
+          text: `Cet article est rangé dans ${shop.name}, mais le compte Vinted ouvert (${who}) est celui de ${taken[0]}.`,
           steps: steps(""),
         },
       };

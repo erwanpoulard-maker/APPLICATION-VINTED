@@ -2,7 +2,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "./database.types";
 
 /**
- * Boutique ouverte (une boutique = un compte Vinted : le sien, son frère, sa mère).
+ * Boutique ouverte (une boutique = un compte Vinted : Boutique 1, Boutique 2…).
  * La base ne laisse voir et modifier que celle-ci ; c'est aussi là que Vendia range
  * ce qu'il crée. Tant que la base n'a pas reçu le fichier « ajout-boutiques.sql »,
  * on retombe sur l'unique boutique.

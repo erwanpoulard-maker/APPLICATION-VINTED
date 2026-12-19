@@ -7,6 +7,7 @@ import { listShops } from "@/lib/data/shops";
 import { switchShop, unlinkVinted } from "./actions";
 import { RenameShopForm } from "./shop-forms";
 import { NewShopForm } from "@/components/shops/new-shop-form";
+import { nextShopName } from "@/lib/shops/prefix";
 
 export const metadata = { title: "Boutiques" };
 
@@ -15,7 +16,7 @@ export default function ShopsPage() {
     <>
       <PageHeader
         title="Boutiques"
-        description="Une boutique par compte Vinted : la vôtre, celle de votre frère, celle de votre mère. Chacune a son stock, ses prix, ses statistiques et ses bordereaux."
+        description="Une boutique par compte Vinted, numérotées Boutique 1, Boutique 2… Chacune a ses articles et ses bordereaux ; l’argent, lui, s’additionne dans votre bénéfice (Livre des recettes et Performance)."
       />
       <Suspense fallback={<Skeleton className="h-72" />}>
         <ShopsContent />
@@ -58,7 +59,7 @@ async function ShopsContent() {
                   </form>
                 </>
               ) : (
-                <span>pas encore relié. Rien à faire : au premier article envoyé, connectez-vous sur Vinted au compte de {s.name}, l’extension vous demandera juste « C’est bien son compte ? ».</span>
+                <span>pas encore relié. Rien à faire : ouvrez Vinted connecté à ce compte, puis revenez dans Vendia, qui vous demandera « C’est bien {s.name} ? ».</span>
               )}
             </div>
             <RenameShopForm id={s.id} name={s.name} />
@@ -72,9 +73,12 @@ async function ShopsContent() {
         </Card>
       ))}
       <Card id="nouvelle">
-        <CardTitle aside="elle s’ouvre tout de suite, vide">Nouvelle boutique</CardTitle>
+        <CardTitle>Nouvelle boutique</CardTitle>
+        <p className="m-0 mb-3 text-sm text-muted">
+          Rien à faire d’habitude : connectez-vous sur Vinted à un autre compte, ouvrez une page Vinted, puis revenez dans Vendia. La boutique suivante se crée toute seule et ce compte y est relié.
+        </p>
         <div className="max-w-sm">
-          <NewShopForm used={shops.map((s) => s.prefix)} />
+          <NewShopForm nextName={nextShopName(shops.map((s) => s.name))} />
         </div>
       </Card>
       <p className="m-0 text-xs text-subtle">
