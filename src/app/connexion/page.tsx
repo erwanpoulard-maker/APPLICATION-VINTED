@@ -1,3 +1,4 @@
+import { Suspense } from "react";
 import { LogoMark } from "@/components/ui/icons";
 import { Ambient } from "@/components/ui/ambient";
 import { isSupabaseConfigured } from "@/lib/supabase/env";
@@ -5,7 +6,14 @@ import { LoginForm } from "./login-form";
 
 export const metadata = { title: "Connexion" };
 
-export default function LoginPage() {
+type SearchParams = Promise<{ erreur?: string }>;
+
+async function LoginFormWithError({ searchParams }: { searchParams: SearchParams }) {
+  const { erreur } = await searchParams;
+  return <LoginForm linkFailed={erreur === "lien"} />;
+}
+
+export default function LoginPage({ searchParams }: { searchParams: SearchParams }) {
   return (
     <main className="relative isolate flex min-h-dvh items-center justify-center bg-forest p-6">
       <Ambient dark />
@@ -16,10 +24,12 @@ export default function LoginPage() {
         </div>
         <div className="vd-rise flex flex-col gap-1" style={{ "--i": 3 } as React.CSSProperties}>
           <h1 className="m-0 text-[22px] font-[650] tracking-[-0.02em]">Connexion à votre atelier</h1>
-          <p className="m-0 text-sm text-subtle">Recevez un lien de connexion par e-mail, sans mot de passe.</p>
+          <p className="m-0 text-sm text-subtle">Recevez un code de connexion par e-mail, sans mot de passe.</p>
         </div>
         {isSupabaseConfigured ? (
-          <LoginForm />
+          <Suspense fallback={<LoginForm />}>
+            <LoginFormWithError searchParams={searchParams} />
+          </Suspense>
         ) : (
           <p className="m-0 rounded-md border border-warn-line bg-warn-soft px-3 py-2 text-sm text-warn-ink">
             La base de données n’est pas encore branchée. Voir le README pour la configuration.
