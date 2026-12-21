@@ -1,0 +1,6 @@
+<h2>Connexion à Vendia</h2>
+<p>Votre code de connexion :</p>
+<p style="font-size:32px;font-weight:700;letter-spacing:6px;margin:16px 0">{{ .Token }}</p>
+<p>Tapez ce code dans Vendia (sur iPhone, dans l’appli de l’écran d’accueil).</p>
+<p>Sur ordinateur, vous pouvez aussi <a href="{{ .SiteURL }}/auth/confirm?token_hash={{ .TokenHash }}&type=email">cliquer ici pour vous connecter</a>.</p>
+<p style="color:#888;font-size:12px">Ce code expire dans une heure. Si vous n’avez rien demandé, ignorez cet e-mail.</p>
