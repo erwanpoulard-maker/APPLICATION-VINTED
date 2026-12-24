@@ -1,0 +1,72 @@
+import "server-only";
+
+import Anthropic from "@anthropic-ai/sdk";
+import { zodOutputFormat } from "@anthropic-ai/sdk/helpers/zod";
+import { z } from "zod";
+import { VISION_MODEL } from "@/lib/vision/schema";
+import { buildGeminiBody, readGeminiImage } from "./gemini-format";
+
+/**
+ * Fond d'une photo refait par Gemini. Le prompt est celui de la personne,
+ * transmis mot pour mot : rien n'y est ajouté, traduit ou corrigé.
+ */
+const MODEL = process.env.GEMINI_IMAGE_MODEL || "gemini-nano-banana-3";
+
+export class GeminiError extends Error {}
+
+export async function askGemini(prompt: string, image: { mimeType: string; base64: string }): Promise<{ mimeType: string; base64: string }> {
+  const key = process.env.GEMINI_API_KEY;
+  if (!key) throw new GeminiError("Gemini n’est pas encore branché : il manque la clé GEMINI_API_KEY dans Vercel.");
+  const base = process.env.GEMINI_BASE_URL || "https://generativelanguage.googleapis.com";
+  let res: Response;
+  try {
+    res = await fetch(`${base}/v1/models/${MODEL}:generateContent`, {
+      method: "POST",
+      headers: { "content-type": "application/json", "x-goog-api-key": key },
+      body: JSON.stringify(buildGeminiBody(prompt, image)),
+      signal: AbortSignal.timeout(80_000),
+    });
+  } catch {
+    throw new GeminiError("Gemini ne répond pas, réessayez.");
+  }
+  if (!res.ok) {
+    console.error("gemini:", res.status, (await res.text().catch(() => "")).slice(0, 500));
+    if (res.status === 401 || res.status === 403) throw new GeminiError("Google refuse la clé Gemini : vérifiez-la dans Vercel.");
+    if (res.status === 429) throw new GeminiError("Quota Gemini atteint : vérifiez que la facturation est activée chez Google, ou réessayez plus tard.");
+    throw new GeminiError(`Gemini a répondu une erreur (${res.status}), réessayez.`);
+  }
+  const out = readGeminiImage(await res.json().catch(() => null));
+  if (!out) throw new GeminiError("Gemini n’a pas renvoyé d’image. Essayez une autre photo ou changez votre prompt.");
+  return out;
+}
+
+const CheckSchema = z.object({
+  same_article: z.boolean().describe("true seulement si l'article est le même dans les deux images : forme, couleur, matière, motif, logo, texte, plis marqués, usure et défauts"),
+  differences: z.array(z.string()).describe("Ce qui a changé SUR L'ARTICLE, en français simple, vide si rien. Ne parle pas du fond."),
+});
+
+/** Compare l'article avant et après, à part de Gemini. L'annonce doit montrer l'article tel qu'il est. */
+export async function compareArticle(before: { mimeType: string; base64: string }, after: { mimeType: string; base64: string }): Promise<{ same: boolean; differences: string[] }> {
+  const apiKey = process.env.ANTHROPIC_API_KEY;
+  if (!apiKey) throw new GeminiError("Le contrôle de la photo n’est pas activé (clé ANTHROPIC_API_KEY manquante).");
+  const block = (i: { mimeType: string; base64: string }): Anthropic.ContentBlockParam => ({
+    type: "image",
+    source: { type: "base64", media_type: i.mimeType as "image/jpeg", data: i.base64 },
+  });
+  try {
+    const response = await new Anthropic({ apiKey }).messages.parse({
+      model: VISION_MODEL,
+      max_tokens: 4000,
+      output_config: { effort: "medium", format: zodOutputFormat(CheckSchema) },
+      system:
+        "Tu contrôles une photo d'annonce de seconde main dont le fond a été changé. Seul le fond a le droit de changer. Compare l'article avec soin : un défaut effacé, une couleur modifiée, un détail ajouté, un vêtement défroissé ou porté par quelqu'un font same_article = false. Le cadrage, l'ombre au sol et une légère différence de lumière sont acceptés.",
+      messages: [{ role: "user", content: [{ type: "text", text: "Avant :" }, block(before), { type: "text", text: "Après :" }, block(after)] }],
+    });
+    const out = response.parsed_output;
+    if (!out) throw new Error("réponse illisible");
+    return { same: out.same_article, differences: out.differences.map((d) => d.trim()).filter(Boolean) };
+  } catch (error) {
+    console.error("contrôle du fond:", error);
+    throw new GeminiError("Le contrôle de l’article n’a pas abouti, réessayez.");
+  }
+}

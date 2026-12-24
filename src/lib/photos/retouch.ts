@@ -29,6 +29,8 @@ export interface RetouchSettings {
   angle: number | null;
   crop: boolean;
   background: boolean;
+  /** Fond refait par Gemini, sur demande (l'original est gardé). */
+  gemini?: true;
 }
 
 /** Rectangle en fractions de l'image (0 à 1). */
@@ -82,6 +84,11 @@ export function defaultSettings(a: RetouchAnalysis): RetouchSettings {
 export function retouchState(raw: unknown): "none" | "declined" | "done" {
   if (!raw || typeof raw !== "object") return "none";
   return (raw as Record<string, unknown>).declined === true ? "declined" : "done";
+}
+
+/** Vrai si la version en ligne a un fond refait par Gemini. */
+export function hasGeminiBackground(raw: unknown): boolean {
+  return retouchState(raw) === "done" && (raw as Record<string, unknown>).gemini === true;
 }
 
 /** Relit des réglages enregistrés (base de données) sans faire confiance à leur forme. */

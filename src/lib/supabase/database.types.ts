@@ -53,6 +53,7 @@ export type Database = {
           sourcing_min_profit_cents: number;
           sourcing_cost_per_sale_cents: number;
           stock_check_hours: number;
+          background_prompt: string | null;
         };
         Insert: {
           account_id: string;
@@ -73,6 +74,7 @@ export type Database = {
           sourcing_min_profit_cents?: number;
           sourcing_cost_per_sale_cents?: number;
           stock_check_hours?: number;
+          background_prompt?: string | null;
         };
         Update: {
           account_id?: string;
@@ -93,6 +95,7 @@ export type Database = {
           sourcing_min_profit_cents?: number;
           sourcing_cost_per_sale_cents?: number;
           stock_check_hours?: number;
+          background_prompt?: string | null;
         };
         Relationships: [
           {
@@ -1706,6 +1709,9 @@ export type Database = {
           stock_since: string | null;
           stock_problem: string | null;
           stock_problem_at: string | null;
+          captures: Json;
+          capture_facts: Json | null;
+          item_id: string | null;
         };
         Insert: {
           id?: string;
@@ -1758,6 +1764,9 @@ export type Database = {
           stock_since?: string | null;
           stock_problem?: string | null;
           stock_problem_at?: string | null;
+          captures?: Json;
+          capture_facts?: Json | null;
+          item_id?: string | null;
         };
         Update: {
           id?: string;
@@ -1810,6 +1819,9 @@ export type Database = {
           stock_since?: string | null;
           stock_problem?: string | null;
           stock_problem_at?: string | null;
+          captures?: Json;
+          capture_facts?: Json | null;
+          item_id?: string | null;
         };
         Relationships: [
           {

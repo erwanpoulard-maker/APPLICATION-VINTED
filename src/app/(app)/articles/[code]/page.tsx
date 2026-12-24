@@ -89,6 +89,9 @@ async function ItemSheet({ params }: { params: PageProps<"/articles/[code]">["pa
   const status = displayStatus(readyStatus(item.status, readiness ?? undefined), reminders.some((r) => new Date(r.due_at) <= new Date()));
   const toFill = (readiness?.missing ?? []).filter((m) => m !== "photos à compléter");
 
+  // Points de contrôle notés à la création depuis « Trouver des produits » (effacer la note les retire).
+  const toVerify = CREATION_STATUSES.includes(item.status) && item.notes?.startsWith("À vérifier :") ? item.notes.split("\n").slice(1).filter(Boolean) : [];
+
   return (
     <>
       <section className="flex flex-wrap items-end gap-4">
@@ -121,6 +124,17 @@ async function ItemSheet({ params }: { params: PageProps<"/articles/[code]">["pa
           </ButtonLink>
         </div>
       </section>
+
+      {toVerify.length ? (
+        <Card className="border-warn-line bg-warn-soft">
+          <CardTitle>À vérifier avant de publier</CardTitle>
+          <ul className="m-0 flex flex-col gap-1 pl-5 text-sm text-warn-ink">
+            {toVerify.map((line) => (
+              <li key={line}>{line}</li>
+            ))}
+          </ul>
+        </Card>
+      ) : null}
 
       <section className="flex flex-wrap gap-4">
         <div className="flex min-w-0 flex-[3_1_520px] flex-col gap-4">
