@@ -12,7 +12,7 @@ export function DuplicateButton({ itemId, code }: { itemId: string; code: string
     <>
       <Button
         disabled={pending}
-        title={`Crée une nouvelle fiche avec tout ce qui est écrit sur ${code} (sans les photos), pour un deuxième exemplaire que tu as vraiment.`}
+        title={`Crée une nouvelle fiche avec tout ce qui est écrit sur ${code} (sans les photos), pour un deuxième exemplaire que vous avez vraiment.`}
         onClick={() =>
           start(async () => {
             const res = await duplicateItem(itemId);

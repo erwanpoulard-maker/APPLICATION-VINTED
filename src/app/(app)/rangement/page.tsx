@@ -5,9 +5,9 @@ import { Button } from "@/components/ui/button";
 import { EmptyState, Skeleton } from "@/components/ui/empty-state";
 import { IconBox, IconSearch } from "@/components/ui/icons";
 import { PageHeader } from "@/components/ui/page-header";
-import { cn } from "@/components/ui/cn";
 import { countStockViews, listItemsForStorage, listKnownLocations } from "@/lib/data/storage";
 import { STOCK_VIEWS } from "@/lib/domain/stages";
+import { vuesParId } from "@/lib/revers/vues";
 import { StorageSheet } from "./storage-sheet";
 
 export const metadata = { title: "Stock" };
@@ -31,7 +31,7 @@ async function Storage({ searchParams }: { searchParams: PageProps<"/rangement">
   const q = typeof params.q === "string" ? params.q.trim() : "";
   const view = STOCK_VIEWS.find((v) => v.id === params.vue)?.id ?? "tout";
   const unplaced = params.sans === "1";
-  const [rows, known, counts] = await Promise.all([listItemsForStorage(view, q, unplaced), listKnownLocations(), countStockViews()]);
+  const [rows, known, counts, vues] = await Promise.all([listItemsForStorage(view, q, unplaced), listKnownLocations(), countStockViews(), vuesParId()]);
   const current = STOCK_VIEWS.find((v) => v.id === view)!;
   const href = (v: string, sans = false) => {
     const sp = new URLSearchParams();
@@ -41,20 +41,14 @@ async function Storage({ searchParams }: { searchParams: PageProps<"/rangement">
     return s ? `/rangement?${s}` : "/rangement";
   };
 
-  const tab = (on: boolean) =>
-    cn(
-      "flex shrink-0 items-center gap-2 border px-3.5 py-2 text-sm font-bold whitespace-nowrap no-underline transition-colors",
-      on ? "border-ink bg-ink text-white" : "border-line-strong bg-surface text-muted hover:bg-sunken",
-    );
-
   return (
-    <div className="flex flex-col gap-3">
+    <div className="flex flex-col gap-5">
       {q ? null : (
-        <nav aria-label="Parties du stock" className="-mx-4 flex gap-1.5 overflow-x-auto px-4 pb-1 sm:mx-0 sm:flex-wrap sm:px-0">
+        <nav aria-label="Parties du stock" className="rv-puces">
           {STOCK_VIEWS.map((v) => (
-            <Link key={v.id} href={href(v.id)} className={tab(v.id === view)}>
+            <Link key={v.id} href={href(v.id)} className="rv-puce" data-on={v.id === view || undefined}>
               {v.label}
-              <span className={cn(" px-1.5 text-xs tabular-nums", v.id === view ? "bg-white/20" : "bg-sunken")}>{counts[v.id]}</span>
+              <small>{counts[v.id]}</small>
             </Link>
           ))}
         </nav>
@@ -62,7 +56,7 @@ async function Storage({ searchParams }: { searchParams: PageProps<"/rangement">
 
       <div className="flex flex-wrap items-center gap-2">
         <Form action="/rangement" className="flex w-full flex-wrap items-center gap-2 md:w-auto">
-          <label className="flex h-11 min-w-0 flex-1 items-center md:h-[42px] md:w-[420px] md:flex-none gap-2 border border-line-strong bg-surface px-3 focus-within:border-pin">
+          <label className="rv-chercher">
             <IconSearch />
             <span className="sr-only">Retrouver un article</span>
             <input
@@ -71,21 +65,21 @@ async function Storage({ searchParams }: { searchParams: PageProps<"/rangement">
               autoFocus={!!q || undefined}
               autoComplete="off"
               placeholder="N° d’article (A-0012 ou 12), bac, marque…"
-              className="min-w-0 flex-1 border-0 bg-transparent text-sm text-ink outline-none"
+              className="rv-nu"
             />
           </label>
           <Button type="submit" variant="primary">
             Retrouver
           </Button>
           {q ? (
-            <Link href={href(view)} className="text-sm">
+            <Link href={href(view)} className="rv-lien">
               Effacer la recherche
             </Link>
           ) : null}
         </Form>
         {q ? null : (
-          <Link href={href(view, !unplaced)} className={cn("ml-auto text-sm", unplaced && "font-bold")}>
-            {unplaced ? "✓ Seulement sans emplacement · tout afficher" : `Seulement les articles sans emplacement (${counts.sansEmplacement})`}
+          <Link href={href(view, !unplaced)} className="rv-puce md:ml-auto" data-on={unplaced || undefined}>
+            Sans emplacement <small>{counts.sansEmplacement}</small>
           </Link>
         )}
       </div>
@@ -99,17 +93,17 @@ async function Storage({ searchParams }: { searchParams: PageProps<"/rangement">
       ) : (
         <>
           {q ? (
-            <p className="m-0 text-sm text-subtle">
+            <p className="m-0 text-[22px] leading-tight font-bold">
               {rows.length} article{rows.length > 1 ? "s" : ""} trouvé{rows.length > 1 ? "s" : ""}
               {rows.length === 1 && rows[0].location ? (
                 <>
                   {" "}
-                  · rangé dans <strong className="text-ink">{rows[0].location}</strong>
+                  rangé dans <span className="text-pin">{rows[0].location}</span>
                 </>
               ) : null}
             </p>
           ) : null}
-          <StorageSheet key={`${view}|${q}|${unplaced}`} rows={rows} known={known} />
+          <StorageSheet key={`${view}|${q}|${unplaced}`} rows={rows} known={known} vues={vues} />
         </>
       )}
     </div>

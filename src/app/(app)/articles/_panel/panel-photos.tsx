@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState, useTransition } from "react";
 import { cn } from "@/components/ui/cn";
+import { Trait } from "@/components/ui/icons";
 import { savePhotoOrder, trashItemPhoto, undoTrashItemPhoto } from "../photo-actions";
 import { AddPhotosButton } from "../add-photos-button";
 import { rotateStoredPhoto, type StoredPhoto } from "@/lib/photos/rotate-stored";
@@ -161,7 +162,7 @@ export function PanelPhotos({
               setCurrent(u.position);
             });
           }}
-          className="border border-line-strong bg-surface px-2.5 py-1 text-sm font-bold hover:bg-pin-soft"
+          className="rv-lien"
         >
           Annuler
         </button>
@@ -189,7 +190,7 @@ export function PanelPhotos({
           />
         </button>
         {itemId && index === 0 ? (
-          <span className="pointer-events-none absolute top-2 left-2 bg-pin px-1.5 py-0.5 text-xs font-bold text-white">principale</span>
+          <span className="pointer-events-none absolute top-2 left-2 bg-pin px-2.5 py-1 text-xs font-bold text-white">principale</span>
         ) : null}
       </div>
       {itemId && photos.length > 1 ? (
@@ -199,18 +200,18 @@ export function PanelPhotos({
             disabled={pending || index === 0}
             onClick={() => moveTo(index, index - 1)}
             title="Avancer d’une place"
-            className="h-9 border border-line-strong bg-surface px-3 text-sm font-bold hover:bg-pin-soft disabled:opacity-40"
+            className="rv-outil"
           >
-            ← Avancer
+            <Trait name="gauche" /> Avancer
           </button>
           <button
             type="button"
             disabled={pending || index === photos.length - 1}
             onClick={() => moveTo(index, index + 1)}
             title="Reculer d’une place"
-            className="h-9 border border-line-strong bg-surface px-3 text-sm font-bold hover:bg-pin-soft disabled:opacity-40"
+            className="rv-outil"
           >
-            Reculer →
+            Reculer <Trait name="droite" />
           </button>
           <label className="flex items-center gap-1.5 text-sm text-muted">
             Position
@@ -218,7 +219,7 @@ export function PanelPhotos({
               value={index}
               disabled={pending}
               onChange={(e) => moveTo(index, Number(e.target.value))}
-              className="h-9 border border-line-strong bg-surface px-2 text-sm text-ink"
+              className="font-bold"
             >
               {photos.map((p, i) => (
                 <option key={p.id} value={i}>
@@ -236,9 +237,9 @@ export function PanelPhotos({
             type="button"
             disabled={pending || index === 0}
             onClick={() => moveTo(index, 0)}
-            className="h-9 border border-line-strong bg-surface px-3 text-sm font-bold hover:bg-pin-soft disabled:opacity-40"
+            className="rv-outil"
           >
-            ★ {index === 0 ? "Photo principale" : "En faire la photo principale"}
+            <Trait name="etoile" /> {index === 0 ? "Photo principale" : "En faire la photo principale"}
           </button>
           {canTurn ? (
             <>
@@ -247,18 +248,18 @@ export function PanelPhotos({
                 disabled={pending}
                 onClick={() => turn(270)}
                 title="Tourner d’un quart de tour vers la gauche"
-                className="h-9 border border-line-strong bg-surface px-3 text-sm font-bold hover:bg-pin-soft disabled:opacity-40"
+                className="rv-outil"
               >
-                ↺ Tourner
+                <Trait name="tourner" className="-scale-x-100" /> Tourner
               </button>
               <button
                 type="button"
                 disabled={pending}
                 onClick={() => turn(90)}
                 title="Tourner d’un quart de tour vers la droite"
-                className="h-9 border border-line-strong bg-surface px-3 text-sm font-bold hover:bg-pin-soft disabled:opacity-40"
+                className="rv-outil"
               >
-                Tourner ↻
+                Tourner <Trait name="tourner" />
               </button>
             </>
           ) : null}
@@ -267,9 +268,9 @@ export function PanelPhotos({
             disabled={pending}
             onClick={trash}
             title="La photo part à la corbeille : vous pouvez annuler juste après."
-            className="h-9 border border-line-strong bg-surface px-3 text-sm font-bold hover:border-warn-line hover:bg-warn-soft"
+            className="rv-outil"
           >
-            🗑 Jeter cette photo
+            <Trait name="corbeille" /> Jeter
           </button>
           <AddPhotosButton itemId={itemId} onDone={onChange} />
           <span className="ml-auto text-xs text-subtle tabular-nums">

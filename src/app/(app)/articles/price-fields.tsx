@@ -5,8 +5,7 @@ import { cn } from "@/components/ui/cn";
 import { parseEurosToCents, formatCentsInput } from "@/lib/money";
 import { checkLevels, formatEuroShort, lowestPossibleOffer, marginFloor, suggestLevels } from "@/lib/domain/pricing";
 
-const INPUT =
-  "h-[38px] w-full border border-line-strong bg-surface px-3 text-sm text-ink outline-none transition-[border-color,box-shadow] focus:border-pin ";
+const INPUT = "w-full text-right font-bold tabular-nums";
 
 export interface PriceFieldValues {
   purchase?: string | null;
@@ -40,10 +39,8 @@ export function PriceFields({ initial, minMarginCents }: { initial: PriceFieldVa
 
   return (
     <fieldset ref={ref} id="prix" className="m-0 flex scroll-mt-4 flex-col gap-3 border-0 p-0 sm:col-span-2">
-      <legend className="mb-1.5 text-sm font-bold">
-        Prix <span className="font-normal text-subtle">· le visé et le plancher restent privés, ils servent à répondre aux offres</span>
-      </legend>
-      <div className="grid gap-3 sm:grid-cols-4">
+      <legend className="mb-3 p-0 text-sm text-subtle">Le prix visé et le prix plancher restent privés : ils servent à répondre aux offres.</legend>
+      <div className="grid grid-cols-2 gap-x-6 gap-y-5 sm:grid-cols-4">
         <Money label="Prix d’achat" name="purchase_price" value={purchase} onChange={setPurchase} placeholder="4,00 €" />
         <Money label="Prix affiché" name="price" value={price} onChange={setPrice} placeholder="22,00 €" hint="celui de l’annonce" />
         <Money label="Prix visé" name="target_price" value={target} onChange={setTarget} placeholder={suggestion ? formatCentsInput(suggestion.target)! : "19,00 €"} hint="ce que vous espérez" />
@@ -51,7 +48,7 @@ export function PriceFields({ initial, minMarginCents }: { initial: PriceFieldVa
       </div>
 
       {listed ? (
-        <div className="flex flex-col gap-1.5 text-xs text-subtle">
+        <div className="flex flex-col gap-2 text-sm">
           <p className="m-0">
             Sur Vinted, un acheteur ne peut pas offrir moins de <strong className="font-bold text-ink">{formatEuroShort(lowestPossibleOffer(listed))}</strong> pour ce prix.
             {byMargin != null ? (
@@ -64,7 +61,7 @@ export function PriceFields({ initial, minMarginCents }: { initial: PriceFieldVa
                 {" "}
                 <button
                   type="button"
-                  className="border border-line-strong bg-surface px-1.5 py-px font-bold text-ink hover:bg-sunken"
+                  className="rv-lien"
                   onClick={() => {
                     if (!target.trim()) setTarget(formatCentsInput(suggestion.target)!);
                     if (!floor.trim()) setFloor(formatCentsInput(suggestion.floor)!);
@@ -76,7 +73,7 @@ export function PriceFields({ initial, minMarginCents }: { initial: PriceFieldVa
             ) : null}
           </p>
           {notes.map((n) => (
-            <p key={n.text} className={cn("m-0 border px-2 py-1", n.tone === "erreur" ? "tone-orange" : "tone-neutral")}>
+            <p key={n.text} className={cn("m-0 px-3 py-2 font-semibold", n.tone === "erreur" ? "tone-orange" : "tone-neutral")}>
               {n.text}
             </p>
           ))}

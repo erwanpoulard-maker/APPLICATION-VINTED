@@ -77,7 +77,7 @@ export function estimateTopSize(audience: "homme" | "femme", chestFlatCm: number
   const high = i < chart.length - 1 && row.max + 0.1 - flat <= 0.5 ? chart[i + 1] : null;
   const other = low ?? high;
   const label = other ? (low ? `${low.size}/${row.size}` : `${row.size}/${high!.size}`) : row.size;
-  if (other) notes.push(`À la limite entre ${label.replace("/", " et ")} : regarde la coupe (ajustée ou ample).`);
+  if (other) notes.push(`À la limite entre ${label.replace("/", " et ")} : regardez la coupe (ajustée ou ample).`);
   return { label, size: row.size, notes };
 }
 

@@ -42,21 +42,21 @@ export interface Performance {
 
 const VERDICTS: Record<VerdictKind, Omit<Verdict, "kind">> = {
   trop_tot: { label: "Trop tôt", tone: "neutral", advice: "En ligne depuis moins de 3 jours : on attend avant de juger." },
-  a_saisir: { label: "Chiffres à noter", tone: "neutral", advice: "Recopie ses vues et favoris depuis Vinted pour avoir un conseil." },
+  a_saisir: { label: "Chiffres à noter", tone: "neutral", advice: "Recopiez ses vues et favoris depuis Vinted pour avoir un conseil." },
   hesitent: {
     label: "Des gens hésitent",
     tone: "good",
-    advice: "Plusieurs favoris mais pas de vente : une petite baisse (vers ton prix visé) peut les décider. C’est toi qui la fais sur Vinted.",
+    advice: "Plusieurs favoris mais pas de vente : une petite baisse (vers votre prix visé) peut les décider. Elle se fait sur Vinted.",
   },
   pas_aimee: {
     label: "Vue mais pas aimée",
     tone: "warn",
-    advice: "Beaucoup de vues, presque pas de favoris : la photo 1 ou le prix ne convainc pas. Change la photo principale ou rapproche le prix du marché.",
+    advice: "Beaucoup de vues, presque pas de favoris : la photo 1 ou le prix ne convainc pas. Changez la photo principale ou rapprochez le prix du marché.",
   },
   peu_vue: {
     label: "Peu vue",
     tone: "bad",
-    advice: "Peu de vues : vérifie le titre (marque, type, couleur, taille), la catégorie et la photo 1. Si rien ne bouge, republie-la toi-même (rappel du cycle de vie).",
+    advice: "Peu de vues : vérifiez le titre (marque, type, couleur, taille), la catégorie et la photo 1. Si rien ne bouge, republiez-la vous-même (rappel du cycle de vie).",
   },
   ca_vit: { label: "Ça vit", tone: "good", advice: "Elle est vue et aimée : patiente, ne touche à rien pour l’instant." },
 };

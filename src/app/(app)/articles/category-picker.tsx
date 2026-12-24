@@ -3,8 +3,7 @@
 import { useState } from "react";
 import { allCategories, chainOf, childrenOf, resolveCategory } from "@/lib/catalog/vinted";
 
-const INPUT =
-  "h-[38px] border border-line-strong bg-surface px-3 text-sm text-ink outline-none transition-[border-color,box-shadow] focus:border-pin ";
+const INPUT = "font-medium";
 
 /** Rayons, en gros boutons : c'est le premier choix (tailles femme, homme ou enfant). */
 const AUDIENCES = [
@@ -51,7 +50,7 @@ export function CategoryPicker({
   return (
     <div className="flex flex-col gap-2">
       <div className="flex flex-wrap items-center gap-2">
-        <div role="radiogroup" aria-label="Rayon" className="flex overflow-hidden border border-line-strong">
+        <div role="radiogroup" aria-label="Rayon" className="flex gap-1">
           {AUDIENCES.map((a) => {
             const on = chain[0] === a.key;
             return (
@@ -63,7 +62,8 @@ export function CategoryPicker({
                 onClick={() => {
                   if (!on) set([a.key, ...(childrenOf(a.key).length === 1 ? [childrenOf(a.key)[0].key] : [])]);
                 }}
-                className={`h-[38px] border-r border-line-strong px-4 text-sm font-bold last:border-r-0 ${on ?"bg-ink text-white" : "bg-surface text-muted hover:bg-sunken"}`}
+                className="rv-puce"
+                data-on={on || undefined}
               >
                 {a.label}
               </button>
@@ -116,7 +116,7 @@ export function CategoryPicker({
         </div>
       ) : null}
       {category ? (
-        <span className={`text-xs ${category.isLeaf ?"text-pin-ink" : "text-warn-ink"}`}>
+        <span className={`text-sm font-semibold ${category.isLeaf ?"text-pin-ink" : "text-warn-ink"}`}>
           {category.path}
           {category.isLeaf ? "" : " · précisez si possible"}
         </span>
