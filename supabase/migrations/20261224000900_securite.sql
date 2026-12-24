@@ -29,18 +29,23 @@ alter default privileges in schema public revoke all on sequences from anon;
 revoke truncate, references, trigger on all tables in schema public from authenticated;
 alter default privileges in schema public revoke truncate, references, trigger on tables from authenticated;
 
--- Fonctions : réservées aux personnes connectées. Seule signup_info (page d'inscription) sert avant la connexion.
+-- Fonctions : fermées aux personnes non connectées, sauf signup_info (page d'inscription) et
+-- subscription_offer (prix affiché). Une personne connectée garde les siennes, sans en gagner :
+-- celles réservées au serveur (paiement) le restent.
 do $$
-declare f regprocedure;
+declare
+  f regprocedure;
+  connecte boolean;
 begin
   for f in select p.oid::regprocedure from pg_proc p
             where p.pronamespace = 'public'::regnamespace and p.prokind = 'f'
               and p.proowner = (select oid from pg_roles where rolname = current_user)
               and p.prorettype not in ('trigger'::regtype, 'event_trigger'::regtype)
-              and p.proname <> 'signup_info'
+              and p.proname not in ('signup_info', 'subscription_offer')
   loop
+    connecte := has_function_privilege('authenticated', f, 'execute');
     execute format('revoke execute on function %s from public, anon', f);
-    execute format('grant execute on function %s to authenticated', f);
+    if connecte then execute format('grant execute on function %s to authenticated', f); end if;
   end loop;
 end $$;
 alter default privileges in schema public revoke execute on functions from anon;
