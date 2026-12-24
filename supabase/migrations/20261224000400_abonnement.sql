@@ -76,10 +76,22 @@ $$;
 grant execute on function public.subscription_offer() to anon, authenticated;
 
 -- ---------- Réservé au serveur ----------
+-- Vérifié dans la fonction elle-même, en plus des droits plus bas : un droit redonné
+-- par erreur à toutes les personnes connectées ne doit pas offrir l'abonnement.
+create or replace function private.require_server()
+returns void language plpgsql stable set search_path = '' as $$
+begin
+  if current_setting('role', true) is distinct from 'service_role' then raise exception 'Réservé au serveur'; end if;
+end;
+$$;
+
 -- Garde le numéro de client Stripe de la personne, avant son premier paiement.
 create or replace function public.subscription_customer(p_user uuid, p_customer text)
-returns void language sql security definer set search_path = '' as $$
-  update public.user_access set stripe_customer_id = p_customer where user_id = p_user
+returns void language plpgsql security definer set search_path = '' as $$
+begin
+  perform private.require_server();
+  update public.user_access set stripe_customer_id = p_customer where user_id = p_user;
+end;
 $$;
 
 -- Recopie ce que Stripe dit, retrouvé par son numéro de client.
@@ -91,6 +103,7 @@ returns void language plpgsql security definer set search_path = '' as $$
 declare
   v_open boolean := coalesce(p_status in ('active', 'trialing', 'past_due'), false);
 begin
+  perform private.require_server();
   update public.user_access u
      set stripe_subscription_id = p_subscription, subscription_status = p_status,
          period_end = p_period_end, cancel_at = p_cancel_at, subscribed_at = p_started_at, synced_at = p_read_at,
@@ -105,8 +118,11 @@ $$;
 
 -- La personne renonce dans les 14 jours : le propriétaire doit la rembourser.
 create or replace function public.subscription_withdraw(p_user uuid)
-returns void language sql security definer set search_path = '' as $$
-  update public.user_access set withdrawn_at = now() where user_id = p_user
+returns void language plpgsql security definer set search_path = '' as $$
+begin
+  perform private.require_server();
+  update public.user_access set withdrawn_at = now() where user_id = p_user;
+end;
 $$;
 
 -- ---------- Réservé au propriétaire de Vendia ----------
