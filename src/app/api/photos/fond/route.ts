@@ -1,3 +1,4 @@
+import { consumeAi } from "@/lib/acces/ia";
 import { askGemini, compareArticle, GeminiError } from "@/lib/photos/gemini";
 import { createClient, getCurrentAccountId } from "@/lib/supabase/server";
 
@@ -29,6 +30,9 @@ export async function POST(request: Request) {
   if (!prompt?.trim()) return fail("Écrivez et enregistrez d’abord votre prompt.");
   if (!photo?.display_path || !photo.item_id) return fail("Photo introuvable.");
   if (KEEP.has(photo.view ?? "")) return fail("Étiquette, défaut ou mesure : cette photo sert de preuve, gardez l’originale.");
+
+  const refus = await consumeAi(60);
+  if (refus) return fail(refus, 403);
 
   const { data: file } = await supabase.storage.from("photos").download(photo.display_path);
   if (!file) return fail("Photo introuvable, rechargez la page.");

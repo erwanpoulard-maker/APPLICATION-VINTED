@@ -1,4 +1,7 @@
 import { Suspense } from "react";
+import { AccesProvider } from "@/components/acces/contexte";
+import { BandeauEssai } from "@/components/acces/bandeau-essai";
+import { getAcces } from "@/lib/acces/acces";
 import { Topbar } from "@/components/layout/topbar";
 import { SetupNotice } from "@/components/layout/setup-notice";
 import { isSupabaseConfigured } from "@/lib/supabase/env";
@@ -14,7 +17,7 @@ import { StockBanner } from "@/components/stock/stock-banner";
 
 export default function AppLayout({ children }: LayoutProps<"/">) {
   return (
-    <>
+    <AccesProvider interne={getAcces().then((a) => a.interne)}>
       <Topbar
         notice={isSupabaseConfigured ? null : <SetupNotice />}
         shop={
@@ -27,6 +30,9 @@ export default function AppLayout({ children }: LayoutProps<"/">) {
       />
       <main>
         <div className="rv-bandeaux">
+          <Suspense fallback={null}>
+            <BandeauEssai />
+          </Suspense>
           {isSupabaseConfigured ? (
             <Suspense fallback={null}>
               <ShopBanner />
@@ -52,6 +58,6 @@ export default function AppLayout({ children }: LayoutProps<"/">) {
           <LiveSync />
         </Suspense>
       ) : null}
-    </>
+    </AccesProvider>
   );
 }

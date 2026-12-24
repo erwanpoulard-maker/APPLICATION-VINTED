@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState, useTransition } from "react";
 import { createPortal } from "react-dom";
 import { useRouter } from "next/navigation";
+import { useInterne } from "@/components/acces/contexte";
 import { moveItem } from "@/app/(app)/articles/status-actions";
 import { LogoMark } from "@/components/ui/icons";
 import { cn } from "@/components/ui/cn";
@@ -27,6 +28,7 @@ const court = (c: number) => formatCents(c, { round: c % 100 === 0 });
  */
 export function Vendu({ article: a, onClose }: { article: AVendre; onClose: () => void }) {
   const router = useRouter();
+  const interne = useInterne();
   const [phase, setPhase] = useState<"prix" | "plie">("prix");
   const [texte, setTexte] = useState(formatCentsShort(a.prix));
   const [somme, setSomme] = useState(0);
@@ -122,7 +124,7 @@ export function Vendu({ article: a, onClose }: { article: AVendre; onClose: () =
           </div>
         </form>
       ) : (
-        <Pliage a={a} somme={somme} pending={pending} erreur={erreur} annuler={annuler} suite={() => { onClose(); router.push("/argent"); }} />
+        <Pliage a={a} somme={somme} pending={pending} erreur={erreur} annuler={annuler} suite={() => { onClose(); router.push(interne ? "/argent" : "/articles"); }} />
       )}
     </div>,
     document.body,

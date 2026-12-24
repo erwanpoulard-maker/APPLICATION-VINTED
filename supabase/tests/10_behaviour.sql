@@ -10,8 +10,9 @@ begin
   raise notice 'ok : %', what;
 end $$;
 
-insert into auth.users values
-  ('11111111-1111-1111-1111-111111111111', 'a@example.test'),
+insert into auth.users (id, email) values
+  ('11111111-1111-1111-1111-111111111111', 'a@example.test');
+insert into auth.users (id, email) values
   ('22222222-2222-2222-2222-222222222222', 'b@example.test');
 
 select pg_temp.check((select count(*) from accounts) = 2, 'un compte créé par inscription');
@@ -243,3 +244,93 @@ update sourcing_products set item_id = (select id from items where title = 'Arti
 reset role;
 delete from items where title = 'Article du produit';
 select pg_temp.check((select count(*) from sourcing_products where title = 'Vers annonce' and item_id is null) = 1, 'article supprimé : le produit reste');
+
+-- Création de compte : A (premier inscrit) est propriétaire, B est à l'essai.
+select pg_temp.check((select string_agg(status, ',' order by user_id) from user_access) = 'proprietaire,essai', 'A propriétaire, B à l''essai');
+set role authenticated;
+select set_config('request.jwt.claim.sub', '11111111-1111-1111-1111-111111111111', false);
+select owner_create_link('Cousin', 100, 1) as lien100 \gset
+select owner_create_link('Promo', 30, 5) as lien30 \gset
+select pg_temp.check((select count(*) from owner_people()) = 1, 'A voit les inscrits');
+select pg_temp.check(ai_consume(1000) is null and ai_consume(1000) is null, 'propriétaire : IA sans limite');
+select pg_temp.check((select count(*) from user_access) = 1, 'chacun ne lit que son accès');
+reset role;
+set role anon;
+select set_config('request.jwt.claim.sub', '', false);
+select pg_temp.check((select trial_open and percent = 100 from signup_info(:'lien100')), 'lien reconnu avant inscription');
+select pg_temp.check((select percent is null from signup_info('faux')), 'faux lien refusé');
+reset role;
+insert into auth.users (id, email, raw_user_meta_data) values ('33333333-3333-3333-3333-333333333333', 'c@example.test', jsonb_build_object('remise', :'lien100'));
+select pg_temp.check((select status from user_access where user_id::text like '3333%') = 'offert', 'lien 100 % : accès offert');
+insert into auth.users (id, email, raw_user_meta_data) values ('44444444-4444-4444-4444-444444444444', 'd@example.test', jsonb_build_object('remise', :'lien100'));
+select pg_temp.check((select status = 'essai' and discount_percent is null from user_access where user_id::text like '4444%'), 'lien déjà utilisé : simple essai');
+update access_config set max_trials = 2;
+do $$ begin
+  insert into auth.users (id, email) values ('55555555-5555-5555-5555-555555555555', 'e@example.test');
+  raise exception 'plafond ignoré';
+exception when others then
+  if sqlerrm <> 'Inscriptions fermées' then raise; end if;
+end $$;
+select pg_temp.check((select count(*) from auth.users) = 4, 'plus de place : aucun compte créé');
+
+-- B, à l'essai : plafonds, puis essai fini.
+set role authenticated;
+select set_config('request.jwt.claim.sub', '22222222-2222-2222-2222-222222222222', false);
+select pg_temp.check(ai_consume(590) is null and ai_consume(20) = 'limite_essai', 'essai : IA plafonnée');
+do $$ begin
+  perform owner_create_link('pirate', 100, 1);
+  raise exception 'création de lien par un inscrit';
+exception when others then
+  if sqlerrm <> 'Réservé au propriétaire de Vendia' then raise; end if;
+end $$;
+do $$ begin
+  perform * from discount_links;
+  if found then raise exception 'liens visibles'; end if;
+  update user_access set status = 'offert';
+  if found then raise exception 'accès modifiable'; end if;
+end $$;
+insert into storage.objects (bucket_id, name) values ('photos', current_account_id() || '/x/a.webp');
+select pg_temp.check(redeem_discount(:'lien30') = 30 and redeem_discount(:'lien30') is null, 'remise de 30 % utilisée une seule fois par personne');
+reset role;
+update user_access set trial_ends_at = now() - interval '1 minute' where user_id::text like '2222%';
+set role authenticated;
+select pg_temp.check((select count(*) from accounts) >= 1 and not private.has_access(), 'essai fini : les données restent lisibles');
+do $$ begin
+  insert into items (account_id, title) values (current_account_id(), 'trop tard');
+  raise exception 'écriture après essai';
+exception when insufficient_privilege then null; end $$;
+do $$ begin
+  insert into storage.objects (bucket_id, name) values ('photos', current_account_id() || '/x/b.webp');
+  raise exception 'envoi après essai';
+exception when insufficient_privilege then null; end $$;
+select pg_temp.check(ai_consume(1) = 'essai_fini', 'essai fini : plus d''IA');
+reset role;
+set role authenticated;
+select set_config('request.jwt.claim.sub', '11111111-1111-1111-1111-111111111111', false);
+select owner_set_access('22222222-2222-2222-2222-222222222222', 'offert');
+select owner_set_access('11111111-1111-1111-1111-111111111111', 'coupe');
+select pg_temp.check(private.has_access(), 'le propriétaire ne peut pas se couper lui-même');
+select set_config('request.jwt.claim.sub', '22222222-2222-2222-2222-222222222222', false);
+insert into items (account_id, title) values (current_account_id(), 'de retour');
+reset role;
+
+-- Isolation complète : C, tout neuf, ne voit aucune ligne d'une autre personne, dans aucune table.
+select set_config('request.jwt.claim.sub', '33333333-3333-3333-3333-333333333333', false);
+do $$
+declare t record; n bigint; mine uuid; begin
+  select account_id into mine from account_members where user_id = '33333333-3333-3333-3333-333333333333';
+  for t in select c.relname, c.relrowsecurity, exists (select 1 from pg_attribute a where a.attrelid = c.oid and a.attname = 'account_id') as acc
+             from pg_class c where c.relnamespace = 'public'::regnamespace and c.relkind in ('r', 'p') loop
+    if not t.relrowsecurity then raise exception 'ÉCHEC : table % sans protection', t.relname; end if;
+    set local role authenticated;
+    if t.acc then execute format('select count(*) from public.%I where account_id is not null and account_id <> %L', t.relname, mine) into n;
+    elsif t.relname in ('accounts', 'measure_definitions', 'user_access') then n := 0;
+    else execute format('select count(*) from public.%I', t.relname) into n; end if;
+    reset role;
+    if n > 0 then raise exception 'ÉCHEC : % ligne(s) des autres visibles dans %', n, t.relname; end if;
+  end loop;
+end $$;
+set role authenticated;
+select pg_temp.check((select count(*) from accounts) = 1, 'C ne voit que sa boutique');
+select pg_temp.check((select count(*) from storage.objects) = 0, 'C ne voit aucun fichier des autres');
+reset role;

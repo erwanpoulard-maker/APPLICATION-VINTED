@@ -1,5 +1,7 @@
 "use client";
 
+import { createClient } from "@/lib/supabase/client";
+import { isSupabaseConfigured } from "@/lib/supabase/env";
 import type { PhotoVersions } from "./decode";
 import type { RawExifDates, ResolvedDate } from "./exif-date";
 import type { GroupingState } from "./group-edit";
@@ -36,7 +38,15 @@ export interface ImportDraft {
 
 const DB = "pli-import";
 const STORE = "seance";
-const KEY = "en-cours";
+/** Clé d'avant la création de comptes : une séance déjà commencée se reprend encore. */
+const OLD_KEY = "en-cours";
+
+/** Une séance par personne : deux comptes sur le même ordinateur ne voient pas les photos l'un de l'autre. */
+async function draftKey(): Promise<string> {
+  if (!isSupabaseConfigured) return OLD_KEY;
+  const { data } = await createClient().auth.getSession();
+  return data.session ? `${OLD_KEY}:${data.session.user.id}` : OLD_KEY;
+}
 
 function open(): Promise<IDBDatabase | null> {
   if (typeof indexedDB === "undefined") return Promise.resolve(null);
@@ -66,16 +76,21 @@ async function run<T>(mode: IDBTransactionMode, fn: (s: IDBObjectStore) => IDBRe
 }
 
 export async function loadDraft(): Promise<ImportDraft | null> {
-  const draft = await run<ImportDraft | undefined>("readonly", (s) => s.get(KEY) as IDBRequest<ImportDraft | undefined>);
+  const read = (key: string) => run<ImportDraft | undefined>("readonly", (s) => s.get(key) as IDBRequest<ImportDraft | undefined>);
+  const draft = (await read(await draftKey())) ?? (await read(OLD_KEY));
   return draft && draft.photos?.length ? draft : null;
 }
 
 /** Retourne false si le navigateur a refusé (place insuffisante, navigation privée). */
 export async function saveDraft(draft: ImportDraft): Promise<boolean> {
-  const ok = await run("readwrite", (s) => s.put(draft, KEY));
+  const key = await draftKey();
+  const ok = await run("readwrite", (s) => s.put(draft, key));
+  if (ok !== null && key !== OLD_KEY) await run("readwrite", (s) => s.delete(OLD_KEY));
   return ok !== null;
 }
 
 export async function clearDraft(): Promise<void> {
-  await run("readwrite", (s) => s.delete(KEY));
+  const key = await draftKey();
+  await run("readwrite", (s) => s.delete(key));
+  await run("readwrite", (s) => s.delete(OLD_KEY));
 }

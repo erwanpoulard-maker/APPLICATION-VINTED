@@ -5,6 +5,7 @@ import { zodOutputFormat } from "@anthropic-ai/sdk/helpers/zod";
 import { createClient } from "@/lib/supabase/server";
 import { ITEM_PROPOSAL_PROMPT, ItemProposalSchema, VISION_MODEL } from "@/lib/vision/schema";
 import { guessCategoryWithTitle } from "@/lib/catalog/vinted";
+import { consumeAi } from "@/lib/acces/ia";
 import { splitColors } from "@/lib/catalog/attributes";
 import { stripFiller } from "@/lib/text/filler";
 
@@ -42,6 +43,9 @@ export async function proposeFromPhotos(itemId: string): Promise<{ proposal?: It
   const { data: signed } = await supabase.storage.from("photos").createSignedUrls(paths, 600);
   const urls = (signed ?? []).flatMap((s) => (s.signedUrl ? [s.signedUrl] : []));
   if (urls.length === 0) return { error: "Photos inaccessibles, réessayez." };
+
+  const refus = await consumeAi(urls.length);
+  if (refus) return { error: refus };
 
   const { data: brands } = await supabase.from("brands").select("name").limit(200);
   const known = (brands ?? []).map((b) => b.name);

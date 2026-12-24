@@ -3,7 +3,7 @@
 import { useImperativeHandle, useMemo, useRef, useState, type KeyboardEvent, type Ref } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import { NAV_ITEMS } from "./nav-items";
+import { navFor } from "./nav-items";
 import { teinte } from "@/lib/revers/champs";
 import { chargerRecherche, type Trouvable } from "./search-actions";
 
@@ -11,8 +11,8 @@ export interface SearchHandle {
   open: () => void;
 }
 
-const PAGES: { href: string; label: string }[] = [
-  ...NAV_ITEMS.flatMap((n) => n.pages.map((p) => ({ href: p.href as string, label: p.label as string }))),
+const pagesFor = (interne: boolean): { href: string; label: string }[] => [
+  ...navFor(interne).flatMap((n) => n.pages.map((p) => ({ href: p.href as string, label: p.label as string }))),
   { href: "/articles/finir", label: "Finir les articles, une question à la fois" },
   { href: "/articles/nouveau", label: "Nouvel article" },
   { href: "/articles/en-lot", label: "Modifier plusieurs articles" },
@@ -21,7 +21,7 @@ const PAGES: { href: string; label: string }[] = [
 const simple = (s: string) => s.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f’']/g, "");
 
 /** Chercher (Ctrl K) : un numéro, un bac, une marque, ou le nom d'une page. */
-export function SearchDialog({ ref }: { ref: Ref<SearchHandle> }) {
+export function SearchDialog({ ref, interne }: { ref: Ref<SearchHandle>; interne: boolean }) {
   const router = useRouter();
   const dialog = useRef<HTMLDialogElement>(null);
   const list = useRef<HTMLUListElement>(null);
@@ -43,8 +43,8 @@ export function SearchDialog({ ref }: { ref: Ref<SearchHandle> }) {
     const q = simple(mot.trim());
     const words = q.split(/\s+/).filter(Boolean);
     const ok = (s: string) => words.every((w) => simple(s).includes(w));
-    return { articles: (items ?? []).filter((i) => ok(i.mots)).slice(0, q ? 8 : 4), pages: PAGES.filter((p) => ok(p.label)).slice(0, q ? 8 : 6) };
-  }, [items, mot]);
+    return { articles: (items ?? []).filter((i) => ok(i.mots)).slice(0, q ? 8 : 4), pages: pagesFor(interne).filter((p) => ok(p.label)).slice(0, q ? 8 : 6) };
+  }, [items, mot, interne]);
   const hrefs = [...articles.map((a) => `/articles/${encodeURIComponent(a.code)}`), ...pages.map((p) => p.href)];
 
   const fermer = () => dialog.current?.close();

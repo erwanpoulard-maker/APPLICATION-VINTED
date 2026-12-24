@@ -8,6 +8,8 @@ import { TemplateEditor } from "./template-editor";
 import { MarginForm } from "./margin-form";
 import { ReminderForm } from "./reminder-form";
 import { PasswordForm } from "./password-form";
+import { MonCompte } from "@/components/acces/mon-compte";
+import { Inscrits } from "./inscrits";
 import { formatCentsInput } from "@/lib/money";
 
 export const metadata = { title: "Réglages" };
@@ -77,6 +79,9 @@ async function SettingsContent() {
         <CardTitle aside="pour vous connecter sur iPhone">Mot de passe</CardTitle>
         <PasswordForm />
       </Card>
+
+      <MonCompte />
+      <Inscrits />
 
       <Card id="excel">
         <CardTitle aside="pour un gros lot d’articles">Import Excel</CardTitle>

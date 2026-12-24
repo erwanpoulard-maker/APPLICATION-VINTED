@@ -83,4 +83,4 @@ export interface VisionResponse {
   offTopic: number[];
 }
 
-export type VisionErrorCode = "non_configure" | "non_connecte" | "trop_de_photos" | "erreur_modele" | "requete_invalide";
+export type VisionErrorCode = "non_configure" | "non_connecte" | "trop_de_photos" | "erreur_modele" | "requete_invalide" | "limite";

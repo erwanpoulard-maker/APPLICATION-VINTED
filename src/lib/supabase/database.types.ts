@@ -4,6 +4,24 @@ export type Json = string | number | boolean | null | { [key: string]: Json | un
 export type Database = {
   public: {
     Tables: {
+      access_config: {
+        Row: {
+          id: boolean;
+          trial_days: number;
+          max_trials: number;
+        };
+        Insert: {
+          id?: boolean;
+          trial_days?: number;
+          max_trials?: number;
+        };
+        Update: {
+          id?: boolean;
+          trial_days?: number;
+          max_trials?: number;
+        };
+        Relationships: [];
+      };
       account_members: {
         Row: {
           account_id: string;
@@ -444,6 +462,39 @@ export type Database = {
             referencedColumns: ["id"];
           },
         ];
+      };
+      discount_links: {
+        Row: {
+          code: string;
+          label: string;
+          percent: number;
+          max_uses: number;
+          uses: number;
+          active: boolean;
+          expires_at: string | null;
+          created_at: string;
+        };
+        Insert: {
+          code: string;
+          label?: string;
+          percent: number;
+          max_uses?: number;
+          uses?: number;
+          active?: boolean;
+          expires_at?: string | null;
+          created_at?: string;
+        };
+        Update: {
+          code?: string;
+          label?: string;
+          percent?: number;
+          max_uses?: number;
+          uses?: number;
+          active?: boolean;
+          expires_at?: string | null;
+          created_at?: string;
+        };
+        Relationships: [];
       };
       excel_column_mappings: {
         Row: {
@@ -1999,6 +2050,47 @@ export type Database = {
           },
         ];
       };
+      user_access: {
+        Row: {
+          user_id: string;
+          status: string;
+          trial_ends_at: string | null;
+          discount_percent: number | null;
+          discount_code: string | null;
+          ai_used: number;
+          ai_month: string;
+          created_at: string;
+        };
+        Insert: {
+          user_id: string;
+          status: string;
+          trial_ends_at?: string | null;
+          discount_percent?: number | null;
+          discount_code?: string | null;
+          ai_used?: number;
+          ai_month?: string;
+          created_at?: string;
+        };
+        Update: {
+          user_id?: string;
+          status?: string;
+          trial_ends_at?: string | null;
+          discount_percent?: number | null;
+          discount_code?: string | null;
+          ai_used?: number;
+          ai_month?: string;
+          created_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "user_access_discount_code_fkey";
+            columns: ["discount_code"];
+            isOneToOne: false;
+            referencedRelation: "discount_links";
+            referencedColumns: ["code"];
+          },
+        ];
+      };
     };
     Views: { [_ in never]: never };
     Functions: {
@@ -2011,6 +2103,15 @@ export type Database = {
       link_vinted_account: { Args: { p_account: string; p_member_id: string; p_login: string }; Returns: undefined };
       create_shop_for_vinted: { Args: { p_member_id: string; p_login: string }; Returns: { id: string; name: string; created: boolean }[] };
       money_by_shop: { Args: { p_from?: string | null; p_to?: string | null }; Returns: { id: string; name: string; active: boolean; ventes: number; encaisse: number; benefice: number; sans_prix_achat: number; stock: number; stock_cout: number }[] };
+      signup_info: { Args: { p_code?: string | null }; Returns: { trial_open: boolean; trial_days: number; percent: number | null }[] };
+      redeem_discount: { Args: { p_code: string }; Returns: number | null };
+      ai_consume: { Args: { p_units: number }; Returns: string | null };
+      owner_people: { Args: Record<PropertyKey, never>; Returns: { user_id: string; email: string; status: string; trial_ends_at: string | null; discount_percent: number | null; link_label: string | null; items: number; created_at: string }[] };
+      owner_links: { Args: Record<PropertyKey, never>; Returns: Database["public"]["Tables"]["discount_links"]["Row"][] };
+      owner_create_link: { Args: { p_label: string; p_percent: number; p_max_uses: number }; Returns: string };
+      owner_stop_link: { Args: { p_code: string }; Returns: undefined };
+      owner_set_access: { Args: { p_user: string; p_status: string }; Returns: undefined };
+      owner_config: { Args: { p_trial_days?: number | null; p_max_trials?: number | null }; Returns: { trial_days: number; max_trials: number }[] };
       stock_watchlist: { Args: Record<PropertyKey, never>; Returns: { id: string; title: string; temu_url: string | null; temu_goods_id: string | null; stock_choice: Json; stock_state: string; stock_checked_at: string | null; check_hours: number }[] };
       stock_targets: { Args: { p_ids: string[] }; Returns: { id: string; title: string; stock_choice: Json; stock_state: string; stock_left: number | null; stock_price_cents: number | null; stock_checked_at: string | null; stock_watch: boolean }[] };
       stock_record: { Args: { p_id: string; p_checked_at: string; p_prev_state: string; p_state: string | null; p_left: number | null; p_price_cents: number | null; p_snapshot: Json | null; p_problem: string | null; p_alerts: Json | null; p_goods_id?: string | null }; Returns: Database["public"]["Tables"]["stock_alerts"]["Row"][] };

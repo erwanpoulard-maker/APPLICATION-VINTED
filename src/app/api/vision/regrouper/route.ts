@@ -3,6 +3,7 @@ import { zodOutputFormat } from "@anthropic-ai/sdk/helpers/zod";
 import { createClient } from "@/lib/supabase/server";
 import { isSupabaseConfigured } from "@/lib/supabase/env";
 import { VISION_MODEL as MODEL, VISION_SYSTEM_PROMPT, VisionOutputSchema, VisionRequestSchema } from "@/lib/vision/schema";
+import { consumeAi } from "@/lib/acces/ia";
 import { buildSegments } from "@/lib/vision/segments";
 import type { VisionErrorCode } from "@/lib/vision/types";
 
@@ -39,6 +40,8 @@ export async function POST(request: Request) {
   const parsed = VisionRequestSchema.safeParse(await request.json().catch(() => null));
   if (!parsed.success) return fail("requete_invalide", "Photos illisibles pour l’analyse.", 400);
   const { photos, expectedGarments, defaultBrand } = parsed.data;
+  const refus = await consumeAi(photos.length);
+  if (refus) return fail("limite", refus, 403);
 
   const content: Anthropic.ContentBlockParam[] = [];
   for (const p of photos) {
