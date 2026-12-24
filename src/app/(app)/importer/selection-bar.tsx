@@ -43,10 +43,10 @@ export function SelectionBar({
     <div
       role="toolbar"
       aria-label="Photos sélectionnées"
-      className="fixed bottom-[calc(5.5rem+env(safe-area-inset-bottom))] left-1/2 md:bottom-4 z-40 flex w-[min(820px,calc(100vw-2rem))] -translate-x-1/2 flex-wrap items-center gap-2 border border-pin bg-surface px-4 py-3"
+      className="fixed bottom-[calc(5.5rem+env(safe-area-inset-bottom))] left-1/2 md:bottom-5 z-40 flex w-[min(900px,calc(100vw-2rem))] -translate-x-1/2 flex-wrap items-center gap-3 bg-ink px-5 py-4 text-white"
     >
-      <strong className="text-sm">{plural(count, "photo(s) sélectionnée(s)")}</strong>
-      <label className="flex items-center gap-1.5 text-sm">
+      <strong>{plural(count, "photo(s) sélectionnée(s)")}</strong>
+      <label className="flex items-center gap-2">
         Déplacer vers le vêtement
         <input
           ref={inputRef}
@@ -65,22 +65,22 @@ export function SelectionBar({
               move();
             } else if (e.key === "Escape") onClear();
           }}
-          className="h-8 w-16 border border-line-strong bg-surface px-2 text-sm tabular-nums"
+          className="w-16 text-ink tabular-nums"
         />
       </label>
-      <Button className="h-8 px-3 text-xs" onClick={move}>
+      <Button onClick={move}>
         Déplacer
       </Button>
-      <Button className="h-8 px-3 text-xs" onClick={onNewGroup}>
+      <Button onClick={onNewGroup}>
         Nouveau vêtement
       </Button>
-      <Button className="h-8 px-3 text-xs" onClick={onTrash}>
-        🗑 Corbeille
+      <Button onClick={onTrash}>
+        Corbeille
       </Button>
-      <button type="button" onClick={onClear} className="ml-auto text-xs text-subtle underline">
+      <button type="button" onClick={onClear} className="ml-auto rv-lien">
         Tout désélectionner
       </button>
-      {error ? <span className="w-full text-xs text-warn-ink">{error}</span> : null}
+      {error ? <span className="w-full font-bold text-jaune">{error}</span> : null}
     </div>
   );
 }

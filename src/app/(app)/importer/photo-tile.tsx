@@ -1,6 +1,8 @@
 "use client";
 
+import type { ReactNode } from "react";
 import { cn } from "@/components/ui/cn";
+import { Trait } from "@/components/ui/icons";
 import type { PhotoView } from "@/lib/vision/types";
 
 export const VIEW_LABEL: Partial<Record<PhotoView, string>> = {
@@ -16,7 +18,7 @@ export const VIEW_LABEL: Partial<Record<PhotoView, string>> = {
 };
 
 export interface TileAction {
-  label: string;
+  label: ReactNode;
   title: string;
   onClick: () => void;
   disabled?: boolean;
@@ -59,7 +61,7 @@ export function PhotoTile({
         e.dataTransfer.effectAllowed = "move";
       }}
       data-photo-id={photoId}
-      className={cn("group relative flex flex-col overflow-hidden border bg-sunken", selected ? "border-pin ring-2 ring-pin" : "border-line")}
+      className={cn("group relative flex flex-col overflow-hidden bg-sunken", selected && "outline-4 outline-pin")}
     >
       <button type="button" onClick={onOpen} className="block aspect-[3/4] w-full cursor-zoom-in bg-placeholder p-0" title={name}>
         {url ? (
@@ -70,7 +72,7 @@ export function PhotoTile({
         )}
       </button>
       {main ? (
-        <span className="absolute top-1.5 left-1.5 bg-pin px-1.5 py-0.5 text-xs font-bold text-white">principale</span>
+        <span className="absolute top-0 left-0 bg-pin px-2 py-1 text-xs font-bold text-white">Principale</span>
       ) : null}
       {onRotate ? (
         <button
@@ -78,13 +80,13 @@ export function PhotoTile({
           title="Tourner d’un quart de tour"
           aria-label="Tourner d’un quart de tour"
           onClick={onRotate}
-          className="absolute top-8 right-1.5 flex size-7 items-center justify-center border border-line-strong bg-surface/95 text-sm opacity-0 transition-opacity group-focus-within:opacity-100 group-hover:opacity-100 hover:bg-pin-soft"
+          className="absolute top-8 right-1.5 flex size-9 items-center justify-center bg-white text-ink opacity-0 transition-opacity group-focus-within:opacity-100 group-hover:opacity-100 hover:bg-ink hover:text-white"
         >
-          ↻
+          <Trait name="tourner" size={18} />
         </button>
       ) : null}
       {view && VIEW_LABEL[view] ? (
-        <span className="absolute top-1.5 right-1.5 bg-black/55 px-1.5 py-0.5 text-xs text-white">{VIEW_LABEL[view]}</span>
+        <span className="absolute top-0 right-0 bg-ink px-2 py-1 text-xs text-white">{VIEW_LABEL[view]}</span>
       ) : null}
       <div className="flex items-center gap-1 px-2 py-1.5 text-xs">
         {onSelect ? (
@@ -95,16 +97,16 @@ export function PhotoTile({
             title="Sélectionner (Maj + clic pour une série)"
             onChange={() => undefined}
             onClick={(e) => onSelect(e.shiftKey)}
-            className="size-3.5 shrink-0 accent-pin"
+            className="size-5 shrink-0"
           />
         ) : null}
-        <span className="truncate font-mono text-subtle">{name}</span>
+        <span className="truncate text-subtle max-sm:hidden">{name}</span>
         {time ? <span className="ml-auto shrink-0 text-subtle tabular-nums">{time}</span> : null}
       </div>
       {warning ? <span className="px-2 pb-1.5 text-xs text-warn-ink">{warning}</span> : null}
       <div
         className={cn(
-          "absolute inset-x-1.5 bottom-9 flex flex-wrap justify-center gap-1 opacity-0 transition-opacity",
+          "absolute inset-x-1.5 bottom-11 flex flex-wrap justify-center gap-1 opacity-0 transition-opacity",
           "group-focus-within:opacity-100 group-hover:opacity-100",
         )}
       >
@@ -116,7 +118,7 @@ export function PhotoTile({
             aria-label={a.title}
             disabled={a.disabled}
             onClick={a.onClick}
-            className="h-7 min-w-7 border border-line-strong bg-surface/95 px-1.5 text-xs font-bold hover:bg-pin-soft disabled:opacity-40"
+            className="flex h-9 min-w-9 items-center justify-center bg-white px-2 text-sm font-bold text-ink hover:bg-ink hover:text-white disabled:pointer-events-none disabled:opacity-40"
           >
             {a.label}
           </button>

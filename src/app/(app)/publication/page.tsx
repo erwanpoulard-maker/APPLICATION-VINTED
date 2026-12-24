@@ -1,155 +1,170 @@
-import { plural } from "@/lib/text/plural";
 import { Suspense } from "react";
 import Link from "next/link";
-import { Card, CardTitle } from "@/components/ui/card";
-import { EmptyState, Skeleton } from "@/components/ui/empty-state";
-import { IconSend } from "@/components/ui/icons";
-import { PageHeader } from "@/components/ui/page-header";
 import { ButtonLink } from "@/components/ui/button";
+import { EmptyState } from "@/components/ui/empty-state";
+import { DraftBadge } from "@/components/extension/draft-badge";
+import { DetourageAuto } from "@/components/revers/detourage-auto";
+import { Vetement } from "@/components/revers/vetement";
 import { getPublishPlan, type PlanItem } from "@/lib/data/publishing";
+import { listItems } from "@/lib/data/queries";
 import { WEEKDAYS } from "@/lib/domain/publish-plan";
 import { formatCents } from "@/lib/money";
+import { teinte } from "@/lib/revers/champs";
+import { pieceDe, type Piece } from "@/lib/revers/piece";
+import { plural } from "@/lib/text/plural";
 import { PhotoCheckNote } from "../articles/photo-check-note";
 import { StepButtons } from "../articles/step-buttons";
 import { MainPhotoOffer } from "../articles/main-photo-offer";
 import { PhotosToggle } from "./photos-toggle";
 import { MarkAllReady } from "./mark-all-ready";
-import { DraftBadge } from "@/components/extension/draft-badge";
 import { PublishSettingsForm } from "./publish-settings-form";
 import { DraftSeries } from "./draft-series";
 
-export const metadata = { title: "À publier" };
+export const metadata = { title: "Envoyer sur Vinted" };
 
 const dayFmt = new Intl.DateTimeFormat("fr-FR", { day: "numeric", month: "long", timeZone: "UTC" });
+const majuscule = (m: string) => m.replace(/^./, (c) => c.toUpperCase());
+/** « photos à compléter » est un conseil, pas un blocage : il a sa propre ligne. */
+const bloque = (m: string[]) => m.filter((x) => x !== "photos à compléter");
 
 export default function PublicationPage() {
   return (
-    <>
-      <PageHeader
-        title="À publier"
-        description="Tes annonces prêtes, réparties sur la semaine. Publie celles du jour sur Vinted, puis clique « Marquer en vente » : le planning se recalcule tout seul."
-        actions={<ButtonLink href="/publication/modeles">Modèles d’annonce</ButtonLink>}
-      />
-      <Suspense fallback={<Skeleton className="h-96" />}>
-        <Plan />
-      </Suspense>
-    </>
+    <Suspense fallback={<div className="rv-envoi rv-plein bg-placeholder!" aria-hidden="true" />}>
+      <Plan />
+    </Suspense>
   );
 }
 
 async function Plan() {
-  const data = await getPublishPlan();
+  const [data, rows] = await Promise.all([getPublishPlan(), listItems()]);
   if (!data) return <EmptyState title="Base de données non branchée" />;
   const { settings, plan, notReady, publishedToday, readyCount } = data;
-  // Brouillons en série : les prêtes d'abord, puis les incomplètes (l'avertissement reste, il ne bloque plus).
+  const pieces = new Map((rows ?? []).map((r) => [r.id, pieceDe(r)]));
+  const versSerie = (i: PlanItem, missing?: string[]) => {
+    const p = pieces.get(i.id);
+    if (!p) return [];
+    const { id, code, titre, taille, prix, champ, img, aDetourer } = p;
+    return [{ id, code, titre, taille, prix, champ, img, aDetourer, missing }];
+  };
+  // Les prêtes d'abord, puis les incomplètes : elles partent quand même, Vinted garde un brouillon à finir.
   // Seule exception : sans aucune photo, Vinted n'enregistre pas l'annonce.
-  const shown = (m: string[]) => m.filter((x) => x !== "photos à compléter");
-  const seriesItems = [
-    ...[...plan.days.flatMap((d) => d.items), ...plan.later].map((i) => ({ code: i.code, title: i.title ?? "Sans titre", thumbUrl: i.thumbUrl })),
-    ...notReady
-      .filter((i) => !i.missing.includes("photos"))
-      .map((i) => ({ code: i.code, title: i.title ?? "Sans titre", thumbUrl: i.thumbUrl, missing: shown(i.missing) })),
+  const serie = [
+    ...[...plan.days.flatMap((d) => d.items), ...plan.later].flatMap((i) => versSerie(i)),
+    ...notReady.filter((i) => !i.missing.includes("photos")).flatMap((i) => versSerie(i, bloque(i.missing))),
   ];
   const noPhoto = notReady.filter((i) => i.missing.includes("photos")).length;
   const hour = settings.publish.time.replace(":", " h ").replace(/ 00$/, "");
+  const seulementPhotos = notReady.filter((i) => bloque(i.missing).length === 0);
+  const aFinir = notReady.filter((i) => bloque(i.missing).length > 0);
 
   return (
-    <div className="flex flex-col gap-4">
-      <Card>
-        <CardTitle aside={`${plural(readyCount, "annonce(s) prête(s)")} · ${plural(publishedToday, "publiée(s)")} aujourd’hui`}>Mon rythme</CardTitle>
-        <PublishSettingsForm initial={settings.publish} dbReady={settings.dbReady} />
-      </Card>
-
-      {seriesItems.length || noPhoto ? <DraftSeries items={seriesItems} noPhoto={noPhoto} /> : null}
-
-      {readyCount === 0 ? (
-        <EmptyState icon={<IconSend />} title="Aucune annonce prête">
-          Une annonce est prête quand elle a un titre, un prix, une catégorie, un état et une photo du vêtement en entier. Une fiche que tu enregistres est validée telle quelle. Les autres peuvent quand même partir en brouillon sur Vinted, avec le bouton ci-dessus.
-        </EmptyState>
+    <>
+      {serie.length ? (
+        <DraftSeries items={serie} noPhoto={noPhoto} />
       ) : (
-        <div className="grid gap-4 lg:grid-cols-2">
-          {plan.days
-            .filter((d) => d.items.length > 0 || d.isToday)
-            .map((d) => (
-              <Card key={d.date} className={d.isToday ? "border-pin" : undefined}>
-                <CardTitle aside={d.items.length ? `${plural(d.items.length, "annonce(s)")} à ${hour}` : undefined}>
-                  {d.isToday ? "Aujourd’hui" : WEEKDAYS[d.weekday].replace(/^./, (c) => c.toUpperCase())}{" "}
-                  <span className="font-normal text-subtle">{dayFmt.format(new Date(`${d.date}T12:00:00Z`))}</span>
-                </CardTitle>
-                {d.items.length === 0 ? (
-                  <p className="m-0 text-sm text-subtle">{d.capacity === 0 ? "Le rythme du jour est atteint. Bravo." : "Rien de prévu."}</p>
-                ) : (
-                  <PlanList items={d.items} />
-                )}
-              </Card>
-            ))}
-          {plan.later.length ? (
-            <Card>
-              <CardTitle aside={`${plural(plan.later.length, "annonce(s)")}`}>Plus tard</CardTitle>
-              <PlanList items={plan.later} />
-            </Card>
-          ) : null}
+        <div className="rv-plein">
+          <EmptyState title="Rien à envoyer" action={<ButtonLink href="/importer" variant="primary">Importer des photos</ButtonLink>}>
+            Tous vos articles sont déjà en vente ou vendus. Une nouvelle séance remplira la file.
+          </EmptyState>
         </div>
       )}
 
-      {notReady.length ? (
-        <Card>
-          <CardTitle aside="tu peux quand même les mettre en brouillon ci-dessus">Pas encore prêtes</CardTitle>
-          <MarkAllReady
-            ids={notReady.filter((i) => i.missing.every((m) => m === "photos à compléter")).map((i) => i.id)}
-            others={notReady.filter((i) => i.missing.some((m) => m !== "photos à compléter")).length}
-          />
-          <ul className="m-0 flex list-none flex-col p-0">
-            {notReady.map((i) => (
-              <li key={i.id} className="flex flex-wrap items-center gap-3 border-b border-line py-2 last:border-0">
-                <Link href={`/articles/${i.code}/modifier`} className="flex flex-1 items-center gap-3 no-underline">
-                  <span className="font-mono text-xs whitespace-nowrap text-subtle">{i.code}</span>
-                  <span className="text-sm font-bold">{i.title ?? "Sans titre"}</span>
-                </Link>
-                {i.missing.some((m) => m !== "photos à compléter") ? (
-                  <span className="text-xs text-warn-ink">manque : {i.missing.filter((m) => m !== "photos à compléter").join(", ")}</span>
-                ) : null}
-                <PhotosToggle code={i.code} />
-                {i.photoNote ? (
-                  <div className="basis-full">
-                    <PhotoCheckNote itemId={i.id} sentence={i.photoNote} compact />
-                  </div>
-                ) : null}
-              </li>
-            ))}
-          </ul>
-        </Card>
-      ) : null}
+      <section className="rv-page rv-plein">
+        <div className="rv-carte">
+          <h2 className="rv-h2">Votre rythme</h2>
+          <p className="rv-soush">
+            {plural(readyCount, "annonce(s) prête(s)")}, {plural(publishedToday, "publiée(s)")} aujourd’hui. Un peu chaque jour garde votre dressing en haut des résultats.
+          </p>
+          <PublishSettingsForm initial={settings.publish} dbReady={settings.dbReady} />
+        </div>
 
-      <p className="m-0 text-xs text-subtle">
-        Vendia ne publie rien à ta place : il te dit quoi publier et quand. Publier chaque jour un peu, plutôt que tout d’un coup, garde ton dressing en haut des
-        résultats. Tes conseils parlent de 6 à 10 annonces par jour ; règle le rythme ci-dessus.
-      </p>
-    </div>
+        {readyCount ? (
+          <div className="rv-jours">
+            {plan.days
+              .filter((d) => d.items.length > 0 || d.isToday)
+              .map((d) => (
+                <div key={d.date} className="rv-carte" data-auj={d.isToday || undefined}>
+                  <h2 className="rv-h2">{d.isToday ? "Aujourd’hui" : majuscule(WEEKDAYS[d.weekday])}</h2>
+                  <p className="rv-soush">
+                    {dayFmt.format(new Date(`${d.date}T12:00:00Z`))}
+                    {d.items.length ? `, à ${hour}` : ""}
+                  </p>
+                  {d.items.length ? <PlanList items={d.items} pieces={pieces} /> : <p className="m-0">{d.capacity === 0 ? "Le rythme du jour est atteint. Bravo." : "Rien de prévu."}</p>}
+                </div>
+              ))}
+            {plan.later.length ? (
+              <div className="rv-carte">
+                <h2 className="rv-h2">Plus tard</h2>
+                <p className="rv-soush">{plural(plan.later.length, "annonce(s)")}</p>
+                <PlanList items={plan.later} pieces={pieces} />
+              </div>
+            ) : null}
+          </div>
+        ) : null}
+
+        {aFinir.length ? (
+          <div className="rv-appel" style={teinte("jaune")}>
+            <div>
+              <h2>{plural(aFinir.length, "article(s)")} à finir</h2>
+              <p>Une taille, un prix ou une catégorie manque encore. Une question à la fois, c’est vite réglé.</p>
+            </div>
+            <ButtonLink href="/articles/finir" variant="primary" className="rv-noir">
+              Les finir
+            </ButtonLink>
+          </div>
+        ) : null}
+
+        {seulementPhotos.length ? (
+          <div className="rv-carte">
+            <h2 className="rv-h2">Il manque peut-être une photo</h2>
+            <MarkAllReady ids={seulementPhotos.map((i) => i.id)} />
+            <ul className="rv-planlist">
+              {seulementPhotos.map((i) => (
+                <li key={i.id}>
+                  <Ligne item={i} piece={pieces.get(i.id)} />
+                  <PhotosToggle code={i.code} />
+                  {i.photoNote ? (
+                    <div className="basis-full">
+                      <PhotoCheckNote itemId={i.id} sentence={i.photoNote} compact />
+                    </div>
+                  ) : null}
+                </li>
+              ))}
+            </ul>
+          </div>
+        ) : null}
+      </section>
+      <DetourageAuto photos={serie.map((p) => p.aDetourer)} />
+    </>
   );
 }
 
-function PlanList({ items }: { items: PlanItem[] }) {
+function Ligne({ item: i, piece }: { item: PlanItem; piece?: Piece }) {
   return (
-    <ul className="m-0 flex list-none flex-col p-0">
+    <Link href={`/articles/${i.code}`} className="rv-ligne">
+      <span className="rv-c" style={teinte(piece?.champ ?? "ciel")}>
+        <Vetement piece={piece ?? { img: i.thumbUrl, aDetourer: null }} />
+      </span>
+      <span className="rv-n">
+        {i.title ?? "Sans titre"}
+        <small>{[i.code, i.priceCents ? formatCents(i.priceCents, { round: true }) : null].filter(Boolean).join(", ")}</small>
+      </span>
+    </Link>
+  );
+}
+
+function PlanList({ items, pieces }: { items: PlanItem[]; pieces: Map<string, Piece> }) {
+  return (
+    <ul className="rv-planlist">
       {items.map((i) => (
-        <li key={i.id} className="flex flex-wrap items-center gap-3 border-b border-line py-2 last:border-0">
-          {i.thumbUrl ? (
-            // eslint-disable-next-line @next/next/no-img-element
-            <img src={i.thumbUrl} alt="" className="h-11 w-11 shrink-0 object-cover" />
-          ) : (
-            <span className="h-11 w-11 shrink-0 bg-sunken" />
-          )}
-          <Link href={`/articles/${i.code}`} className="flex min-w-0 flex-1 flex-col no-underline">
-            <span className="truncate text-sm font-bold">{i.title}</span>
-            <span className="font-mono text-xs whitespace-nowrap text-subtle">
-              {i.code} · {formatCents(i.priceCents)}
-            </span>
-          </Link>
+        <li key={i.id}>
+          <Ligne item={i} piece={pieces.get(i.id)} />
           <DraftBadge code={i.code} />
-          <PhotosToggle code={i.code} />
-          {i.mainPhoto ? <MainPhotoOffer photo={i.mainPhoto} compact /> : null}
-          <StepButtons itemId={i.id} status={i.status} priceCents={i.priceCents} compact />
+          <span className="rv-gestes">
+            {i.mainPhoto ? <MainPhotoOffer photo={i.mainPhoto} compact /> : null}
+            <PhotosToggle code={i.code} />
+            <StepButtons itemId={i.id} status={i.status} priceCents={i.priceCents} compact muted />
+          </span>
         </li>
       ))}
     </ul>

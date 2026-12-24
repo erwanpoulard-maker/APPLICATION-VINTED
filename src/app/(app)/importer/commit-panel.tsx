@@ -87,7 +87,7 @@ export function CommitPanel({
   };
 
   return (
-    <Card className="border-pin">
+    <Card id="creer" className="scroll-mt-20">
       <CardTitle aside="chaque vêtement devient un article avec ses photos">Créer les articles</CardTitle>
       <p className="m-0 mb-3 text-sm text-muted">
         Une photo oubliée ou un vêtement déjà en ligne ? Choisissez l’article dans la liste : les photos s’ajoutent à la fin de cet article.
@@ -97,23 +97,23 @@ export function CommitPanel({
           Vous aviez saisi {plural(awaiting.length, "article(s)")} sans photo : les vêtements leur sont attribués dans l’ordre de prise de vue. Changez-le si besoin.
         </p>
       ) : null}
-      <ol className="m-0 flex list-none flex-col gap-2 p-0">
+      <ol className="m-0 flex list-none flex-col border-t border-line p-0">
         {grouping.groups.map((g, i) => {
           const main = byId.get(g.photoIds[0]);
           return (
-            <li key={g.key} className="flex flex-wrap items-center gap-3 border border-line px-3 py-2">
+            <li key={g.key} className="flex flex-wrap items-center gap-4 border-b border-line py-2.5">
               {main?.thumbUrl ? (
                 // eslint-disable-next-line @next/next/no-img-element -- image locale (objet Blob)
-                <img src={main.thumbUrl} alt="" className="size-12 object-cover" />
+                <img src={main.thumbUrl} alt="" className="h-16 w-14 object-cover" />
               ) : (
-                <span className="size-12 bg-placeholder" />
+                <span className="h-16 w-14 bg-placeholder" />
               )}
-              <span className="min-w-0 flex-1 text-sm">
-                <strong>Vêtement {i + 1}</strong> · {plural(g.photoIds.length, "photo(s)")}
+              <span className="min-w-0 flex-1">
+                <strong>Vêtement {i + 1}</strong>, {plural(g.photoIds.length, "photo(s)")}
                 {describeGarment(g.info) ? <span className="block truncate text-subtle">{describeGarment(g.info)}</span> : null}
               </span>
               <TargetSelect
-                className="h-10 w-full border border-line-strong bg-surface px-2 text-sm md:h-[34px] md:w-auto md:max-w-[300px]"
+                className="w-full md:w-auto md:max-w-[320px]"
                 label={`Article pour le vêtement ${i + 1}`}
                 value={target(g.key)}
                 onChange={(v) => onTarget(g.key, v === NEW ? null : v)}
@@ -134,19 +134,19 @@ export function CommitPanel({
         <p className="m-0 mt-2 text-sm text-subtle">{plural(grouping.trash.length, "photo(s)")} à la corbeille ne seront pas envoyées (elles restent sur votre appareil).</p>
       ) : null}
       {duplicateTarget ? (
-        <p role="alert" className="m-0 mt-3 border border-warn-line bg-warn-soft px-3 py-2 text-sm text-warn-ink">
+        <p role="alert" className="m-0 mt-3 bg-jaune px-4 py-3 font-semibold">
           Deux vêtements visent le même article : choisissez-en un autre ou « Nouvel article ».
         </p>
       ) : null}
       {error ? (
-        <p role="alert" className="m-0 mt-3 border border-warn-line bg-warn-soft px-3 py-2 text-sm text-warn-ink">
+        <p role="alert" className="m-0 mt-3 bg-jaune px-4 py-3 font-semibold">
           {error}
         </p>
       ) : null}
-      <label className="mt-3 flex items-start gap-2 border border-line px-3 py-2 text-sm">
+      <label className="mt-5 flex items-start gap-3">
         <input
           type="checkbox"
-          className="mt-1 accent-pin"
+          className="mt-1 size-5"
           checked={retouch}
           disabled={progress != null}
           onChange={(e) => {
@@ -157,7 +157,7 @@ export function CommitPanel({
         <span>
           <strong className="font-bold">Retouche douce automatique</strong>
           <span className="block text-subtle">
-            Lumière, couleur de la lampe, photo redressée et recadrée, fond plus calme. Les originaux sont aussi envoyés, intacts : sur la fiche, le crayon ✎ sert à
+            Lumière, couleur de la lampe, photo redressée et recadrée, fond plus calme. Les originaux sont aussi envoyés, intacts : sur la fiche, vous pouvez
             ajuster ou revenir à l’original.
           </span>
         </span>
@@ -169,7 +169,7 @@ export function CommitPanel({
         {progress ? (
           <span className="flex w-full flex-col gap-1.5 text-sm text-subtle tabular-nums md:w-auto" aria-live="polite">
             <span>
-              {progress.label} · {progress.done} / {progress.total} photos envoyées
+              {progress.label}, {progress.done} sur {progress.total} photos envoyées
             </span>
             <span className="h-2 w-full overflow-hidden bg-sunken md:w-64" aria-hidden="true">
               <span className="block h-full bg-pin transition-[width]" style={{ width: `${progress.total ? Math.round((progress.done / progress.total) * 100) : 0}%` }} />

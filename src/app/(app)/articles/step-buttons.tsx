@@ -91,8 +91,8 @@ export function StepButtons({
         </Button>
       ) : null}
       {back && !askPrice ? (
-        <button type="button" title={back.hint} disabled={pending} onClick={() => go(back.to)} className="h-8 border border-line-strong bg-surface px-2.5 text-xs font-bold text-ink hover:bg-pin-soft disabled:opacity-40">
-          ↩ {back.label}
+        <button type="button" title={back.hint} disabled={pending} onClick={() => go(back.to)} className="rv-lien disabled:opacity-40">
+          {back.label}
         </button>
       ) : null}
       {done && !pending ? <span role="status" className="text-xs text-pin-ink">{done}</span> : null}

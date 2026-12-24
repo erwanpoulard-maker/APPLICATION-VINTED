@@ -135,6 +135,11 @@ const TRAITS = {
   euro: "M19 6a8 8 0 100 12M3 10h11M3 14h11",
   menu: "M4 6h16M4 12h16M4 18h16",
   fermer: "M5 5l14 14M19 5L5 19",
+  deplacer: "M4 8h15M15 4l4 4-4 4M20 16H5M9 12l-4 4 4 4",
+  couper: "M12 3v18M4 7v10M20 7v10",
+  etoile: "M12 4l2.4 5.4 5.9.6-4.4 3.9 1.3 5.8L12 16.7l-5.2 3 1.3-5.8L3.7 10l5.9-.6z",
+  corbeille: "M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13",
+  tourner: "M19 12a7 7 0 11-2.2-5.1M19 4v4h-4",
 } as const;
 export type TraitName = keyof typeof TRAITS;
 

@@ -6,13 +6,13 @@ import { Button } from "@/components/ui/button";
 import { setPhotosCompleteMany } from "../articles/photo-check-actions";
 
 /** Valide d'un coup les photos de tous les articles qui n'attendaient que ça. */
-export function MarkAllReady({ ids, others }: { ids: string[]; others: number }) {
+export function MarkAllReady({ ids }: { ids: string[] }) {
   const router = useRouter();
   const [pending, start] = useTransition();
   const [msg, setMsg] = useState<string | null>(null);
   if (!ids.length) return null;
   return (
-    <div className="flex flex-wrap items-center gap-3 border border-pin/30 bg-pin-soft/50 px-3 py-2">
+    <div className="mb-3 flex flex-wrap items-center gap-x-5 gap-y-2">
       <Button
         variant="primary"
         disabled={pending}
@@ -24,12 +24,9 @@ export function MarkAllReady({ ids, others }: { ids: string[]; others: number })
           })
         }
       >
-        {pending ? "Enregistrement…" : `✓ Tout marquer prêt (${ids.length})`}
+        {pending ? "Enregistrement…" : ids.length > 1 ? `Les ${ids.length} sont prêts comme ça` : "C’est prêt comme ça"}
       </Button>
-      <span className="text-xs text-muted">
-        Les photos de ces {ids.length} articles sont validées d’un coup : ils passent dans le planning.
-        {others ? ` ${others} autre${others > 1 ? "s" : ""} attend${others > 1 ? "ent" : ""} encore un prix, un état ou une catégorie : ouvre la fiche.` : ""}
-      </span>
+      <span className="text-subtle">Vos photos suffisent ? Un clic, et ils passent dans le planning.</span>
       {msg ? <span className="text-xs text-warn-ink">{msg}</span> : null}
     </div>
   );

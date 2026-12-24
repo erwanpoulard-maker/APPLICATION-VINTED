@@ -83,7 +83,7 @@ export function MainPhotoOffer({ photo, compact = false }: { photo: RetouchableP
   ) : null;
 
   if (state === "done") {
-    if (compact) return <span className="text-xs text-subtle">retouchée</span>;
+    if (compact) return <span className="text-sm text-subtle">Retouchée</span>;
     return (
       <p className="m-0 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-subtle">
         Photo principale retouchée : c’est elle qui part sur Vinted.
@@ -113,14 +113,14 @@ export function MainPhotoOffer({ photo, compact = false }: { photo: RetouchableP
 
   if (!open) {
     return (
-      <Button variant="ghost" className="h-8 px-2 text-xs" onClick={() => setOpen(true)} title="Voir la photo principale avant / après retouche douce">
-        Photo principale
-      </Button>
+      <button type="button" className="rv-lien" onClick={() => setOpen(true)} title="Voir la photo principale avant et après une retouche douce">
+        Retoucher
+      </button>
     );
   }
 
   return (
-    <div className="flex w-full basis-full flex-col gap-2 border border-line bg-sunken p-3">
+    <div className="flex w-full basis-full flex-col gap-3 bg-sunken p-4">
       <p className="m-0 text-sm">
         <strong className="font-bold">Retoucher la photo principale ?</strong>{" "}
         <span className="text-muted">Lumière, couleur de la lampe, cadrage. Le vêtement n’est pas modifié, l’original est gardé.</span>
