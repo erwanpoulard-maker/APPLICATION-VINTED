@@ -190,7 +190,7 @@ function knit(){const c=document.createElement('canvas'),w=c.width=Math.min(1600
 $('tapeIn').innerHTML=Array.from({length:181},(_,i)=>`<div class="tk${i%10?'':' m'}"><i></i>${i%10?'':`<span>${i}</span>`}</div>`).join('');
 
 /* disques avec tes vraies photos */
-const D=[['img/1.webp','Pull Tommy · L','22 €'],['img/2.webp','Pull marine · L','24 €'],['img/3.webp','T-shirt BZB · XS','8 €'],['img/4.webp','Détail du motif','—'],['img/5.webp','Pull ajouré','18 €'],['img/1.webp','Pull Tommy · L','22 €'],['img/3.webp','T-shirt BZB','8 €']];
+const D=[['/bienvenue/img/1.webp','Pull Tommy · L','22 €'],['/bienvenue/img/2.webp','Pull marine · L','24 €'],['/bienvenue/img/3.webp','T-shirt BZB · XS','8 €'],['/bienvenue/img/4.webp','Détail du motif','—'],['/bienvenue/img/5.webp','Pull ajouré','18 €'],['/bienvenue/img/1.webp','Pull Tommy · L','22 €'],['/bienvenue/img/3.webp','T-shirt BZB','8 €']];
 const orbit=$('orbit');
 const discs=D.map(([src,l,p],i)=>{const w=document.createElement('div');w.className='dw';w.innerHTML=`<div class="disc"><img src="${src}" alt="" draggable="false"></div><span class="tag">${l} · ${p}</span>`;orbit.appendChild(w);return{w,tag:w.querySelector('.tag'),i,seed:Math.random()}});
 

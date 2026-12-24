@@ -10,5 +10,6 @@ for f in supabase/migrations/*.sql; do
   echo "→ $f"
   run -f "$f"
 done
+run -f supabase/tests/20_securite.sql
 run -f supabase/tests/10_behaviour.sql
 echo "Migrations OK"

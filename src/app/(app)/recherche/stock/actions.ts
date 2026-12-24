@@ -8,6 +8,7 @@ import { cleanChoice, evaluate } from "@/lib/stock/evaluate";
 import { parseTemuLink } from "@/lib/stock/link";
 import { readSnapshotPage } from "@/lib/stock/page";
 import { ensurePushKey, pushToDevices } from "@/lib/stock/push";
+import { isPushEndpoint } from "@/lib/stock/push-host";
 import { STOCK_NOT_READY, stockClient } from "@/lib/stock/store";
 
 type Result = { error?: string };
@@ -144,23 +145,13 @@ export async function pushPublicKey(): Promise<{ key: string | null; error?: str
   return key ? { key } : { key: null, error: STOCK_NOT_READY };
 }
 
-/** Services de notification des navigateurs (Apple, Google, Mozilla, Microsoft) : aucune autre adresse n'est acceptée. */
-const PUSH_HOSTS = [/(^|\.)push\.apple\.com$/, /^fcm\.googleapis\.com$/, /^android\.googleapis\.com$/, /(^|\.)push\.services\.mozilla\.com$/, /\.notify\.windows\.com$/];
-
 export async function savePushSubscription(sub: { endpoint?: unknown; keys?: { p256dh?: unknown; auth?: unknown } }, device: string): Promise<Result> {
   const supabase = await stockClient();
   if (!supabase) return { error: SIGNED_OUT };
   const endpoint = typeof sub?.endpoint === "string" ? sub.endpoint : "";
   const p256dh = typeof sub?.keys?.p256dh === "string" ? sub.keys.p256dh : "";
   const auth = typeof sub?.keys?.auth === "string" ? sub.keys.auth : "";
-  let host = "";
-  try {
-    const u = new URL(endpoint);
-    if (u.protocol === "https:") host = u.hostname.toLowerCase();
-  } catch {
-    // adresse illisible
-  }
-  if (!host || !PUSH_HOSTS.some((re) => re.test(host)) || !p256dh || !auth || endpoint.length > 1000 || p256dh.length > 200 || auth.length > 100)
+  if (!isPushEndpoint(endpoint) || !p256dh || !auth || endpoint.length > 1000 || p256dh.length > 200 || auth.length > 100)
     return { error: "Cet appareil n’a pas donné d’adresse de notification valable." };
   const { error } = await supabase
     .from("push_subscriptions")
