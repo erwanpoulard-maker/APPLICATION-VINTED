@@ -9,6 +9,7 @@ import { rotateStoredPhoto } from "@/lib/photos/rotate-stored";
 import { createClient } from "@/lib/supabase/client";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/components/ui/cn";
+import { Trait } from "@/components/ui/icons";
 import { attachPhotos, detachPhoto, savePhotoOrder, trashItemPhoto, undoTrashItemPhoto } from "../photo-actions";
 import type { Json } from "@/lib/supabase/database.types";
 import { autoRetouch, saveRetouch } from "@/lib/photos/retouch-render";
@@ -159,7 +160,7 @@ export function ItemPhotos({ itemId, photos, loose, retouchReady = true, cut = f
       ) : null}
 
       {undo ? (
-        <div role="status" className="flex items-center gap-2 border border-line bg-sunken px-2.5 py-2 text-sm">
+        <div role="status" className="flex items-center gap-3 bg-sunken px-4 py-3">
           <span className="flex-1">Photo jetée (dans la corbeille).</span>
           <Button
             disabled={pending}
@@ -174,7 +175,7 @@ export function ItemPhotos({ itemId, photos, loose, retouchReady = true, cut = f
             Annuler
           </Button>
           <button type="button" onClick={() => setUndo(null)} aria-label="Fermer" className="px-1 text-subtle hover:text-ink">
-            ✕
+            <Trait name="fermer" size={18} />
           </button>
         </div>
       ) : null}
@@ -220,7 +221,7 @@ export function ItemPhotos({ itemId, photos, loose, retouchReady = true, cut = f
 
       {picking && loose.length > 0 ? (
         <div className="border border-line bg-sunken p-3">
-          <p className="m-0 mb-2 text-sm text-muted">Cochez les photos de cet article, puis « Ajouter ».</p>
+          <p className="m-0 mb-2 text-sm text-muted">Cochez les photos de cet article, puis « Ajouter ».</p>
           <ul className="m-0 grid list-none grid-cols-[repeat(auto-fill,minmax(96px,1fr))] gap-2 p-0">
             {loose.map((p) => {
               const on = selected.includes(p.id);

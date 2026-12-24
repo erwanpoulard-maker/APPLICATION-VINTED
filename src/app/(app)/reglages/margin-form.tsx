@@ -16,7 +16,7 @@ export function MarginForm({ initial }: { initial: string }) {
             inputMode="decimal"
             defaultValue={initial}
             placeholder="0,00 €"
-            className="h-[38px] w-32 border border-line-strong bg-surface px-3 text-sm text-ink outline-none focus:border-pin"
+            className="w-32"
           />
           <Button type="submit" disabled={pending}>
             {pending ? "Enregistrement…" : "Enregistrer"}

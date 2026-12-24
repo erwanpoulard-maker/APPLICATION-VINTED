@@ -24,7 +24,7 @@ export async function ImportShop() {
           </form>
         ))}
       <span className="w-full text-sm">
-        Séance mélangée ? Importez tout ici, puis sur chaque fiche « pas la bonne boutique ? » envoie l’article chez la bonne personne en un clic.
+        Séance mélangée ? Importez tout ici, puis sur chaque fiche « pas la bonne boutique ? » envoie l’article chez la bonne personne en un clic.
       </span>
     </div>
   );

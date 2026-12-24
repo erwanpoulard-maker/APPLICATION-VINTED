@@ -139,6 +139,7 @@
     background: #fff;
   }
   textarea:not(.rv-case, .rv-nu) {
+    font-weight: 400;
     padding-block: 10px;
   }
   input::placeholder,

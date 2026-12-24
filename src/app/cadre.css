@@ -112,7 +112,7 @@
     background: #fff;
   }
   .rv-corps > * { grid-column: corps; min-width: 0; }
-  .rv-corps > .rv-plein { grid-column: plein; }
+  .rv-corps > :is(.rv-plein, .rv-bord) { grid-column: plein; }
   /* Une page faite de grandes scènes touche la barre du haut et le bas de l'écran. */
   .rv-corps:has(> .rv-plein) { padding-block: 0 var(--dock); row-gap: 0; }
 

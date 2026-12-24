@@ -2,7 +2,6 @@ import { Suspense } from "react";
 import { Card, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/empty-state";
 import { PageHeader } from "@/components/ui/page-header";
-import { ButtonLink } from "@/components/ui/button";
 import { getTextTemplates } from "@/lib/data/queries";
 import { resolveCategory } from "@/lib/catalog/vinted";
 import { ListingTemplateForm } from "./listing-template-form";
@@ -14,8 +13,7 @@ export default function TemplatesPage() {
     <>
       <PageHeader
         title="Modèles d’annonce"
-        description="Un modèle par type d’article (« Jean », « Pull laine »…), avec des trous comme {marque} ou {taille} que Vendia remplit avec la fiche. Liez un modèle à une catégorie : il servira tout seul à ses articles. Sinon, choisissez-le sur la fiche."
-        actions={<ButtonLink href="/publication">← À publier</ButtonLink>}
+        description="Un modèle par type d’article (« Jean », « Pull laine »…), avec {marque} ou {taille} que Vendia remplit d’après la fiche. Lié à une catégorie, il sert tout seul à ses articles."
       />
       <Suspense fallback={<Skeleton className="h-96" />}>
         <Templates />
@@ -27,11 +25,11 @@ export default function TemplatesPage() {
 async function Templates() {
   const t = await getTextTemplates();
   return (
-    <div className="flex flex-col gap-4">
+    <div className="flex flex-col gap-10">
       {t.custom.map((m) => (
         <Card key={m.id}>
           <details>
-            <summary className="flex cursor-pointer items-center gap-3 text-sm font-bold">
+            <summary className="flex cursor-pointer items-center gap-3 text-[20px] font-bold">
               {m.name}
               <span className="text-xs font-normal text-subtle">{m.category_key ? (resolveCategory(m.category_key)?.path ?? m.category_key) : "aucune catégorie : à choisir sur la fiche"}</span>
             </summary>

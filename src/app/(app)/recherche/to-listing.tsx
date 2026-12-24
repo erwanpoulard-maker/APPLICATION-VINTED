@@ -4,6 +4,7 @@ import { useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Button, ButtonLink } from "@/components/ui/button";
+import { Trait } from "@/components/ui/icons";
 import { attachPhotos } from "../articles/photo-actions";
 import { uploadPhotosForItem } from "@/lib/photos/add-to-item";
 import { uploadWithRetry } from "@/lib/photos/commit";
@@ -85,7 +86,7 @@ export function ToListing({ productId, progress, forbidden }: { productId: strin
   const write = async (): Promise<string[]> => {
     setBusy("Vendia écrit l’annonce…");
     const r = await post<{ checks: string[]; removed: number }>("/api/recherche/annonce", { id: productId });
-    return [...(r.removed ? [`${r.removed} image(s) de boutique retirée(s) : elles sont dans « Photos à trier ».`] : []), ...r.checks];
+    return [...(r.removed ? [`${r.removed} image(s) de boutique retirée(s) : elles sont dans « Photos à trier ».`] : []), ...r.checks];
   };
 
   const addPhotos = (files: File[]) => {
@@ -120,20 +121,20 @@ export function ToListing({ productId, progress, forbidden }: { productId: strin
   };
 
   return (
-    <section className="flex flex-col gap-3 rounded-md border border-line p-3 text-sm" aria-label="Du produit à l’annonce">
+    <section className="flex flex-col gap-5 bg-sunken p-5" aria-label="Du produit à l’annonce">
       <div className="flex flex-col gap-2">
-        <p className="m-0 font-semibold">1. Vos captures Temu</p>
+        <p className="m-0 text-[18px] font-bold">Vos captures Temu</p>
         {captures.length ? (
           <ul className="m-0 flex list-none flex-wrap gap-2 p-0">
             {captures.map((c) => (
-              <li key={c.path} className="relative size-16 overflow-hidden rounded-md bg-sunken">
+              <li key={c.path} className="relative size-16 overflow-hidden bg-sunken">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 {c.url ? <img src={c.url} alt="Capture Temu" className="size-full object-cover" /> : null}
                 <button
                   type="button"
                   aria-label="Retirer cette capture"
                   disabled={busy != null}
-                  className="absolute top-0 right-0 grid size-7 place-items-center rounded-bl-md bg-black/60 text-white"
+                  className="absolute top-0 right-0 grid size-7 place-items-center bg-ink text-white"
                   onClick={() =>
                     void run(async () => {
                       const r = await removeCapture(productId, c.path);
@@ -142,14 +143,14 @@ export function ToListing({ productId, progress, forbidden }: { productId: strin
                     })
                   }
                 >
-                  ×
+                  <Trait name="fermer" size={16} />
                 </button>
               </li>
             ))}
           </ul>
         ) : null}
         {facts ? (
-          <p className="m-0 text-xs text-subtle">
+          <p className="m-0 text-sm text-subtle">
             Annoncé par Temu : {[facts.material, facts.dimensions, facts.sizes ? `tailles ${facts.sizes}` : null, facts.color, ...facts.features].filter(Boolean).join(" · ")}
           </p>
         ) : null}
@@ -160,28 +161,28 @@ export function ToListing({ productId, progress, forbidden }: { productId: strin
               Ajouter des captures
             </Button>
           ) : null}
-          <span className="text-xs text-subtle">Pour contrôler l’article reçu. Elles ne vont jamais dans l’annonce.</span>
+          <span className="text-sm text-subtle">Pour contrôler l’article reçu. Elles ne vont jamais dans l’annonce.</span>
         </div>
       </div>
 
-      <div className="flex flex-col gap-2 border-t border-line pt-3">
-        <p className="m-0 font-semibold">2. Vos photos de l’article</p>
+      <div className="flex flex-col gap-2 border-t border-line-strong pt-4">
+        <p className="m-0 text-[18px] font-bold">Vos photos de l’article</p>
         {forbidden ? (
-          <p className="m-0 text-xs text-[#a1281b]">Ce produit est marqué interdit sur Vinted : pas d’annonce possible.</p>
+          <p className="m-0 text-xs text-danger">Ce produit est marqué interdit sur Vinted : pas d’annonce possible.</p>
         ) : (
           <>
             {!item ? (
               <>
-                <label className="flex items-start gap-2">
-                  <input type="checkbox" className="mt-1 accent-pin" checked={used} onChange={(e) => setUsed(e.target.checked)} />
+                <label className="flex items-start gap-3">
+                  <input type="checkbox" className="mt-0.5 size-5" checked={used} onChange={(e) => setUsed(e.target.checked)} />
                   <span>
                     Je l’ai reçu et je m’en suis servi
-                    <span className="block text-xs text-subtle">Vinted interdit de revendre du neuf acheté pour ça.</span>
+                    <span className="block text-sm text-subtle">Vinted interdit de revendre du neuf acheté pour ça.</span>
                   </span>
                 </label>
                 <label className="flex flex-wrap items-center gap-2">
                   État réel
-                  <select value={condition} onChange={(e) => setCondition(e.target.value)} className="h-10 rounded-md border border-line-strong px-2">
+                  <select value={condition} onChange={(e) => setCondition(e.target.value)}>
                     {USED_CONDITIONS.map((k) => (
                       <option key={k} value={k}>
                         {CONDITION_LABELS[k]}
@@ -209,7 +210,7 @@ export function ToListing({ productId, progress, forbidden }: { productId: strin
                 </Button>
               ) : null}
             </div>
-            <p className="m-0 text-xs text-subtle">
+            <p className="m-0 text-sm text-subtle">
               {item && photos > 0 ? (
                 <>
                   Relisez l’annonce, puis envoyez-la depuis <Link href="/publication">À publier</Link>.
@@ -224,12 +225,12 @@ export function ToListing({ productId, progress, forbidden }: { productId: strin
 
       <div role="status" aria-live="polite" className="empty:hidden">
         {busy ? (
-          <p className="m-0 flex items-center gap-2 rounded-md bg-sunken px-3 py-2">
-            <span className="inline-block size-3 animate-spin rounded-full border-2 border-pin border-t-transparent" />
+          <p className="m-0 flex items-center gap-2 bg-white px-4 py-3">
+            <span className="rv-tourne" />
             {busy}
           </p>
         ) : notes.length ? (
-          <ul className="m-0 rounded-md bg-[#fff8e8] py-2 pr-3 pl-7 text-xs">
+          <ul className="m-0 bg-jaune py-3 pr-4 pl-8 text-sm">
             {notes.map((n) => (
               <li key={n}>{n}</li>
             ))}
@@ -237,7 +238,7 @@ export function ToListing({ productId, progress, forbidden }: { productId: strin
         ) : null}
       </div>
       {error ? (
-        <p role="alert" className="m-0 rounded-md bg-[#fdeceb] px-3 py-2 text-xs text-[#a1281b]">
+        <p role="alert" className="m-0 bg-danger-soft px-4 py-3 text-sm font-bold text-danger">
           {error}
         </p>
       ) : null}

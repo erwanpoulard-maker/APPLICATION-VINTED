@@ -679,7 +679,7 @@ export function ImportAnalyzer({
                 </h1>
                 <p>
                   <span className="max-md:hidden">Le dossier entier, ou les photos en vrac. Vendia retrouve les vêtements, vous vérifiez.</span>
-                  <span className="md:hidden">Touchez « Sélectionner » dans la pellicule, puis glissez le doigt pour en prendre plusieurs d’un coup.</span> La position GPS n’est jamais gardée.
+                  <span className="md:hidden">Touchez « Sélectionner » dans la pellicule, puis glissez le doigt pour en prendre plusieurs d’un coup.</span> La position GPS n’est jamais gardée.
                 </p>
                 {refus ? (
                   <p role="alert" className="font-bold text-danger">
@@ -743,8 +743,8 @@ export function ImportAnalyzer({
             <CardTitle aside={plural(photos.length, "photo(s)")}>Vérifier la séance</CardTitle>
             {undated > 0 && undated >= photos.length / 2 ? (
               <p role="alert" className="m-0 mb-3 bg-jaune px-4 py-3 text-ink">
-                {plural(undated, "photo(s)")} sur {photos.length} sont arrivées sans heure de prise de vue : elles ne peuvent pas être regroupées toutes seules et restent « En
-                attente ». Sur iPhone, choisissez-les dans la pellicule (pas dans « Fichiers ») ; si ça recommence, envoyez-les depuis le PC comme avant.
+                {plural(undated, "photo(s)")} sur {photos.length} sont arrivées sans heure de prise de vue : elles ne peuvent pas être regroupées toutes seules et restent « En
+                attente ». Sur iPhone, choisissez-les dans la pellicule (pas dans « Fichiers ») ; si ça recommence, envoyez-les depuis le PC comme avant.
               </p>
             ) : null}
             {twins.state === "done" ? (
@@ -813,8 +813,8 @@ export function ImportAnalyzer({
             <Card>
               <CardTitle aside="photos seules ou sans date fiable : jamais rangées d’office">En attente</CardTitle>
               <p className="m-0 mb-3 text-sm text-muted">
-                Glissez-les dans un vêtement ci-dessous, ou faites-en un nouveau vêtement. Sinon elles partent dans « Photos à trier », où « Chercher
-                l’article » retrouve l’article déjà créé auquel elles appartiennent (vous validez).
+                Glissez-les dans un vêtement ci-dessous, ou faites-en un nouveau vêtement. Sinon elles partent dans « Photos à trier », où « Chercher
+                l’article » retrouve l’article déjà créé auquel elles appartiennent (vous validez).
               </p>
               <ul className="m-0 grid list-none grid-cols-[repeat(auto-fill,minmax(150px,1fr))] gap-3 p-0">
                 {unplaced.map((id) => tile(id, null, 0, -1))}
@@ -923,7 +923,7 @@ export function ImportAnalyzer({
                   {g.notes.length ? <p className={cn("m-0 mt-2 text-sm", review ? "text-warn-ink" : "text-subtle")}>{g.notes.join(" · ")}</p> : null}
                   {photoGap(g, targets[g.key]) ? (
                     <p className="m-0 mt-2 text-sm text-warn-ink">
-                      Photos à compléter : {photoGap(g, targets[g.key])}. L’article sera créé quand même, et signalé jusqu’à ce que vous ajoutiez les photos ou cliquiez « C’est bon comme ça ».
+                      Photos à compléter : {photoGap(g, targets[g.key])}. L’article sera créé quand même, et signalé jusqu’à ce que vous ajoutiez les photos ou cliquiez « C’est bon comme ça ».
                     </p>
                   ) : null}
                   {twinKey && twinIndex >= 0 ? (
@@ -1154,10 +1154,10 @@ function GroupRail({
           </button>
         );
       })}
-      <button type="button" {...dropProps(newKey)} onClick={() => onPick(newKey)} className={cn(row, "mt-1 border-dashed", dropTarget === newKey ? "border-pin bg-pin-soft" : "border-line-strong")}>
+      <button type="button" {...dropProps(newKey)} onClick={() => onPick(newKey)} className={cn(row, "mt-1", dropTarget === newKey ? "border-pin bg-pin-soft" : "border-line-strong")}>
         <Trait name="plus" size={18} /> Nouveau vêtement
       </button>
-      <button type="button" {...dropProps(trashKey)} onClick={() => onPick(trashKey)} className={cn(row, "border-dashed", dropTarget === trashKey ? "border-pin bg-pin-soft" : "border-line-strong")}>
+      <button type="button" {...dropProps(trashKey)} onClick={() => onPick(trashKey)} className={cn(row, dropTarget === trashKey ? "border-pin bg-pin-soft" : "border-line-strong")}>
         <Trait name="corbeille" size={18} /> Corbeille
       </button>
     </aside>

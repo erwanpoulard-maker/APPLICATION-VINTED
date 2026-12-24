@@ -47,7 +47,7 @@ async function Listings() {
   if (rows.length === 0)
     return (
       <EmptyState title="Aucune annonce en vente">
-        Après avoir publié un article sur Vinted, cliquez « Marquer en vente »
+        Après avoir publié un article sur Vinted, cliquez « Marquer en vente »
         sur sa fiche : il apparaîtra ici.
       </EmptyState>
     );
@@ -107,7 +107,7 @@ async function Report({
               Pas encore de vente notée dans Vendia.
             </p>
             <p className="m-0 mt-1 text-sm text-muted">
-              Dès que vous cliquez « Marquer vendu » sur une fiche, vous verrez ici
+              Dès que vous cliquez « Marquer vendu » sur une fiche, vous verrez ici
               votre bénéfice, le temps pour vendre, et quelles catégories et
               marques rapportent le plus.
             </p>
@@ -155,7 +155,7 @@ async function Report({
         <Kpi
           label="Temps moyen de vente"
           value={avgDelay != null ? `${avgDelay} j` : "—"}
-          hint="de « en vente » à « vendu »"
+          hint="de « en vente » à « vendu »"
         />
         <Kpi
           label="Argent dans le stock"

@@ -137,7 +137,7 @@ export function StatsSheet({ rows, vues = {} }: { rows: StatsRow[]; vues?: Recor
                 </span>
               </span>
             </Link>
-            <p className="m-0 text-sm sm:max-w-[300px]">{r.verdict.advice}</p>
+            {r.views != null || r.favorites != null ? <p className="m-0 text-sm sm:max-w-[300px]">{r.verdict.advice}</p> : null}
             <div className="flex shrink-0 items-end gap-2">
               {(["v", "f"] as const).map((k) => (
                 <label key={k} className="flex flex-col gap-1 text-xs font-bold">
@@ -159,7 +159,7 @@ export function StatsSheet({ rows, vues = {} }: { rows: StatsRow[]; vues?: Recor
         ))}
       </ul>
 
-      <div data-on={touched.length > 0 || undefined} className="sticky bottom-[var(--dock)] rv-lot z-10 md:bottom-0">
+      <div data-on={touched.length > 0 || undefined} className="rv-lot data-on:sticky data-on:bottom-[var(--dock)] md:sticky z-10 md:bottom-0">
         <Button variant="primary" className={touched.length ? "rv-b" : undefined} onClick={save} disabled={pending || touched.length === 0}>
           {pending ? "Enregistrement…" : touched.length ? `Enregistrer ${touched.length} annonce${touched.length > 1 ? "s" : ""}` : "Enregistrer"}
         </Button>

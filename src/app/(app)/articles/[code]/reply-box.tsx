@@ -64,9 +64,9 @@ export function ReplyBox({ itemId, replies, context }: { itemId: string; replies
         <summary className="cursor-pointer text-xs font-bold text-subtle">J’ai fait une offre : me rappeler de relancer</summary>
         <form action={action} className="mt-2 flex flex-wrap items-center gap-2">
           <input type="hidden" name="item_id" value={itemId} />
-          <input name="buyer" placeholder="Pseudo de l’acheteur" aria-label="Pseudo de l’acheteur" className="h-8 w-40 border border-line-strong bg-surface px-2 text-sm" />
-          <input name="offer" inputMode="decimal" placeholder="Offre, €" aria-label="Montant de l’offre" className="h-8 w-24 border border-line-strong bg-surface px-2 text-sm" />
-          <select name="hours" defaultValue="24" aria-label="Délai" className="h-8 border border-line-strong bg-surface px-2 text-sm">
+          <input name="buyer" placeholder="Pseudo de l’acheteur" aria-label="Pseudo de l’acheteur" className="w-40" />
+          <input name="offer" inputMode="decimal" placeholder="Offre, €" aria-label="Montant de l’offre" className="w-24" />
+          <select name="hours" defaultValue="24" aria-label="Délai">
             <option value="24">dans 24 h</option>
             <option value="48">dans 48 h</option>
             <option value="72">dans 3 jours</option>
@@ -74,7 +74,7 @@ export function ReplyBox({ itemId, replies, context }: { itemId: string; replies
           <Button type="submit" disabled={pending} className="h-8">
             {pending ? "…" : "Me le rappeler"}
           </Button>
-          {state.saved && !pending ? <span className="text-xs text-pin-ink">C’est noté : il apparaîtra dans « Messages ».</span> : null}
+          {state.saved && !pending ? <span className="text-xs text-pin-ink">C’est noté : il apparaîtra dans « Messages ».</span> : null}
           {state.error ? <span className="text-xs text-warn-ink">{state.error}</span> : null}
         </form>
       </details>

@@ -3,34 +3,33 @@
 import { useActionState, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
+import { Trait } from "@/components/ui/icons";
 import { addItemsToLot, deleteLot, removeItemFromLot, saveLot, spreadLotCost, type FormState } from "./actions";
-
-const INPUT = "h-[38px] border border-line-strong bg-surface px-3 text-sm text-ink outline-none focus:border-pin";
 
 export function LotForm({ initial }: { initial?: { id: string; code: string; supplier: string | null; bought_at: string | null; cost: string; notes: string | null } }) {
   const [state, action, pending] = useActionState<FormState, FormData>(saveLot, {});
   return (
-    <form action={action} className="flex flex-wrap items-end gap-2 text-sm">
+    <form action={action} className="flex flex-wrap items-end gap-x-4 gap-y-4 text-sm">
       <input type="hidden" name="id" value={initial?.id ?? ""} />
-      <label className="flex flex-col gap-1 font-bold">
+      <label className="flex flex-col gap-1.5 font-bold">
         Code
-        <input name="code" defaultValue={initial?.code} placeholder="PRL1" className={`${INPUT} w-24 uppercase`} />
+        <input name="code" defaultValue={initial?.code} placeholder="PRL1" className="w-24 uppercase" />
       </label>
-      <label className="flex flex-col gap-1 font-bold">
+      <label className="flex flex-col gap-1.5 font-bold">
         Fournisseur
-        <input name="supplier" defaultValue={initial?.supplier ?? ""} placeholder="Grossiste, friperie…" className={`${INPUT} w-44`} />
+        <input name="supplier" defaultValue={initial?.supplier ?? ""} placeholder="Grossiste, friperie…" className="w-44" />
       </label>
-      <label className="flex flex-col gap-1 font-bold">
+      <label className="flex flex-col gap-1.5 font-bold">
         Acheté le
-        <input name="bought_at" type="date" defaultValue={initial?.bought_at ?? ""} className={INPUT} />
+        <input name="bought_at" type="date" defaultValue={initial?.bought_at ?? ""} />
       </label>
-      <label className="flex flex-col gap-1 font-bold">
+      <label className="flex flex-col gap-1.5 font-bold">
         Prix total
-        <input name="cost" inputMode="decimal" defaultValue={initial?.cost ?? ""} placeholder="120 €" className={`${INPUT} w-24`} />
+        <input name="cost" inputMode="decimal" defaultValue={initial?.cost ?? ""} placeholder="120 €" className="w-24" />
       </label>
-      <label className="flex flex-col gap-1 font-bold">
+      <label className="flex flex-col gap-1.5 font-bold">
         Note
-        <input name="notes" defaultValue={initial?.notes ?? ""} placeholder="40 pièces, grade A" className={`${INPUT} w-48`} />
+        <input name="notes" defaultValue={initial?.notes ?? ""} placeholder="40 pièces, grade A" className="w-48" />
       </label>
       <Button type="submit" variant={initial ? "secondary" : "primary"} disabled={pending}>
         {pending ? "…" : initial ? "Enregistrer" : "Créer le lot"}
@@ -46,7 +45,7 @@ export function AddItemsForm({ lotId }: { lotId: string }) {
   return (
     <form action={action} className="flex flex-wrap items-center gap-2 text-sm">
       <input type="hidden" name="lot_id" value={lotId} />
-      <input name="numbers" placeholder="A-0010 à A-0040, A-0045" aria-label="Numéros des articles" className={`${INPUT} w-64`} />
+      <input name="numbers" placeholder="A-0010 à A-0040, A-0045" aria-label="Numéros des articles" className="w-64" />
       <Button type="submit" disabled={pending}>
         {pending ? "…" : "Ajouter au lot"}
       </Button>
@@ -66,7 +65,7 @@ export function LotActions({ lotId, code, hasCost }: { lotId: string; code: stri
       {hasCost ? (
         <Button
           type="button"
-          className="h-8"
+         
           disabled={pending}
           onClick={() =>
             start(async () => {
@@ -85,7 +84,7 @@ export function LotActions({ lotId, code, hasCost }: { lotId: string; code: stri
           <Button
             type="button"
             variant="danger"
-            className="h-8"
+           
             disabled={pending}
             onClick={() =>
               start(async () => {
@@ -96,12 +95,12 @@ export function LotActions({ lotId, code, hasCost }: { lotId: string; code: stri
           >
             Oui
           </Button>
-          <Button type="button" variant="ghost" className="h-8" onClick={() => setConfirm(false)}>
+          <Button type="button" variant="ghost" onClick={() => setConfirm(false)}>
             Non
           </Button>
         </>
       ) : (
-        <Button type="button" variant="ghost" className="h-8" onClick={() => setConfirm(true)}>
+        <Button type="button" variant="ghost" onClick={() => setConfirm(true)}>
           Supprimer le lot
         </Button>
       )}
@@ -118,7 +117,8 @@ export function RemoveFromLot({ itemId }: { itemId: string }) {
       type="button"
       disabled={pending}
       title="Retirer du lot"
-      className="text-xs text-subtle hover:text-ink"
+      aria-label="Retirer du lot"
+      className="grid size-10 place-items-center text-subtle hover:text-ink"
       onClick={() =>
         start(async () => {
           await removeItemFromLot(itemId);
@@ -126,7 +126,7 @@ export function RemoveFromLot({ itemId }: { itemId: string }) {
         })
       }
     >
-      ✕
+      <Trait name="fermer" size={18} />
     </button>
   );
 }

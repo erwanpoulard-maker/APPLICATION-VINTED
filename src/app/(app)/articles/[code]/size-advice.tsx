@@ -31,7 +31,7 @@ export function SizeAdvice({ itemId, sizing, modelInTitle }: { itemId: string; s
       {proposed ? (
         <div>
           <Button variant="primary" disabled={pending} onClick={() => run(() => applySize(itemId, proposed))}>
-            Mettre la taille « {proposed} »
+            Mettre la taille « {proposed} »
           </Button>
         </div>
       ) : null}

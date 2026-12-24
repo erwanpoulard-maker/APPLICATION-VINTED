@@ -106,15 +106,15 @@ export function VintedAccountWatch() {
 
   if (!created.length && !question && !error) return null;
   return (
-    <div className="flex flex-col gap-2 border border-pin bg-pin/10 px-4 py-3 text-sm">
+    <div className="flex flex-col gap-3 bg-jaune px-5 py-4 text-ink">
       {created.map((c) => (
         <div key={c.id} className="flex flex-wrap items-center gap-2">
           <span className="min-w-0 flex-1">
-            🛍️ Nouveau compte Vinted « <b>{c.login}</b> » : <b>{c.name}</b> a été créée pour lui. Ses articles y seront rangés, et l’argent s’ajoute à votre bénéfice.
+            Nouveau compte Vinted « <b>{c.login}</b> » : <b>{c.name}</b> a été créée pour lui. Ses articles y seront rangés, et l’argent s’ajoute à votre bénéfice.
           </span>
           <form action={switchShop}>
             <input type="hidden" name="shop" value={c.id} />
-            <button type="submit" className="cursor-pointer border border-pin bg-white px-3 py-1.5 text-sm font-bold text-ink hover:bg-sunken">
+            <button type="submit" className="rv-btn rv-b rv-revers">
               Ouvrir {c.name}
             </button>
           </form>
@@ -123,24 +123,24 @@ export function VintedAccountWatch() {
       {question ? (
         <div className="flex flex-col gap-2">
           <p className="m-0">
-            Sur Vinted, vous êtes connecté au compte « <b>{question.account.login || `n° ${question.account.memberId}`}</b> ». À quelle boutique est-il ?
+            Sur Vinted, vous êtes connecté au compte « <b>{question.account.login || `n° ${question.account.memberId}`}</b> ». À quelle boutique est-il ?
           </p>
           <div className="flex flex-wrap gap-2">
             {question.free.map((s) => (
-              <button key={s.id} type="button" disabled={busy} onClick={() => void answer(s.id)} className="cursor-pointer border border-pin bg-pin px-3 py-1.5 text-sm font-bold text-white hover:bg-pin-hover disabled:opacity-60">
+              <button key={s.id} type="button" disabled={busy} onClick={() => void answer(s.id)} className="rv-btn rv-noir rv-revers">
                 C’est {s.name}
               </button>
             ))}
-            <button type="button" disabled={busy} onClick={() => void answer(null)} className="cursor-pointer border border-pin bg-white px-3 py-1.5 text-sm font-bold text-ink hover:bg-sunken disabled:opacity-60">
+            <button type="button" disabled={busy} onClick={() => void answer(null)} className="rv-btn rv-b rv-revers">
               Nouvelle boutique
             </button>
-            <button type="button" disabled={busy} onClick={later} className="cursor-pointer border-0 bg-transparent px-1 text-xs text-subtle underline">
-              plus tard
+            <button type="button" disabled={busy} onClick={later} className="rv-lien">
+              Plus tard
             </button>
           </div>
         </div>
       ) : null}
-      {error ? <p className="m-0 text-warn-ink">{error}</p> : null}
+      {error ? <p className="m-0 font-bold">{error}</p> : null}
     </div>
   );
 }

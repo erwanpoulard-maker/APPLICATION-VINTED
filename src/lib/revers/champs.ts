@@ -40,5 +40,8 @@ export function teinte(champ: Champ): React.CSSProperties {
   return { "--c": c.fond, "--ct": c.texte, "--rv": c.verso } as React.CSSProperties;
 }
 
+/** Les aplats dans l'ordre, pour des rubriques qui se suivent. */
+export const couleurs = (rang: number) => teinte(ORDRE[rang % ORDRE.length]);
+
 /** Couleur au format attendu par WebGL (0 à 1). */
 export const rgb = (hex: string): [number, number, number] => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255) as [number, number, number];

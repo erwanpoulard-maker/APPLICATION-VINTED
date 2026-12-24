@@ -87,7 +87,7 @@ async function Storage({ searchParams }: { searchParams: PageProps<"/rangement">
       {rows === null ? (
         <EmptyState title="Base de données non branchée">Les articles apparaîtront ici dès que Supabase sera configuré.</EmptyState>
       ) : rows.length === 0 ? (
-        <EmptyState icon={<IconBox />} title={q ? `Rien trouvé pour « ${q} »` : unplaced ? "Tout est rangé" : "Aucun article ici"}>
+        <EmptyState icon={<IconBox />} title={q ? `Rien trouvé pour « ${q} »` : unplaced ? "Tout est rangé" : "Aucun article ici"}>
           {q ? "Vérifiez le numéro, ou cherchez par bac ou par marque." : unplaced ? "Chaque article de cette partie a un emplacement." : current.empty}
         </EmptyState>
       ) : (

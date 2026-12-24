@@ -83,7 +83,7 @@ export function CategoryPicker({
           }}
           placeholder="ou cherchez : jean slim, maillot…"
           aria-label="Chercher une catégorie"
-          className={`${INPUT} ${compact ?"w-[200px]" : "w-[240px]"}`}
+          className={`${INPUT} ${compact ? "w-full sm:w-[200px]" : "w-full sm:w-[240px]"}`}
         />
         <datalist id={id}>
           {SEARCHABLE.map((c) => (
@@ -103,7 +103,7 @@ export function CategoryPicker({
                 if (e.target.value) next.push(e.target.value);
                 set(next);
               }}
-              className={`${INPUT} w-auto min-w-[170px]`}
+              className={`${INPUT} w-full sm:w-auto sm:min-w-[170px]`}
             >
               <option value="">Choisir…</option>
               {childrenOf(lvl.parent).map((c) => (
@@ -116,7 +116,7 @@ export function CategoryPicker({
         </div>
       ) : null}
       {category ? (
-        <span className={`text-sm font-semibold ${category.isLeaf ?"text-pin-ink" : "text-warn-ink"}`}>
+        <span className={`text-sm font-semibold ${category.isLeaf ? "text-pin-ink" : "text-warn-ink"}`}>
           {category.path}
           {category.isLeaf ? "" : " · précisez si possible"}
         </span>

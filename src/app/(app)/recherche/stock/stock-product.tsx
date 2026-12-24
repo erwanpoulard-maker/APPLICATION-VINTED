@@ -28,7 +28,7 @@ export interface StockProductView {
 export const STATE_CLS: Record<StockState, string> = {
   inconnu: "bg-sunken text-subtle",
   en_stock: "bg-ciel text-ink",
-  stock_faible: "bg-warn-soft text-warn-ink",
+  stock_faible: "bg-jaune text-ink",
   taille_epuisee: "bg-danger-soft text-danger",
   epuise: "bg-danger-soft text-danger",
   retire: "bg-danger-soft text-danger",
@@ -51,7 +51,7 @@ export function WatchButton({ id }: { id: string }) {
   const { pending, error, run } = useRun();
   return (
     <>
-      <button type="button" disabled={pending} className="border border-line-strong px-3 py-1 text-xs hover:bg-sunken disabled:opacity-60" onClick={() => run(() => setStockWatch(id, true))}>
+      <button type="button" disabled={pending} className="rv-outil" onClick={() => run(() => setStockWatch(id, true))}>
         Suivre le stock
       </button>
       {error ? <span className="w-full text-xs text-danger">{error}</span> : null}
@@ -84,28 +84,28 @@ export function StockProduct({ p }: { p: StockProductView }) {
     const r = await runStockCheck([p.id]);
     setChecking(false);
     if (!r) setError("L’extension n’a pas répondu : rechargez-la dans chrome://extensions, puis réessayez.");
-    else if (!r.checked && !r.tabs) setError("Vérification impossible pour l’instant (voir « Vérification » plus bas).");
+    else if (!r.checked && !r.tabs) setError("Vérification impossible pour l’instant (voir « Vérification » plus bas).");
     router.refresh();
   };
 
   return (
-    <div id={`p-${p.id}`} className={cn("flex flex-col gap-2 py-3", pending && "opacity-70")}>
-      <div className="flex gap-3">
+    <div id={`p-${p.id}`} className={cn("flex flex-col gap-3 py-5", pending && "opacity-70")}>
+      <div className="flex gap-4">
         {p.image ? (
           // eslint-disable-next-line @next/next/no-img-element
-          <img src={p.image} alt="" referrerPolicy="no-referrer" className="size-14 shrink-0 bg-sunken object-cover" />
+          <img src={p.image} alt="" referrerPolicy="no-referrer" className="size-20 shrink-0 bg-sunken object-cover" />
         ) : null}
         <div className="flex min-w-0 flex-1 flex-col gap-1">
           <div className="flex flex-wrap items-center gap-1.5">
-            <span className={cn(" px-2 py-0.5 text-xs font-bold", STATE_CLS[p.state])}>
+            <span className={cn(" px-2.5 py-1 text-xs font-bold", STATE_CLS[p.state])}>
               {p.linked ? STATE_LABEL[p.state] : "Lien Temu manquant"}
               {p.state === "stock_faible" && p.left != null ? ` · ${p.left} restant(s)` : ""}
             </span>
-            {wantedLabel ? <span className="bg-sunken px-2 py-0.5 text-xs">Votre choix : {wantedLabel}</span> : null}
-            {p.status === "achete" ? <span className="bg-pin px-2 py-0.5 text-xs text-white">Acheté</span> : null}
+            {wantedLabel ? <span className="bg-sunken px-2.5 py-1 text-xs">Votre choix : {wantedLabel}</span> : null}
+            {p.status === "achete" ? <span className="bg-pin px-2.5 py-1 text-xs text-white">Acheté</span> : null}
             {p.price ? <span className="text-xs tabular-nums text-subtle">Prix Temu {p.price}</span> : null}
           </div>
-          <h3 className="m-0 text-sm leading-snug font-bold">{p.title}</h3>
+          <h3 className="m-0 text-[20px] leading-tight font-bold">{p.title}</h3>
           {p.linked ? (
             <p className="m-0 text-xs text-subtle">
               {p.checked ? `Vérifié ${p.checked}` : "Pas encore vérifié : ce sera fait depuis Chrome sur votre PC."}
@@ -119,8 +119,8 @@ export function StockProduct({ p }: { p: StockProductView }) {
       {p.linked && p.options.length ? (
         <div className="flex flex-col gap-1.5">
           {p.options.map((o) => (
-            <div key={o.name} className="flex flex-wrap items-center gap-1.5 text-xs">
-              <span className="text-subtle">{o.name} :</span>
+            <div key={o.name} className="flex flex-wrap items-center gap-1">
+              <span className="mr-2 text-sm font-bold">{o.name}</span>
               {o.values.map((v) => (
                 <button
                   key={v.value}
@@ -129,15 +129,8 @@ export function StockProduct({ p }: { p: StockProductView }) {
                   aria-pressed={isPicked(o.name, v.value)}
                   title={v.available ? (v.left != null ? `${v.left} en stock` : "en stock") : "épuisé"}
                   onClick={() => pick(o.name, v.value)}
-                  className={cn(
-                    " border px-2.5 py-1",
-                    isPicked(o.name, v.value)
-                      ? v.available
-                        ? "border-pin bg-pin text-white"
-                        : "border-danger bg-danger text-white line-through"
-                      : "border-line-strong bg-surface hover:bg-sunken",
-                    !v.available && !isPicked(o.name, v.value) && "text-subtle line-through",
-                  )}
+                  className={cn("rv-puce", !v.available && "line-through")}
+                  data-on={isPicked(o.name, v.value) || undefined}
                 >
                   {v.value}
                   {v.available && v.left != null && v.left <= 5 ? ` (${v.left})` : ""}
@@ -162,8 +155,8 @@ export function StockProduct({ p }: { p: StockProductView }) {
           <label htmlFor={`size-${p.id}`} className="text-subtle">
             Taille voulue (facultatif)
           </label>
-          <input id={`size-${p.id}`} value={size} onChange={(e) => setSize(e.target.value)} placeholder="M, 38, Noir…" className="h-8 w-28 border border-line-strong px-2 text-sm" />
-          <button type="submit" disabled={pending} className="border border-line-strong px-3 py-1 hover:bg-sunken">
+          <input id={`size-${p.id}`} value={size} onChange={(e) => setSize(e.target.value)} placeholder="M, 38, Noir…" className="w-28" />
+          <button type="submit" disabled={pending} className="rv-outil no-underline">
             OK
           </button>
           <span className="text-subtle">Les tailles de la page Temu s’afficheront après la première vérification.</span>
@@ -182,7 +175,7 @@ export function StockProduct({ p }: { p: StockProductView }) {
             value={link}
             onChange={(e) => setLink(e.target.value)}
             placeholder="Lien Temu du produit"
-            className="h-9 min-w-0 flex-1 border border-line-strong px-2 text-sm"
+            className="min-w-0 flex-1"
             inputMode="url"
             autoComplete="off"
           />
@@ -194,12 +187,12 @@ export function StockProduct({ p }: { p: StockProductView }) {
 
       <div className="flex flex-wrap items-center gap-1.5 text-sm">
         {p.url && p.linked ? (
-          <a className="border border-line-strong px-3 py-1 no-underline hover:bg-sunken" href={p.url} target="_blank" rel="noreferrer">
+          <a className="rv-outil no-underline" href={p.url} target="_blank" rel="noreferrer">
             Voir sur Temu
           </a>
         ) : null}
         {p.linked && hasExtension ? (
-          <button type="button" disabled={checking} className="border border-line-strong px-3 py-1 hover:bg-sunken disabled:opacity-60" onClick={checkNow}>
+          <button type="button" disabled={checking} className="rv-outil" onClick={checkNow}>
             {checking ? "Vérification…" : "Vérifier maintenant"}
           </button>
         ) : null}

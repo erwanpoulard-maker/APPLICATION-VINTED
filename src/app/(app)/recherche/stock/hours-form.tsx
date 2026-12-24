@@ -26,7 +26,8 @@ export function HoursForm({ hours }: { hours: number }) {
                 if (r.error) setError(r.error);
               })
             }
-            className={h === hours ? " border border-pin bg-pin px-3 py-1 text-white" : " border border-line-strong px-3 py-1 hover:bg-sunken"}
+            className="rv-puce"
+            data-on={h === hours || undefined}
           >
             {h} h
           </button>

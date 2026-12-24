@@ -66,7 +66,7 @@ export function StorageSheet({ rows, known, vues = {} }: { rows: StorageRow[]; k
     setSaved((s) => ({ ...s, ...Object.fromEntries(ids.map((id) => [id, loc])) }));
     setState((s) => ({ ...s, ...Object.fromEntries(ids.map((id) => [id, "saved" as const])) }));
     remember(r.location);
-    setBulkMsg(`${ids.length} article${ids.length > 1 ? "s" : ""} ${loc ? `rangé${ids.length > 1 ? "s" : ""} dans « ${loc} »` : "sans emplacement"}`);
+    setBulkMsg(`${ids.length} article${ids.length > 1 ? "s" : ""} ${loc ? `rangé${ids.length > 1 ? "s" : ""} dans « ${loc} »` : "sans emplacement"}`);
   };
 
   const allChecked = checked.size === rows.length && rows.length > 0;
@@ -83,7 +83,7 @@ export function StorageSheet({ rows, known, vues = {} }: { rows: StorageRow[]; k
       <div className="rv-lot" data-on={checked.size > 0 || undefined}>
         {checked.size === 0 ? (
           <span>
-            <span className="md:hidden">Touchez le champ « Emplacement » d’un article pour le ranger, ou cochez-en plusieurs pour les ranger au même endroit d’un coup.</span>
+            <span className="md:hidden">Touchez le champ « Emplacement » d’un article pour le ranger, ou cochez-en plusieurs pour les ranger au même endroit d’un coup.</span>
             <span className="hidden md:inline">Tapez l’emplacement dans la colonne de droite (Entrée passe à la ligne suivante), ou cochez plusieurs articles pour les ranger au même endroit d’un coup.</span>
           </span>
         ) : (
@@ -180,20 +180,21 @@ export function StorageSheet({ rows, known, vues = {} }: { rows: StorageRow[]; k
                       </div>
                     ) : null}
                   </td>
-                  <td className="pl-9 md:table-cell md:px-3 md:py-2">
+                  <td className="ml-8 flex-1 md:table-cell md:px-3 md:py-2">
                     <StatusBadge status={r.status} />
                     {r.missing.length ? <span className="mt-1 block text-xs text-subtle">manque : {r.missing.join(", ")}</span> : null}
                   </td>
-                  <td className="md:table-cell md:px-3 md:py-2">
+                  <td className="order-1 ml-8 w-full md:table-cell md:w-auto md:px-3 md:py-2">
                     <StepButtons itemId={r.id} status={r.status} priceCents={r.priceCents} muted />
                   </td>
-                  <td className="w-full pl-9 md:table-cell md:w-[190px] md:px-3 md:py-2">
+                  <td className="flex w-[150px] items-center gap-2 md:table-cell md:w-[190px] md:px-3 md:py-2">
+                    <span className="text-xs font-bold md:hidden">Bac</span>
                     <input
                       data-location
                       list="emplacements"
                       autoComplete="off"
                       value={values[r.id] ?? ""}
-                      placeholder="Bac ?"
+                      placeholder="ex. B3"
                       aria-label={`Emplacement de ${r.code}`}
                       onChange={(e) => {
                         const v = e.target.value;
@@ -225,10 +226,10 @@ export function StorageSheet({ rows, known, vues = {} }: { rows: StorageRow[]; k
                       }}
                       onFocus={(e) => e.currentTarget.select()}
                       onBlur={() => void save(r.id)}
-                      className="font-bold"
+                      className="min-w-0 font-bold"
                     />
                   </td>
-                  <td className="pl-9 text-xs empty:hidden md:table-cell md:px-3 md:py-2 md:text-right">
+                  <td className="order-2 ml-8 text-xs md:ml-0 md:table-cell md:px-3 md:py-2 md:text-right">
                     <span className={cn("text-subtle", st === "saved" && "text-pin-ink", typeof st === "object" && "text-warn-ink")}>
                       {st === "saving" ? "Enregistrement…" : st === "saved" ? "Rangé" : typeof st === "object" ? st.error : dirty ? "à enregistrer" : ""}
                     </span>

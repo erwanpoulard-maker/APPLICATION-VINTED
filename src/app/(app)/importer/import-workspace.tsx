@@ -42,7 +42,7 @@ export function ImportWorkspace({
               {crees && rejoints ? `Et ${plural(rejoints, "article(s)")} déjà là ${rejoints > 1 ? "ont" : "a"} reçu ses photos. ` : ""}Il reste la taille, le prix et le bac. Une question à la fois, ici ou sur votre
               autre appareil.
             </p>
-            {result.unsorted ? <p>{plural(result.unsorted, "photo(s)")} sans vêtement {result.unsorted > 1 ? "attendent" : "attend"} dans « Photos à trier ».</p> : null}
+            {result.unsorted ? <p>{plural(result.unsorted, "photo(s)")} sans vêtement {result.unsorted > 1 ? "attendent" : "attend"} dans « Photos à trier ».</p> : null}
           </div>
           <div className="flex flex-wrap items-center gap-x-6 gap-y-3">
             <ButtonLink href="/articles/finir" variant="primary" className="rv-b">

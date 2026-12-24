@@ -18,11 +18,11 @@ export function MoveToShop({ itemId, current, others }: { itemId: string; curren
   if (done)
     return (
       <span className="flex flex-wrap items-center gap-2 bg-ciel px-2.5 py-1.5 text-sm text-ink">
-        ✓ Déplacé dans la boutique de {done.target.name}, sous le n° <b className="font-mono">{done.code}</b>.
+        Déplacé dans la boutique de {done.target.name}, sous le n° <b>{done.code}</b>.
         <form action={switchShop}>
           <input type="hidden" name="shop" value={done.target.id} />
           <input type="hidden" name="back" value={`/articles/${done.code}`} />
-          <button type="submit" className="cursor-pointer border border-ciel bg-white px-2.5 py-0.5 text-xs font-bold text-ink">
+          <button type="submit" className="rv-lien">
             L’ouvrir chez {done.target.name}
           </button>
         </form>
@@ -30,11 +30,11 @@ export function MoveToShop({ itemId, current, others }: { itemId: string; curren
     );
 
   return (
-    <span className="flex flex-wrap items-center gap-1.5 text-sm text-subtle">
-      Boutique : <b className="font-bold text-ink">{current}</b>
+    <span className="flex flex-wrap items-center gap-2.5 text-sm">
+      Boutique : <b className="font-bold">{current}</b>
       {open ? (
         <>
-          <span>→ déplacer vers</span>
+          <span>Déplacer vers</span>
           {others.map((t) => (
             <button
               key={t.id}
@@ -47,19 +47,19 @@ export function MoveToShop({ itemId, current, others }: { itemId: string; curren
                   else setError(r.error ?? "Déplacement impossible.");
                 })
               }
-              className="cursor-pointer border border-line-strong bg-surface px-2.5 py-0.5 text-xs font-bold text-ink hover:bg-sunken disabled:opacity-50"
+              className="rv-outil no-underline"
             >
               {t.name}
             </button>
           ))}
-          <button type="button" onClick={() => setOpen(false)} className="cursor-pointer border-0 bg-transparent p-0 text-xs underline">
-            annuler
+          <button type="button" onClick={() => setOpen(false)} className="rv-lien">
+            Annuler
           </button>
           {pending ? <span>Déplacement…</span> : null}
         </>
       ) : (
-        <button type="button" onClick={() => setOpen(true)} className="cursor-pointer border-0 bg-transparent p-0 text-xs underline">
-          pas la bonne boutique ?
+        <button type="button" onClick={() => setOpen(true)} className="rv-lien">
+          Pas la bonne ?
         </button>
       )}
       {error ? <span className="text-warn-ink">{error}</span> : null}

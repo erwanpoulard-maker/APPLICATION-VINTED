@@ -12,7 +12,7 @@ export default function NewItemPage() {
     <>
       <PageHeader
         title="Nouvel article"
-        description="Le plus rapide reste d’importer la séance photo : les articles se créent tout seuls. Ici, saisie à la main ; le numéro est attribué automatiquement."
+        description="Le plus rapide reste d’importer la séance photo : les articles se créent tout seuls. Ici, saisie à la main ; le numéro est attribué automatiquement."
       />
       <Suspense fallback={<Skeleton className="h-[520px]" />}>
         <NewForm />

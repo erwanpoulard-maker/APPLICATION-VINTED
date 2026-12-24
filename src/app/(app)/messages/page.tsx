@@ -56,7 +56,7 @@ async function Messages() {
           <CardTitle aside={later ? `${plural(later, "autre(s)")} plus tard` : undefined}>À relancer</CardTitle>
           {due.length === 0 ? (
             <p className="m-0 text-sm text-subtle">
-              Personne à relancer. Après une offre envoyée sur Vinted, notez-la depuis la fiche de l’article (« J’ai fait une offre ») : elle revient ici au bout de 24 h.
+              Personne à relancer. Après une offre envoyée sur Vinted, notez-la depuis la fiche de l’article (« J’ai fait une offre ») : elle revient ici au bout de 24 h.
             </p>
           ) : (
             <ul className="m-0 flex list-none flex-col p-0">
@@ -78,7 +78,7 @@ async function Messages() {
         <Card>
           <CardTitle aside="vendus et expédiés récemment">Après-vente</CardTitle>
           {aftersale.length === 0 ? (
-            <p className="m-0 text-sm text-subtle">Rien à envoyer. Un article marqué « Vendu » ou « Expédié » apparaît ici avec le message qui va bien.</p>
+            <p className="m-0 text-sm text-subtle">Rien à envoyer. Un article marqué « Vendu » ou « Expédié » apparaît ici avec le message qui va bien.</p>
           ) : (
             <ul className="m-0 flex list-none flex-col p-0">
               {aftersale.map((a) => {
@@ -124,13 +124,13 @@ async function Messages() {
       </Card>
 
       <Card>
-        <CardTitle aside="pour « je peux l’envoyer demain » et les lots">Envoi et remises lot</CardTitle>
+        <CardTitle aside="pour « je peux l’envoyer demain » et les lots">Envoi et remises lot</CardTitle>
         <MessagingSettingsForm initial={settings} />
       </Card>
 
       <p className="m-0 text-xs text-subtle">
-        Vendia ne lit pas vos conversations Vinted et n’envoie rien : pas de réponse automatique, pas d’offre acceptée à votre place. Les compteurs « copiée » et « a mené à
-        une vente » vous montrent quelles réponses marchent. Les offres se font toujours dans Vinted ; voir aussi la <Link href="/rappels">page Rappels</Link>.
+        Vendia ne lit pas vos conversations Vinted et n’envoie rien : pas de réponse automatique, pas d’offre acceptée à votre place. Les compteurs « copiée » et « a mené à
+        une vente » vous montrent quelles réponses marchent. Les offres se font toujours dans Vinted ; voir aussi la <Link href="/rappels">page Rappels</Link>.
       </p>
     </div>
   );

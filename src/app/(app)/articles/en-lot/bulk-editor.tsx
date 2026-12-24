@@ -81,7 +81,7 @@ export function BulkEditor({ items, brands, vues = {} }: { items: BulkItem[]; br
   }
   if (storage.trim()) {
     input.storage = storage;
-    summary.push(`bac « ${storage.trim()} »`);
+    summary.push(`bac « ${storage.trim()} »`);
   }
   if (condition) {
     input.condition = condition;
@@ -208,7 +208,7 @@ export function BulkEditor({ items, brands, vues = {} }: { items: BulkItem[]; br
                 <input type="checkbox" checked={picked.has(i.id)} onChange={() => toggle(i.id)} className="size-5 shrink-0" />
                 <Vignette vue={vues[i.id]} secours={i.thumbUrl} />
                 <span className="flex min-w-0 flex-1 flex-col">
-                  <span className="truncate font-bold">{i.title ?? "Article sans titre"}</span>
+                  <span className="line-clamp-2 leading-tight font-bold">{i.title ?? "Article sans titre"}</span>
                   <span className="truncate text-xs text-subtle">
                     {[i.code, i.brand, i.size, i.storage ? `bac ${i.storage}` : null].filter(Boolean).join(" · ")}
                   </span>

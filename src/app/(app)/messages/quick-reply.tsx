@@ -70,7 +70,7 @@ const ACTION_LABEL: Record<OfferAdvice["action"], { label: string; tone: string 
   refuser: { label: "Refuser", tone: "tone-orange" },
 };
 
-const INPUT = "w-full border border-line-strong bg-surface px-3 py-2 text-sm text-ink outline-none focus:border-pin";
+const INPUT = "w-full py-2";
 const CHIP = " border px-2.5 py-1 text-xs font-bold transition-colors";
 
 /** Ce qu'on répond, et pourquoi, pour un message et un article. */
@@ -281,7 +281,7 @@ export function QuickReply({
       <label className="flex flex-col gap-1.5 text-sm font-bold">
         <span className="flex items-center gap-2">
           Message reçu sur Vinted
-          <button type="button" onClick={pasteFromClipboard} className="ml-auto border border-line-strong bg-surface px-2.5 py-1 text-xs font-bold text-ink hover:bg-sunken">
+          <button type="button" onClick={pasteFromClipboard} className="ml-auto rv-outil no-underline">
             Coller
           </button>
         </span>
@@ -294,7 +294,7 @@ export function QuickReply({
             update({ text: e.target.value, intents: null, offer: null, edited: null, done: false, ...reuse });
                   }}
           rows={3}
-          placeholder="Collez ici le message de l’acheteur, ex. « Bonjour, tu me le fais à 15 € ? »"
+          placeholder="Collez ici le message de l’acheteur, ex. « Bonjour, tu me le fais à 15 € ? »"
           className={INPUT}
         />
       </label>
@@ -366,7 +366,6 @@ export function QuickReply({
                   onClick={() => toggleIntent(i)}
                   className={cn(CHIP, on ? "border-pin bg-pin-soft text-pin-ink" : "border-line-strong bg-surface text-muted hover:bg-sunken")}
                 >
-                  {on ? "✓ " : ""}
                   {INTENT_LABELS[i]}
                 </button>
               );
@@ -390,7 +389,7 @@ export function QuickReply({
               onChange={(e) => update({ offer: e.target.value, edited: null })}
               placeholder="aucun"
               aria-label="Montant proposé par l’acheteur"
-              className="h-8 w-24 border border-line-strong bg-surface px-2 text-sm"
+              className="w-24"
             />
             <span className="text-xs text-subtle">
               affiché {formatEuroShort(ctx.levels.listed)}
@@ -433,7 +432,7 @@ export function QuickReply({
             <span className="font-bold text-subtle">Ton :</span>
             {!r.litige ? <ToneChip on={entry.tone.vous} onClick={() => setTone("vous")} label="Vouvoyer" /> : <span className="text-subtle">vouvoiement (litige)</span>}
             <ToneChip on={entry.tone.merci} onClick={() => setTone("merci")} label="Ajouter un merci" />
-            <ToneChip on={entry.tone.sansBonjour} onClick={() => setTone("sansBonjour")} label="Sans « Bonjour »" />
+            <ToneChip on={entry.tone.sansBonjour} onClick={() => setTone("sansBonjour")} label="Sans « Bonjour »" />
             <ToneChip on={entry.tone.sansEmoji} onClick={() => setTone("sansEmoji")} label="Sans émoji" />
           </span>
           <textarea
@@ -450,11 +449,11 @@ export function QuickReply({
           ) : null}
           <span className="flex flex-wrap items-center gap-2">
             <Button type="button" variant="primary" onClick={copy}>
-              {copied === "ok" ? "Copié ✓ collez-le dans Vinted" : "Copier la réponse"}
+              {copied === "ok" ? "Copié, collez-le dans Vinted" : "Copier la réponse"}
             </Button>
             {!fixed ? (
               <Button type="button" onClick={goNext}>
-                {pending.filter((e) => e.id !== entry.id).length ? `Message suivant (${pending.filter((e) => e.id !== entry.id).length}) →` : "Nouveau message →"}
+                {pending.filter((e) => e.id !== entry.id).length ? `Message suivant (${pending.filter((e) => e.id !== entry.id).length})` : "Nouveau message →"}
               </Button>
             ) : null}
             {copied === "ko" ? <span className="text-xs text-warn-ink">La copie n’a pas marché : sélectionnez le texte et copiez-le à la main.</span> : null}
@@ -470,7 +469,6 @@ export function QuickReply({
 function ToneChip({ on, onClick, label }: { on: boolean; onClick: () => void; label: string }) {
   return (
     <button type="button" onClick={onClick} aria-pressed={on} className={cn(CHIP, on ? "border-pin bg-pin-soft text-pin-ink" : "border-line-strong bg-surface text-muted hover:bg-sunken")}>
-      {on ? "✓ " : ""}
       {label}
     </button>
   );

@@ -3,7 +3,7 @@
 import { useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Card } from "@/components/ui/card";
+import { couleurs } from "@/lib/revers/champs";
 import { cn } from "@/components/ui/cn";
 import { formatCents, formatCentsInput } from "@/lib/money";
 import { temuSearchUrl, vintedSearchUrl, type MarginResult } from "@/lib/sourcing/margin";
@@ -66,7 +66,7 @@ function StockLine({ row }: { row: ProductRow }) {
   const wanted = choiceLabel(cleanChoice(row.stock_choice));
   return (
     <Link href={`/recherche/stock#p-${row.id}`} className="flex flex-wrap items-center gap-1.5 self-start text-xs no-underline">
-      <span className={cn(" px-2 py-0.5 font-bold", linked ? STATE_CLS[state] : "bg-warn-soft text-warn-ink")}>
+      <span className={cn("px-2.5 py-1 font-bold", linked ? STATE_CLS[state] : "bg-warn-soft text-warn-ink")}>
         {linked ? `Stock Temu : ${STATE_LABEL[state].toLowerCase()}` : "Stock : ajoutez le lien Temu"}
         {linked && state === "stock_faible" && row.stock_left != null ? ` (${row.stock_left})` : ""}
       </span>
@@ -89,10 +89,10 @@ const SHIP: Record<string, string> = { petit: "petit colis", moyen: "colis moyen
 function DeepBlock({ deep }: { deep: DeepAnalysis }) {
   const q = deep.quality;
   return (
-    <div className="flex flex-col gap-2 bg-sunken p-3 text-sm leading-snug">
+    <div className="flex flex-col gap-4 bg-sunken p-5 text-sm">
       <p className="m-0 font-bold">{deep.verdict}</p>
       <div>
-        <p className="m-0 text-xs font-bold text-subtle">Qualité</p>
+        <p className="m-0 mb-1 font-bold">Qualité</p>
         {q.materials ? <p className="m-0">Matières : {q.materials}</p> : null}
         <p className="m-0">Finitions : {q.finishing}</p>
         <p className="m-0">Face à Zara / H&amp;M : {q.vs_mid_market}</p>
@@ -101,19 +101,19 @@ function DeepBlock({ deep }: { deep: DeepAnalysis }) {
         <p className="m-0 text-subtle">Pour le revendre en très bon état : {q.care_tips}</p>
       </div>
       <div>
-        <p className="m-0 text-xs font-bold text-subtle">Marché</p>
+        <p className="m-0 mb-1 font-bold">Marché</p>
         <p className="m-0">{deep.market.competition}</p>
         <p className="m-0">Acheteur type : {deep.market.buyer_profile}</p>
         {deep.market.season ? <p className="m-0">Saison : {deep.market.season}</p> : null}
       </div>
       <div>
-        <p className="m-0 text-xs font-bold text-subtle">Acheter sur Temu</p>
+        <p className="m-0 mb-1 font-bold">Acheter sur Temu</p>
         <p className="m-0">{deep.buy_advice}</p>
       </div>
       <div>
-        <p className="m-0 text-xs font-bold text-subtle">Annonce Vinted</p>
+        <p className="m-0 mb-1 font-bold">Annonce Vinted</p>
         <p className="m-0 font-bold">{deep.listing.vinted_title}</p>
-        <ul className="m-0 pl-4">
+        <ul className="m-0 pl-5">
           {deep.listing.selling_points.map((x) => (
             <li key={x}>{x}</li>
           ))}
@@ -122,8 +122,8 @@ function DeepBlock({ deep }: { deep: DeepAnalysis }) {
       </div>
       {deep.red_flags.length ? (
         <div>
-          <p className="m-0 text-xs font-bold text-danger">Points de vigilance</p>
-          <ul className="m-0 pl-4">
+          <p className="m-0 mb-1 font-bold text-danger">Points de vigilance</p>
+          <ul className="m-0 pl-5">
             {deep.red_flags.map((x) => (
               <li key={x}>{x}</li>
             ))}
@@ -135,14 +135,14 @@ function DeepBlock({ deep }: { deep: DeepAnalysis }) {
 }
 
 const VERDICT = {
-  acheter: { label: "À acheter", cls: "bg-ciel text-ink" },
-  tester: { label: "À tester", cls: "bg-warn-soft text-warn-ink" },
-  eviter: { label: "À éviter", cls: "bg-danger-soft text-danger" },
+  acheter: { label: "À acheter", cls: "bg-pin text-white" },
+  tester: { label: "À tester", cls: "bg-white text-ink" },
+  eviter: { label: "À éviter", cls: "bg-ink text-white" },
 } as const;
 
 const SOURCE: Record<string, string> = { tendances: "Tendances", capture: "Capture", temu: "Page Temu", saisie: "Saisie" };
 
-export function ProductCard({ row, listing = null }: { row: ProductRow; listing?: ListingProgress | null }) {
+export function ProductCard({ row, rang = 0, listing = null }: { row: ProductRow; rang?: number; listing?: ListingProgress | null }) {
   const router = useRouter();
   const [pending, start] = useTransition();
   const [error, setError] = useState<string | null>(null);
@@ -184,70 +184,64 @@ export function ProductCard({ row, listing = null }: { row: ProductRow; listing?
     });
 
   return (
-    <Card className={cn("gap-3", row.status === "ecarte" && "opacity-60", pending && "opacity-70")}>
-      <div className="flex gap-3">
-        {row.image_url ? (
-          <span className="size-20 shrink-0 overflow-hidden bg-sunken">
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src={row.image_url} alt="" referrerPolicy="no-referrer" className="vd-zoom size-full object-cover" />
+    <article className={cn("rv-produit", row.status === "ecarte" && "opacity-60", pending && "opacity-70")}>
+      <div className="rv-objet" style={couleurs(rang)}>
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        {row.image_url ? <img src={row.image_url} alt="" referrerPolicy="no-referrer" loading="lazy" /> : <span>{(row.category ?? row.title).split(" ")[0]}</span>}
+        <b className={cn(verdict ? verdict.cls : "bg-white text-ink")}>{verdict ? verdict.label : "En attente"}</b>
+      </div>
+      <div className="flex min-w-0 flex-col gap-4">
+        <header className="flex flex-col gap-1.5">
+          <span className="text-xs text-subtle">
+            {[row.analyzed_at ? `Note ${m.score}/100` : null, row.status === "garde" ? "Gardé" : row.status === "achete" ? "Acheté" : null, SOURCE[row.source], row.category].filter(Boolean).join(" · ")}
           </span>
-        ) : null}
-        <div className="flex min-w-0 flex-1 flex-col gap-1">
-          <div className="flex flex-wrap items-center gap-1.5">
-            {verdict ? <span className={cn(" px-2 py-0.5 text-xs font-bold", verdict.cls)}>{verdict.label}</span> : <span className="bg-sunken px-2 py-0.5 text-xs">En attente d’analyse</span>}
-            {row.analyzed_at ? <span className="text-xs tabular-nums text-subtle">note {m.score}/100</span> : null}
-            {row.status === "garde" ? <span className="bg-sunken px-2 py-0.5 text-xs">Gardé</span> : null}
-            {row.status === "achete" ? <span className="bg-pin px-2 py-0.5 text-xs text-white">Acheté</span> : null}
-            <span className="text-xs text-subtle">{[SOURCE[row.source], row.category].filter(Boolean).join(" · ")}</span>
-          </div>
-          <h3 className="m-0 text-sm leading-snug font-bold">{row.title}</h3>
+          <h3 className="m-0 text-[22px] leading-[1.12] font-bold tracking-[-.015em]">{row.title}</h3>
           {row.risk_level !== "ok" ? (
-            <p className={cn("m-0 text-xs", row.risk_level === "interdit" ? "text-danger" : "text-warn-ink")}>
-              {row.risk_level === "interdit" ? "⛔ Interdit : " : "⚠️ Attention : "}
+            <p className={cn("m-0 px-3 py-2 text-sm font-semibold", row.risk_level === "interdit" ? "bg-danger-soft text-danger" : "bg-jaune text-ink")}>
+              {row.risk_level === "interdit" ? "Interdit sur Vinted : " : "Attention : "}
               {row.risk_note ?? "à vérifier avant d’acheter."}
             </p>
           ) : null}
           {row.stock_watch ? <StockLine row={row} /> : null}
-        </div>
-      </div>
+        </header>
 
-      <dl className="m-0 grid grid-cols-3 gap-2 text-sm">
-        <div>
-          <dt className="text-xs text-subtle">{row.bought_price_cents != null ? "Payé" : "Prix Temu"}</dt>
-          <dd className="m-0 font-bold tabular-nums">{formatCents(row.bought_price_cents ?? row.temu_price_cents)}</dd>
-          {row.temu_sales ? <dd className="m-0 text-xs text-subtle">{row.temu_sales}</dd> : null}
-        </div>
-        <div>
-          <dt className="text-xs text-subtle">Revente Vinted</dt>
-          <dd className="m-0 font-bold tabular-nums">{formatCents(m.saleCents)}</dd>
-          <dd className="m-0 text-xs text-subtle">
-            {m.saleSource === "vinted"
-              ? `relevé : ${row.vinted?.prices.length ?? row.vinted_prices_cents.length} annonces, ${formatCents(row.vinted?.typicalCents ?? null)} demandé`
-              : row.resale_low_cents != null && row.resale_high_cents != null
-                ? `estimé ${formatCents(row.resale_low_cents, { round: true })} à ${formatCents(row.resale_high_cents, { round: true })}`
-                : "estimation"}
-          </dd>
-        </div>
-        <div>
-          <dt className="text-xs text-subtle">Bénéfice</dt>
-          <dd className={cn("m-0 font-bold tabular-nums", (m.profitCents ?? 0) > 0 ? "text-ink" : "text-danger")}>{formatCents(m.profitCents)}</dd>
-          {m.roi != null ? <dd className="m-0 text-xs text-subtle">{m.roi >= 0 ? `+${Math.round(m.roi * 100)} % de la mise` : "à perte"}</dd> : null}
-        </div>
-      </dl>
+        <dl className="rv-compte">
+          <div>
+            <dt>{row.bought_price_cents != null ? "Payé" : "Prix Temu"}</dt>
+            <dd>{formatCents(row.bought_price_cents ?? row.temu_price_cents)}</dd>
+            {row.temu_sales ? <small>{row.temu_sales}</small> : null}
+          </div>
+          <div>
+            <dt>Revente Vinted</dt>
+            <dd>{formatCents(m.saleCents)}</dd>
+            <small>
+              {m.saleSource === "vinted"
+                ? `relevé sur ${row.vinted?.prices.length ?? row.vinted_prices_cents.length} annonces, ${formatCents(row.vinted?.typicalCents ?? null)} demandé`
+                : row.resale_low_cents != null && row.resale_high_cents != null
+                  ? `estimé ${formatCents(row.resale_low_cents, { round: true })} à ${formatCents(row.resale_high_cents, { round: true })}`
+                  : "estimation"}
+            </small>
+          </div>
+          <div className={row.risk_level === "interdit" ? "text-subtle line-through" : (m.profitCents ?? 0) > 0 ? "text-pin" : "text-danger"}>
+            <dt>Bénéfice</dt>
+            <dd>{formatCents(m.profitCents)}</dd>
+            {m.roi != null ? <small>{m.roi >= 0 ? `+${Math.round(m.roi * 100)} % de la mise` : "à perte"}</small> : null}
+          </div>
+        </dl>
 
       {row.analyzed_at ? (
-        <p className="m-0 text-xs text-subtle">
-          <span title="Demande sur Vinted">{"★".repeat(row.demand ?? 0)}{"☆".repeat(5 - (row.demand ?? 0))}</span>
-          {row.sell_speed ? ` · se vend en ${row.sell_speed.replace(/^en /, "")}` : ""}
-          {row.reasoning ? ` · ${row.reasoning}` : ""}
+        <p className="m-0 text-sm">
+          <b>Demande {row.demand ?? 0}/5</b>
+          {row.sell_speed ? `, se vend en ${row.sell_speed.replace(/^en /, "")}` : ""}
+          {row.reasoning ? `. ${row.reasoning}` : ""}
         </p>
       ) : null}
 
       {tier || row.materials ? (
-        <div className="flex flex-col gap-1 text-xs">
-          <p className="m-0 flex flex-wrap items-center gap-1.5">
+        <div className="flex flex-col gap-1.5 text-sm">
+          <p className="m-0 flex flex-wrap items-center gap-x-2.5 gap-y-1">
             {tier ? (
-              <span className={cn(" px-2 py-0.5 font-bold", QUALITY_CLS[tier])} title={TIER_REFERENCE[tier]}>
+              <span className={cn("px-2.5 py-1 text-xs font-bold", QUALITY_CLS[tier])} title={TIER_REFERENCE[tier]}>
                 Qualité {row.quality_score ?? "?"}/10 · {TIER_LABEL[tier]}
               </span>
             ) : null}
@@ -260,7 +254,7 @@ export function ProductCard({ row, listing = null }: { row: ProductRow; listing?
       ) : null}
 
       {row.season || row.shipping_size || row.temu_rating || row.vinted ? (
-        <p className="m-0 text-xs text-subtle">
+        <p className="m-0 text-sm text-subtle">
           {[
             row.season ? `Saison : ${row.season}` : null,
             row.shipping_size ? SHIP[row.shipping_size] : null,
@@ -276,7 +270,7 @@ export function ProductCard({ row, listing = null }: { row: ProductRow; listing?
 
       {deep ? (
         <details open={false}>
-          <summary className="cursor-pointer text-xs font-bold">Analyse approfondie</summary>
+          <summary className="rv-lien cursor-pointer">Lire l’analyse approfondie</summary>
           <div className="mt-2">
             <DeepBlock deep={deep} />
           </div>
@@ -289,40 +283,40 @@ export function ProductCard({ row, listing = null }: { row: ProductRow; listing?
         <button
           type="button"
           disabled={deepBusy}
-          className="bg-pin px-3 py-1 font-bold text-white disabled:opacity-60"
+          className="rv-btn rv-k rv-revers"
           onClick={runDeep}
           title="Recherche web, photo et matières : 1 à 2 minutes"
         >
           {deepBusy ? "Analyse en cours (1 à 2 min)…" : deep ? "Refaire l’analyse approfondie" : "Analyse approfondie"}
         </button>
-        <a className="border border-line-strong px-3 py-1 no-underline hover:bg-sunken" href={row.temu_url ?? temuSearchUrl(query)} target="_blank" rel="noreferrer">
+        <a className="rv-outil no-underline" href={row.temu_url ?? temuSearchUrl(query)} target="_blank" rel="noreferrer">
           Voir sur Temu
         </a>
-        <a className="border border-line-strong px-3 py-1 no-underline hover:bg-sunken" href={vintedSearchUrl(query)} target="_blank" rel="noreferrer" title="Sur ordinateur, l’extension Vendia peut relever les prix de cette page">
+        <a className="rv-outil no-underline" href={vintedSearchUrl(query)} target="_blank" rel="noreferrer" title="Sur ordinateur, l’extension Vendia peut relever les prix de cette page">
           Vérifier sur Vinted
         </a>
         {row.status !== "garde" && row.status !== "achete" ? (
-          <button type="button" title="Vous le choisissez pour le vendre : son stock Temu sera suivi" className="border border-line-strong px-3 py-1 hover:bg-sunken" onClick={() => run(() => setSourcingStatus(row.id, "garde"))}>
+          <button type="button" title="Vous le choisissez pour le vendre : son stock Temu sera suivi" className="rv-outil" onClick={() => run(() => setSourcingStatus(row.id, "garde"))}>
             Garder
           </button>
         ) : null}
         {row.stock_watch === false && (row.status === "garde" || row.status === "achete") ? (
-          <button type="button" className="border border-line-strong px-3 py-1 hover:bg-sunken" onClick={() => run(() => setStockWatch(row.id, true))}>
+          <button type="button" className="rv-outil" onClick={() => run(() => setStockWatch(row.id, true))}>
             Suivre le stock
           </button>
         ) : null}
         {row.status !== "ecarte" ? (
-          <button type="button" className="border border-line-strong px-3 py-1 hover:bg-sunken" onClick={() => run(() => setSourcingStatus(row.id, "ecarte"))}>
+          <button type="button" className="rv-outil" onClick={() => run(() => setSourcingStatus(row.id, "ecarte"))}>
             Écarter
           </button>
         ) : (
-          <button type="button" className="border border-line-strong px-3 py-1 hover:bg-sunken" onClick={() => run(() => setSourcingStatus(row.id, "nouveau"))}>
+          <button type="button" className="rv-outil" onClick={() => run(() => setSourcingStatus(row.id, "nouveau"))}>
             Remettre
           </button>
         )}
         <details className="relative">
-          <summary className="cursor-pointer list-none border border-line-strong px-3 py-1 hover:bg-sunken">Plus…</summary>
-          <div className="mt-2 flex flex-col gap-2 border border-line bg-surface p-3">
+          <summary className="rv-outil cursor-pointer list-none">Plus</summary>
+          <div className="absolute right-0 z-10 mt-1 flex w-max flex-col items-start gap-3 border-2 border-ink bg-white p-4">
             <form
               className="flex items-center gap-2"
               onSubmit={(e) => {
@@ -333,26 +327,27 @@ export function ProductCard({ row, listing = null }: { row: ProductRow; listing?
               <label className="text-xs text-subtle" htmlFor={`paid-${row.id}`}>
                 Acheté pour
               </label>
-              <input id={`paid-${row.id}`} inputMode="decimal" className="h-8 w-20 border border-line-strong px-2 text-sm" value={price} onChange={(e) => setPrice(e.target.value)} placeholder="€" />
-              <button type="submit" className="bg-pin px-3 py-1 text-xs font-bold text-white">
+              <input id={`paid-${row.id}`} inputMode="decimal" className="w-20" value={price} onChange={(e) => setPrice(e.target.value)} placeholder="€" />
+              <button type="submit" className="rv-outil">
                 OK
               </button>
             </form>
-            <button type="button" className="text-left text-xs underline" onClick={reanalyze}>
+            <button type="button" className="rv-lien" onClick={reanalyze}>
               Refaire l’estimation
             </button>
             {row.stock_watch ? (
-              <button type="button" className="text-left text-xs underline" onClick={() => run(() => setStockWatch(row.id, false))}>
+              <button type="button" className="rv-lien" onClick={() => run(() => setStockWatch(row.id, false))}>
                 Arrêter le suivi du stock
               </button>
             ) : null}
-            <button type="button" className="text-left text-xs text-danger underline" onClick={() => run(() => deleteSourcing([row.id]))}>
+            <button type="button" className="rv-lien text-danger" onClick={() => run(() => deleteSourcing([row.id]))}>
               Supprimer de la liste
             </button>
           </div>
         </details>
       </div>
-      {error ? <p className="m-0 text-xs text-danger">{error}</p> : null}
-    </Card>
+      {error ? <p className="m-0 font-bold text-danger">{error}</p> : null}
+      </div>
+    </article>
   );
 }

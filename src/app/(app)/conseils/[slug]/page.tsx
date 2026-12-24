@@ -2,11 +2,11 @@ import { Suspense } from "react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { SheetBody } from "@/components/advice/sheet-body";
-import { Button, ButtonLink } from "@/components/ui/button";
-import { Card } from "@/components/ui/card";
+import { ButtonLink } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/empty-state";
 import { DEFAULT_SHEETS } from "@/lib/advice/defaults";
-import { themeLabel } from "@/lib/advice/themes";
+import { ADVICE_THEMES, themeLabel } from "@/lib/advice/themes";
+import { couleurs } from "@/lib/revers/champs";
 import { getAdviceSheet } from "@/lib/data/advice";
 import { deleteSheet, resetSheet } from "../actions";
 import { SetupSqlNotice } from "../setup-sql-notice";
@@ -32,54 +32,50 @@ async function Sheet({ params }: { params: PageProps<"/conseils/[slug]">["params
 
   return (
     <>
-      <section className="flex flex-wrap items-end gap-4">
-        <div className="flex min-w-0 flex-col gap-1">
-          <span className="text-sm text-subtle">
-            <Link href="/conseils">Conseils</Link> · {themeLabel(sheet.theme)}
-          </span>
-          <h1 className="m-0 text-[28px] font-bold">{sheet.title}</h1>
-        </div>
-        {editable ? (
-          <div className="mb-0.5 ml-auto flex gap-2">
-            <ButtonLink href={`/conseils/${sheet.slug}/modifier`} variant="primary">
-              Modifier la fiche
-            </ButtonLink>
+      <article className="rv-plein rv-lecture">
+        <header style={couleurs(Math.max(0, ADVICE_THEMES.findIndex((t) => t.key === sheet.theme)))}>
+          <Link href="/conseils" className="rv-lien">
+            Tous les conseils
+          </Link>
+          <div>
+            <p>{themeLabel(sheet.theme)}</p>
+            <h1>{sheet.title}</h1>
           </div>
-        ) : null}
-      </section>
-
-      {editable ? null : <SetupSqlNotice />}
-
-      <Card className="gap-4">
-        {sheet.summary ? <p className="m-0 bg-pin-soft px-3.5 py-2.5 text-sm font-bold text-ink">{sheet.summary}</p> : null}
-        <SheetBody body={sheet.body} />
-        <p className="m-0 border-t border-line pt-3 text-xs text-subtle">
-          Source : {sheet.source ?? "non précisée"}
-          {modified ? " · modifiée par vous" : ""}
-          {sheet.updatedAt && (modified || !sheet.builtin) ? ` · ${dateFmt.format(new Date(sheet.updatedAt))}` : ""}
-        </p>
-      </Card>
-
-      {editable && (modified || !sheet.builtin) ? (
-        <div className="flex flex-wrap gap-2">
-          {modified ? (
-            <form action={resetSheet}>
-              <input type="hidden" name="slug" value={sheet.slug} />
-              <Button type="submit" variant="ghost">
-                Revenir au texte d’origine
-              </Button>
-            </form>
-          ) : null}
-          {!sheet.builtin ? (
-            <form action={deleteSheet}>
-              <input type="hidden" name="slug" value={sheet.slug} />
-              <Button type="submit" variant="danger">
-                Supprimer cette fiche
-              </Button>
-            </form>
+        </header>
+        <div className="rv-texte">
+          {editable ? null : <SetupSqlNotice />}
+          {sheet.summary ? <p className="rv-chapo">{sheet.summary}</p> : null}
+          <SheetBody body={sheet.body} />
+          <p className="m-0 mt-4 text-sm text-subtle">
+            Source : {sheet.source ?? "non précisée"}
+            {modified ? ", modifiée par vous" : ""}
+            {sheet.updatedAt && (modified || !sheet.builtin) ? `, ${dateFmt.format(new Date(sheet.updatedAt))}` : ""}
+          </p>
+          {editable ? (
+            <div className="mt-2 flex flex-wrap items-center gap-x-5 gap-y-3">
+              <ButtonLink href={`/conseils/${sheet.slug}/modifier`} variant="primary">
+                Modifier la fiche
+              </ButtonLink>
+              {modified ? (
+                <form action={resetSheet}>
+                  <input type="hidden" name="slug" value={sheet.slug} />
+                  <button type="submit" className="rv-lien">
+                    Revenir au texte d’origine
+                  </button>
+                </form>
+              ) : null}
+              {!sheet.builtin ? (
+                <form action={deleteSheet}>
+                  <input type="hidden" name="slug" value={sheet.slug} />
+                  <button type="submit" className="rv-lien text-danger">
+                    Supprimer cette fiche
+                  </button>
+                </form>
+              ) : null}
+            </div>
           ) : null}
         </div>
-      ) : null}
+      </article>
     </>
   );
 }

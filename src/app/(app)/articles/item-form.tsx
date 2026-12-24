@@ -384,7 +384,7 @@ export function ItemForm({
           className={`${INPUT} py-3 leading-relaxed`}
         />
         <span className="text-xs text-subtle">
-          « Réécrire avec mon modèle » reprend la fiche ci-dessus : pensez-y après avoir changé la taille, les mesures ou l’état.
+          « Réécrire avec mon modèle » reprend la fiche ci-dessus : pensez-y après avoir changé la taille, les mesures ou l’état.
         </span>
       </div>
 

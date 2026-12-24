@@ -310,7 +310,7 @@ function suivi(
 ): { id: string; date: string; texte: string }[] {
   const lignes = [
     ...prices.map((p) => ({ id: `p${p.id}`, date: p.effective_at, texte: `${PRICE_KIND[p.kind] ?? p.kind} : ${formatCents(p.price_cents)}` })),
-    ...history.map((h) => ({ id: `h${h.id}`, date: h.changed_at, texte: h.from_status ? `Passé en « ${STATUS_STYLES[h.to_status].label} »` : "Article créé" })),
+    ...history.map((h) => ({ id: `h${h.id}`, date: h.changed_at, texte: h.from_status ? `Passé en « ${STATUS_STYLES[h.to_status].label} »` : "Article créé" })),
   ];
   if (item.purchase_price_cents != null && !prices.some((p) => p.kind === "achat"))
     lignes.push({ id: "achat", date: item.created_at, texte: `Prix d’achat : ${formatCents(item.purchase_price_cents)}` });

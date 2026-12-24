@@ -17,7 +17,7 @@ export async function ShopBanner() {
       <span className="min-w-0 flex-1">
         Vous êtes dans <b>{active.name}</b><span className="max-sm:hidden"> : les articles que vous voyez et créez ici sont rangés dans {active.name}</span>.{" "}
         <span className="text-warn-ink max-sm:hidden">
-          {active.vintedLogin ? `Son compte Vinted : « ${active.vintedLogin} ».` : "Sur Vinted, connectez-vous au compte de cette boutique avant d’envoyer un article."}
+          {active.vintedLogin ? `Son compte Vinted : « ${active.vintedLogin} ».` : "Sur Vinted, connectez-vous au compte de cette boutique avant d’envoyer un article."}
         </span>
       </span>
       <form action={switchShop}>

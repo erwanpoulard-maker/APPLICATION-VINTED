@@ -195,7 +195,7 @@ export function CompletionBoard({ rows, vues = {} }: { rows: CompletionRow[]; vu
           ) : null}
           <span className="text-xs text-subtle">
             {pending.length && !running
-              ? "« Tout enregistrer » garde seulement les cases cochées de chaque article. Décochez d’abord ce que vous ne voulez pas."
+              ? "« Tout enregistrer » garde seulement les cases cochées de chaque article. Décochez d’abord ce que vous ne voulez pas."
               : "Un article à la fois. Rien n’est enregistré avant que vous validiez. Un article déjà complet n’est jamais relu."}
           </span>
         </div>
@@ -228,7 +228,7 @@ export function CompletionBoard({ rows, vues = {} }: { rows: CompletionRow[]; vu
 
       {shown.length === 0 ? (
         <p className="rv-x m-0 bg-lilas px-6 py-8 text-[clamp(24px,2.6vw,38px)] leading-[1]! text-balance">
-          {view === "ia" ? "L’IA n’a rien à compléter : il ne reste que vos cases à vous (onglet « Tous les incomplets »)." : "Tous vos articles sont complets."}
+          {view === "ia" ? "L’IA n’a rien à compléter : il ne reste que vos cases à vous (onglet « Tous les incomplets »)." : "Tous vos articles sont complets."}
         </p>
       ) : (
         <div>
@@ -345,7 +345,7 @@ function Row({
                       {LABELS[s.field]}
                       {s.current ? (
                         <span className="font-normal text-warn-ink">
-                          {s.checked ? ` · remplacera « ${s.current} »` : ` · vous aviez mis « ${s.current} » : gardé, sauf si vous cochez`}
+                          {s.checked ? ` · remplacera « ${s.current} »` : ` · vous aviez mis « ${s.current} » : gardé, sauf si vous cochez`}
                         </span>
                       ) : null}
                       {s.note ? <span className="font-normal text-warn-ink"> · {s.note}</span> : null}

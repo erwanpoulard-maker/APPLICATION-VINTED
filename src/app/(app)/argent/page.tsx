@@ -106,7 +106,7 @@ async function Argent() {
         ) : (
           <>
             <h2>Chaque article occupe la place de son prix</h2>
-            <p>Une fois vendu, il passe au noir et sa somme rejoint le total du mois. Quand une vente tombe, ouvrez l’article et touchez « C’est vendu ».</p>
+            <p>Une fois vendu, il passe au noir et sa somme rejoint le total du mois. Quand une vente tombe, ouvrez l’article et touchez « C’est vendu ».</p>
           </>
         )}
         <div className="mt-6 flex flex-wrap gap-x-7 gap-y-3">

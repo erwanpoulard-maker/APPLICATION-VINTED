@@ -127,7 +127,7 @@ export function CommitPanel({
       </ol>
       {unplaced.length > 0 ? (
         <p className="m-0 mt-3 text-sm text-warn-ink">
-          {plural(unplaced.length, "photo(s)")} en attente seront envoyées dans « Photos à trier » : « Chercher l’article » vous proposera l’article correspondant.
+          {plural(unplaced.length, "photo(s)")} en attente seront envoyées dans « Photos à trier » : « Chercher l’article » vous proposera l’article correspondant.
         </p>
       ) : null}
       {grouping.trash.length > 0 ? (
@@ -135,7 +135,7 @@ export function CommitPanel({
       ) : null}
       {duplicateTarget ? (
         <p role="alert" className="m-0 mt-3 bg-jaune px-4 py-3 font-semibold">
-          Deux vêtements visent le même article : choisissez-en un autre ou « Nouvel article ».
+          Deux vêtements visent le même article : choisissez-en un autre ou « Nouvel article ».
         </p>
       ) : null}
       {error ? (

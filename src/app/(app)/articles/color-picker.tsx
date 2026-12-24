@@ -49,7 +49,7 @@ export function ColorPicker({ name, value, onChange }: { name: string; value: st
       </div>
       {unknown.length ? (
         <span className="text-xs text-warn-ink">
-          « {unknown.join(", ")} » n’existe pas sur Vinted : cliquez la couleur la plus proche ({" "}
+          « {unknown.join(", ")} » n’existe pas sur Vinted : cliquez la couleur la plus proche ({" "}
           <button type="button" className="underline" onClick={() => onChange(chosen.filter((c) => !unknown.includes(c)).join(", "))}>
             retirer
           </button>{" "}

@@ -79,7 +79,7 @@ export async function saveTemuLink(id: string, raw: string): Promise<Result> {
   const c = await ctx();
   if (!c) return { error: NO_DB };
   let link = parseTemuLink(raw);
-  if (!link) return { error: "Ce n’est pas un lien de produit Temu. Ouvrez le produit sur Temu, puis « Partager » → « Copier le lien » (ou copiez l’adresse dans Chrome)." };
+  if (!link) return { error: "Ce n’est pas un lien de produit Temu. Ouvrez le produit sur Temu, puis « Partager » et « Copier le lien » (ou copiez l’adresse dans Chrome)." };
   if (link.share) link = (await resolveShare(link.url)) ?? link;
   const { error } = await c.supabase
     .from("sourcing_products")

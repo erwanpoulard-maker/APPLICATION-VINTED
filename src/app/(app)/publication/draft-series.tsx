@@ -213,7 +213,7 @@ export function DraftSeries({ items, noPhoto = 0 }: { items: SeriesItem[]; noPho
         <h1>{titre}</h1>
         <p>
           {finished
-            ? "Les brouillons sont dans votre compte Vinted. Relisez-les et cliquez sur « Ajouter ». Ensuite, dites-le ici."
+            ? "Les brouillons sont dans votre compte Vinted. Relisez-les et cliquez sur « Ajouter ». Ensuite, dites-le ici."
             : running
               ? "Gardez cette page ouverte et ne touchez pas à l’onglet Vinted. Rien n’est publié."
               : "Vendia remplit, vous relisez et vous publiez. Rien ne part sans vous."}

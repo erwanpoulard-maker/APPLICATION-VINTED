@@ -19,7 +19,7 @@ const EXAMPLE = itemTemplateValues({
   ],
 });
 
-const AREA = "w-full border border-line-strong bg-surface px-3 py-2 font-mono text-sm leading-relaxed text-ink outline-none focus:border-pin";
+const AREA = "w-full py-2.5";
 
 /** Modèles de titre et de description, avec aperçu en direct sur un exemple. */
 export function TemplateEditor({ title, description }: { title: string; description: string }) {
@@ -31,11 +31,11 @@ export function TemplateEditor({ title, description }: { title: string; descript
 
   return (
     <form action={action} className="flex flex-col gap-4">
-      <div className="grid gap-4 lg:grid-cols-2">
-        <div className="flex flex-col gap-3">
+      <div className="grid gap-x-12 gap-y-6 lg:grid-cols-2">
+        <div className="flex flex-col gap-5">
           <label className="flex flex-col gap-1.5 text-sm font-bold">
             Titre de l’annonce
-            <input name="titre" value={t} onChange={(e) => setT(e.target.value)} className={`${AREA} h-[38px] py-0`} />
+            <input name="titre" value={t} onChange={(e) => setT(e.target.value)} className={`${AREA}`} />
           </label>
           <label className="flex flex-col gap-1.5 text-sm font-bold">
             Description
@@ -50,12 +50,12 @@ export function TemplateEditor({ title, description }: { title: string; descript
               avec des mesures saisies
             </label>
           </span>
-          <div className="border border-line bg-sunken px-3 py-2 text-sm">
+          <div className="rv-apercu">
             <p className="m-0 font-bold">{renderTemplate(t, values)}</p>
-            <hr className="my-2 border-line" />
+            
             <p className="m-0 whitespace-pre-line">{renderTemplate(d, values)}</p>
           </div>
-          <details className="mt-2 text-xs text-subtle">
+          <details className="mt-3 text-sm">
             <summary className="cursor-pointer font-bold">Champs disponibles</summary>
             <ul className="m-0 mt-2 flex list-none flex-col gap-1 p-0">
               {TEMPLATE_FIELDS.map((f) => (
@@ -71,7 +71,7 @@ export function TemplateEditor({ title, description }: { title: string; descript
         </div>
       </div>
       {state.error ? (
-        <p role="alert" className="m-0 border border-warn-line bg-warn-soft px-3 py-2 text-sm text-warn-ink">
+        <p role="alert" className="m-0 bg-danger-soft px-4 py-3 font-bold text-danger">
           {state.error}
         </p>
       ) : null}

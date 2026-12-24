@@ -16,13 +16,13 @@ export async function AllShopsMoney({ from, to, period }: { from?: string; to?: 
   const sum = (k: "ventes" | "encaisse" | "benefice" | "sans_prix_achat" | "stock_cout") => data.reduce((s, r) => s + Number(r[k] ?? 0), 0);
   const missing = sum("sans_prix_achat");
   return (
-    <Card className="border-pin">
+    <Card>
       <CardTitle aside={period}>Toutes vos boutiques ensemble</CardTitle>
       <div className="flex flex-col gap-3 text-sm">
-        <div className="flex flex-wrap items-baseline gap-x-6 gap-y-1">
+        <div className="flex flex-wrap items-baseline gap-x-10 gap-y-1">
           <span>
             <span className="text-subtle">Bénéfice </span>
-            <b className="text-[22px] tabular-nums">{formatCents(sum("benefice"), { round: true })}</b>
+            <b className="rv-x text-[44px] tabular-nums">{formatCents(sum("benefice"), { round: true })}</b>
           </span>
           <span>
             <span className="text-subtle">Encaissé </span>
@@ -37,24 +37,24 @@ export async function AllShopsMoney({ from, to, period }: { from?: string; to?: 
         <table className="w-full border-collapse text-sm">
           <thead>
             <tr className="text-left text-subtle">
-              <th className="py-1 font-normal">Boutique</th>
-              <th className="py-1 text-right font-normal">Ventes</th>
-              <th className="py-1 text-right font-normal">Encaissé</th>
-              <th className="py-1 text-right font-normal">Bénéfice</th>
-              <th className="py-1 text-right font-normal max-sm:hidden">Stock</th>
+              <th className="py-1 font-bold">Boutique</th>
+              <th className="py-1 text-right font-bold">Ventes</th>
+              <th className="py-1 text-right font-bold">Encaissé</th>
+              <th className="py-1 text-right font-bold">Bénéfice</th>
+              <th className="py-1 text-right font-bold max-sm:hidden">Stock</th>
             </tr>
           </thead>
           <tbody>
             {data.map((r) => (
               <tr key={r.id} className="border-t border-line">
-                <td className="py-1.5">
+                <td className="py-3">
                   {r.name}
                   {r.active ? <span className="text-subtle"> (ouverte)</span> : null}
                 </td>
-                <td className="py-1.5 text-right tabular-nums">{r.ventes}</td>
-                <td className="py-1.5 text-right tabular-nums">{formatCents(Number(r.encaisse), { round: true })}</td>
-                <td className="py-1.5 text-right tabular-nums">{formatCents(Number(r.benefice), { round: true })}</td>
-                <td className="py-1.5 text-right tabular-nums max-sm:hidden">{formatCents(Number(r.stock_cout), { round: true })}</td>
+                <td className="py-3 text-right tabular-nums">{r.ventes}</td>
+                <td className="py-3 text-right tabular-nums">{formatCents(Number(r.encaisse), { round: true })}</td>
+                <td className="py-3 text-right tabular-nums">{formatCents(Number(r.benefice), { round: true })}</td>
+                <td className="py-3 text-right tabular-nums max-sm:hidden">{formatCents(Number(r.stock_cout), { round: true })}</td>
               </tr>
             ))}
           </tbody>

@@ -1,15 +1,23 @@
 "use client";
 
 import Link from "next/link";
-import { Suspense } from "react";
+import { Suspense, useEffect, useRef } from "react";
 import { usePathname } from "next/navigation";
 import { sectionTabs } from "./nav-items";
 
 function Tabs() {
   const tabs = sectionTabs(usePathname());
+  const nav = useRef<HTMLElement>(null);
+  const current = tabs?.current;
+  // Sur téléphone la rangée défile : l'onglet ouvert doit toujours être visible en entier.
+  useEffect(() => {
+    const n = nav.current;
+    const a = n?.querySelector<HTMLElement>("[aria-current]");
+    if (n && a) n.scrollLeft = a.offsetLeft - (n.clientWidth - a.offsetWidth) / 2;
+  }, [current]);
   if (!tabs) return null;
   return (
-    <nav aria-label="Pages de cette rubrique" className="rv-onglets">
+    <nav ref={nav} aria-label="Pages de cette rubrique" className="rv-onglets">
       {tabs.pages.map((p) => (
         <Link key={p.href} href={p.href} aria-current={p.href === tabs.current ? "page" : undefined}>
           {p.label}

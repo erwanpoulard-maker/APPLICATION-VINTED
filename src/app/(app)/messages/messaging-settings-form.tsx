@@ -14,7 +14,7 @@ const DAYS = [
   { v: 6, l: "sam" },
   { v: 0, l: "dim" },
 ];
-const INPUT = "h-8 border border-line-strong bg-surface px-2 text-sm tabular-nums outline-none focus:border-pin";
+const INPUT = "tabular-nums";
 
 export function MessagingSettingsForm({ initial }: { initial: MessagingSettings }) {
   const [state, action, pending] = useActionState<FormState, FormData>(saveMessagingSettings, {});
@@ -35,7 +35,7 @@ export function MessagingSettingsForm({ initial }: { initial: MessagingSettings 
         <input name="cutoff" type="time" defaultValue={initial.cutoff} aria-label="Heure limite de dépôt" className={INPUT} />
       </div>
       <div className="flex flex-col gap-1.5">
-        <span>Mes remises lot réglées dans Vinted (Vinted les applique tout seul ; recopiez-les ici) :</span>
+        <span>Mes remises lot réglées dans Vinted (Vinted les applique tout seul ; recopiez-les ici) :</span>
         {rows.map((r, i) => (
           <span key={i} className="flex items-center gap-2">
             dès

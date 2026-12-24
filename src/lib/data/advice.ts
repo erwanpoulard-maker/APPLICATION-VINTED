@@ -46,8 +46,9 @@ export async function getAdviceLibrary(): Promise<AdviceLibrary> {
   const supabase = await createClient();
   if (!supabase) return { sheets: fromDefaults(), editable: false };
 
-  const read = () =>
-    supabase.from("advice_sheets").select("slug, theme, title, summary, body, tags, source, builtin, sort_order, updated_at");
+  // La limite change d'une lecture à l'autre : Next garde en mémoire deux lectures identiques d'une même page, la seconde resterait vide.
+  const read = (limit = 1000) =>
+    supabase.from("advice_sheets").select("slug, theme, title, summary, body, tags, source, builtin, sort_order, updated_at").limit(limit);
   let { data, error } = await read();
   if (error) return { sheets: fromDefaults(), editable: false };
 
@@ -71,7 +72,7 @@ export async function getAdviceLibrary(): Promise<AdviceLibrary> {
         })),
         { onConflict: "account_id,slug", ignoreDuplicates: true },
       );
-      ({ data, error } = await read());
+      ({ data, error } = await read(999));
       if (error) return { sheets: fromDefaults(), editable: false };
     }
   }

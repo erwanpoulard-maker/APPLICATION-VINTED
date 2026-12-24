@@ -37,10 +37,10 @@ export function BundleCalculator({ items, discounts }: { items: { code: string; 
           }}
           placeholder="Numéro ou titre (Entrée pour ajouter)"
           aria-label="Ajouter un article au lot"
-          className="h-[38px] w-72 border border-line-strong bg-surface px-3 text-sm outline-none focus:border-pin"
+          className="w-72"
         />
         {chosen.map((i) => (
-          <button key={i.code} type="button" onClick={() => setCodes(codes.filter((c) => c !== i.code))} className="border border-line-strong bg-sunken px-2.5 py-1 text-xs" title="Retirer du lot">
+          <button key={i.code} type="button" onClick={() => setCodes(codes.filter((c) => c !== i.code))} className="rv-outil no-underline" title="Retirer du lot">
             {i.code} · {formatEuroShort(i.levels.listed)} ✕
           </button>
         ))}
@@ -63,7 +63,7 @@ export function BundleCalculator({ items, discounts }: { items: { code: string; 
           ))}
         </ul>
       ) : null}
-      {items.length === 0 ? <p className="m-0 text-xs text-subtle">Aucun article en vente pour l’instant : le calcul de lot marchera dès que des articles seront « En vente ».</p> : null}
+      {items.length === 0 ? <p className="m-0 text-xs text-subtle">Aucun article en vente pour l’instant : le calcul de lot marchera dès que des articles seront « En vente ».</p> : null}
 
       {chosen.length >= 1 ? (
         <div className="grid gap-3 md:grid-cols-2">
@@ -87,7 +87,7 @@ export function BundleCalculator({ items, discounts }: { items: { code: string; 
                 onChange={(e) => setRawOffer(e.target.value)}
                 inputMode="decimal"
                 placeholder="ex. 40"
-                className="h-[38px] border border-line-strong bg-surface px-3 text-sm outline-none focus:border-pin"
+               
               />
             </label>
             {q.advice ? (

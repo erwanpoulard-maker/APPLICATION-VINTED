@@ -16,7 +16,7 @@ export default function LotsPage() {
     <>
       <PageHeader
         title="Lots fournisseur"
-        description="Un lot = un achat groupé (« PRL1 », 40 pièces pour 120 €). Rattachez-y les articles par leurs numéros : Vendia suit combien est vendu, combien est rentré et si le lot est rentable."
+        description="Un achat groupé, par exemple 40 pièces pour 120 €. Rattachez-y les articles : Vendia suit ce qui est vendu, ce qui est rentré, et si le lot est remboursé."
       />
       <Suspense fallback={<Skeleton className="h-96" />}>
         <Lots />
@@ -28,7 +28,7 @@ export default function LotsPage() {
 async function Lots() {
   const { lots, dbReady } = await listLots();
   return (
-    <div className="flex flex-col gap-4">
+    <div className="flex flex-col gap-12">
       <Card>
         <CardTitle>Nouveau lot</CardTitle>
         <LotForm />
@@ -43,20 +43,20 @@ async function Lots() {
             <CardTitle aside={[l.supplier, l.bought_at ? new Date(`${l.bought_at}T12:00:00Z`).toLocaleDateString("fr-FR", { timeZone: "UTC" }) : null].filter(Boolean).join(" · ")}>
               Lot {l.code}
             </CardTitle>
-            <section className="grid grid-cols-[repeat(auto-fit,minmax(150px,1fr))] gap-2">
+            <section className="grid grid-cols-2 gap-x-6 gap-y-6 md:grid-cols-4">
               <Kpi label="Articles" value={l.stats.count} hint={`${plural(l.stats.sold, "vendu(s)")}, ${l.stats.inStock} en stock`} />
               <Kpi label="Coût" value={formatCents(l.stats.cost, { round: true })} hint={l.total_cost_cents != null ? "prix total du lot" : "somme des prix d’achat"} />
               <Kpi label="Rentré" value={formatCents(l.stats.revenue, { round: true })} hint={l.stats.recoveredPct != null ? `${l.stats.recoveredPct} % du coût` : "coût inconnu"} />
-              <Kpi dark label="Bénéfice" value={formatCents(l.stats.profit, { round: true })} hint={l.stats.profit >= 0 ? "lot remboursé" : "pas encore remboursé"} />
+              <Kpi dark={l.stats.profit >= 0} label="Bénéfice" value={formatCents(l.stats.profit, { round: true })} hint={l.stats.profit >= 0 ? "lot remboursé" : "pas encore remboursé"} />
             </section>
-            <div className="mt-3 flex flex-col gap-3">
+            <div className="mt-8 flex flex-col gap-5">
               <AddItemsForm lotId={l.id} />
               {l.items.length ? (
-                <ul className="m-0 grid list-none gap-x-4 p-0 sm:grid-cols-2">
+                <ul className="m-0 grid list-none gap-x-10 p-0 sm:grid-cols-2">
                   {l.items.map((i) => (
-                    <li key={i.id} className="flex items-center gap-2 border-b border-line py-1.5 text-sm">
+                    <li key={i.id} className="flex items-center gap-3 border-b border-line py-2.5">
                       <Link href={`/articles/${i.code}`} className="flex min-w-0 flex-1 items-center gap-2 no-underline">
-                        <span className="font-mono text-xs text-subtle">{i.code}</span>
+                        <span className="text-xs text-subtle">{i.code}</span>
                         <span className="truncate">{i.title}</span>
                       </Link>
                       <StatusBadge status={i.status} />
@@ -66,9 +66,9 @@ async function Lots() {
                   ))}
                 </ul>
               ) : null}
-              <details className="text-sm">
-                <summary className="cursor-pointer text-xs font-bold text-subtle">Modifier le lot</summary>
-                <div className="mt-2 flex flex-col gap-3">
+              <details>
+                <summary className="rv-lien cursor-pointer">Modifier le lot</summary>
+                <div className="mt-5 flex flex-col gap-5">
                   <LotForm initial={{ id: l.id, code: l.code, supplier: l.supplier, bought_at: l.bought_at, cost: formatCentsInput(l.total_cost_cents) ?? "", notes: l.notes }} />
                   <LotActions lotId={l.id} code={l.code} hasCost={l.total_cost_cents != null} />
                 </div>

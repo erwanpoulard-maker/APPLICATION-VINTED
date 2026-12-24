@@ -4,8 +4,7 @@ import { useActionState } from "react";
 import { Button } from "@/components/ui/button";
 import { savePassword, type PasswordFormState } from "./actions";
 
-const INPUT =
-  "h-[38px] w-full max-w-xs border border-line-strong bg-surface px-3 text-sm text-ink outline-none focus:border-pin ";
+const INPUT = "w-full max-w-xs";
 
 export function PasswordForm() {
   const [state, action, pending] = useActionState<PasswordFormState, FormData>(savePassword, {});

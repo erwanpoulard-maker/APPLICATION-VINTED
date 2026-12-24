@@ -51,7 +51,7 @@ export function ShopMenu({ shops }: { shops: MenuShop[] }) {
             <span key={s.id} className="flex items-center gap-2 bg-sunken px-2.5 py-2 text-sm font-bold">
               <span className="w-6 font-mono text-xs text-subtle">{s.prefix}</span>
               {s.name}
-              <span className="ml-auto text-pin-ink">✓</span>
+              <span className="ml-auto text-sm text-pin">ouverte</span>
             </span>
           ) : (
             <form key={s.id} action={switchShop}>

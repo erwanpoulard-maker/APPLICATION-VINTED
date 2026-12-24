@@ -81,7 +81,7 @@ export function MeasuresImport({ items }: { items: MeasureRow[] }) {
       <CardTitle aside="le plus rapide pour un gros lot">Avec un fichier Excel</CardTitle>
       <ol className="m-0 mb-3 flex flex-col gap-1.5 pl-6">
         <li>Téléchargez le fichier à remplir : il liste vos articles sans mesures, avec leur numéro.</li>
-        <li>Remplissez les mesures en cm (case grise = pas utile pour cet article). Gardez la colonne « Article ».</li>
+        <li>Remplissez les mesures en cm (case grise = pas utile pour cet article). Gardez la colonne « Article ».</li>
         <li>Déposez le fichier ici, vérifiez l’aperçu, enregistrez.</li>
       </ol>
       <div className="flex flex-wrap gap-2">

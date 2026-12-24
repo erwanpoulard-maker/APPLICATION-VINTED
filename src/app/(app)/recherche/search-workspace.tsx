@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
-import { Card, CardTitle } from "@/components/ui/card";
+import { teinte } from "@/lib/revers/champs";
 import { askExtension } from "@/lib/extension/bridge";
 import { saveVintedSnapshots } from "./actions";
 
@@ -123,7 +123,7 @@ export function SearchWorkspace({ pending }: { pending: number }) {
           return { title, price: price ? (price[1] ?? price[2]) : null, url };
         })
         .filter((p) => p.title);
-      if (!products.length) throw new Error("Une ligne par produit : « nom ; prix » ou un lien Temu.");
+      if (!products.length) throw new Error("Une ligne par produit : « nom ; prix » ou un lien Temu.");
       const r = await postJson<{ added: number }>("/api/recherche/produits", { products, source: "saisie" });
       setPaste("");
       const analyzed = r.added ? await analyzeAll() : 0;
@@ -155,52 +155,51 @@ export function SearchWorkspace({ pending }: { pending: number }) {
   const extCount = (ext?.temu ?? 0) + (ext?.prices ?? 0);
 
   return (
-    <div className="grid gap-3 lg:grid-cols-2">
-      <Card>
-        <CardTitle aside="recherche web, 1 à 3 minutes">1. Chercher les tendances</CardTitle>
-        <div className="flex flex-col gap-2 text-sm">
+    <div className="rv-bord rv-trouver">
+      <section style={teinte("klein")}>
+        <h2>Ce qui se vend en ce moment</h2>
+        <div className="flex flex-col gap-4">
           <input
             value={theme}
             onChange={(e) => setTheme(e.target.value)}
-            placeholder="Thème (facultatif) : déco chambre, cuisine, sport, enfant…"
-            className="h-10 border border-line-strong px-3"
+            placeholder="Thème, si vous voulez : déco, cuisine, sport…"
           />
           <div className="flex flex-wrap items-center gap-2">
             <label className="flex items-center gap-1.5">
-              <span className="text-xs text-subtle">Prix Temu max</span>
-              <input value={budget} onChange={(e) => setBudget(e.target.value)} inputMode="decimal" placeholder="€" className="h-10 w-20 border border-line-strong px-2" />
+              <span className="font-semibold">Prix Temu max</span>
+              <input value={budget} onChange={(e) => setBudget(e.target.value)} inputMode="decimal" placeholder="€" className="w-20" />
             </label>
             <label className="flex items-center gap-1.5">
-              <span className="text-xs text-subtle">Nombre</span>
-              <select value={count} onChange={(e) => setCount(e.target.value)} className="h-10 border border-line-strong px-2">
+              <span className="font-semibold">Nombre</span>
+              <select value={count} onChange={(e) => setCount(e.target.value)}>
                 <option value="10">10</option>
                 <option value="20">20</option>
                 <option value="30">30</option>
               </select>
             </label>
-            <Button variant="primary" onClick={runTrends} disabled={disabled} className="ml-auto">
+            <Button onClick={runTrends} disabled={disabled} className="rv-b">
               Chercher les tendances
             </Button>
           </div>
-          <p className="m-0 text-xs text-subtle">Vendia cherche ce qui se vend en ce moment, écarte les marques copiées et chiffre la revente sur Vinted.</p>
+          <p className="m-0">Vendia cherche ce qui se vend en ce moment, écarte les marques copiées et chiffre la revente sur Vinted. Une à trois minutes.</p>
         </div>
-      </Card>
+      </section>
 
-      <Card>
-        <CardTitle aside="ce que vous voyez sur Temu">2. Ajouter vos produits Temu</CardTitle>
-        <div className="flex flex-col gap-2 text-sm">
+      <section style={teinte("rose")}>
+        <h2>Ce que vous avez repéré</h2>
+        <div className="flex flex-col gap-4">
           <div className="flex flex-wrap items-center gap-2">
-            <Button onClick={() => fileRef.current?.click()} disabled={disabled}>
+            <Button className="rv-noir" onClick={() => fileRef.current?.click()} disabled={disabled}>
               Captures d’écran
             </Button>
             <input ref={fileRef} type="file" accept="image/*" multiple hidden onChange={(e) => runScreens(e.target.files)} />
             {ext ? (
-              <Button onClick={runExtension} disabled={disabled}>
+              <Button className="rv-b" onClick={runExtension} disabled={disabled}>
                 Depuis l’extension{extCount ? ` (${extCount})` : ""}
               </Button>
             ) : null}
             {pending ? (
-              <Button onClick={() => guard("Analyse…", async () => `${await analyzeAll()} produits analysés.`)} disabled={disabled}>
+              <Button className="rv-b" onClick={() => guard("Analyse…", async () => `${await analyzeAll()} produits analysés.`)} disabled={disabled}>
                 Analyser les {pending} en attente
               </Button>
             ) : null}
@@ -210,29 +209,29 @@ export function SearchWorkspace({ pending }: { pending: number }) {
             onChange={(e) => setPaste(e.target.value)}
             rows={2}
             placeholder={"Ou collez, une ligne par produit :\nLampe de chevet tactile ; 6,49 €   (ou un lien Temu)"}
-            className="border border-line-strong px-3 py-2"
+            className="py-2"
           />
           {paste.trim() ? (
-            <Button onClick={runPaste} disabled={disabled} className="self-end">
+            <Button onClick={runPaste} disabled={disabled} className="rv-noir self-start">
               Ajouter et analyser
             </Button>
           ) : null}
-          <p className="m-0 text-xs text-subtle">
+          <p className="m-0">
             Sur téléphone : faites des captures de l’appli Temu (résultats de recherche, meilleures ventes) et envoyez-les ici. Sur ordinateur : l’extension Vendia ajoute un bouton sur Temu et sur Vinted.
           </p>
         </div>
-      </Card>
+      </section>
 
       {busy || message ? (
-        <div className="lg:col-span-2" role="status" aria-live="polite">
+        <div className="rv-etat-recherche" role="status" aria-live="polite">
           {busy ? (
-            <p className="m-0 flex items-center gap-2 bg-sunken px-3 py-2 text-sm">
-              <span className="inline-block size-3 animate-spin border-2 border-pin border-t-transparent" />
+            <p className="m-0 flex items-center gap-3 text-[18px]">
+              <span className="rv-tourne" />
               <strong>{busy.label}</strong>
-              {busy.detail ? <span className="text-subtle">{busy.detail}</span> : null}
+              {busy.detail ? <span>{busy.detail}</span> : null}
             </p>
           ) : message ? (
-            <p className={`m-0 px-3 py-2 text-sm ${message.ok ?"bg-ciel text-ink" : "bg-danger-soft text-danger"}`}>{message.text}</p>
+            <p className={`m-0 text-[18px] font-bold ${message.ok ? "" : "text-danger"}`}>{message.text}</p>
           ) : null}
         </div>
       ) : null}

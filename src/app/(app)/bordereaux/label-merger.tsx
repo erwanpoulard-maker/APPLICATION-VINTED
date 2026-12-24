@@ -4,6 +4,7 @@ import { plural } from "@/lib/text/plural";
 import { useEffect, useState } from "react";
 import { askExtension } from "@/lib/extension/bridge";
 import { Button } from "@/components/ui/button";
+import { Trait } from "@/components/ui/icons";
 import { createClient } from "@/lib/supabase/client";
 import { splitLabelsByShop } from "@/lib/labels/shop-split";
 import { storeLabel } from "@/lib/labels/store";
@@ -111,7 +112,7 @@ export function LabelMerger({ items }: { items: ShipItem[] }) {
   };
 
   return (
-    <div className="flex flex-col gap-4">
+    <div className="flex flex-col gap-6">
       <label
         onDragOver={(e) => {
           e.preventDefault();
@@ -123,24 +124,25 @@ export function LabelMerger({ items }: { items: ShipItem[] }) {
           setOver(false);
           void add(e.dataTransfer.files);
         }}
-        className={`flex cursor-pointer flex-col items-center gap-1 border-2 border-dashed px-6 py-8 text-center text-sm ${over ?"border-pin bg-pin-soft" : "border-line-strong bg-sunken"}`}
+        className="rv-poser"
+        data-on={over || undefined}
       >
-        <span className="font-bold">Glissez ici les bordereaux PDF téléchargés depuis Vinted</span>
-        <span className="text-xs text-subtle">ou cliquez pour les choisir · chacun est gardé sur la fiche de son article</span>
+        <b>Déposez vos bordereaux</b>
+        <span>Les PDF téléchargés depuis Vinted, ou cliquez pour les choisir. Chacun est gardé sur la fiche de son article.</span>
         <input type="file" accept="application/pdf,.pdf" multiple className="sr-only" onChange={(e) => void add(e.target.files)} />
       </label>
 
       {files.length ? (
-        <ol className="m-0 flex flex-col gap-1.5 p-0 pl-5 text-sm">
+        <ol className="m-0 flex list-none flex-col border-t border-line p-0">
           {files.map((f, i) => (
-            <li key={`${f.name}-${i}`}>
-              <span className="flex flex-wrap items-center gap-2">
-                <span className="min-w-0 flex-1 truncate">{f.name}</span>
+            <li key={`${f.name}-${i}`} className="border-b border-line py-3">
+              <span className="flex flex-wrap items-center gap-x-4 gap-y-2">
+                <span className="min-w-0 flex-1 truncate font-bold">{f.name}</span>
                 <select
                   value={f.itemId}
                   onChange={(e) => setFiles(files.map((x, k) => (k === i ? { ...x, itemId: e.target.value } : x)))}
                   aria-label={`Article du bordereau ${f.name}`}
-                  className="h-8 max-w-[320px] border border-line-strong bg-surface px-2 text-sm"
+                  className="max-w-[320px]"
                 >
                   <option value="">Article ?</option>
                   {items.map((it) => (
@@ -150,8 +152,8 @@ export function LabelMerger({ items }: { items: ShipItem[] }) {
                     </option>
                   ))}
                 </select>
-                <button type="button" className="text-xs text-subtle" onClick={() => setFiles(files.filter((_, k) => k !== i))} aria-label={`Retirer ${f.name}`}>
-                  ✕
+                <button type="button" className="grid size-10 place-items-center" onClick={() => setFiles(files.filter((_, k) => k !== i))} aria-label={`Retirer ${f.name}`}>
+                  <Trait name="fermer" size={18} />
                 </button>
               </span>
             </li>
@@ -159,14 +161,14 @@ export function LabelMerger({ items }: { items: ShipItem[] }) {
         </ol>
       ) : null}
 
-      <div className="flex flex-wrap items-center gap-4 text-sm">
-        <label className="flex items-center gap-1.5">
-          <input type="checkbox" checked={sheet} onChange={(e) => setSheet(e.target.checked)} />
-          fiche de préparation en première page
+      <div className="flex flex-wrap items-center gap-x-8 gap-y-4">
+        <label className="flex items-center gap-2.5">
+          <input type="checkbox" className="size-5" checked={sheet} onChange={(e) => setSheet(e.target.checked)} />
+          Fiche de préparation en première page
         </label>
-        <label className="flex items-center gap-1.5">
-          <input type="checkbox" checked={thermal} onChange={(e) => setThermal(e.target.checked)} />
-          format 10 × 15 cm (imprimante thermique)
+        <label className="flex items-center gap-2.5">
+          <input type="checkbox" className="size-5" checked={thermal} onChange={(e) => setThermal(e.target.checked)} />
+          Format 10 × 15 cm (imprimante thermique)
         </label>
         <Button
           type="button"
@@ -188,9 +190,9 @@ export function LabelMerger({ items }: { items: ShipItem[] }) {
       {thermal ? (
         <p className="m-0 text-xs text-subtle">En 10 × 15, chaque page du bordereau est réduite pour tenir sur l’étiquette. Imprimez-en un pour vérifier que le code-barres se lit bien.</p>
       ) : null}
-      {items.length === 0 ? <p className="m-0 text-xs text-subtle">Aucun article dans « Vendu à expédier » : la fiche de préparation n’aura pas les bacs.</p> : null}
+      {items.length === 0 ? <p className="m-0 text-xs text-subtle">Aucun article dans « Vendu à expédier » : la fiche de préparation n’aura pas les bacs.</p> : null}
       {report.length ? (
-        <ul className="m-0 flex list-none flex-col gap-1 border border-line bg-sunken p-3 text-sm">
+        <ul className="m-0 flex list-none flex-col gap-1.5 bg-pin px-5 py-4 font-semibold text-white">
           {report.map((r) => (
             <li key={r}>{r}</li>
           ))}

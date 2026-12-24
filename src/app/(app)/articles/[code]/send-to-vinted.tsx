@@ -79,7 +79,7 @@ export function SendToVinted({
   const markOnSale = () =>
     startMarking(async () => {
       const r = await moveItem(itemId, "publie");
-      setMarked(r.error ?? "Article passé « En vente ».");
+      setMarked(r.error ?? "Article passé « En vente ».");
       if (!r.error) router.refresh();
     });
 
@@ -119,8 +119,8 @@ export function SendToVinted({
         <p className="m-0 text-sm">
           Article de la boutique <b>{shop.name}</b>.{" "}
           {shop.vintedLogin
-            ? `Il partira sur son compte Vinted « ${shop.vintedLogin} » : si un autre compte est ouvert sur Vinted, Vendia ne remplira rien et vous le dira.`
-            : `Avant d’envoyer, connectez-vous sur Vinted au compte de ${shop.name}. La première fois, Vendia vous demandera juste « C’est bien son compte ? ».`}
+            ? `Il partira sur son compte Vinted « ${shop.vintedLogin} » : si un autre compte est ouvert sur Vinted, Vendia ne remplira rien et vous le dira.`
+            : `Avant d’envoyer, connectez-vous sur Vinted au compte de ${shop.name}. La première fois, Vendia vous demandera juste « C’est bien son compte ? ».`}
         </p>
       ) : null}
       <div className="flex flex-wrap items-center gap-3">
@@ -132,8 +132,8 @@ export function SendToVinted({
         </Button>
         <DraftBadge code={listing.code} long />
         <span className="text-sm text-subtle">
-          Vinted s’ouvre et tout se remplit : photos, textes, catégorie, taille, état, couleur, prix. « Brouillon » l’enregistre dans vos brouillons Vinted, sans le publier.
-          « Poster » s’arrête avant « Ajouter » : vous relisez et cliquez.
+          Vinted s’ouvre et tout se remplit : photos, textes, catégorie, taille, état, couleur, prix. « Brouillon » l’enregistre dans vos brouillons Vinted, sans le publier.
+          « Poster » s’arrête avant « Ajouter » : vous relisez et cliquez.
         </span>
       </div>
       {ext.kind === "outdated" ? (
@@ -164,7 +164,7 @@ export function SendToVinted({
           {canMarkOnSale && !step.draft ? (
             <p className="m-0 flex flex-wrap items-center gap-2">
               <span>Une fois publié sur Vinted :</span>
-              <Button type="button" onClick={markOnSale} disabled={marking || marked === "Article passé « En vente »."}>
+              <Button type="button" onClick={markOnSale} disabled={marking || marked === "Article passé « En vente »."}>
                 {marking ? "Enregistrement…" : "Marquer en vente"}
               </Button>
               {marked ? <span className="text-xs text-subtle">{marked}</span> : null}

@@ -47,7 +47,7 @@ export function TemplateChooser({
           value={chosenId ?? ""}
           disabled={pending}
           onChange={(e) => run(() => setItemTemplate(itemId, e.target.value || null))}
-          className="h-8 border border-line-strong bg-surface px-2 text-sm"
+         
         >
           <option value="">Automatique{!chosenId && usedName ? ` (${usedName})` : !chosenId ? " (modèle général)" : ""}</option>
           {templates.map((t) => (

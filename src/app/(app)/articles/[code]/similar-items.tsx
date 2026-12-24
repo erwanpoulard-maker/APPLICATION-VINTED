@@ -31,7 +31,7 @@ export function SimilarItems({ items }: { items: SimilarItem[] }) {
       {message ? (
         <div className="mt-3">
           <CopyBlock label="Message pour l’acheteur" text={message} multiline />
-          <p className="m-0 mt-1 text-xs text-subtle">Vous le collez vous-même dans la conversation Vinted ; l’acheteur les retrouve dans votre dressing. Seuls les articles en vente y figurent.</p>
+          <p className="m-0 mt-1 text-xs text-subtle">Vous le collez vous-même dans la conversation Vinted ; l’acheteur les retrouve dans votre dressing. Seuls les articles en vente y figurent.</p>
         </div>
       ) : null}
     </section>

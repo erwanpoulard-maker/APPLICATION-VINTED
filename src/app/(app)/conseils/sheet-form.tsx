@@ -7,9 +7,8 @@ import { Card } from "@/components/ui/card";
 import { ADVICE_THEMES } from "@/lib/advice/themes";
 import { saveSheet, type SheetFormState } from "./actions";
 
-const INPUT =
-  "h-[38px] w-full border border-line-strong bg-surface px-3 text-sm text-ink outline-none focus:border-pin ";
-const AREA = "w-full border border-line-strong bg-surface px-3 py-2 text-sm leading-relaxed text-ink outline-none focus:border-pin";
+const INPUT = "w-full";
+const AREA = "w-full py-2";
 const LABEL = "flex flex-col gap-1.5 text-sm font-bold";
 
 interface Initial {
@@ -27,8 +26,8 @@ export function SheetForm({ initial }: { initial?: Initial }) {
   const [body, setBody] = useState(initial?.body ?? "");
 
   return (
-    <form action={action} className="grid gap-4 lg:grid-cols-2">
-      <Card className="gap-3">
+    <form action={action} className="grid gap-x-14 gap-y-10 lg:grid-cols-2">
+      <Card className="gap-5">
         {initial ? <input type="hidden" name="slug" value={initial.slug} /> : null}
         <label className={LABEL}>
           Titre
@@ -52,7 +51,7 @@ export function SheetForm({ initial }: { initial?: Initial }) {
           Texte
           <textarea name="body" value={body} onChange={(e) => setBody(e.target.value)} rows={16} required className={AREA} />
           <span className="text-xs font-normal text-subtle">
-            Une ligne vide entre deux paragraphes. « - » en début de ligne pour une liste, « ## » pour un intertitre, **mot** pour le gras.
+            Une ligne vide entre deux paragraphes. « - » en début de ligne pour une liste, « ## » pour un intertitre, **mot** pour le gras.
           </span>
         </label>
         <label className={LABEL}>
@@ -70,7 +69,7 @@ export function SheetForm({ initial }: { initial?: Initial }) {
         </div>
       </Card>
       <Card className="gap-3">
-        <span className="text-sm font-bold text-subtle">Aperçu</span>
+        <h2 className="rv-h2">Aperçu</h2>
         {body.trim() ? <SheetBody body={body} /> : <p className="m-0 text-sm text-subtle">Le texte s’affichera ici.</p>}
       </Card>
     </form>

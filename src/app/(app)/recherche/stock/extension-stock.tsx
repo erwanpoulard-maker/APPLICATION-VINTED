@@ -89,7 +89,7 @@ export function ExtensionStock() {
     }
     setNow(Date.now());
     setStatus(r.status);
-    setNote(r.total ? `${r.checked} produit(s) vérifié(s)${r.tabs ? `, ${r.tabs} en cours dans un onglet en arrière-plan` : ""}.` : "Aucun produit à vérifier : gardez un produit Temu dans « Trouver des produits ».");
+    setNote(r.total ? `${r.checked} produit(s) vérifié(s)${r.tabs ? `, ${r.tabs} en cours dans un onglet en arrière-plan` : ""}.` : "Aucun produit à vérifier : gardez un produit Temu dans « Trouver des produits ».");
     router.refresh();
   };
   const copy = async () => {
@@ -116,12 +116,12 @@ export function ExtensionStock() {
         <button type="button" disabled={running} className="bg-pin px-3 py-1.5 font-bold text-white disabled:opacity-60" onClick={run}>
           {running ? "Vérification en cours…" : "Vérifier maintenant"}
         </button>
-        <button type="button" className="border border-line-strong px-3 py-1.5 hover:bg-sunken" onClick={copy}>
+        <button type="button" className="rv-outil no-underline" onClick={copy}>
           {copied ? "Copié : collez-le à Claude" : "Copier le diagnostic"}
         </button>
       </div>
       {note ? <p className="m-0 text-xs text-subtle">{note}</p> : null}
-      <p className="m-0 text-xs text-subtle">Automatique toutes les quelques heures tant que Chrome est ouvert. « Vérifier maintenant » relit jusqu’à 6 produits, les moins récents d’abord.</p>
+      <p className="m-0 text-xs text-subtle">Automatique toutes les quelques heures tant que Chrome est ouvert. « Vérifier maintenant » relit jusqu’à 6 produits, les moins récents d’abord.</p>
     </div>
   );
 }
