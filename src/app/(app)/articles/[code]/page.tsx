@@ -98,6 +98,8 @@ async function ItemSheet({ params }: { params: PageProps<"/articles/[code]">["pa
   };
   const principale = photos[0];
   const aDetourer = !data.cutUrl && principale?.displayPath && principale.originalUrl ? { displayPath: principale.displayPath, url: principale.originalUrl } : null;
+  // Points de contrôle notés à la création depuis « Trouver des produits » (effacer la note les retire).
+  const toVerify = CREATION_STATUSES.includes(item.status) && item.notes?.startsWith("À vérifier :") ? item.notes.split("\n").slice(1).filter(Boolean) : [];
   const etape = etapeDe(readyStatus(item.status, readiness ?? undefined));
   const modifier = `/articles/${item.code}/modifier`;
   const bac = nomBac(item.storage_location);
@@ -127,6 +129,16 @@ async function ItemSheet({ params }: { params: PageProps<"/articles/[code]">["pa
             </Suspense>
           </div>
           <h1>{item.title ?? "Sans titre"}</h1>
+          {toVerify.length ? (
+            <div className="mt-5 bg-jaune px-5 py-4 text-ink">
+              <b>À vérifier avant de publier</b>
+              <ul className="m-0 mt-1.5 flex flex-col gap-1 pl-5">
+                {toVerify.map((line) => (
+                  <li key={line}>{line}</li>
+                ))}
+              </ul>
+            </div>
+          ) : null}
           {readiness?.photoNote ? (
             <div className="mt-5">
               <PhotoCheckNote itemId={item.id} sentence={readiness.photoNote} />

@@ -5,7 +5,7 @@ import { EmptyState, Skeleton } from "@/components/ui/empty-state";
 import { PageHeader } from "@/components/ui/page-header";
 import { cn } from "@/components/ui/cn";
 import { formatCents, formatCentsInput } from "@/lib/money";
-import { listSourcing } from "@/lib/sourcing/store";
+import { listingProgress, listSourcing } from "@/lib/sourcing/store";
 import { SearchWorkspace } from "./search-workspace";
 import { ProductCard } from "./product-card";
 import { SettingsForm } from "./settings-form";
@@ -67,6 +67,8 @@ async function Results({ searchParams }: { searchParams: PageProps<"/recherche">
       return byScore || byProfit;
     });
 
+  const progress = await listingProgress(visible.filter((r) => r.status === "garde" || r.status === "achete"));
+
   const toBuy = rows.filter((r) => r.status !== "ecarte" && r.margin.verdict === "acheter");
   const top = [...toBuy].sort((a, b) => b.margin.score - a.margin.score).slice(0, 10);
   const avgTop = top.length ? Math.round(top.reduce((s, r) => s + (r.margin.profitCents ?? 0), 0) / top.length) : null;
@@ -125,7 +127,7 @@ async function Results({ searchParams }: { searchParams: PageProps<"/recherche">
       ) : (
         <div className="grid gap-3 lg:grid-cols-2">
           {visible.map((r) => (
-            <ProductCard key={r.id} row={r} />
+            <ProductCard key={r.id} row={r} listing={progress.get(r.id) ?? null} />
           ))}
         </div>
       )}
