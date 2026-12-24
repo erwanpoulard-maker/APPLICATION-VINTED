@@ -38,3 +38,8 @@ export function formatCentsInput(cents: number | null | undefined): string | nul
   if (cents == null) return null;
   return (cents / 100).toFixed(2).replace(".", ",");
 }
+
+/** Comme formatCentsInput, sans les centimes quand le prix est rond : « 18 », « 12,50 ». */
+export function formatCentsShort(cents: number | null | undefined): string {
+  return (formatCentsInput(cents) ?? "").replace(/,00$/, "");
+}

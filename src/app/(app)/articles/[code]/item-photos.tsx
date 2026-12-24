@@ -4,11 +4,11 @@ import { AddPhotosButton } from "../add-photos-button";
 import { plural } from "@/lib/text/plural";
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
+import { garderEntiere, oublierDecoupe } from "@/lib/photos/detourage/detourer";
 import { rotateStoredPhoto } from "@/lib/photos/rotate-stored";
 import { createClient } from "@/lib/supabase/client";
-import { Button, ButtonLink } from "@/components/ui/button";
+import { Button } from "@/components/ui/button";
 import { cn } from "@/components/ui/cn";
-import { IconImport } from "@/components/ui/icons";
 import { attachPhotos, detachPhoto, savePhotoOrder, trashItemPhoto, undoTrashItemPhoto } from "../photo-actions";
 import type { Json } from "@/lib/supabase/database.types";
 import { autoRetouch, saveRetouch } from "@/lib/photos/retouch-render";
@@ -37,14 +37,15 @@ export interface LoosePhoto {
 
 const timeFmt = new Intl.DateTimeFormat("fr-FR", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", timeZone: "Europe/Paris" });
 
-/** Photos de la fiche : ordre, photo principale, retrait, ajout depuis « à trier ». */
-export function ItemPhotos({ itemId, photos, loose, retouchReady = true }: { itemId: string; photos: ItemPhoto[]; loose: LoosePhoto[]; retouchReady?: boolean }) {
+/** Photos de la fiche : on touche une photo, ses actions s'affichent dessous en toutes lettres. Ordre, photo principale, retrait, ajout depuis « à trier ». */
+export function ItemPhotos({ itemId, photos, loose, retouchReady = true, cut = false }: { itemId: string; photos: ItemPhoto[]; loose: LoosePhoto[]; retouchReady?: boolean; cut?: boolean }) {
   const [retouching, setRetouching] = useState<string | null>(null);
   const [bulk, setBulk] = useState<string | null>(null);
   const [pending, start] = useTransition();
   const [error, setError] = useState<string | null>(null);
   const [picking, setPicking] = useState(false);
   const [selected, setSelected] = useState<string[]>([]);
+  const [choisie, setChoisie] = useState<string | null>(null);
   const [preview, setPreview] = useState<string | null>(null);
   const [undo, setUndo] = useState<{ id: string; position: number } | null>(null);
   const router = useRouter();
@@ -63,74 +64,97 @@ export function ItemPhotos({ itemId, photos, loose, retouchReady = true }: { ite
     act(() => savePhotoOrder(itemId, ids));
   };
 
+  const active = photos.find((p) => p.id === choisie);
+  const tourner = (p: ItemPhoto, deg: 90 | 270) =>
+    act(async () => {
+      const r = await rotateStoredPhoto(p, deg);
+      if (!r.error) router.refresh();
+      return r;
+    });
+  const actions = (p: ItemPhoto, i: number): { label: string; title?: string; run: () => void }[] => [
+    { label: "Agrandir", run: () => setPreview(p.displayUrl) },
+    ...(i > 0 ? [{ label: "Mettre en premier", title: "C’est elle qui fait cliquer sur l’annonce", run: () => move(i, 0) }] : []),
+    ...(i > 1 ? [{ label: "Avancer", run: () => move(i, i - 1) }] : []),
+    ...(i < photos.length - 1 ? [{ label: "Reculer", run: () => move(i, i + 1) }] : []),
+    { label: "Tourner à gauche", run: () => tourner(p, 270) },
+    { label: "Tourner à droite", run: () => tourner(p, 90) },
+    ...(retouchReady && p.displayPath ? [{ label: "Retoucher", title: "Lumière, couleur, cadrage", run: () => setRetouching(p.id) }] : []),
+    ...(i === 0 && cut && p.displayPath && p.originalUrl
+      ? [
+          {
+            label: "Ne pas détourer",
+            title: "Montrer la photo entière dans Vendia. Vinted reçoit toujours vos vraies photos.",
+            run: () =>
+              act(async () => {
+                const ok = await garderEntiere({ displayPath: p.displayPath!, url: p.originalUrl! });
+                if (ok) router.refresh();
+                return ok ? {} : { error: "Non enregistré, réessayez." };
+              }),
+          },
+          {
+            label: "Refaire le détourage",
+            run: () =>
+              act(async () => {
+                await oublierDecoupe(p.displayPath!);
+                router.refresh();
+                return {};
+              }),
+          },
+        ]
+      : []),
+    { label: "Retirer de l’article", title: "Elle retourne dans les photos à trier", run: () => act(() => detachPhoto(itemId, p.id)) },
+    {
+      label: "Jeter",
+      title: "Corbeille, annulable",
+      run: () =>
+        act(async () => {
+          const r = await trashItemPhoto(itemId, p.id);
+          if (!r.error) setUndo({ id: p.id, position: r.position ?? i });
+          return r;
+        }),
+    },
+  ];
+
   return (
     <div className={cn("flex flex-col gap-3", pending && "opacity-70")}>
       {photos.length === 0 ? (
         <p className="m-0 text-sm text-subtle">Aucune photo rattachée pour l’instant.</p>
       ) : (
-        <ul className="m-0 grid list-none grid-cols-[repeat(auto-fill,minmax(120px,1fr))] gap-2.5 p-0">
+        <ul className="m-0 grid list-none grid-cols-[repeat(auto-fill,minmax(92px,1fr))] gap-2 p-0">
           {photos.map((p, i) => (
-            <li key={p.id} className="group relative overflow-hidden border border-line bg-placeholder">
-              <button type="button" className="block aspect-[3/4] w-full cursor-zoom-in p-0" onClick={() => setPreview(p.displayUrl)} title={p.name}>
+            <li key={p.id}>
+              <button
+                type="button"
+                aria-pressed={p.id === choisie}
+                aria-label={`Photo ${i + 1}${i === 0 ? ", principale" : ""}`}
+                className={cn("block aspect-[3/4] w-full bg-placeholder p-0", p.id === choisie && "outline-4 -outline-offset-4 outline-pin")}
+                onClick={() => setChoisie(p.id === choisie ? null : p.id)}
+                onDoubleClick={() => setPreview(p.displayUrl)}
+              >
                 {p.thumbUrl ? (
                   // eslint-disable-next-line @next/next/no-img-element -- lien signé temporaire vers le stockage privé
-                  <img src={p.thumbUrl} alt={p.name} className="size-full object-cover" />
+                  <img src={p.thumbUrl} alt="" className="size-full object-cover" />
                 ) : null}
               </button>
-              {i === 0 ? (
-                <span className="absolute top-1.5 left-1.5 bg-pin px-1.5 py-0.5 text-xs font-bold text-white">principale</span>
-              ) : null}
-              {retouchState(p.retouch) === "done" ? (
-                <span title="Version retouchée : c’est elle qui part sur Vinted. L’original est gardé." className="absolute top-1.5 right-1.5 bg-surface/95 px-1.5 py-0.5 text-xs font-bold text-ink">
-                  retouchée
-                </span>
-              ) : null}
-              <div className="absolute inset-x-1.5 bottom-1.5 flex justify-center gap-1 opacity-0 transition-opacity group-focus-within:opacity-100 group-hover:opacity-100">
-                {[
-                  { label: "←", title: "Avancer", disabled: i === 0, run: () => move(i, i - 1) },
-                  { label: "★", title: "Photo principale", disabled: i === 0, run: () => move(i, 0) },
-                  { label: "→", title: "Reculer", disabled: i === photos.length - 1, run: () => move(i, i + 1) },
-                  ...([270, 90] as const).map((deg) => ({
-                    label: deg === 90 ? "↻" : "↺",
-                    title: deg === 90 ? "Tourner d’un quart de tour vers la droite" : "Tourner d’un quart de tour vers la gauche",
-                    disabled: false,
-                    run: () =>
-                      act(async () => {
-                        const r = await rotateStoredPhoto(p, deg);
-                        if (!r.error) router.refresh();
-                        return r;
-                      }),
-                  })),
-                  ...(retouchReady && p.displayPath ? [{ label: "✎", title: "Retoucher (lumière, cadrage…)", run: () => setRetouching(p.id) }] : []),
-                  { label: "↩", title: "Retirer de l’article (retourne dans « à trier »)", run: () => act(() => detachPhoto(itemId, p.id)) },
-                  {
-                    label: "🗑",
-                    title: "Jeter (corbeille, annulable)",
-                    run: () =>
-                      act(async () => {
-                        const r = await trashItemPhoto(itemId, p.id);
-                        if (!r.error) setUndo({ id: p.id, position: r.position ?? i });
-                        return r;
-                      }),
-                  },
-                ].map((a) => (
-                  <button
-                    key={a.title}
-                    type="button"
-                    title={a.title}
-                    aria-label={a.title}
-                    disabled={a.disabled || pending}
-                    onClick={a.run}
-                    className="h-7 min-w-7 border border-line-strong bg-surface/95 px-1 text-xs font-bold hover:bg-pin-soft disabled:opacity-40"
-                  >
-                    {a.label}
-                  </button>
-                ))}
-              </div>
+              <span className="mt-1 block truncate text-xs">
+                {[i === 0 ? "Principale" : null, retouchState(p.retouch) === "done" ? "retouchée" : null].filter(Boolean).join(", ") || <>&nbsp;</>}
+              </span>
             </li>
           ))}
         </ul>
       )}
+
+      {active ? (
+        <div className="flex flex-wrap items-center gap-x-5 gap-y-1 bg-sunken px-4 py-3 text-sm">
+          {actions(active, photos.indexOf(active)).map((a) => (
+            <button key={a.label} type="button" title={a.title} disabled={pending} onClick={a.run} className="rv-lien disabled:opacity-40">
+              {a.label}
+            </button>
+          ))}
+        </div>
+      ) : photos.length ? (
+        <p className="m-0 text-sm text-subtle">Touchez une photo pour la tourner, la déplacer ou la retoucher.</p>
+      ) : null}
 
       {undo ? (
         <div role="status" className="flex items-center gap-2 border border-line bg-sunken px-2.5 py-2 text-sm">
@@ -154,9 +178,8 @@ export function ItemPhotos({ itemId, photos, loose, retouchReady = true }: { ite
       ) : null}
 
       <div className="flex flex-wrap items-center gap-2">
-        <Button onClick={() => setPicking((v) => !v)} disabled={loose.length === 0}>
-          {loose.length ? `Ajouter des photos à trier (${loose.length})` : "Aucune photo à trier"}
-        </Button>
+        <AddPhotosButton itemId={itemId} onDone={() => router.refresh()} />
+        {loose.length ? <Button onClick={() => setPicking((v) => !v)}>Prendre dans les photos à trier ({loose.length})</Button> : null}
         {retouchReady && photos.some((p) => retouchState(p.retouch) !== "done" && p.displayPath) ? (
           <Button
             variant="ghost"
@@ -185,12 +208,7 @@ export function ItemPhotos({ itemId, photos, loose, retouchReady = true }: { ite
             {bulk ?? "Retoucher toutes les photos"}
           </Button>
         ) : null}
-        <AddPhotosButton itemId={itemId} onDone={() => router.refresh()} />
-        <ButtonLink href="/importer">
-          <IconImport size={16} />
-          Importer une séance
-        </ButtonLink>
-        {error ? <span role="alert" className="text-sm text-warn-ink">{error}</span> : null}
+                {error ? <span role="alert" className="text-sm text-warn-ink">{error}</span> : null}
       </div>
 
       {picking && loose.length > 0 ? (
@@ -266,7 +284,7 @@ export function ItemPhotos({ itemId, photos, loose, retouchReady = true }: { ite
         : null}
 
       {preview ? (
-        <div role="dialog" aria-label="Aperçu" className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-6" onClick={() => setPreview(null)}>
+        <div role="dialog" aria-label="Aperçu" className="fixed inset-0 z-50 flex cursor-zoom-out items-center justify-center bg-ink p-4" onClick={() => setPreview(null)}>
           {/* eslint-disable-next-line @next/next/no-img-element -- lien signé temporaire */}
           <img src={preview} alt="" className="max-h-full max-w-full object-contain" />
         </div>

@@ -95,14 +95,14 @@ export function SendToVinted({
           ? "L’envoi vers Vinted demande Google Chrome ou Microsoft Edge : ce navigateur ne peut pas accueillir l’extension Vendia."
           : "Pour envoyer cet article vers Vinted, il faut d’abord installer l’extension Vendia sur ce navigateur. C’est à faire une seule fois, environ 5 minutes, guidé pas à pas.";
     return (
-      <div className="flex flex-col items-start gap-2 border border-warn-line bg-warn-soft px-3 py-2.5 text-sm text-warn-ink">
-        <b>« Mettre en brouillon » et « Poster sur Vinted » ne peuvent pas marcher ici.</b>
+      <div className="flex flex-col items-start gap-3 bg-jaune px-4 py-4 text-sm">
+        <b className="text-base">L’envoi vers Vinted ne marche pas encore ici.</b>
         <span>{why}</span>
         <div className="flex flex-wrap items-center gap-3">
           {ext.kind === "phone" ? null : (
             <Link
               href="/extension"
-              className="inline-flex h-[34px] items-center bg-pin px-3 text-sm font-bold text-white no-underline hover:bg-pin-hover"
+              className="rv-btn rv-revers"
             >
               {ext.kind === "browser" ? "Voir comment faire" : "Installer l’extension"}
             </Link>
@@ -114,10 +114,10 @@ export function SendToVinted({
   }
 
   return (
-    <div className="flex flex-col gap-2 border border-line bg-sunken px-3 py-2.5">
+    <div className="flex flex-col gap-3">
       {shop && shop.total > 1 ? (
         <p className="m-0 text-sm">
-          🛍️ Article de la boutique <b>{shop.name}</b>.{" "}
+          Article de la boutique <b>{shop.name}</b>.{" "}
           {shop.vintedLogin
             ? `Il partira sur son compte Vinted « ${shop.vintedLogin} » : si un autre compte est ouvert sur Vinted, Vendia ne remplira rien et vous le dira.`
             : `Avant d’envoyer, connectez-vous sur Vinted au compte de ${shop.name}. La première fois, Vendia vous demandera juste « C’est bien son compte ? ».`}
@@ -131,7 +131,7 @@ export function SendToVinted({
           Poster sur Vinted
         </Button>
         <DraftBadge code={listing.code} long />
-        <span className="text-xs text-subtle">
+        <span className="text-sm text-subtle">
           Vinted s’ouvre et tout se remplit : photos, textes, catégorie, taille, état, couleur, prix. « Brouillon » l’enregistre dans vos brouillons Vinted, sans le publier.
           « Poster » s’arrête avant « Ajouter » : vous relisez et cliquez.
         </span>

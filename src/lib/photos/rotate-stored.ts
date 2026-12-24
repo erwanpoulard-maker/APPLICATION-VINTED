@@ -1,6 +1,7 @@
 import { createClient } from "@/lib/supabase/client";
 import type { Json } from "@/lib/supabase/database.types";
 import { rotateBlob } from "./decode";
+import { oublierDecoupe } from "./detourage/detourer";
 import { retouchPaths } from "./retouch-render";
 import { retouchState } from "./retouch";
 
@@ -62,5 +63,6 @@ export async function rotateStoredPhoto(
     const { error } = await supabase.storage.from("photos").upload(r.path, r.blob, { upsert: true, contentType: r.blob.type || "image/webp", cacheControl: "0" });
     if (error) return { error: "La photo tournée n’a pas pu être enregistrée. Réessayez." };
   }
+  if (photo.displayPath) await oublierDecoupe(photo.displayPath);
   return { display: ready.find((r) => r.shown === "display")?.blob, thumb: ready.find((r) => r.shown === "thumb")?.blob };
 }

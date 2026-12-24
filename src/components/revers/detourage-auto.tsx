@@ -2,14 +2,11 @@
 
 import { useEffect } from "react";
 import { useRouter } from "next/navigation";
+import { tentees } from "@/lib/photos/detourage/tentees";
 
 type Photo = { displayPath: string; url: string };
 
-/*
- * Une seule file pour toute l'application : elle continue quand on change de page.
- * `tentees` évite d'insister en boucle sur une photo difficile.
- */
-const tentees = new Set<string>();
+/* Une seule file pour toute l'application : elle continue quand on change de page. */
 let file: Photo[] = [];
 let enCours = false;
 let rafraichir: (() => void) | null = null;

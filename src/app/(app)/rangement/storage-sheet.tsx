@@ -168,7 +168,7 @@ export function StorageSheet({ rows, known }: { rows: StorageRow[]; known: strin
                     />
                   </td>
                   <td className="w-[calc(100%-2rem)] min-w-0 md:w-auto md:px-3 md:py-2">
-                    <Link href={`/articles?ouvert=${encodeURIComponent(r.code)}`} tabIndex={-1} className="flex items-center gap-3 no-underline">
+                    <Link href={`/articles/${encodeURIComponent(r.code)}`} tabIndex={-1} className="flex items-center gap-3 no-underline">
                       {r.thumbUrl ? (
                         // eslint-disable-next-line @next/next/no-img-element -- lien signé temporaire
                         <img src={r.thumbUrl} alt="" className="size-14 shrink-0 object-cover md:size-11" />

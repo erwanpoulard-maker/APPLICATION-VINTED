@@ -1,5 +1,4 @@
 import Link from "next/link";
-import { Card, CardTitle } from "@/components/ui/card";
 import { similarMessage, type SimilarItem } from "@/lib/domain/similar";
 import { formatCents } from "@/lib/money";
 import { CopyBlock } from "./copy-block";
@@ -14,9 +13,9 @@ export function SimilarItems({ items }: { items: SimilarItem[] }) {
   if (!items.length) return null;
   const message = similarMessage(items);
   return (
-    <Card>
-      <CardTitle aside="si l’acheteur cherche une autre taille ou couleur">Articles semblables dans votre stock</CardTitle>
-      <ul className="m-0 flex list-none flex-col p-0">
+    <section>
+      <h2>Si l’acheteur veut une autre taille</h2>
+      <ul className="m-0 mt-2 flex list-none flex-col p-0">
         {items.map((i) => (
           <li key={i.id} className="flex flex-wrap items-center gap-x-3 gap-y-0.5 border-b border-line py-2 text-sm last:border-0">
             <Link href={`/articles/${i.code}`} className="min-w-0 flex-1 truncate font-bold no-underline">
@@ -35,6 +34,6 @@ export function SimilarItems({ items }: { items: SimilarItem[] }) {
           <p className="m-0 mt-1 text-xs text-subtle">Vous le collez vous-même dans la conversation Vinted ; l’acheteur les retrouve dans votre dressing. Seuls les articles en vente y figurent.</p>
         </div>
       ) : null}
-    </Card>
+    </section>
   );
 }

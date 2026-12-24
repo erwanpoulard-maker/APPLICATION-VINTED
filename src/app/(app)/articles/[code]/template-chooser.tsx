@@ -37,7 +37,7 @@ export function TemplateChooser({
     });
 
   return (
-    <div className="flex flex-col gap-1.5 border border-line bg-sunken px-3 py-2 text-xs">
+    <div className="flex flex-col gap-1.5 text-sm">
       <div className="flex flex-wrap items-center gap-2">
         <label htmlFor={`tpl-${itemId}`} className="font-bold text-subtle">
           Modèle

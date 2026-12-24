@@ -51,3 +51,6 @@ export function pieceDe(r: ItemListRow): Piece {
     aDetourer: !r.cutUrl && r.displayPath && r.photoUrl ? { displayPath: r.displayPath, url: r.photoUrl } : null,
   };
 }
+
+/** « Bac A12 » et « bac a12 » s'affichent « A12 » : le mot « bac » est déjà écrit à côté. */
+export const nomBac = (bac: string | null): string | null => (bac ? bac.replace(/^bac\s+(?=\S)/i, "") : null);

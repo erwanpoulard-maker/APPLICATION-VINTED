@@ -1,5 +1,6 @@
 import { createClient } from "@/lib/supabase/client";
 import { cheminDecoupe } from "./chemin";
+import { tentees } from "./tentees";
 import type { Demande, Reponse } from "./detourage.worker";
 
 /** Détourage dans le navigateur : la photo ne part nulle part ailleurs que dans votre propre stockage. */
@@ -65,7 +66,8 @@ export async function garderEntiere(photo: { displayPath: string; url: string })
   return blob ? ranger(photo.displayPath, blob) : false;
 }
 
-/** Après une rotation, l'ancienne découpe n'est plus la bonne : elle sera refaite. */
+/** Après une rotation (ou à la demande), l'ancienne découpe est jetée : elle sera refaite. */
 export async function oublierDecoupe(displayPath: string): Promise<void> {
+  tentees.delete(displayPath);
   await createClient().storage.from("photos").remove([cheminDecoupe(displayPath)]);
 }

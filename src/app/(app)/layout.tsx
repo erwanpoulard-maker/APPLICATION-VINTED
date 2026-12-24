@@ -9,6 +9,7 @@ import { LiveSync } from "@/components/layout/live-sync";
 import { SectionTabs } from "@/components/layout/section-tabs";
 import { ShopSwitcher } from "@/components/layout/shop-switcher";
 import { ShopBanner } from "@/components/layout/shop-banner";
+import { Toasts } from "@/components/ui/toast";
 import { StockBanner } from "@/components/stock/stock-banner";
 
 export default function AppLayout({ children }: LayoutProps<"/">) {
@@ -45,6 +46,7 @@ export default function AppLayout({ children }: LayoutProps<"/">) {
         <SectionTabs />
         {children}
       </main>
+      <Toasts />
       {isSupabaseConfigured ? (
         <Suspense fallback={null}>
           <LiveSync />
