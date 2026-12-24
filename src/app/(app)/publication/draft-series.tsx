@@ -14,7 +14,7 @@ import type { Piece } from "@/lib/revers/piece";
 import { plural } from "@/lib/text/plural";
 import { moveItem } from "../articles/status-actions";
 import { Brouillon } from "./brouillon";
-import { VINTED_SELL_URL } from "@/lib/extension/listing";
+import { VINTED_FILL_URL } from "@/lib/extension/listing";
 import { askExtension, readVintedDrafts, toJpegDataUrl, type VintedDraft, shopForExtension } from "@/lib/extension/bridge";
 import { useExtension } from "@/components/extension/use-extension";
 import { loadVintedListing } from "./serie-actions";
@@ -66,7 +66,10 @@ const savedSeriesId = () => (typeof window === "undefined" ? null : window.local
  */
 export function DraftSeries({ items, noPhoto = 0 }: { items: SeriesItem[]; noPhoto?: number }) {
   const ext = useExtension();
-  const [picked, setPicked] = useState<Set<string>>(() => new Set(items.map((i) => i.code)));
+  // Tout est coché, sauf ce qui attend déjà dans vos brouillons Vinted : le renvoyer ferait un doublon.
+  const [choix, setPicked] = useState<Set<string> | null>(null);
+  const [dejaLa, setDejaLa] = useState<Record<string, VintedDraft>>({});
+  const picked = choix ?? new Set(items.filter((i) => !dejaLa[i.code]).map((i) => i.code));
   const [series, setSeries] = useState<ExtSeries | null>(null);
   const [mine, setMine] = useState<string | null>(savedSeriesId);
   const pauseGardee = useSyncExternalStore(sansAbonnement, savedPause, () => PAUSE_DEFAUT);
@@ -123,6 +126,20 @@ export function DraftSeries({ items, noPhoto = 0 }: { items: SeriesItem[]; noPho
     return () => window.removeEventListener("message", onMessage);
   }, []);
 
+  // Relu au chargement et au retour sur la page : un brouillon a pu être enregistré depuis la fiche.
+  const codes = items.map((i) => i.code).join(",");
+  const avance = series?.index;
+  useEffect(() => {
+    let vivant = true;
+    const lire = () => readVintedDrafts(codes.split(",")).then((d) => vivant && setDejaLa(d));
+    void lire();
+    window.addEventListener("focus", lire);
+    return () => {
+      vivant = false;
+      window.removeEventListener("focus", lire);
+    };
+  }, [codes, avance]);
+
   const ours = series && mine && series.id === mine && !serieDepassee(series, items.map((i) => i.code)) ? series : null;
   const running = !!ours && !ours.stopped && ours.index < ours.total;
 
@@ -137,7 +154,7 @@ export function DraftSeries({ items, noPhoto = 0 }: { items: SeriesItem[]; noPho
 
   /** Lance (ou relance) la série. L'onglet Vinted s'ouvre pendant le clic, sinon Chrome le bloque. */
   async function start(codes: string[], index: number, id?: string) {
-    const tab = window.open(VINTED_SELL_URL, "_blank");
+    const tab = window.open(VINTED_FILL_URL, "_blank");
     const seriesId = id ?? newSeriesId();
     window.localStorage.setItem(STORE, seriesId);
     setMine(seriesId);
@@ -191,8 +208,11 @@ export function DraftSeries({ items, noPhoto = 0 }: { items: SeriesItem[]; noPho
   const horsPc = ext.kind === "phone" || ext.kind === "browser" || ext.kind === "missing";
   const minutes = Math.max(1, Math.round((chosen.length * 12 + (chosen.length - 1) * pauseSec) / 60));
 
+  const aPreparer = items.filter((i) => !dejaLa[i.code]).length;
   const titre = !ours
-    ? `${plural(items.length, "brouillon(s)")} à préparer`
+    ? aPreparer
+      ? `${plural(aPreparer, "brouillon(s)")} à préparer`
+      : "Tout est en brouillon"
     : finished
       ? "À vous de publier"
       : ours.stopped
@@ -200,7 +220,7 @@ export function DraftSeries({ items, noPhoto = 0 }: { items: SeriesItem[]; noPho
         : `Brouillon ${ours.index + 1} sur ${ours.total}`;
 
   const etat = (code: string) => {
-    if (!ours || !ours.codes.includes(code)) return null;
+    if (!ours || !ours.codes.includes(code)) return dejaLa[code] ? "Déjà en brouillon" : null;
     const rang = ours.codes.indexOf(code);
     if (rang === ours.index && !ours.stopped) return "En cours";
     if (rang >= ours.index) return null;
@@ -223,7 +243,7 @@ export function DraftSeries({ items, noPhoto = 0 }: { items: SeriesItem[]; noPho
         <ol className="rv-queue">
           {items.map((i) => {
             const e = etat(i.code);
-            const fait = e === "En brouillon" || e === "À finir sur Vinted";
+            const fait = e === "En brouillon" || e === "Déjà en brouillon" || e === "À finir sur Vinted";
             return (
               <li key={i.code} className={cn(i.code === enCours && running && "rv-la", !ours && !horsPc && !picked.has(i.code) && "rv-non", montre?.code === i.code && "rv-vu")}>
                 {!ours && !horsPc ? (
@@ -232,8 +252,8 @@ export function DraftSeries({ items, noPhoto = 0 }: { items: SeriesItem[]; noPho
                     aria-label={`Mettre ${i.titre} dans la série`}
                     checked={picked.has(i.code)}
                     onChange={(ev) =>
-                      setPicked((p) => {
-                        const n = new Set(p);
+                      setPicked(() => {
+                        const n = new Set(picked);
                         if (ev.target.checked) n.add(i.code);
                         else n.delete(i.code);
                         return n;
@@ -346,7 +366,7 @@ export function DraftSeries({ items, noPhoto = 0 }: { items: SeriesItem[]; noPho
           </p>
         ) : null}
       </div>
-      {montre ? <Brouillon key={montre.code} item={montre} remplir={running} manqueVinted={summary?.[montre.code]?.missing} /> : null}
+      {montre ? <Brouillon key={montre.code} item={montre} remplir={running} manqueVinted={(summary ?? dejaLa)[montre.code]?.missing} /> : null}
     </div>
   );
 }

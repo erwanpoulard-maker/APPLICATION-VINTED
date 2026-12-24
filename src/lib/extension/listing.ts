@@ -19,6 +19,8 @@ export interface ExtensionListing {
 }
 
 export const VINTED_SELL_URL = "https://www.vinted.fr/items/new";
+/** Le même, marqué : l'extension sait que c'est cet onglet-là qu'elle doit remplir, et pas un autre. */
+export const VINTED_FILL_URL = `${VINTED_SELL_URL}#vendia`;
 
 /** Le nombre de photos qu'accepte une annonce Vinted. */
 export const MAX_VINTED_PHOTOS = 20;
