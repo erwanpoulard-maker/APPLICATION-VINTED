@@ -5,6 +5,10 @@ on:
   push:
     branches: [main]
 
+# Ces vérifications lisent le code, elles n'ont rien à écrire sur le dépôt.
+permissions:
+  contents: read
+
 jobs:
   application:
     name: Lint, types, tests et build

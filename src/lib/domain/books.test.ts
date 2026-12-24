@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { achatsCsv, dac7Progress, lotStats, parseItemNumbers, recettesCsv, splitCost, totalsByMonth, type SaleRow } from "./books";
+import { achatsCsv, dac7Progress, lotStats, parseItemNumbers, recettesCsv, splitCost, toCsv, totalsByMonth, type SaleRow } from "./books";
 
 describe("lots fournisseur", () => {
   it("rentabilité avec le coût total du lot", () => {
@@ -45,5 +45,14 @@ describe("livre des recettes", () => {
     expect(csv).toContain('01/12/2026;A-0001;"Jean; Levi\'s";marie_75;Vinted;25,00');
     expect(csv).toContain("02/12/2026;A-0002;Pull;;Vinted;18,50");
     expect(achatsCsv([{ date: "2026-12-01", reference: "PRL1", label: "Lot 40 pièces", supplier: "Grossiste", amountCents: 12000 }])).toContain("01/12/2026;PRL1;Lot 40 pièces;Grossiste;120,00");
+  });
+});
+
+describe("export pour Excel", () => {
+  it("garde en texte ce qu'Excel lirait comme une formule", () => {
+    expect(toCsv([["=1+1", "+33 6", "@pseudo", "-cmd"]])).toContain("'=1+1;'+33 6;'@pseudo;'-cmd");
+  });
+  it("laisse les montants et les nombres intacts", () => {
+    expect(toCsv([["-12,50", -3, "18,00", "Jean Levi's"]])).toContain("-12,50;-3;18,00;Jean Levi's");
   });
 });

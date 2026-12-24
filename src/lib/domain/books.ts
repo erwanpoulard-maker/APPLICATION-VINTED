@@ -122,9 +122,17 @@ export function dac7Progress(sales: SaleRow[]) {
 
 // ---------- Export (tableur français : point-virgule, virgule décimale) ----------
 
+/**
+ * Un texte qui commence par = + - @ serait exécuté comme une formule par Excel (un pseudo d'acheteur
+ * ou un titre venu d'ailleurs, par exemple) : l'apostrophe le garde en texte. Les montants négatifs restent des nombres.
+ */
+const FORMULA = /^[=+\-@\t\r]/;
+const AMOUNT = /^-?\d+(,\d+)?$/;
+
 const cell = (v: string | number | null | undefined) => {
-  const s = v == null ? "" : String(v);
-  return /[;"\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+  const raw = v == null ? "" : String(v);
+  const s = typeof v === "string" && FORMULA.test(raw) && !AMOUNT.test(raw) ? `'${raw}` : raw;
+  return /[;"\r\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
 };
 const euros = (c: number | null) => (c == null ? "" : (c / 100).toFixed(2).replace(".", ","));
 
