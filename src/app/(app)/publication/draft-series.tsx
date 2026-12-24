@@ -8,6 +8,7 @@ import { dire } from "@/components/ui/toast";
 import { Vetement } from "@/components/revers/vetement";
 import { formatCentsShort } from "@/lib/money";
 import { teinte } from "@/lib/revers/champs";
+import { direManque } from "@/lib/revers/etapes";
 import type { Piece } from "@/lib/revers/piece";
 import { plural } from "@/lib/text/plural";
 import { moveItem } from "../articles/status-actions";
@@ -247,7 +248,7 @@ export function DraftSeries({ items, noPhoto = 0 }: { items: SeriesItem[]; noPho
                     {i.titre}
                     <small>
                       {i.missing?.length
-                        ? `manque ${i.missing.join(", ")}`
+                        ? `Manque ${direManque(i.missing)}`
                         : [i.taille, i.prix ? `${formatCentsShort(i.prix)} €` : null].filter(Boolean).join(", ")}
                     </small>
                   </span>

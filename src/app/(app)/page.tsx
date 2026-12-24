@@ -46,8 +46,13 @@ async function Home() {
   // Un article proposé par le cycle de vie ET par le rappel ne compte qu'une fois.
   const aRevoir = new Set([...pub.lifecycleItemIds, ...(stats?.dueReminderItemIds ?? [])]);
   const month = currentMonth();
-  const forts = monthPlan(month).publish;
-  const deSaison = pieces.filter((p) => p.etape !== "vendu" && forts.some((g) => g.key === seasonGroupFor({ category: p.categorie, title: p.titre })?.key));
+  // On met en avant la famille de saison la mieux représentée dans le stock : le nombre annoncé est le sien.
+  const parFamille = monthPlan(month).publish.map((g) => ({
+    g,
+    miens: pieces.filter((p) => p.etape !== "vendu" && g.key === seasonGroupFor({ category: p.categorie, title: p.titre })?.key),
+  }));
+  const { g: vedette, miens: deSaison } = parFamille.reduce((a, b) => (b.miens.length > a.miens.length ? b : a));
+  const autres = parFamille.filter((f) => f.g !== vedette).map((f) => f.g.label.toLowerCase());
   const revoir = pieces.filter((p) => aRevoir.has(p.id));
   const aPublier = pub.toPublishToday;
 
@@ -86,10 +91,10 @@ async function Home() {
     <Bloc
       key="saison"
       champ="klein"
-      titre={`En ${monthName(month)}, ${forts[0].label.toLowerCase()}`}
+      titre={`En ${monthName(month)}, ${vedette.label.toLowerCase()}`}
       texte={
         deSaison.length
-          ? `C’est ce qui se vend le mieux en ce moment, et vous en avez ${deSaison.length}. ${forts.length > 1 ? `Ensuite : ${forts.slice(1, 3).map((g) => g.label.toLowerCase()).join(", ")}.` : ""}`
+          ? `Ça se vend très bien en ce moment, et vous en avez ${deSaison.length}. ${autres.length ? `Aussi : ${autres.slice(0, 2).join(", ")}.` : ""}`
           : `C’est ce qui se vend le mieux en ce moment. Vous n’en avez pas encore en stock.`
       }
       deco={deSaison.filter((p) => !revoir.slice(0, 1).includes(p)).slice(0, 2)}

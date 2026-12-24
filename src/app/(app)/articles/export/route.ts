@@ -1,3 +1,4 @@
+import { DEFAULT_CONDITION } from "@/lib/domain/completion";
 import { createClient } from "@/lib/supabase/server";
 import { toCsv } from "@/lib/domain/books";
 import { CONDITION_LABELS, STATUS_STYLES, type ItemCondition } from "@/lib/domain/status";
@@ -31,7 +32,7 @@ export async function GET() {
       i.size_label,
       i.color,
       i.material,
-      i.condition ? CONDITION_LABELS[i.condition as ItemCondition] : "",
+      CONDITION_LABELS[(i.condition ?? DEFAULT_CONDITION) as ItemCondition],
       i.storage_location,
       euros(i.current_price_cents),
       euros(i.purchase_price_cents),
