@@ -6,6 +6,7 @@ import { brandRisk, computeMargin, DEFAULT_MARGIN_SETTINGS, normalizeQuery, pars
 import type { DeepAnalysis, ResaleEstimate, SourcingIdea } from "./agents";
 import { blendQuality, materialQuality, tierOf, type QualityTier } from "./quality";
 import { readSnapshot, summarize, type VintedSummary } from "./vinted";
+import { readCaptures, readFacts, type ProductFacts } from "./listing";
 
 export type SourcingRow = Database["public"]["Tables"]["sourcing_products"]["Row"];
 type Insert = Database["public"]["Tables"]["sourcing_products"]["Insert"];
@@ -57,6 +58,43 @@ export async function listSourcing() {
     };
   });
   return { rows, settings, dbReady: true };
+}
+
+/** Suite d'un produit vers son annonce : captures affichables, faits lus, article créé. */
+export interface ListingProgress {
+  captures: { path: string; sha: string; url: string | null }[];
+  facts: ProductFacts | null;
+  item: { id: string; code: string; status: string; photoCount: number } | null;
+}
+
+/** Vide si la base n'a pas encore reçu ajout-produit-vers-annonce.sql. */
+export async function listingProgress(rows: SourcingRow[]): Promise<Map<string, ListingProgress>> {
+  const out = new Map<string, ListingProgress>();
+  const c = await sourcingContext();
+  if (!c || !rows.length || !("captures" in rows[0])) return out;
+  const captures = new Map(rows.map((r) => [r.id, readCaptures(r.captures)]));
+  const paths = [...captures.values()].flat().map((x) => x.path);
+  const itemIds = rows.flatMap((r) => (r.item_id ? [r.item_id] : []));
+  const [signed, items] = await Promise.all([
+    paths.length ? c.supabase.storage.from("photos").createSignedUrls(paths, 3600) : null,
+    itemIds.length ? c.supabase.from("items").select("id, code, status").in("id", itemIds).is("deleted_at", null) : null,
+  ]);
+  const counts = new Map<string, number>();
+  if (itemIds.length) {
+    const { data } = await c.supabase.from("photos").select("item_id").in("item_id", itemIds).neq("state", "corbeille");
+    for (const p of data ?? []) if (p.item_id) counts.set(p.item_id, (counts.get(p.item_id) ?? 0) + 1);
+  }
+  const urls = new Map((signed?.data ?? []).map((s) => [s.path, s.signedUrl]));
+  const byId = new Map((items?.data ?? []).map((i) => [i.id, i]));
+  for (const r of rows) {
+    const item = r.item_id ? byId.get(r.item_id) : undefined;
+    out.set(r.id, {
+      captures: captures.get(r.id)!.map((x) => ({ ...x, url: urls.get(x.path) ?? null })),
+      facts: readFacts(r.capture_facts),
+      item: item ? { ...item, photoCount: counts.get(item.id) ?? 0 } : null,
+    });
+  }
+  return out;
 }
 
 const eur = (v: number | null | undefined) => (v == null || !Number.isFinite(v) || v < 0 ? null : Math.round(v * 100));

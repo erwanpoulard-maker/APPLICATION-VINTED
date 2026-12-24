@@ -15,6 +15,8 @@ import { isStockLink } from "@/lib/stock/link";
 import { deleteSourcing, saveBoughtPrice, setSourcingStatus } from "./actions";
 import { setStockWatch } from "./stock/actions";
 import { STATE_CLS } from "./stock/stock-product";
+import type { ListingProgress } from "@/lib/sourcing/store";
+import { ToListing } from "./to-listing";
 
 export interface ProductRow {
   id: string;
@@ -140,7 +142,7 @@ const VERDICT = {
 
 const SOURCE: Record<string, string> = { tendances: "Tendances", capture: "Capture", temu: "Page Temu", saisie: "Saisie" };
 
-export function ProductCard({ row }: { row: ProductRow }) {
+export function ProductCard({ row, listing = null }: { row: ProductRow; listing?: ListingProgress | null }) {
   const router = useRouter();
   const [pending, start] = useTransition();
   const [error, setError] = useState<string | null>(null);
@@ -280,6 +282,8 @@ export function ProductCard({ row }: { row: ProductRow }) {
           </div>
         </details>
       ) : null}
+
+      {listing ? <ToListing productId={row.id} progress={listing} forbidden={row.risk_level === "interdit"} /> : null}
 
       <div className="flex flex-wrap items-center gap-1.5 text-sm">
         <button

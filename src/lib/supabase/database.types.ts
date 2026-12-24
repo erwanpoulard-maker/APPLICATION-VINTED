@@ -1706,6 +1706,9 @@ export type Database = {
           stock_since: string | null;
           stock_problem: string | null;
           stock_problem_at: string | null;
+          captures: Json;
+          capture_facts: Json | null;
+          item_id: string | null;
         };
         Insert: {
           id?: string;
@@ -1758,6 +1761,9 @@ export type Database = {
           stock_since?: string | null;
           stock_problem?: string | null;
           stock_problem_at?: string | null;
+          captures?: Json;
+          capture_facts?: Json | null;
+          item_id?: string | null;
         };
         Update: {
           id?: string;
@@ -1810,6 +1816,9 @@ export type Database = {
           stock_since?: string | null;
           stock_problem?: string | null;
           stock_problem_at?: string | null;
+          captures?: Json;
+          capture_facts?: Json | null;
+          item_id?: string | null;
         };
         Relationships: [
           {

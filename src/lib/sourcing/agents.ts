@@ -3,6 +3,7 @@ import "server-only";
 import Anthropic from "@anthropic-ai/sdk";
 import { zodOutputFormat } from "@anthropic-ai/sdk/helpers/zod";
 import { z } from "zod";
+import { GARMENT_FIELDS, VIEW } from "@/lib/vision/schema";
 
 /**
  * Les agents de la recherche de produits. Chacun fait un seul travail :
@@ -11,7 +12,9 @@ import { z } from "zod";
  *   2. « Estimateur Vinted » : pour des produits Temu donnés, estime le prix de
  *      revente d'occasion sur Vinted, la demande et les risques ;
  *   3. « Lecteur de captures » : lit des captures d'écran de l'appli Temu ;
- *   4. « Metteur en fiche » : transforme une note de recherche en liste propre.
+ *   4. « Lecteur de fiche » : lit les captures d'UN produit (matière, dimensions…) ;
+ *   5. « Rédacteur » : écrit l'annonce d'après les vraies photos de l'article ;
+ *   6. « Metteur en fiche » : transforme une note de recherche en liste propre.
  * Le calcul du bénéfice, lui, ne passe pas par l'IA (src/lib/sourcing/margin.ts).
  */
 
@@ -253,4 +256,58 @@ Cherche sur le web : avis d'acheteurs (qualité réelle à réception, matière 
     brief = await research(system, text, 6);
   }
   return structure(DeepSchema, "Recopie fidèlement l'analyse dans le format demandé. N'invente rien ; laisse null ce que l'analyse ne donne pas. Montants en euros.", [{ type: "text", text: brief }]);
+}
+
+const FactsSchema = z.object({
+  material: z.string().nullable().describe("Composition ou matière écrite sur la page, ex. « 95 % polyester, 5 % élasthanne »"),
+  dimensions: z.string().nullable().describe("Dimensions ou mesures écrites, avec l'unité"),
+  sizes: z.string().nullable().describe("Tailles proposées"),
+  color: z.string().nullable().describe("Couleur ou variante choisie à l'écran"),
+  features: z.array(z.string()).describe("Caractéristiques écrites et utiles, 5 au plus"),
+});
+
+/** Agent 4 : ce que Temu annonce sur UN produit. Sert de point de contrôle, jamais de description. */
+export async function readProductFacts(urls: string[]): Promise<z.infer<typeof FactsSchema>> {
+  const content: Anthropic.ContentBlockParam[] = urls.map((url) => ({ type: "image", source: { type: "url", url } }));
+  content.push({ type: "text", text: "Ces captures montrent toutes le même produit Temu. Recopie en français ce qui est ÉCRIT dessus." });
+  return structure(FactsSchema, "Tu recopies les informations écrites sur des captures d'écran d'une page produit. N'invente rien et ne devine rien d'après l'image : null si ce n'est pas écrit. Ignore les promotions.", content);
+}
+
+const ListingSchema = z.object({
+  photos: z.array(
+    z.object({
+      index: z.number().int(),
+      view: VIEW,
+      own_photo: z.boolean().describe("false seulement si c'est clairement une capture d'écran, une image de boutique ou de catalogue, un montage ou une image de synthèse"),
+    }),
+  ),
+  main_index: z.number().int().describe("Numéro de la photo la plus claire où l'on voit l'article en entier"),
+  type: z.string(),
+  audience: z.enum(["femme", "homme", "enfant", "mixte"]).nullable(),
+  color: z.string().nullable(),
+  brand: z.string().nullable(),
+  size: z.string().nullable(),
+  material: z.string().nullable(),
+  defects: z.array(z.string()),
+  title: z.string(),
+  details: z.string().nullable(),
+});
+export type ListingDraft = z.infer<typeof ListingSchema>;
+
+/** Agent 5 : écrit l'annonce en ne regardant QUE les photos que la personne a prises de son article. */
+export async function writeListing(urls: string[]): Promise<ListingDraft> {
+  const content: Anthropic.ContentBlockParam[] = urls.flatMap((url, i): Anthropic.ContentBlockParam[] => [
+    { type: "text", text: `Photo ${i}` },
+    { type: "image", source: { type: "url", url } },
+  ]);
+  content.push({ type: "text", text: "Prépare l'annonce de cet article." });
+  return structure(
+    ListingSchema,
+    `Tu aides une personne qui revend sur Vinted des articles qu'elle a utilisés. Tu reçois les photos d'UN article (vêtement, accessoire ou objet). L'annonce doit montrer l'article tel qu'il est : ne décris que ce qui se voit, et signale chaque trace d'usage visible.
+Pour chaque photo : son numéro, sa vue, et own_photo. Une vraie photo sur cintre, au sol ou portée, même très propre, est une photo de la personne. Dans le doute, own_photo = true.
+Si l'article n'est pas un vêtement, adapte les mêmes champs (type : « lampe de chevet », « organisateur de sac »…).
+Remplis en français :
+${GARMENT_FIELDS}`,
+    content,
+  );
 }

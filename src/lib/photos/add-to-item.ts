@@ -20,6 +20,8 @@ export async function uploadPhotosForItem(
   itemId: string,
   files: File[],
   onProgress?: (done: number, total: number) => void,
+  /** Empreintes refusées (captures Temu du produit) : elles ne vont jamais dans une annonce. */
+  refused: ReadonlySet<string> = new Set(),
 ): Promise<{ photoIds: string[]; skipped: string[] }> {
   const accountId = await activeAccountId(supabase);
   if (!accountId) throw new Error("Compte introuvable : reconnectez-vous.");
@@ -30,6 +32,10 @@ export async function uploadPhotosForItem(
     onProgress?.(i, files.length);
     const buffer = await file.arrayBuffer();
     const sha = await sha256Hex(buffer);
+    if (refused.has(sha)) {
+      skipped.push(`${file.name} (capture Temu)`);
+      continue;
+    }
     const { data: known } = await supabase.from("photos").select("id, item_id, state").eq("original_sha256", sha).maybeSingle();
     if (known) {
       // Déjà dans cet article : rien à faire. Dans un autre article : on ne la vole pas.

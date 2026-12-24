@@ -230,3 +230,14 @@ select set_config('request.jwt.claim.sub', '22222222-2222-2222-2222-222222222222
 set role authenticated;
 select pg_temp.check((select count(*) from money_by_shop()) = 1, 'B ne voit que l''argent de sa boutique');
 reset role;
+
+-- Du produit Temu à l'annonce : l'article lié peut disparaître sans emporter le produit.
+set role authenticated;
+select set_config('request.jwt.claim.sub', '11111111-1111-1111-1111-111111111111', false);
+insert into sourcing_products (account_id, title) values (current_account_id(), 'Vers annonce');
+select pg_temp.check((select captures = '[]'::jsonb and item_id is null from sourcing_products where title = 'Vers annonce'), 'produit neuf : ni capture ni article');
+insert into items (account_id, title) values (current_account_id(), 'Article du produit');
+update sourcing_products set item_id = (select id from items where title = 'Article du produit') where title = 'Vers annonce';
+reset role;
+delete from items where title = 'Article du produit';
+select pg_temp.check((select count(*) from sourcing_products where title = 'Vers annonce' and item_id is null) = 1, 'article supprimé : le produit reste');

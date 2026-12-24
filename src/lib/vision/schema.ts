@@ -9,7 +9,7 @@ export const VISION_MODEL = process.env.VISION_MODEL || "claude-haiku-5-5";
  * Format de réponse imposé au modèle (sorties structurées : le JSON est
  * garanti conforme, pas besoin de le « deviner » dans du texte).
  */
-const VIEW = z.enum([
+export const VIEW = z.enum([
   "ensemble",
   "dos",
   "porte",
@@ -65,7 +65,7 @@ export const VisionRequestSchema = z.object({
 });
 
 /** Champs décrits pour chaque vêtement (séance et fiche article). */
-const GARMENT_FIELDS = `- type : le nom courant du vêtement, comme sur Vinted (« t-shirt », « sweat à capuche », « jean », « maillot de bain une pièce », « short de bain », « robe », « veste en jean »…).
+export const GARMENT_FIELDS = `- type : le nom courant du vêtement, comme sur Vinted (« t-shirt », « sweat à capuche », « jean », « maillot de bain une pièce », « short de bain », « robe », « veste en jean »…).
 - audience : femme, homme, enfant ou mixte d'après la coupe et les étiquettes ; null si impossible à dire.
 - color : une ou deux couleurs (la principale d'abord), choisies UNIQUEMENT dans la liste de Vinted : Noir, Gris, Blanc, Crème, Beige, Abricot, Orange, Corail, Rouge, Bordeaux, Fuchsia, Rose, Violet, Lila, Bleu clair, Bleu, Marine, Turquoise, Menthe, Vert, Vert foncé, Kaki, Marron, Moutarde, Jaune, Argenté, Doré, Multicolore, Transparence. Deux couleurs séparées par une virgule (« Marine, Blanc »). La nuance précise (« gris chiné », « bleu délavé ») peut aller dans le titre.
 - brand : la marque si elle est lisible sur une étiquette, ou si un logo connu est clairement reconnaissable (Nike, Adidas, Lacoste, Ralph Lauren, The North Face…). Sinon null. Ne devine jamais une marque à partir du seul style.
