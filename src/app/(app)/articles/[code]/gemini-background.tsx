@@ -151,7 +151,7 @@ export function GeminiBackground({ photos, onClose, onSaved }: { photos: ItemPho
         ) : null}
 
         {photos.length > 1 ? (
-          <ul className="m-0 flex list-none gap-2 overflow-x-auto p-0.5">
+          <ul className="m-0 flex shrink-0 list-none gap-2 overflow-x-auto p-0.5">
             {photos.map((p) => (
               <li key={p.id} className="shrink-0">
                 <button
