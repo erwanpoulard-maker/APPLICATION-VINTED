@@ -61,3 +61,25 @@ export async function saveReminderDays(_prev: MarginFormState, formData: FormDat
   refresh();
   return { saved: true };
 }
+
+export interface PasswordFormState {
+  error?: string;
+  saved?: boolean;
+}
+
+/** Choisit le mot de passe du compte, pour se connecter sur iPhone sans passer par un e-mail. */
+export async function savePassword(_prev: PasswordFormState, formData: FormData): Promise<PasswordFormState> {
+  const password = String(formData.get("password") ?? "");
+  const confirm = String(formData.get("confirm") ?? "");
+  if (password.length < 8) return { error: "Choisissez au moins 8 caractères." };
+  if (password !== confirm) return { error: "Les deux mots de passe ne sont pas identiques." };
+  const supabase = await createClient();
+  if (!supabase) return { error: "La base de données n’est pas encore branchée." };
+  const { error } = await supabase.auth.updateUser({ password });
+  if (error) {
+    if (error.code === "same_password") return { saved: true };
+    if (error.code === "weak_password") return { error: "Mot de passe trop simple, choisissez-en un plus long." };
+    return { error: "Mot de passe non enregistré, réessayez." };
+  }
+  return { saved: true };
+}

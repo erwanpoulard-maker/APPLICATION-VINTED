@@ -7,6 +7,7 @@ import { getSettings, getTextTemplates } from "@/lib/data/queries";
 import { TemplateEditor } from "./template-editor";
 import { MarginForm } from "./margin-form";
 import { ReminderForm } from "./reminder-form";
+import { PasswordForm } from "./password-form";
 import { formatCentsInput } from "@/lib/money";
 
 export const metadata = { title: "Réglages" };
@@ -73,6 +74,11 @@ async function SettingsContent() {
         ) : (
           <p className="m-0 text-sm text-subtle">Aucune catégorie utilisée pour l’instant.</p>
         )}
+      </Card>
+
+      <Card id="connexion">
+        <CardTitle aside="pour vous connecter sur iPhone">Mot de passe</CardTitle>
+        <PasswordForm />
       </Card>
 
       <Card id="excel">

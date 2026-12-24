@@ -24,7 +24,7 @@ export default function LoginPage({ searchParams }: { searchParams: SearchParams
         </div>
         <div className="vd-rise flex flex-col gap-1" style={{ "--i": 3 } as React.CSSProperties}>
           <h1 className="m-0 text-[22px] font-[650] tracking-[-0.02em]">Connexion à votre atelier</h1>
-          <p className="m-0 text-sm text-subtle">Recevez un code de connexion par e-mail, sans mot de passe.</p>
+          <p className="m-0 text-sm text-subtle">Connectez-vous avec votre e-mail et votre mot de passe.</p>
         </div>
         {isSupabaseConfigured ? (
           <Suspense fallback={<LoginForm />}>
