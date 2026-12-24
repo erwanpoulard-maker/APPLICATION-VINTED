@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { plural } from "@/lib/text/plural";
-import { MAX_VINTED_PHOTOS, VINTED_SELL_URL, type ExtensionListing } from "@/lib/extension/listing";
+import { MAX_VINTED_PHOTOS, VINTED_FILL_URL, VINTED_SELL_URL, type ExtensionListing } from "@/lib/extension/listing";
 import { askExtension, toJpegDataUrl, shopForExtension, type ExtensionShop } from "@/lib/extension/bridge";
 import { DraftBadge } from "@/components/extension/draft-badge";
 import { useExtension } from "@/components/extension/use-extension";
@@ -48,7 +48,7 @@ export function SendToVinted({
 
   async function post(draft: boolean) {
     // L'onglet doit s'ouvrir tout de suite, pendant le clic, sinon Chrome le bloque.
-    const tab = window.open(VINTED_SELL_URL, "_blank");
+    const tab = window.open(VINTED_FILL_URL, "_blank");
     try {
       const urls = photoUrls.slice(0, MAX_VINTED_PHOTOS);
       const photos: string[] = [];

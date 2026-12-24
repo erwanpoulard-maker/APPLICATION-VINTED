@@ -21,6 +21,20 @@
   // pour ne jamais remplir un deuxième article par-dessus le premier.
   let filledHere = false;
   let series = null; // copie de pliSeries
+  // Seul l'onglet ouvert par Vendia suit la série (adresse en « #vendia », ou page venue de Vendia).
+  // Vos autres onglets Vinted ne bougent pas, et deux onglets ne remplissent jamais le même article.
+  const TAB_KEY = "vendiaSerie";
+  const fromVendia = location.hash === "#vendia" || /^https:\/\/application-vinted\.vercel\.app\/|^http:\/\/localhost:3000\//.test(document.referrer);
+  const tabSeries = (id) => {
+    try {
+      if (id) sessionStorage.setItem(TAB_KEY, id);
+      return sessionStorage.getItem(TAB_KEY);
+    } catch {
+      return id || null;
+    }
+  };
+  const seriesTab = () => !!series && tabSeries() === series.id;
+  const LISTING_FRESH_MS = 30 * 60 * 1000;
   const seriesActive = () => !!(series && !series.stopped && series.index < series.total);
   // Pause fixe entre deux brouillons, choisie dans Vendia (pas avant le premier).
   const pauseLeft = () => (series && series.index > 0 && series.pauseSec ? series.advancedAt + series.pauseSec * 1000 - Date.now() : 0);
@@ -289,7 +303,7 @@
     );
     if (byPlaceholder) return byPlaceholder;
     const inputs = [...document.querySelectorAll('input[type="search"], input[type="text"], input:not([type])')].filter(
-      (i) => !inPanel(i) && visible(i) && i.closest(LIST_SCOPE),
+      (i) => !inPanel(i) && visible(i) && !i.readOnly && i.closest(LIST_SCOPE),
     );
     return inputs[0] || null;
   }
@@ -306,6 +320,60 @@
   async function openField(field) {
     press(field);
     await sleep(350);
+  }
+
+  /** Ce que Vinted affiche dans un champ : dans la case elle-même, ou dans un texte à côté. */
+  function valueOf(key) {
+    const el = find(SPECS[key]);
+    if (!el) return "";
+    if (el.tagName === "INPUT" && el.value) return el.value.trim();
+    const id = el.getAttribute("data-testid");
+    const span = id && document.querySelector(`[data-testid="${id}--value"]`);
+    const t = span ? span.textContent.trim() : "";
+    return /^selectionne/.test(norm(t)) ? "" : t;
+  }
+  const isSet = (key, value) => norm(valueOf(key)) === norm(value);
+
+  /**
+   * Une fois la catégorie choisie, Vinted coche tout seul une marque, une taille et une couleur d'après les photos.
+   * On le laisse finir : sinon la liste qu'on ouvre se referme, et recliquer une couleur déjà cochée la décoche.
+   */
+  async function suggestionsSettled() {
+    const read = () => ["brand", "size", "color"].map(valueOf).join("|");
+    await waitFor(() => find(SPECS.size) || find(SPECS.condition), 3500);
+    const start = Date.now();
+    let last = read();
+    let since = Date.now();
+    while (Date.now() - start < 4000) {
+      await sleep(120);
+      const now = read();
+      if (now !== last) {
+        last = now;
+        since = Date.now();
+      }
+      if (Date.now() - start > 1200 && Date.now() - since > 600) return;
+    }
+  }
+
+  const splitValues = (text) => text.split(/\s*,\s*/).filter(Boolean);
+  /** Couleurs : on retire celles que Vinted a cochées en trop, on ajoute celles qui manquent, puis on relit. */
+  async function chooseColors(values) {
+    const wanted = values.map(norm);
+    for (let pass = 0; pass < 3; pass++) {
+      const shown = splitValues(valueOf("color"));
+      const extra = shown.filter((c) => !wanted.includes(norm(c)));
+      const left = values.filter((c) => !shown.map(norm).includes(norm(c)));
+      if (!extra.length && !left.length) return { ok: true };
+      // Une seule case par passage dans la liste : Vinted peut la refermer après la deuxième couleur.
+      for (const c of [...extra, ...left]) {
+        const r = await choose(find(SPECS.color), [c], { exact: true, search: false, close: true });
+        if (!r.ok && left.includes(c)) return { ok: false, unknown: c };
+        await sleep(200);
+      }
+    }
+    const shown = splitValues(valueOf("color")).map(norm);
+    const missing = values.filter((c) => !shown.includes(norm(c)));
+    return { ok: !missing.length, missing };
   }
 
   /** Choisit une valeur (ou un chemin de valeurs) dans une liste de Vinted. */
@@ -377,9 +445,11 @@
 
   async function chooseSize(field, size) {
     const tries = sizeCandidates(size);
+    const value = () => norm(valueOf("size"));
+    // Vinted l'a peut-être déjà cochée d'après la photo de l'étiquette.
+    const already = tries.find((chip) => value() === norm(chip));
+    if (already) return { ok: true, chip: already };
     await openField(field);
-    const span = () => document.querySelector('[data-testid="category-size-single-grid_chips-input--value"]');
-    const value = () => norm(span()?.textContent || (find(SPECS.size) || field).value || "");
     for (const chip of tries) {
       let opt = findOption(chip, field, true);
       if (!opt) {
@@ -396,8 +466,8 @@
       if (document.querySelector('[data-testid="category-size-single-grid_chips-content"]')) escape();
       await sleep(150);
       if (value() === norm(chip)) return { ok: true, chip };
-      // Choisie mais pas affichée : on regarde quand même ce qui est écrit.
-      if (value().includes(norm(chip)) || (!span() && shows(find(SPECS.size) || field, chip))) return { ok: true, chip };
+      // Choisie mais écrite autrement : on regarde quand même ce que montre le champ.
+      if (value().includes(norm(chip)) || (!value() && shows(find(SPECS.size) || field, chip))) return { ok: true, chip };
     }
     misses.push({ step: size, seen: visibleOptions() });
     escape();
@@ -508,7 +578,17 @@
     ];
     let categoryOk = true;
     for (const [key, label, values] of lists) {
-      if (!values.length) continue;
+      if (!values.length) {
+        // Rien dans Vendia : on ne coche rien, mais on dit ce qu'il reste à faire.
+        if (key === "category") {
+          categoryOk = false;
+          add(label, false, "pas de catégorie dans la fiche Vendia");
+        } else if (key === "size" && categoryOk && find(SPECS.size)) {
+          const guess = valueOf("size");
+          add(label, false, guess ? `pas de taille dans Vendia ; Vinted propose « ${guess} », vérifiez` : "pas de taille dans la fiche Vendia");
+        }
+        continue;
+      }
       // Sans catégorie, Vinted n'affiche pas les autres listes : inutile de les attendre.
       const field = await waitFor(() => find(SPECS[key]), key === "category" ? 1500 : categoryOk ? 3500 : 300);
       if (!field) {
@@ -522,13 +602,15 @@
         // puis on vérifie que Vinted affiche bien la catégorie choisie.
         const r = await chooseCategory(field, values);
         const last = values[values.length - 1];
-        const shown = document.querySelector('[data-testid="catalog-select-dropdown-input--value"]');
-        const chosen = r.ok && (shown ? norm(shown.textContent) === norm(last) : shows(find(SPECS.category) || field, last));
+        const chosen = r.ok && (valueOf("category") ? isSet("category", last) : shows(find(SPECS.category) || field, last));
         if (!chosen) {
           escape();
           categoryOk = false;
           add(label, false, `« ${values.join(" › ")} » n'existe pas chez Vinted : choisissez-la vous-même, puis corrigez-la dans la fiche Vendia`);
-        } else add(label, true, last);
+        } else {
+          add(label, true, last);
+          await suggestionsSettled();
+        }
         continue;
       }
       if (key === "brand" && field.tagName === "INPUT" && !field.readOnly) {
@@ -550,49 +632,37 @@
       if (key === "brand") {
         // « Denizen from Levi's » : Vinted connaît souvent « Denizen » ou « Levi's » seuls.
         const tries = [...new Set([values[0], ...values[0].split(/\s+(?:from|by|x|pour|par)\s+/i), values[0].split(/\s+/)[0]].map((b) => b.trim()).filter(Boolean))];
-        let got = null;
-        for (const b of tries) {
-          const r = await choose(find(SPECS.brand) || field, [b]);
+        let got = tries[0] && isSet("brand", tries[0]) ? tries[0] : null;
+        for (const b of got ? [] : tries) {
+          // Vinted a déjà coché cette marque : rien à toucher.
+          const r = isSet("brand", b) ? { ok: true } : await choose(find(SPECS.brand) || field, [b]);
           if (r.ok) {
             got = b;
             break;
           }
           await sleep(300);
         }
-        const shownBrand = document.querySelector('[data-testid="brand-select-dropdown-input--value"]');
-        const already = shownBrand && !/selectionne/.test(norm(shownBrand.textContent)) ? shownBrand.textContent.trim() : "";
+        const shownBrand = valueOf("brand");
         if (got) add(label, true, got === values[0] ? got : `${got} (pour « ${values[0]} »)`);
-        else if (already) add(label, false, `« ${values[0]} » introuvable ; Vinted a proposé « ${already} », vérifiez`);
+        else if (shownBrand) add(label, false, `« ${values[0]} » introuvable ; Vinted a proposé « ${shownBrand} », vérifiez`);
         else add(label, false, `« ${values[0]} » introuvable dans la liste`);
         continue;
       }
       if (key === "color") {
-        let r = await choose(field, values, { close: true });
-        // La liste des couleurs arrive parfois après la catégorie : un second essai suffit.
-        {
-          const el = document.querySelector('[data-testid="color-select-dropdown-input--value"]');
-          const left = el ? values.filter((c) => !norm(el.textContent).includes(norm(c))) : [];
-          if (left.length) {
-            await sleep(800);
-            r = await choose(find(SPECS.color) || field, left, { close: true });
-          }
-        }
-        // On ne coche pas sur parole : on relit ce que Vinted affiche.
-        const shownEl = document.querySelector('[data-testid="color-select-dropdown-input--value"]');
-        const missing = shownEl
-          ? values.filter((c) => !norm(shownEl.textContent).includes(norm(c)))
-          : values.filter((c) => !shows(find(SPECS.color) || field, c));
-        if (!r.ok) add(label, false, `« ${r.missing} » introuvable dans la liste : choisissez-la vous-même`);
-        else if (missing.length) add(label, false, `${missing.join(", ")} pas cochée : choisissez-la vous-même`);
-        else add(label, true, values.join(", "));
+        const r = await chooseColors(values);
+        if (r.ok) add(label, true, values.join(", "));
+        else if (r.unknown) add(label, false, `« ${r.unknown} » introuvable dans la liste : choisissez-la vous-même`);
+        else add(label, false, `${r.missing.join(", ")} pas cochée : choisissez-la vous-même`);
         continue;
       }
       if (key === "material") {
         // Cases à cocher : chaque matière est cherchée seule, une matière absente n'empêche pas les autres.
         const got = [];
         const miss = [];
+        const ticked = splitValues(valueOf("material")).map(norm);
         for (const m of values) {
-          const r = await choose(field, [m], { close: true });
+          // Déjà cochée : recliquer la décocherait.
+          const r = ticked.includes(norm(m)) ? { ok: true } : await choose(field, [m], { close: true });
           (r.ok ? got : miss).push(m);
           await sleep(200);
         }
@@ -600,8 +670,8 @@
         else add(label, true, miss.length ? `${got.join(", ")} (pas trouvé : ${miss.join(", ")})` : got.join(", "));
         continue;
       }
-      const r = await choose(field, values);
       const last = values[values.length - 1];
+      const r = isSet(key, last) ? { ok: true } : await choose(field, values);
       if (!r.ok) add(label, false, `« ${r.missing} » introuvable dans la liste`);
       else add(label, true, shows(find(SPECS[key]) || field, last) ? last : `${last} (à vérifier)`);
     }
@@ -615,7 +685,7 @@
         el.blur();
         add("Prix", true, `${listing.price} €`);
       }
-    }
+    } else add("Prix", false, "pas de prix dans la fiche Vendia");
     return report;
   }
 
@@ -695,32 +765,31 @@
   const STYLE = `
     :host { all: initial; }
     .box { position: fixed; right: 18px; bottom: 18px; z-index: 2147483000; width: 340px; max-height: calc(100vh - 36px); overflow: auto;
-      background: #fff; color: #1c2321; border: 1px solid #d7dedb; border-radius: 12px; box-shadow: 0 12px 32px rgba(15,30,25,.18);
+      background: #fff; color: #0a0a14; border: 2px solid #0a0a14;
       font: 13.5px/1.45 "Segoe UI", system-ui, -apple-system, sans-serif; }
-    .head { display: flex; align-items: center; gap: 8px; padding: 10px 12px; background: #1f5a44; color: #fff; border-radius: 11px 11px 0 0; }
+    .head { display: flex; align-items: center; gap: 8px; padding: 10px 12px; background: #1d33f0; color: #fff; }
     .head b { font-size: 14px; }
     .head span { opacity: .85; font-size: 12.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: 1; }
-    .head button { all: unset; cursor: pointer; padding: 2px 6px; border-radius: 6px; font-size: 13px; }
+    .head button { all: unset; cursor: pointer; padding: 2px 6px; font-size: 13px; }
     .head button:hover { background: rgba(255,255,255,.15); }
     .body { padding: 12px; display: flex; flex-direction: column; gap: 10px; }
-    .main { all: unset; box-sizing: border-box; text-align: center; cursor: pointer; background: #1f5a44; color: #fff; font-weight: 600;
-      border-radius: 8px; padding: 10px 12px; }
-    .main.alt { background: #fff; color: #1f5a44; border: 1px solid #1f5a44; }
+    .main { all: unset; box-sizing: border-box; text-align: center; cursor: pointer; background: #1d33f0; color: #fff; font-weight: 600; padding: 10px 12px; }
+    .main.alt { background: #fff; color: #1d33f0; border: 1px solid #1d33f0; }
     .main:hover { filter: brightness(.93); }
-    .main:focus-visible, .copy:focus-visible { outline: 2px solid #1f5a44; outline-offset: 2px; }
-    .status { margin: 0; font-weight: 600; font-size: 14px; padding: 10px 12px; border-radius: 8px; }
-    .status.done { background: #e4f3ea; color: #14432f; }
-    .status.part { background: #fdf1e2; color: #6b3d06; }
-    .status.work { background: #eef2f0; color: #1c2321; }
-    .status.stop { background: #fde8e6; color: #7a1d12; border: 2px solid #c0392b; }
+    .main:focus-visible, .copy:focus-visible { outline: 2px solid #1d33f0; outline-offset: 2px; }
+    .status { margin: 0; font-weight: 600; font-size: 14px; padding: 10px 12px; }
+    .status.done { background: #b9d3ff; color: #0a0a14; }
+    .status.part { background: #ffd91a; color: #0a0a14; }
+    .status.work { background: #f3f3f6; color: #0a0a14; }
+    .status.stop { background: #fff; color: #c42b0b; border: 2px solid #c42b0b; }
     ol.steps { margin: 0; padding-left: 20px; display: flex; flex-direction: column; gap: 4px; }
     ol.steps li { display: list-item; }
     ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 3px; }
     li { display: grid; grid-template-columns: 16px 74px 1fr; gap: 6px; }
-    .ok { color: #1f5a44; } .ko { color: #a1281b; } .k { color: #5d6a66; } .n { overflow-wrap: anywhere; }
-    .copy { all: unset; cursor: pointer; font-size: 12px; border: 1px solid #c9d3cf; border-radius: 6px; padding: 2px 8px; }
-    .copy:hover { background: #f2f5f4; }
-    .muted { margin: 0; color: #5d6a66; font-size: 12.5px; }
+    .ok { color: #1d33f0; } .ko { color: #c42b0b; } .k { color: #5a5a66; } .n { overflow-wrap: anywhere; }
+    .copy { all: unset; cursor: pointer; font-size: 12px; border: 1px solid #0a0a14; padding: 2px 8px; }
+    .copy:hover { background: #f3f3f6; }
+    .muted { margin: 0; color: #5a5a66; font-size: 12.5px; }
   `;
 
   function statusLine(state) {
@@ -730,7 +799,7 @@
     if (state.listing && state.listing.series && state.listing.draft && !state.busy) {
       const d = state.report.find((r) => r.label === "Brouillon");
       if (d && d.ok)
-        return `<p class="status done">Brouillon enregistré. ${series && series.index >= series.total ? "Série terminée : retrouvez vos brouillons sur Vinted." : "Ouverture de l'article suivant…"}</p>`;
+        return `<p class="status done">Brouillon enregistré. ${series && series.index >= series.total ? "Série terminée : dans votre dressing Vinted, cliquez « Brouillons »." : "Ouverture de l'article suivant…"}</p>`;
     }
     if (state.listing && state.listing.series && !state.busy && seriesActive())
       return `<p class="status ${state.report.some((r) => r.ok === false) ? "part" : "done"}">${
@@ -1009,12 +1078,15 @@
     if (!s) return;
     series = { ...s, stopped: true };
     await chrome.storage.local.set({ [SERIES_KEY]: series });
-    if (host) {
-      host.remove();
-      host = null;
-      current = null;
-    }
+    closePanel();
     refresh();
+  }
+
+  function closePanel() {
+    if (!host) return;
+    host.remove();
+    host = null;
+    current = null;
   }
 
   /** Passe à l'article suivant de la série ; `saved` : vous venez d'enregistrer le brouillon. */
@@ -1066,15 +1138,17 @@
     if (refreshing) return;
     refreshing = true;
     try {
-      const got = await chrome.storage.local.get([KEY, SERIES_KEY]);
+      const got = await chrome.storage.local.get([KEY, SERIES_KEY, DRAFTS_KEY]);
       series = got[SERIES_KEY] || null;
       const raw = got[KEY];
       const listing = normalise(raw);
       const nextOfSeries =
         seriesActive() && listing && listing.series && listing.series.id === series.id && listing.series.index === series.index && !listing.claimedAt ? listing : null;
+      const inSeries = !!(listing && listing.series && seriesActive() && listing.series.id === series.id && listing.series.index === series.index);
+      if (fromVendia && inSeries) tabSeries(series.id);
       if (!isSellPage()) {
         filledHere = false;
-        if (seriesActive()) {
+        if (seriesActive() && seriesTab()) {
           // Le brouillon vient d'être enregistré : on ouvre la page Vendre pour l'article suivant dès qu'il est prêt.
           if (nextOfSeries && pauseLeft() > 0) {
             seriesPanel(`Pause : article suivant (${series.index + 1} sur ${series.total}) dans ${clock(pauseLeft())}.`, false, true);
@@ -1088,16 +1162,24 @@
           seriesPanel(`Série ${series.index + 1} sur ${series.total} : Vendia prépare l'article suivant… Gardez l'onglet Vendia ouvert.`);
           return;
         }
-        if (series && !series.stopped && series.index >= series.total && Date.now() - series.advancedAt < 10 * 60 * 1000) {
-          seriesPanel(`Série terminée : ${series.total} article(s) traité(s). Retrouvez-les dans vos brouillons Vinted.`, true);
+        if (series && seriesTab() && !series.stopped && series.index >= series.total && Date.now() - series.advancedAt < 10 * 60 * 1000) {
+          seriesPanel(`Série terminée : ${series.total > 1 ? `${series.total} brouillons` : "1 brouillon"}. Dans votre dressing Vinted, cliquez « Brouillons » pour ${series.total > 1 ? "les" : "le"} relire et publier.`, true);
           return;
         }
-        if (host) {
-          host.remove();
-          host = null;
-          current = null;
-        }
+        closePanel();
         return;
+      }
+      if (!filledHere) {
+        // Une annonce déjà passée (série avancée, brouillon enregistré, envoi d'il y a longtemps) ne revient pas
+        // sur une page Vendre que vous ouvrez vous-même : la remplir à nouveau ferait un doublon.
+        const saved = listing && (got[DRAFTS_KEY] || {})[listing.code || "?"];
+        const past = !listing || (listing.series ? !inSeries : Date.now() - listing.sentAt > LISTING_FRESH_MS || (saved && saved.at > listing.sentAt));
+        const rightTab = listing && (listing.series ? seriesTab() : fromVendia || document.visibilityState === "visible");
+        if (past || !rightTab) {
+          if (seriesActive() && (seriesTab() || fromVendia)) seriesPanel(`Série ${series.index + 1} sur ${series.total} : Vendia prépare l'article… Gardez l'onglet Vendia ouvert.`);
+          else closePanel();
+          return;
+        }
       }
       const stamp = listing ? listing.sentAt : null;
       if (host && current && current.listing !== undefined && (current.listing ? current.listing.sentAt : null) === stamp) {
