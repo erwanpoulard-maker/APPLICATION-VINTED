@@ -79,7 +79,7 @@ export function SendToVinted({
   const markOnSale = () =>
     startMarking(async () => {
       const r = await moveItem(itemId, "publie");
-      setMarked(r.error ?? "Article passé « En vente ».");
+      setMarked(r.error ?? "Article passé « En vente ».");
       if (!r.error) router.refresh();
     });
 
@@ -95,14 +95,14 @@ export function SendToVinted({
           ? "L’envoi vers Vinted demande Google Chrome ou Microsoft Edge : ce navigateur ne peut pas accueillir l’extension Vendia."
           : "Pour envoyer cet article vers Vinted, il faut d’abord installer l’extension Vendia sur ce navigateur. C’est à faire une seule fois, environ 5 minutes, guidé pas à pas.";
     return (
-      <div className="flex flex-col items-start gap-2 rounded-md border border-[#f0c48a] bg-[#fdf1e2] px-3 py-2.5 text-sm text-[#5a3405]">
-        <b>« Mettre en brouillon » et « Poster sur Vinted » ne peuvent pas marcher ici.</b>
+      <div className="flex flex-col items-start gap-3 bg-jaune px-4 py-4 text-sm">
+        <b className="text-base">L’envoi vers Vinted ne marche pas encore ici.</b>
         <span>{why}</span>
         <div className="flex flex-wrap items-center gap-3">
           {ext.kind === "phone" ? null : (
             <Link
               href="/extension"
-              className="inline-flex h-[34px] items-center rounded-md bg-pin px-3 text-sm font-[550] text-white no-underline hover:bg-pin-hover"
+              className="rv-btn rv-revers"
             >
               {ext.kind === "browser" ? "Voir comment faire" : "Installer l’extension"}
             </Link>
@@ -114,13 +114,13 @@ export function SendToVinted({
   }
 
   return (
-    <div className="flex flex-col gap-2 rounded-md border border-line bg-sunken px-3 py-2.5">
+    <div className="flex flex-col gap-3">
       {shop && shop.total > 1 ? (
         <p className="m-0 text-sm">
-          🛍️ Article de la boutique <b>{shop.name}</b>.{" "}
+          Article de la boutique <b>{shop.name}</b>.{" "}
           {shop.vintedLogin
-            ? `Il partira sur son compte Vinted « ${shop.vintedLogin} » : si un autre compte est ouvert sur Vinted, Vendia ne remplira rien et vous le dira.`
-            : `Avant d’envoyer, connectez-vous sur Vinted au compte de ${shop.name}. La première fois, Vendia vous demandera juste « C’est bien son compte ? ».`}
+            ? `Il partira sur son compte Vinted « ${shop.vintedLogin} » : si un autre compte est ouvert sur Vinted, Vendia ne remplira rien et vous le dira.`
+            : `Avant d’envoyer, connectez-vous sur Vinted au compte de ${shop.name}. La première fois, Vendia vous demandera juste « C’est bien son compte ? ».`}
         </p>
       ) : null}
       <div className="flex flex-wrap items-center gap-3">
@@ -131,13 +131,13 @@ export function SendToVinted({
           Poster sur Vinted
         </Button>
         <DraftBadge code={listing.code} long />
-        <span className="text-xs text-subtle">
-          Vinted s’ouvre et tout se remplit : photos, textes, catégorie, taille, état, couleur, prix. « Brouillon » l’enregistre dans vos brouillons Vinted, sans le publier.
-          « Poster » s’arrête avant « Ajouter » : vous relisez et cliquez.
+        <span className="text-sm text-subtle">
+          Vinted s’ouvre et tout se remplit : photos, textes, catégorie, taille, état, couleur, prix. « Brouillon » l’enregistre dans vos brouillons Vinted, sans le publier.
+          « Poster » s’arrête avant « Ajouter » : vous relisez et cliquez.
         </span>
       </div>
       {ext.kind === "outdated" ? (
-        <p className="m-0 text-sm text-[#6b3d06]">
+        <p className="m-0 text-sm text-warn-ink">
           Votre extension est ancienne (version {ext.version}, Vendia attend la {ext.expected}) : certains champs peuvent rester vides.{" "}
           <Link href="/extension">La mettre à jour (2 minutes)</Link>
         </p>
@@ -153,7 +153,7 @@ export function SendToVinted({
             ) : (
               <>
                 C’est prêt ({plural(step.photos, "photo(s)")}).{" "}
-                <a href={VINTED_SELL_URL} target="_blank" rel="noreferrer" className="font-[600]">
+                <a href={VINTED_SELL_URL} target="_blank" rel="noreferrer" className="font-bold">
                   Ouvrir la page Vendre de Vinted
                 </a>
                 , elle se remplira toute seule.{" "}
@@ -164,7 +164,7 @@ export function SendToVinted({
           {canMarkOnSale && !step.draft ? (
             <p className="m-0 flex flex-wrap items-center gap-2">
               <span>Une fois publié sur Vinted :</span>
-              <Button type="button" onClick={markOnSale} disabled={marking || marked === "Article passé « En vente »."}>
+              <Button type="button" onClick={markOnSale} disabled={marking || marked === "Article passé « En vente »."}>
                 {marking ? "Enregistrement…" : "Marquer en vente"}
               </Button>
               {marked ? <span className="text-xs text-subtle">{marked}</span> : null}
@@ -177,7 +177,7 @@ export function SendToVinted({
           L’extension n’a pas répondu. <Link href="/extension">Voir comment l’installer</Link>, puis rechargez cette page.
         </p>
       ) : null}
-      {step.kind === "error" ? <p className="m-0 text-sm text-[#a1281b]">Envoi impossible : {step.text}.</p> : null}
+      {step.kind === "error" ? <p className="m-0 text-sm text-danger">Envoi impossible : {step.text}.</p> : null}
     </div>
   );
 }

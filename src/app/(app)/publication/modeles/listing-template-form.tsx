@@ -23,7 +23,7 @@ const EXAMPLE = itemTemplateValues({
   ],
 });
 
-const AREA = "w-full rounded-md border border-line-strong bg-surface px-3 py-2 font-mono text-[13px] leading-relaxed text-ink outline-none focus:border-pin";
+const AREA = "w-full py-2.5";
 
 export function ListingTemplateForm({ initial }: { initial: ListingTemplate }) {
   const router = useRouter();
@@ -47,13 +47,13 @@ export function ListingTemplateForm({ initial }: { initial: ListingTemplate }) {
     <form action={action} className="flex flex-col gap-4">
       <input type="hidden" name="id" value={initial.id} />
       <input type="hidden" name="category_key" value={category ?? ""} />
-      <div className="grid gap-4 lg:grid-cols-2">
-        <div className="flex flex-col gap-3">
-          <label className="flex flex-col gap-1.5 text-[13px] font-[550]">
+      <div className="grid gap-x-12 gap-y-6 lg:grid-cols-2">
+        <div className="flex flex-col gap-5">
+          <label className="flex flex-col gap-1.5 text-sm font-bold">
             Nom du modèle
-            <input name="name" value={name} onChange={(e) => setName(e.target.value)} placeholder="Jean Levi’s" className={`${AREA} h-[38px] py-0 font-sans`} />
+            <input name="name" value={name} onChange={(e) => setName(e.target.value)} placeholder="Jean Levi’s" className={`${AREA}`} />
           </label>
-          <div className="flex flex-col gap-1.5 text-[13px] font-[550]">
+          <div className="flex flex-col gap-1.5 text-sm font-bold">
             <span className="flex items-center gap-2">
               Catégorie liée (facultatif)
               {category ? (
@@ -64,24 +64,24 @@ export function ListingTemplateForm({ initial }: { initial: ListingTemplate }) {
             </span>
             <CategoryPicker value={category} onChange={setCategory} id={pickerId} compact />
           </div>
-          <label className="flex flex-col gap-1.5 text-[13px] font-[550]">
+          <label className="flex flex-col gap-1.5 text-sm font-bold">
             Titre
-            <input name="title_template" value={t} onChange={(e) => setT(e.target.value)} className={`${AREA} h-[38px] py-0`} />
+            <input name="title_template" value={t} onChange={(e) => setT(e.target.value)} className={`${AREA}`} />
           </label>
-          <label className="flex flex-col gap-1.5 text-[13px] font-[550]">
+          <label className="flex flex-col gap-1.5 text-sm font-bold">
             Description
             <textarea name="description_template" value={d} onChange={(e) => setD(e.target.value)} rows={14} className={AREA} />
           </label>
         </div>
         <div className="flex flex-col gap-1.5">
-          <span className="text-[13px] font-[550]">Aperçu sur un exemple</span>
-          <div className="rounded-md border border-line bg-sunken px-3 py-2 text-sm">
-            <p className="m-0 font-[550]">{renderTemplate(t, EXAMPLE)}</p>
-            <hr className="my-2 border-line" />
+          <span className="text-sm font-bold">Aperçu sur un exemple</span>
+          <div className="rv-apercu">
+            <p className="m-0 font-bold">{renderTemplate(t, EXAMPLE)}</p>
+            
             <p className="m-0 whitespace-pre-line">{renderTemplate(d, EXAMPLE)}</p>
           </div>
-          <details className="mt-2 text-xs text-subtle" open={!initial.id}>
-            <summary className="cursor-pointer font-[550]">Trous disponibles</summary>
+          <details className="mt-3 text-sm" open={!initial.id}>
+            <summary className="cursor-pointer font-bold">Champs disponibles</summary>
             <ul className="m-0 mt-2 flex list-none flex-col gap-1 p-0">
               {TEMPLATE_FIELDS.map((f) => (
                 <li key={f.key}>
@@ -89,14 +89,14 @@ export function ListingTemplateForm({ initial }: { initial: ListingTemplate }) {
                 </li>
               ))}
               <li className="mt-1">
-                <code className="text-ink">{"{mesures?📏 Mesures à plat :}"}</code> · écrit le texte seulement si le champ est rempli.
+                <code className="text-ink">{"{mesures?Mesures à plat :}"}</code> · écrit le texte seulement si le champ est rempli.
               </li>
             </ul>
           </details>
         </div>
       </div>
       {state.error ? (
-        <p role="alert" className="m-0 rounded-md border border-warn-line bg-warn-soft px-3 py-2 text-sm text-warn-ink">
+        <p role="alert" className="m-0 bg-danger-soft px-4 py-3 font-bold text-danger">
           {state.error}
         </p>
       ) : null}
@@ -108,7 +108,7 @@ export function ListingTemplateForm({ initial }: { initial: ListingTemplate }) {
         {initial.id ? (
           confirm ? (
             <span className="ml-auto flex items-center gap-2 text-sm">
-              Supprimer « {initial.name} » ? Les fiches qui l’utilisaient repassent en automatique.
+              Supprimer « {initial.name} » ? Les fiches qui l’utilisaient repassent en automatique.
               <Button
                 type="button"
                 variant="danger"

@@ -99,10 +99,10 @@ export function GeminiBackground({ photos, onClose, onSaved }: { photos: ItemPho
   const after = result?.image ?? (done ? photo?.displayUrl : null);
 
   return (
-    <div role="dialog" aria-modal="true" aria-label="Fond avec Gemini" className="fixed inset-0 z-50 flex items-stretch justify-center bg-black/80 p-3 sm:items-center sm:p-6">
-      <div className="flex max-h-full w-full max-w-[720px] flex-col gap-3 overflow-y-auto rounded-lg bg-surface p-4 shadow-xl">
+    <div role="dialog" aria-modal="true" aria-label="Fond avec Gemini" className="fixed inset-0 z-50 flex items-stretch justify-center bg-ink/85 p-3 sm:items-center sm:p-6">
+      <div className="flex max-h-full w-full max-w-[720px] flex-col gap-3 overflow-y-auto bg-surface p-5">
         <div className="flex items-start justify-between gap-3">
-          <h2 className="m-0 text-lg font-[650]">Fond avec Gemini</h2>
+          <h2 className="m-0 font-display text-xl">Fond avec Gemini</h2>
           <Button variant="ghost" onClick={onClose} disabled={busy != null}>
             Fermer
           </Button>
@@ -120,7 +120,7 @@ export function GeminiBackground({ photos, onClose, onSaved }: { photos: ItemPho
               value={prompt}
               onChange={(e) => setPrompt(e.target.value)}
               placeholder="Collez ici votre prompt"
-              className="rounded-md border border-line-strong px-3 py-2 text-base"
+              className="py-2"
             />
             <p className="m-0 text-xs text-subtle">Envoyé à Gemini mot pour mot, avec chaque photo.</p>
             <div className="flex flex-wrap gap-2">
@@ -142,9 +142,9 @@ export function GeminiBackground({ photos, onClose, onSaved }: { photos: ItemPho
             </div>
           </div>
         ) : saved ? (
-          <div className="flex items-start justify-between gap-3 rounded-md bg-sunken p-3 text-sm">
+          <div className="flex items-start justify-between gap-3 bg-sunken p-3 text-sm">
             <p className="m-0 line-clamp-3 min-w-0 whitespace-pre-wrap">{saved}</p>
-            <button type="button" className="shrink-0 text-pin underline" disabled={busy != null} onClick={() => setEditing(true)}>
+            <button type="button" className="rv-lien shrink-0" disabled={busy != null} onClick={() => setEditing(true)}>
               Changer
             </button>
           </div>
@@ -164,7 +164,7 @@ export function GeminiBackground({ photos, onClose, onSaved }: { photos: ItemPho
                     setResult(null);
                     setError(null);
                   }}
-                  className={cn("block h-20 w-15 overflow-hidden rounded-md border-2 bg-placeholder p-0", p.id === photoId ? "border-pin" : "border-transparent")}
+                  className={cn("block h-20 w-15 overflow-hidden border-2 bg-placeholder p-0", p.id === photoId ? "border-pin" : "border-transparent")}
                 >
                   {/* eslint-disable-next-line @next/next/no-img-element -- lien signé temporaire */}
                   {p.thumbUrl ? <img src={p.thumbUrl} alt="" className="size-full object-cover" /> : null}
@@ -181,7 +181,7 @@ export function GeminiBackground({ photos, onClose, onSaved }: { photos: ItemPho
           ].map((v) => (
             <figure key={v.label} className="m-0 flex flex-col gap-1">
               <figcaption className="text-xs text-subtle">{v.label}</figcaption>
-              <div className="flex aspect-[3/4] items-center justify-center overflow-hidden rounded-md bg-placeholder">
+              <div className="flex aspect-[3/4] items-center justify-center overflow-hidden bg-placeholder">
                 {/* eslint-disable-next-line @next/next/no-img-element -- lien signé temporaire */}
                 {v.src ? <img src={v.src} alt={v.label} className="size-full object-contain" /> : null}
               </div>
@@ -190,7 +190,7 @@ export function GeminiBackground({ photos, onClose, onSaved }: { photos: ItemPho
         </div>
 
         {result && !result.same ? (
-          <div role="alert" className="rounded-md bg-[#fdeceb] px-3 py-2 text-sm text-[#a1281b]">
+          <div role="alert" className="bg-danger-soft px-3 py-2 text-sm text-danger">
             <p className="m-0 font-semibold">Gemini a changé l’article : cette image ne peut pas aller dans l’annonce.</p>
             {result.differences.length ? (
               <ul className="m-0 pl-4">
@@ -201,16 +201,16 @@ export function GeminiBackground({ photos, onClose, onSaved }: { photos: ItemPho
             ) : null}
           </div>
         ) : result ? (
-          <p className="m-0 rounded-md bg-[#e3f4e8] px-3 py-2 text-sm text-[#1d6b37]">Vendia ne voit pas de changement sur l’article. Comparez vous-même avant de garder.</p>
+          <p className="m-0 bg-ciel px-3 py-2 text-sm text-ink">Vendia ne voit pas de changement sur l’article. Comparez vous-même avant de garder.</p>
         ) : null}
         {error ? (
-          <p role="alert" className="m-0 rounded-md bg-[#fdeceb] px-3 py-2 text-sm text-[#a1281b]">
+          <p role="alert" className="m-0 bg-danger-soft px-3 py-2 text-sm text-danger">
             {error}
           </p>
         ) : null}
         {busy ? (
           <p role="status" className="m-0 flex items-center gap-2 text-sm text-subtle">
-            <span className="inline-block size-3 shrink-0 animate-spin rounded-full border-2 border-pin border-t-transparent" />
+            <span className="rv-tourne" aria-hidden="true" />
             {busy}
           </p>
         ) : null}

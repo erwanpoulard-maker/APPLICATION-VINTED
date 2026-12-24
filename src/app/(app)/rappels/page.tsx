@@ -1,13 +1,14 @@
 import { Suspense } from "react";
 import Link from "next/link";
 import { Card } from "@/components/ui/card";
-import { Skeleton } from "@/components/ui/empty-state";
+import { EmptyState, Skeleton } from "@/components/ui/empty-state";
 import { PageHeader } from "@/components/ui/page-header";
 import { listOpenReminders } from "@/lib/data/queries";
 import { dueBucket } from "@/lib/domain/reminders";
 import { formatCents } from "@/lib/money";
 import { getLifecycleToDo } from "@/lib/data/publishing";
 import { ruleLabel } from "@/lib/domain/lifecycle";
+import { vuesParId } from "@/lib/revers/vues";
 import { LifecycleRow } from "./lifecycle-row";
 import { LifecycleRulesForm } from "./lifecycle-rules-form";
 import { ReminderButtons } from "./reminder-buttons";
@@ -28,8 +29,8 @@ export default function RemindersPage() {
         <ReminderList />
       </Suspense>
       <p className="m-0 text-xs text-subtle">
-        Les rappels arrivent chaque matin, même application fermée, et jamais en double. Le délai avant le rappel « réexaminer le prix » se règle dans les{" "}
-        <Link href="/reglages" className="text-pin">
+        Les rappels arrivent chaque matin, même application fermée, et jamais en double. Le délai avant le rappel « réexaminer le prix » se règle dans les{" "}
+        <Link href="/reglages" className="rv-lien">
           réglages
         </Link>
         .
@@ -43,7 +44,7 @@ async function ReminderList() {
   // Un article déjà proposé par le cycle de vie n'apparaît pas une deuxième fois ici.
   const inCycle = new Set((cycle?.rows ?? []).map((r) => r.itemId));
   const rows = (result?.rows ?? []).filter((r) => !r.item_id || !inCycle.has(r.item_id));
-  // Rien d'autre à réexaminer : la carte « Cycle de vie » au-dessus suffit (pas de deuxième carte vide).
+  // Rien d'autre à réexaminer : la carte « Ce que Vendia propose » au-dessus suffit (pas de deuxième carte vide).
   if (!result || rows.length === 0) return null;
 
   const { now } = result;
@@ -55,10 +56,10 @@ async function ReminderList() {
 
   return (
     <div className="flex flex-col gap-4">
-      <h2 className="m-0 text-[15px] font-semibold">Délai de réexamen atteint</h2>
+      <h2 className="rv-h2">Délai de réexamen atteint</h2>
       {sections.filter((s) => s.rows.length > 0).map((s) => (
         <Card key={s.title}>
-          <h2 className="m-0 mb-3 text-[15px] font-semibold">
+          <h2 className="m-0 mb-2 text-[20px] font-bold">
             {s.title} <span className="font-normal text-subtle">{s.rows.length}</span>
           </h2>
           {s.rows.length === 0 ? (
@@ -66,10 +67,10 @@ async function ReminderList() {
           ) : (
             <ul className="m-0 flex list-none flex-col p-0">
               {s.rows.map((r) => (
-                <li key={r.id} className="flex flex-wrap items-center gap-3 border-b border-line py-2.5 last:border-0">
+                <li key={r.id} className="flex flex-wrap items-center gap-3 border-b border-line py-4">
                   <Link href={`/articles/${r.items?.code}`} className="flex flex-1 flex-col no-underline">
-                    <span className="text-sm font-[550]">{r.items?.title ?? "Article"}</span>
-                    <span className="font-mono text-xs text-subtle">
+                    <span className="font-bold">{r.items?.title ?? "Article"}</span>
+                    <span className="text-xs text-subtle">
                       {r.items?.code} · {formatCents(r.items?.current_price_cents)}
                     </span>
                   </Link>
@@ -89,18 +90,19 @@ async function ReminderList() {
 
 /** Cycle de vie : Vendia propose une baisse ou une republication, vous la faites sur Vinted, puis vous cliquez. */
 async function Lifecycle() {
-  const data = await getLifecycleToDo();
+  const [data, vues] = await Promise.all([getLifecycleToDo(), vuesParId()]);
   if (!data) return null;
   return (
     <Card>
-      <CardTitleLine title="Cycle de vie des annonces" count={data.rows.length} />
+      <CardTitleLine title="Ce que Vendia propose" count={data.rows.length} />
       {data.rows.length === 0 ? (
-        <p className="m-0 text-sm text-subtle">Rien à proposer aujourd’hui. Étapes : {data.rules.map(ruleLabel).join(" · ")}.</p>
+        <EmptyState title="Rien à revoir aujourd’hui">Vendia vous préviendra : {data.rules.map(ruleLabel).join(", ")}.</EmptyState>
       ) : (
         <ul className="m-0 flex list-none flex-col p-0">
           {data.rows.map((r) => (
             <LifecycleRow
               key={`${r.listingId}:${r.proposal.rule.day}`}
+              vue={vues[r.itemId]}
               r={{
                 itemId: r.itemId,
                 code: r.code,
@@ -119,8 +121,8 @@ async function Lifecycle() {
           ))}
         </ul>
       )}
-      <details className="mt-3 text-sm">
-        <summary className="cursor-pointer text-xs font-[550] text-subtle">Régler les étapes</summary>
+      <details className="mt-5">
+        <summary className="rv-lien cursor-pointer">Régler les étapes</summary>
         <div className="mt-3">
           <LifecycleRulesForm rules={data.rules} dbReady={data.dbReady} />
         </div>
@@ -135,7 +137,7 @@ async function Lifecycle() {
 
 function CardTitleLine({ title, count }: { title: string; count: number }) {
   return (
-    <h2 className="m-0 mb-3 text-[15px] font-semibold">
+    <h2 className="m-0 mb-2 text-[20px] font-bold">
       {title} <span className="font-normal text-subtle">{count}</span>
     </h2>
   );

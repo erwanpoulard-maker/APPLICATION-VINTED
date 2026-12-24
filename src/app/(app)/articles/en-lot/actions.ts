@@ -26,7 +26,7 @@ export async function bulkEdit(input: BulkInput): Promise<BulkResult> {
   const accountId = await getCurrentAccountId();
   if (!supabase || !accountId) return { error: "Base de données non branchée." };
   const ids = [...new Set(input.ids)].slice(0, 500);
-  if (!ids.length) return { error: "Coche au moins un article." };
+  if (!ids.length) return { error: "Cochez au moins un article." };
   const notes: string[] = [];
   const touched = new Set<string>();
 

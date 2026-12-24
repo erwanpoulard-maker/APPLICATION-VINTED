@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState, useTransition } from "react";
 import { cn } from "@/components/ui/cn";
+import { Trait } from "@/components/ui/icons";
 import { savePhotoOrder, trashItemPhoto, undoTrashItemPhoto } from "../photo-actions";
 import { AddPhotosButton } from "../add-photos-button";
 import { rotateStoredPhoto, type StoredPhoto } from "@/lib/photos/rotate-stored";
@@ -145,10 +146,10 @@ export function PanelPhotos({
 
   const undoBar =
     itemId && undo ? (
-      <div role="status" className="flex items-center gap-2 rounded-md border border-line bg-sunken px-2.5 py-2 text-sm">
+      <div role="status" className="flex items-center gap-2 border border-line bg-sunken px-2.5 py-2 text-sm">
         {undo.thumbUrl ? (
           // eslint-disable-next-line @next/next/no-img-element -- lien signé temporaire
-          <img src={undo.thumbUrl} alt="" className="size-8 rounded-sm object-cover" />
+          <img src={undo.thumbUrl} alt="" className="size-8 object-cover" />
         ) : null}
         <span className="flex-1">Photo jetée (dans la corbeille).</span>
         <button
@@ -161,7 +162,7 @@ export function PanelPhotos({
               setCurrent(u.position);
             });
           }}
-          className="rounded-sm border border-line-strong bg-surface px-2.5 py-1 text-[13px] font-[550] hover:bg-pin-soft"
+          className="rv-lien"
         >
           Annuler
         </button>
@@ -172,7 +173,7 @@ export function PanelPhotos({
     return (
       <div className="flex flex-col gap-2">
         {undoBar}
-        <div className="flex aspect-[4/3] items-center justify-center rounded-md bg-placeholder text-sm text-subtle">Pas encore de photo</div>
+        <div className="flex aspect-[4/3] items-center justify-center bg-placeholder text-sm text-subtle">Pas encore de photo</div>
         {itemId ? <AddPhotosButton itemId={itemId} onDone={onChange} /> : null}
       </div>
     );
@@ -185,11 +186,11 @@ export function PanelPhotos({
           <img
             src={shown.displayUrl ?? shown.thumbUrl ?? ""}
             alt={shown.name ?? ""}
-            className={cn("w-full rounded-md bg-sunken object-contain", "max-h-[40dvh]", tall ? "md:max-h-[min(62vh,calc(100dvh-300px))]" : "md:max-h-[52vh]")}
+            className={cn("w-full bg-sunken object-contain", "max-h-[40dvh]", tall ? "md:max-h-[min(62vh,calc(100dvh-300px))]" : "md:max-h-[52vh]")}
           />
         </button>
         {itemId && index === 0 ? (
-          <span className="pointer-events-none absolute top-2 left-2 rounded-sm bg-pin px-1.5 py-0.5 text-[11px] font-[550] text-white">principale</span>
+          <span className="pointer-events-none absolute top-2 left-2 bg-pin px-2.5 py-1 text-xs font-bold text-white">principale</span>
         ) : null}
       </div>
       {itemId && photos.length > 1 ? (
@@ -199,26 +200,26 @@ export function PanelPhotos({
             disabled={pending || index === 0}
             onClick={() => moveTo(index, index - 1)}
             title="Avancer d’une place"
-            className="h-9 rounded-md border border-line-strong bg-surface px-3 text-[13px] font-[550] hover:bg-pin-soft disabled:opacity-40"
+            className="rv-outil"
           >
-            ← Avancer
+            <Trait name="gauche" /> Avancer
           </button>
           <button
             type="button"
             disabled={pending || index === photos.length - 1}
             onClick={() => moveTo(index, index + 1)}
             title="Reculer d’une place"
-            className="h-9 rounded-md border border-line-strong bg-surface px-3 text-[13px] font-[550] hover:bg-pin-soft disabled:opacity-40"
+            className="rv-outil"
           >
-            Reculer →
+            Reculer <Trait name="droite" />
           </button>
-          <label className="flex items-center gap-1.5 text-[13px] text-muted">
+          <label className="flex items-center gap-1.5 text-sm text-muted">
             Position
             <select
               value={index}
               disabled={pending}
               onChange={(e) => moveTo(index, Number(e.target.value))}
-              className="h-9 rounded-md border border-line-strong bg-surface px-2 text-[13px] text-ink"
+              className="font-bold"
             >
               {photos.map((p, i) => (
                 <option key={p.id} value={i}>
@@ -236,9 +237,9 @@ export function PanelPhotos({
             type="button"
             disabled={pending || index === 0}
             onClick={() => moveTo(index, 0)}
-            className="h-9 rounded-md border border-line-strong bg-surface px-3 text-[13px] font-[550] hover:bg-pin-soft disabled:opacity-40"
+            className="rv-outil"
           >
-            ★ {index === 0 ? "Photo principale" : "En faire la photo principale"}
+            <Trait name="etoile" /> {index === 0 ? "Photo principale" : "En faire la photo principale"}
           </button>
           {canTurn ? (
             <>
@@ -247,18 +248,18 @@ export function PanelPhotos({
                 disabled={pending}
                 onClick={() => turn(270)}
                 title="Tourner d’un quart de tour vers la gauche"
-                className="h-9 rounded-md border border-line-strong bg-surface px-3 text-[13px] font-[550] hover:bg-pin-soft disabled:opacity-40"
+                className="rv-outil"
               >
-                ↺ Tourner
+                <Trait name="tourner" className="-scale-x-100" /> Tourner
               </button>
               <button
                 type="button"
                 disabled={pending}
                 onClick={() => turn(90)}
                 title="Tourner d’un quart de tour vers la droite"
-                className="h-9 rounded-md border border-line-strong bg-surface px-3 text-[13px] font-[550] hover:bg-pin-soft disabled:opacity-40"
+                className="rv-outil"
               >
-                Tourner ↻
+                Tourner <Trait name="tourner" />
               </button>
             </>
           ) : null}
@@ -267,9 +268,9 @@ export function PanelPhotos({
             disabled={pending}
             onClick={trash}
             title="La photo part à la corbeille : vous pouvez annuler juste après."
-            className="h-9 rounded-md border border-line-strong bg-surface px-3 text-[13px] font-[550] hover:border-warn-line hover:bg-warn-soft"
+            className="rv-outil"
           >
-            🗑 Jeter cette photo
+            <Trait name="corbeille" /> Jeter
           </button>
           <AddPhotosButton itemId={itemId} onDone={onChange} />
           <span className="ml-auto text-xs text-subtle tabular-nums">
@@ -324,7 +325,7 @@ export function PanelPhotos({
                   onClick={() => setCurrent(i)}
                   aria-label={`Photo ${i + 1}${i === 0 ? " (principale)" : ""}`}
                   className={cn(
-                    "block size-14 overflow-hidden rounded-sm border-2 p-0",
+                    "block size-14 overflow-hidden border-2 p-0",
                     i === index ? "border-pin" : "border-transparent",
                     dragOver === i && dragFrom !== i && "ring-2 ring-pin ring-offset-1",
                     dragFrom === i && "opacity-40",
@@ -335,7 +336,7 @@ export function PanelPhotos({
                   <img src={p.thumbUrl ?? ""} alt="" draggable={false} className="size-full object-cover" />
                 </button>
                 {itemId ? (
-                  <span className="pointer-events-none absolute right-0.5 bottom-0.5 rounded-sm bg-ink/75 px-1 text-[10px] font-[600] text-white tabular-nums">{i + 1}</span>
+                  <span className="pointer-events-none absolute right-0.5 bottom-0.5 bg-ink/75 px-1 text-xs font-bold text-white tabular-nums">{i + 1}</span>
                 ) : null}
               </li>
             ))}

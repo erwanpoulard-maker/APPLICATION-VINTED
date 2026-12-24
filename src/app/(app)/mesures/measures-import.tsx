@@ -33,7 +33,7 @@ export function MeasuresImport({ items }: { items: MeasureRow[] }) {
     const header: Row = ["Article", "Titre (pour vous repérer)", ...keys.map((k) => MEASURE_LABELS[k])].map((value) => ({
       value,
       fontWeight: "bold" as const,
-      backgroundColor: "#E7F1EC",
+      backgroundColor: "#E4E8FF",
     }));
     const rows: Row[] = list.map((i): Row => [
       { value: i.code },
@@ -78,16 +78,16 @@ export function MeasuresImport({ items }: { items: MeasureRow[] }) {
 
   return (
     <Card>
-      <CardTitle aside="sans photo de mesure : plus rapide, plus précis">Mesures depuis Excel</CardTitle>
-      <ol className="m-0 mb-3 flex flex-col gap-1 pl-5 text-sm text-muted">
+      <CardTitle aside="le plus rapide pour un gros lot">Avec un fichier Excel</CardTitle>
+      <ol className="m-0 mb-3 flex flex-col gap-1.5 pl-6">
         <li>Téléchargez le fichier à remplir : il liste vos articles sans mesures, avec leur numéro.</li>
-        <li>Remplissez les mesures en cm (case grise = pas utile pour cet article). Gardez la colonne « Article ».</li>
+        <li>Remplissez les mesures en cm (case grise = pas utile pour cet article). Gardez la colonne « Article ».</li>
         <li>Déposez le fichier ici, vérifiez l’aperçu, enregistrez.</li>
       </ol>
       <div className="flex flex-wrap gap-2">
-        <Button onClick={() => void downloadTemplate()}>📥 Télécharger le fichier à remplir</Button>
+        <Button onClick={() => void downloadTemplate()}>Télécharger le fichier à remplir</Button>
         <Button variant="primary" onClick={() => inputRef.current?.click()}>
-          📤 Importer le fichier rempli
+          Importer le fichier rempli
         </Button>
         <input
           ref={inputRef}
@@ -110,7 +110,7 @@ export function MeasuresImport({ items }: { items: MeasureRow[] }) {
           </p>
           {parsed.ignoredHeaders.length ? <p className="m-0 text-xs text-subtle">Colonnes ignorées : {parsed.ignoredHeaders.join(", ")}</p> : null}
           {parsed.entries.length ? (
-            <div className="max-h-[420px] overflow-auto rounded-md border border-line">
+            <div className="max-h-[420px] overflow-auto border-t-2 border-ink">
               <table className="w-full border-collapse text-sm">
                 <tbody>
                   {parsed.entries.map((e) => {
@@ -129,7 +129,7 @@ export function MeasuresImport({ items }: { items: MeasureRow[] }) {
                           {e.problems.length ? <span className="text-warn-ink"> · {e.problems.join(" · ")}</span> : null}
                         </td>
                         <td className={cn("px-3 py-1.5 text-right text-xs", st === "enregistre" || (typeof st === "object" && "size" in st) ? "text-pin-ink" : "text-warn-ink")}>
-                          {st === "enregistre" ? "✓" : typeof st === "object" ? ("size" in st ? `✓ ${st.size}` : st.error) : ""}
+                          {st === "enregistre" ? "Enregistré" : typeof st === "object" ? ("size" in st ? `Enregistré, taille ${st.size}` : st.error) : ""}
                         </td>
                       </tr>
                     );

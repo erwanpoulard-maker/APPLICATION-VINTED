@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
+import { Trait } from "@/components/ui/icons";
 import { createClient } from "@/lib/supabase/client";
 import { plural } from "@/lib/text/plural";
 
@@ -140,16 +141,15 @@ export function LiveSync() {
     <div
       role="status"
       aria-live="polite"
-      className="vd-rise fixed inset-x-3 bottom-[calc(5.75rem+env(safe-area-inset-bottom))] z-40 flex flex-wrap items-center gap-x-3 gap-y-2 rounded-2xl border border-pin bg-surface px-4 py-3 text-sm shadow-lg md:inset-x-auto md:right-6 md:bottom-6 md:max-w-md"
+      className="vd-rise fixed inset-x-3 bottom-[calc(5.75rem+env(safe-area-inset-bottom))] z-40 flex flex-wrap items-center gap-x-4 gap-y-2 bg-ink px-5 py-4 text-white md:inset-x-auto md:right-6 md:bottom-6 md:max-w-md"
     >
       <span className="min-w-0 flex-1">
-        <b className="font-[550]">{notice.kind === "done" ? "À jour · " : ""}</b>
         {notice.text}.
       </span>
       {notice.kind === "pending" && !pathname.startsWith("/importer") ? (
         <button
           type="button"
-          className="h-8 rounded-md bg-pin px-3 font-[550] text-white"
+          className="rv-btn rv-b rv-revers"
           onClick={() => {
             editing.current = false;
             setNotice(null);
@@ -160,12 +160,12 @@ export function LiveSync() {
         </button>
       ) : null}
       {notice.photosAdded > 0 && !pathname.startsWith("/articles") ? (
-        <Link href="/articles?statut=brouillon" className="font-[550] text-pin-ink" onClick={() => setNotice(null)}>
+        <Link href="/articles?statut=brouillon" className="rv-lien text-white" onClick={() => setNotice(null)}>
           Voir les articles
         </Link>
       ) : null}
-      <button type="button" aria-label="Fermer" className="text-subtle" onClick={() => setNotice(null)}>
-        ✕
+      <button type="button" aria-label="Fermer" className="grid size-10 place-items-center" onClick={() => setNotice(null)}>
+        <Trait name="fermer" size={18} />
       </button>
     </div>
   );

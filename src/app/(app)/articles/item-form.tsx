@@ -2,7 +2,8 @@
 
 import { useActionState, useEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
-import { Button, ButtonLink } from "@/components/ui/button";
+import Link from "next/link";
+import { Button } from "@/components/ui/button";
 import { CONDITION_LABELS } from "@/lib/domain/status";
 import { chainOf, jeanSizeValue, matchSize, MEASURE_LABELS, parseJeanWritten, resolveCategory, sizeDisplay, sizesFor } from "@/lib/catalog/vinted";
 import { JEANS_W_FR } from "@/lib/catalog/data/sizes";
@@ -14,12 +15,11 @@ import { CategoryPicker } from "./category-picker";
 import { saveItem, type FormState } from "./actions";
 import { PriceFields } from "./price-fields";
 
-const INPUT =
-  "h-[38px] w-full rounded-md border border-line-strong bg-surface px-3 text-sm text-ink outline-none transition-[border-color,box-shadow] focus:border-pin focus:shadow-[0_0_0_3px_rgb(14_107_79/0.15)]";
+const INPUT = "w-full font-medium";
 
 function Field({ label, children, hint }: { label: string; children: React.ReactNode; hint?: string }) {
   return (
-    <label className="flex flex-col gap-1.5 text-[13px] font-[550]">
+    <label className="flex flex-col gap-1.5 text-sm font-bold">
       {label}
       {children}
       {hint ? <span className="text-xs font-normal text-subtle">{hint}</span> : null}
@@ -176,7 +176,7 @@ export function ItemForm({
   };
 
   return (
-    <form ref={formRef} action={action} className="flex w-full max-w-3xl min-w-0 flex-1 flex-col gap-5 rounded-lg border border-line bg-surface p-6">
+    <form ref={formRef} action={action} className="rv-fiche-form">
       {initial.itemId ? <input type="hidden" name="item_id" value={initial.itemId} /> : null}
       <input type="hidden" name="category_key" value={categoryKey ?? ""} />
       {returnTo ? <input type="hidden" name="retour" value={returnTo} /> : null}
@@ -184,19 +184,19 @@ export function ItemForm({
       {descriptionAuto ? <input type="hidden" name="description_is_auto" value="1" /> : null}
 
       {initial.itemId && hasPhotos ? (
-        <div className="flex flex-wrap items-center gap-3 rounded-md border border-pin/30 bg-pin-soft px-3 py-2.5">
-          <Button type="button" onClick={() => void askAi()} disabled={ai.running}>
-            {ai.running ? "Analyse des photos…" : "✨ Remplir avec l’IA d’après les photos"}
+        <div className="rv-lot" data-on>
+          <Button type="button" className="rv-b" onClick={() => void askAi()} disabled={ai.running}>
+            {ai.running ? "Analyse des photos…" : "Remplir d’après les photos"}
           </Button>
-          <span className="text-xs text-muted">
-            {ai.message ?? "Complète les champs vides (marque, couleur, matière…) et propose un titre et une présentation."}
+          <span className="max-w-[34em] flex-[1_1_240px] text-sm">
+            {ai.message ?? "L’IA complète les cases vides et propose un titre. Rien n’est enregistré avant votre clic."}
           </span>
           {ai.title ? (
             <span className="flex w-full flex-wrap items-center gap-2 text-sm">
               Titre proposé : <strong>{ai.title}</strong>
-              <Button
+              <button
                 type="button"
-                variant="ghost"
+                className="rv-lien"
                 onClick={() => {
                   const el = formRef.current?.elements.namedItem("title") as HTMLInputElement | null;
                   if (el) el.value = ai.title!;
@@ -205,14 +205,15 @@ export function ItemForm({
                 }}
               >
                 Utiliser ce titre
-              </Button>
+              </button>
             </span>
           ) : null}
         </div>
       ) : null}
 
+      <h2>L’article</h2>
       <fieldset className="m-0 flex flex-col gap-2 border-0 p-0">
-        <legend className="mb-1.5 text-[13px] font-[550]">Catégorie Vinted</legend>
+        <legend className="mb-1.5 text-sm font-bold">Catégorie Vinted</legend>
         <CategoryPicker
           value={categoryKey}
           onChange={(key) => {
@@ -226,7 +227,7 @@ export function ItemForm({
         <input name="title" defaultValue={initial.title ?? ""} placeholder="Sweat à capuche Nike gris logo brodé" className={INPUT} />
       </Field>
 
-      <div className="grid gap-4 sm:grid-cols-2">
+      <div className="grid gap-x-6 gap-y-6 sm:grid-cols-2">
         <Field
           label="Taille"
           hint={
@@ -267,7 +268,7 @@ export function ItemForm({
                   const l = Number(e.target.value.replace(/\D/g, "").slice(0, 2));
                   if (jean) setSize(jeanSizeValue(jean.w, l >= 20 ? l : null));
                 }}
-                className={`${INPUT.replace("w-full", "")} w-[72px] shrink-0`}
+                className={"w-[72px] shrink-0 font-medium"}
               />
             </span>
           ) : sizes.length > 0 && !sizeOther ? (
@@ -314,21 +315,24 @@ export function ItemForm({
             ))}
           </select>
         </Field>
-        <Field label="Emplacement" hint="Bac, étagère…">
-          <input name="storage_location" defaultValue={initial.storageLocation ?? ""} placeholder="Bac B" className={INPUT} />
-        </Field>
+      </div>
+
+      <h2>Prix et rangement</h2>
+      <div className="grid gap-x-6 gap-y-6 sm:grid-cols-2">
         <PriceFields
           minMarginCents={minMarginCents}
           initial={{ purchase: initial.purchasePrice, price: initial.price, target: initial.targetPrice, floor: initial.floorPrice }}
         />
+        <Field label="Emplacement" hint="Bac, étagère…">
+          <input name="storage_location" defaultValue={initial.storageLocation ?? ""} placeholder="Bac B" className={INPUT} />
+        </Field>
       </div>
 
       {category?.measures.length ? (
-        <fieldset className="m-0 flex flex-col gap-2 border-0 p-0">
-          <legend className="mb-1.5 text-[13px] font-[550]">
-            Mesures à plat, en cm <span className="font-normal text-subtle">· facultatives : remplies, elles s’ajoutent à la description</span>
-          </legend>
-          <div className="grid gap-3 sm:grid-cols-3">
+        <>
+          <h2>Mesures à plat</h2>
+          <p className="m-0 -mt-3 text-sm text-subtle">En centimètres, facultatives : remplies, elles s’ajoutent à la description.</p>
+          <div className="grid gap-x-6 gap-y-5 sm:grid-cols-3">
             {category.measures.map((m) => (
               <Field key={m} label={MEASURE_LABELS[m]}>
                 <input
@@ -341,11 +345,12 @@ export function ItemForm({
               </Field>
             ))}
           </div>
-        </fieldset>
+        </>
       ) : null}
 
+      <h2>L’annonce</h2>
       <Field label="Défauts" hint="Un par ligne. Laissez vide si l’article n’a pas de défaut.">
-        <textarea name="defects" rows={2} defaultValue={(initial.defects ?? []).join("\n")} className={`${INPUT} h-auto py-2`} />
+        <textarea name="defects" rows={2} defaultValue={(initial.defects ?? []).join("\n")} className={`${INPUT} py-2.5`} />
       </Field>
       <Field label="Phrase de présentation" hint="Une phrase qui décrit l’article (coupe, motif, détail), reprise en haut de la description. Proposée par l’IA, modifiable.">
         <textarea
@@ -353,18 +358,18 @@ export function ItemForm({
           rows={2}
           defaultValue={initial.presentation ?? ""}
           placeholder="Pull col zippé en maille côtelée, logo brodé sur la poitrine."
-          className={`${INPUT} h-auto py-2`}
+          className={`${INPUT} py-2.5`}
         />
       </Field>
 
       <div className="flex flex-col gap-1.5">
         <div className="flex flex-wrap items-center gap-2">
-          <label htmlFor="description" className="text-[13px] font-[550]">
+          <label htmlFor="description" className="text-sm font-bold">
             Description de l’annonce
           </label>
-          <Button type="button" variant="ghost" className="ml-auto" onClick={() => regenerate()}>
-            ↻ Régénérer depuis le modèle
-          </Button>
+          <button type="button" className="rv-lien ml-auto" onClick={() => regenerate()}>
+            Réécrire avec mon modèle
+          </button>
         </div>
         <textarea
           id="description"
@@ -376,16 +381,15 @@ export function ItemForm({
             setDescriptionAuto(false);
           }}
           placeholder="Laissée vide, la description est écrite automatiquement avec votre modèle (Réglages)."
-          className={`${INPUT} h-auto py-2 leading-relaxed`}
+          className={`${INPUT} py-3 leading-relaxed`}
         />
         <span className="text-xs text-subtle">
-          Modifiable librement. « Régénérer » réécrit le texte avec la fiche ci-dessus et votre modèle : pensez-y après avoir changé la taille, les mesures ou
-          l’état.
+          « Réécrire avec mon modèle » reprend la fiche ci-dessus : pensez-y après avoir changé la taille, les mesures ou l’état.
         </span>
       </div>
 
       <Field label="Notes personnelles" hint="Jamais reprises dans l’annonce.">
-        <textarea name="notes" rows={2} defaultValue={initial.notes ?? ""} className={`${INPUT} h-auto py-2`} />
+        <textarea name="notes" rows={2} defaultValue={initial.notes ?? ""} className={`${INPUT} py-2.5`} />
       </Field>
 
       <datalist id="matieres">
@@ -395,12 +399,12 @@ export function ItemForm({
       </datalist>
 
       {state.error ? (
-        <p role="alert" className="m-0 rounded-md border border-warn-line bg-warn-soft px-3 py-2 text-sm text-warn-ink">
+        <p role="alert" className="m-0 bg-danger-soft px-4 py-3 font-bold text-danger">
           {state.error}
         </p>
       ) : null}
       {/* Sur ordinateur, les boutons restent visibles en bas de l'écran : pas besoin de descendre tout en bas. */}
-      <div className="-mx-6 -mb-6 flex flex-wrap items-center gap-2 rounded-b-lg border-t border-line bg-surface px-6 py-3 md:sticky md:bottom-0 md:z-10">
+      <div className="rv-valider">
         <Button
           type="submit"
           variant="primary"
@@ -419,10 +423,10 @@ export function ItemForm({
               if (afterRef.current) afterRef.current.value = nextCode;
             }}
           >
-            Enregistrer et passer à {nextCode} →
+            Enregistrer et passer à {nextCode}
           </Button>
         ) : null}
-        {initial.code ? <ButtonLink href={returnTo ?? `/articles/${initial.code}`}>Annuler</ButtonLink> : null}
+        {initial.code ? <Link href={returnTo ?? `/articles/${initial.code}`} className="rv-lien">Annuler</Link> : null}
         <span className="ml-auto hidden text-xs text-subtle md:inline">Ctrl S pour enregistrer</span>
       </div>
     </form>

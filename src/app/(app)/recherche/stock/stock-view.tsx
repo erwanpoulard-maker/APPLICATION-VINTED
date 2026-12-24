@@ -76,8 +76,8 @@ export function StockView({ data, now }: { data: StockPageData; now: number }) {
   const waiting = linked.filter((p) => p.state === "inconnu").length;
 
   return (
-    <div className="flex flex-col gap-4">
-      <section className="grid grid-cols-[repeat(auto-fit,minmax(150px,1fr))] gap-2">
+    <div className="flex flex-col gap-12">
+      <section className="grid grid-cols-2 gap-x-8 gap-y-8 md:grid-cols-4">
         <Kpi label="Produits suivis" value={linked.length} hint={waiting ? `${waiting} pas encore vérifié(s)` : `vérifiés toutes les ${data.hours} h`} />
         <Kpi label="En stock" value={linked.filter((p) => p.state === "en_stock").length} hint="dans votre taille" />
         <Kpi label="Presque épuisés" value={low} hint="5 pièces ou moins" />
@@ -89,12 +89,12 @@ export function StockView({ data, now }: { data: StockPageData; now: number }) {
       <Card>
         <CardTitle aside="les plus urgents d’abord">Produits suivis</CardTitle>
         {linked.length === 0 && unlinked.length === 0 ? (
-          <p className="m-0 text-sm text-subtle">
+          <p className="m-0 max-w-[44em]">
             Aucun produit suivi. Dans{" "}
-            <Link href="/recherche?vue=garde" className="font-semibold">
+            <Link href="/recherche?vue=garde" className="rv-lien">
               Trouver des produits
             </Link>
-            , « Garder » un produit le met en suivi : c’est ainsi que vous choisissez ce que vous vendez.
+            , « Garder » un produit le met en suivi : c’est ainsi que vous choisissez ce que vous vendez.
           </p>
         ) : (
           <div className="flex flex-col divide-y divide-line">
@@ -105,9 +105,9 @@ export function StockView({ data, now }: { data: StockPageData; now: number }) {
         )}
         {unlinked.length ? (
           <div className="mt-4 flex flex-col gap-2">
-            <h3 className="m-0 text-sm font-semibold">Lien Temu à ajouter ({unlinked.length})</h3>
-            <p className="m-0 text-xs text-subtle">
-              Ces produits viennent d’une capture d’écran ou des tendances : Vendia ne connaît pas encore leur page Temu. Sur Temu, ouvrez le produit, touchez « Partager » puis « Copier le lien », et collez-le ici.
+            <h3 className="m-0 text-[20px] font-bold">Lien Temu à ajouter ({unlinked.length})</h3>
+            <p className="m-0 text-sm text-subtle">
+              Ces produits viennent d’une capture d’écran ou des tendances : Vendia ne connaît pas encore leur page Temu. Sur Temu, ouvrez le produit, touchez « Partager » puis « Copier le lien », et collez-le ici.
             </p>
             <div className="flex flex-col divide-y divide-line">
               {unlinked.map((p) => (
@@ -118,7 +118,7 @@ export function StockView({ data, now }: { data: StockPageData; now: number }) {
         ) : null}
         {notWatched.length ? (
           <details className="mt-4">
-            <summary className="cursor-pointer text-sm font-semibold">Gardés ou achetés, sans suivi ({notWatched.length})</summary>
+            <summary className="rv-lien cursor-pointer">Gardés ou achetés, sans suivi ({notWatched.length})</summary>
             <ul className="m-0 mt-2 flex list-none flex-col gap-2 p-0">
               {notWatched.map((p) => (
                 <li key={p.id} className="flex flex-wrap items-center gap-2 text-sm">
@@ -131,7 +131,7 @@ export function StockView({ data, now }: { data: StockPageData; now: number }) {
         ) : null}
       </Card>
 
-      <section className="grid gap-3 lg:grid-cols-2">
+      <section className="grid gap-x-14 gap-y-12 lg:grid-cols-2">
         <Card>
           <CardTitle aside="sur le PC">Vérification</CardTitle>
           <ExtensionStock />
@@ -145,7 +145,7 @@ export function StockView({ data, now }: { data: StockPageData; now: number }) {
       <Card>
         <CardTitle aside="boutique ouverte">Réglages du suivi</CardTitle>
         <HoursForm hours={data.hours} />
-        <p className="m-0 mt-3 text-xs text-subtle">
+        <p className="m-0 mt-5 max-w-[62em] text-sm text-subtle">
           Comment ça marche : tant que Chrome est ouvert sur votre PC, l’extension Vendia relit la page Temu de chaque produit suivi (au plus une page toutes les 8 minutes, 40 par jour), comme si vous l’ouvriez vous-même, et note la disponibilité de chaque taille. Vendia compare avec la fois
           précédente et vous prévient seulement quand ça change : taille épuisée, produit épuisé ou retiré, presque épuisé (5 pièces ou moins, quand Temu l’indique), retour en stock, et prix qui bouge de 20 % ou plus (dans Vendia seulement). Si Temu demande une vérification
           (robot, connexion), le suivi s’arrête et vous prévient : c’est vous qui la faites, jamais Vendia. PC éteint ou Chrome fermé : pas de vérification, la date de la dernière est affichée sur chaque produit. Vous ouvrez vous-même un produit suivi sur Temu ? Son stock est noté au passage.

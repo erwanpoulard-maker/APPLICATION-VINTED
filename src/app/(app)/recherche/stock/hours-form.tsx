@@ -26,14 +26,15 @@ export function HoursForm({ hours }: { hours: number }) {
                 if (r.error) setError(r.error);
               })
             }
-            className={h === hours ? "rounded-full border border-pin bg-pin px-3 py-1 text-white" : "rounded-full border border-line-strong px-3 py-1 hover:bg-sunken"}
+            className="rv-puce"
+            data-on={h === hours || undefined}
           >
             {h} h
           </button>
         ))}
       </div>
       <p className="m-0 text-xs text-subtle">Plus souvent = alerte plus tôt, mais plus de pages Temu ouvertes : 6 h convient à la plupart des produits.</p>
-      {error ? <p className="m-0 text-xs text-[#a1281b]">{error}</p> : null}
+      {error ? <p className="m-0 text-xs text-danger">{error}</p> : null}
     </div>
   );
 }

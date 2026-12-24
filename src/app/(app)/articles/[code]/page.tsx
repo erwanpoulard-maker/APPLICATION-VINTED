@@ -1,20 +1,24 @@
-import { plural } from "@/lib/text/plural";
 import { Suspense } from "react";
 import { notFound } from "next/navigation";
-import { Card, CardTitle } from "@/components/ui/card";
-import { EmptyState, Skeleton } from "@/components/ui/empty-state";
-import { StatusBadge } from "@/components/ui/status-badge";
+import { EmptyState } from "@/components/ui/empty-state";
 import { ItemAdvice } from "./item-advice";
 import { getItemByCode, getItemNeighbours, getTextTemplates, listUnsortedPhotos } from "@/lib/data/queries";
 import { CONDITION_LABELS, displayStatus, STATUS_STYLES } from "@/lib/domain/status";
 import { formatCents } from "@/lib/money";
 import Link from "next/link";
+import { resolveCategory } from "@/lib/catalog/vinted";
 import { splitColors } from "@/lib/catalog/attributes";
 import { ItemPhotos } from "./item-photos";
-import { CopyBlock } from "./copy-block";
-import { OfferCalculator } from "./offer-calculator";
+import { cn } from "@/components/ui/cn";
+import { DetourageAuto } from "@/components/revers/detourage-auto";
+import { champDe, teinte } from "@/lib/revers/champs";
+import { ETAPES, etapeDe } from "@/lib/revers/etapes";
+import { nomBac } from "@/lib/revers/piece";
+import { Action } from "./action";
+import { CopyAll, CopyBlock } from "./copy-block";
+import { Prix, PrixDeLaFiche } from "./prix";
+import { Scene } from "./scene";
 import { getMinMarginCents } from "@/lib/data/pricing-settings";
-import { ButtonLink } from "@/components/ui/button";
 import { listingTexts } from "@/lib/text/item-text";
 import { extensionListingFor } from "@/lib/extension/item-listing";
 import { SendToVinted } from "./send-to-vinted";
@@ -25,7 +29,6 @@ import { MainPhotoOffer } from "../main-photo-offer";
 import { createClient } from "@/lib/supabase/server";
 import { jeanAudience, loadSizeGuides, sizingForItem } from "@/lib/sizing/for-item";
 import { SizeAdvice } from "./size-advice";
-import { StepButtons } from "../step-buttons";
 import { TemplateChooser } from "./template-chooser";
 import { SimilarItems } from "./similar-items";
 import { getSimilarItems } from "@/lib/data/publishing";
@@ -45,20 +48,20 @@ async function itemReadiness(itemId: string, status: ItemStatus) {
 }
 
 const PRICE_KIND: Record<string, string> = {
-  achat: "achat",
-  estimation: "estimation",
-  mise_en_ligne: "mise en ligne",
-  baisse: "baisse",
-  hausse: "hausse",
-  offre_acceptee: "offre acceptée",
-  vente: "vente",
+  achat: "Prix d’achat",
+  estimation: "Prix fixé",
+  mise_en_ligne: "Prix de mise en ligne",
+  baisse: "Prix baissé",
+  hausse: "Prix monté",
+  offre_acceptee: "Offre acceptée",
+  vente: "Vendu",
 };
 
 const dateFmt = new Intl.DateTimeFormat("fr-FR", { day: "numeric", month: "short", timeZone: "Europe/Paris" });
 
 export default function ItemPage({ params }: PageProps<"/articles/[code]">) {
   return (
-    <Suspense fallback={<Skeleton className="h-[520px]" />}>
+    <Suspense fallback={<div className="rv-fiche rv-plein"><div className="rv-scene bg-placeholder!" /></div>}>
       <ItemSheet params={params} />
     </Suspense>
   );
@@ -89,162 +92,65 @@ async function ItemSheet({ params }: { params: PageProps<"/articles/[code]">["pa
   const status = displayStatus(readyStatus(item.status, readiness ?? undefined), reminders.some((r) => new Date(r.due_at) <= new Date()));
   const toFill = (readiness?.missing ?? []).filter((m) => m !== "photos à compléter");
 
+  const piece = {
+    champ: champDe(item.item_number, item.color),
+    img: data.cutUrl ?? photos[0]?.displayUrl ?? null,
+  };
+  const principale = photos[0];
+  const aDetourer = !data.cutUrl && principale?.displayPath && principale.originalUrl ? { displayPath: principale.displayPath, url: principale.originalUrl } : null;
   // Points de contrôle notés à la création depuis « Trouver des produits » (effacer la note les retire).
   const toVerify = CREATION_STATUSES.includes(item.status) && item.notes?.startsWith("À vérifier :") ? item.notes.split("\n").slice(1).filter(Boolean) : [];
+  const etape = etapeDe(readyStatus(item.status, readiness ?? undefined));
+  const modifier = `/articles/${item.code}/modifier`;
+  const bac = nomBac(item.storage_location);
 
   return (
-    <>
-      <section className="flex flex-wrap items-end gap-4">
-        <div className="flex min-w-0 flex-[1_1_320px] flex-col gap-1.5">
-          <span className="font-mono text-[13px] text-subtle">
-            N° {item.code} · ajouté le {dateFmt.format(new Date(item.created_at))}
-          </span>
-          <Suspense fallback={null}>
-            <ItemShop itemId={item.id} />
-          </Suspense>
-          <h1 className="m-0 text-[28px] font-[650] tracking-[-0.025em]">{item.title ?? "Sans titre"}</h1>
-          <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-            <StatusBadge status={status} />
-            <StepButtons itemId={item.id} status={item.status} priceCents={item.current_price_cents} muted={toFill.length > 0} />
-            {toFill.length ? (
-              <Link href={`/articles/${item.code}/modifier`} className="text-[13px] text-subtle underline hover:text-ink">
-                Pour publier, il manque : {toFill.join(", ")}
-              </Link>
-            ) : null}
+    <PrixDeLaFiche initial={item.current_price_cents}>
+      <SheetKeys prev={neighbours.prev} next={neighbours.next} />
+      <div className="rv-fiche rv-plein">
+        <Scene
+          titre={item.title ?? "Sans titre"}
+          champ={piece.champ}
+          img={piece.img}
+          decoupe={!!data.cutUrl}
+          photos={photos.map((p) => ({ id: p.id, display: p.displayUrl, thumb: p.thumbUrl }))}
+          prev={neighbours.prev}
+          next={neighbours.next}
+        />
+        <div className="rv-papier">
+          <div className="rv-fil">
+            <span className={cn("rv-etat rv-revers", etape !== "finir" && "rv-plie")} style={teinte(piece.champ)}>
+              {etape === "vente" ? STATUS_STYLES[status].label : status === "expedie" ? "Expédié" : ETAPES.find((e) => e.cle === etape)!.un}
+            </span>
+            <span className="rv-num">{item.code}</span>
+            {bac ? <span>Bac {bac}</span> : null}
+            <Suspense fallback={null}>
+              <ItemShop itemId={item.id} />
+            </Suspense>
           </div>
-        </div>
-
-        <div className="mb-0.5 ml-auto flex flex-wrap gap-2">
-          <SheetKeys prev={neighbours.prev} next={neighbours.next} />
-          {neighbours.prev ? <ButtonLink href={`/articles/${neighbours.prev}`}>← {neighbours.prev}</ButtonLink> : null}
-          {neighbours.next ? <ButtonLink href={`/articles/${neighbours.next}`}>{neighbours.next} →</ButtonLink> : null}
-          <DuplicateButton itemId={item.id} code={item.code} />
-          <ButtonLink href={`/articles/${item.code}/modifier`} variant="primary">
-            Modifier la fiche
-          </ButtonLink>
-        </div>
-      </section>
-
-      {toVerify.length ? (
-        <Card className="border-warn-line bg-warn-soft">
-          <CardTitle>À vérifier avant de publier</CardTitle>
-          <ul className="m-0 flex flex-col gap-1 pl-5 text-sm text-warn-ink">
-            {toVerify.map((line) => (
-              <li key={line}>{line}</li>
-            ))}
-          </ul>
-        </Card>
-      ) : null}
-
-      <section className="flex flex-wrap gap-4">
-        <div className="flex min-w-0 flex-[3_1_520px] flex-col gap-4">
-          <Card>
-            <CardTitle aside={photos.length ? `${plural(photos.length, "photo(s)")} · la première est la photo principale · survolez une photo pour la déplacer` : undefined}>
-              Photos
-            </CardTitle>
-            {readiness?.photoNote ? (
-              <div className="mb-3">
-                <PhotoCheckNote itemId={item.id} sentence={readiness.photoNote} />
-              </div>
-            ) : null}
-            <ItemPhotos itemId={item.id} photos={photos} loose={loose ?? []} retouchReady={data.retouchReady} />
-            {item.label_path ? (
-              <div className="mt-3">
-                <LabelLink path={item.label_path} savedAt={item.label_saved_at} />
-              </div>
-            ) : null}
-            {readiness?.photoCheck?.forced ? (
-              <div className="mt-2">
-                <PhotoCheckNote itemId={item.id} sentence="" forced />
-              </div>
-            ) : null}
-          </Card>
-
-          <Card>
-            <CardTitle aside={<Link href="/reglages#modeles">modifier le modèle</Link>}>Annonce prête à copier</CardTitle>
-            <div className="flex flex-col gap-3">
-              {data.retouchReady && photos[0]?.displayPath ? (
-                <MainPhotoOffer
-                  photo={{ id: photos[0].id, name: photos[0].name, displayPath: photos[0].displayPath, originalUrl: photos[0].originalUrl, retouch: photos[0].retouch }}
-                />
-              ) : null}
-              <SendToVinted
-                itemId={item.id}
-                canMarkOnSale={CREATION_STATUSES.includes(item.status)}
-                listing={forVinted!.listing}
-                photoUrls={forVinted!.photoUrls}
-              />
-              <TemplateChooser
-                itemId={item.id}
-                chosenId={item.listing_template_id ?? null}
-                usedName={template?.name ?? null}
-                templates={templates.custom.map((t) => ({ id: t.id, name: t.name }))}
-                hasSavedDescription={!generated}
-              />
-              <CopyBlock label={`Titre · ${title.length} caractères`} text={title || "Complétez la fiche pour générer le titre."} />
-              <CopyBlock label={generated ? "Description (écrite avec votre modèle)" : "Description"} text={description} multiline />
-              <details className="text-sm">
-                <summary className="cursor-pointer text-xs font-[550] text-subtle">Aussi sur Leboncoin ? Le texte prêt à coller</summary>
-                <div className="mt-2">
-                  <CopyBlock
-                    label="Pour Leboncoin : titre, puis description et prix"
-                    text={[title.slice(0, 100), "", description, "", item.current_price_cents != null ? `Prix : ${formatCents(item.current_price_cents)}` : null].filter((l) => l != null).join("\n")}
-                    multiline
-                  />
-                  <p className="m-0 mt-1 text-xs text-subtle">Quand il se vend d’un côté, pense à retirer l’annonce de l’autre.</p>
-                </div>
-              </details>
-              {measures.length === 0 ? (
-                <p className="m-0 text-xs text-subtle">
-                  Pas de mesures saisies : la partie dimensions n’apparaît pas.{" "}
-                  <Link href={`/articles/${item.code}/modifier`}>Ajouter des mesures</Link>
-                </p>
-              ) : null}
+          <h1>{item.title ?? "Sans titre"}</h1>
+          {toVerify.length ? (
+            <div className="mt-5 bg-jaune px-5 py-4 text-ink">
+              <b>À vérifier avant de publier</b>
+              <ul className="m-0 mt-1.5 flex flex-col gap-1 pl-5">
+                {toVerify.map((line) => (
+                  <li key={line}>{line}</li>
+                ))}
+              </ul>
             </div>
-          </Card>
-
-          <SimilarItems items={similar} />
-        </div>
-
-        <div className="flex min-w-0 flex-[2_1_320px] flex-col gap-4">
-          <Card>
-            <CardTitle>Caractéristiques</CardTitle>
-            <dl className="m-0 grid grid-cols-[auto_1fr] gap-x-6 gap-y-2 text-sm">
-              <Row label="Catégorie" value={item.categories?.vinted_path ?? item.categories?.name} />
-              <Row label="Marque" value={item.brands?.name} />
-              <Row label="Taille" value={item.size_label} />
-              <Row label="Matière" value={item.material} />
-              <Row label="Couleur" value={splitColors(item.color).join(", ") || null} />
-              <Row label="État" value={item.condition ? CONDITION_LABELS[item.condition] : null} />
-              <Row label="Emplacement" value={item.storage_location} />
-              <Row label="Défauts" value={defects.length ? defects.join(", ") : "aucun"} />
-            </dl>
-          </Card>
-
-          {sizing ? (
-            <Card>
-              <CardTitle aside="barème des jeans, rangé en base">Taille d’après les mesures</CardTitle>
-              <SizeAdvice itemId={item.id} sizing={sizing} modelInTitle={!!sizing.estimate.model && new RegExp(`\\b${sizing.estimate.model.model}\\b`).test(item.title ?? "")} />
-            </Card>
+          ) : null}
+          {readiness?.photoNote ? (
+            <div className="mt-5">
+              <PhotoCheckNote itemId={item.id} sentence={readiness.photoNote} />
+            </div>
           ) : null}
 
-          <Card>
-            <CardTitle>Mesures</CardTitle>
-            {measures.length === 0 ? (
-              <p className="m-0 text-sm text-subtle">Aucune mesure saisie. Les mesures attendues dépendent de la catégorie.</p>
-            ) : (
-              <dl className="m-0 grid grid-cols-[auto_1fr] gap-x-6 gap-y-2 text-sm">
-                {measures.map((m) => (
-                  <Row key={m.label} label={m.label} value={`${m.valueCm} cm`} />
-                ))}
-              </dl>
-            )}
-          </Card>
-
-          <Card>
-            <CardTitle>Prix et offres</CardTitle>
+          <section>
+            <h2>Prix</h2>
             {item.current_price_cents ? (
-              <OfferCalculator
+              <Prix
+                itemId={item.id}
+                enVente={etape === "vente"}
                 levels={{
                   listed: item.current_price_cents,
                   target: item.target_price_cents ?? null,
@@ -254,33 +160,102 @@ async function ItemSheet({ params }: { params: PageProps<"/articles/[code]">["pa
                 }}
               />
             ) : (
-              <p className="m-0 text-sm text-subtle">
-                Pas encore de prix. <Link href={`/articles/${item.code}/modifier`}>Fixer les prix</Link>
+              <p className="mt-2.5">
+                Pas encore de prix.{" "}
+                <Link href={etape === "finir" ? `/articles/finir?d=${encodeURIComponent(item.code)}` : `${modifier}#prix`} className="rv-lien">
+                  Fixer le prix
+                </Link>
               </p>
             )}
-            <ul className="m-0 mt-4 flex list-none flex-col gap-1.5 p-0 text-sm text-muted">
-              {prices.map((p) => (
-                <li key={p.id}>
-                  {dateFmt.format(new Date(p.effective_at))} · {PRICE_KIND[p.kind] ?? p.kind} {formatCents(p.price_cents)}
-                </li>
-              ))}
-              {item.purchase_price_cents != null && !prices.some((p) => p.kind === "achat") ? (
-                <li>Prix d’achat {formatCents(item.purchase_price_cents)}</li>
-              ) : null}
-            </ul>
-          </Card>
+          </section>
 
-          <Card>
-            <CardTitle>Historique</CardTitle>
-            <ul className="m-0 flex list-none flex-col gap-1.5 p-0 text-sm text-muted">
-              {history.map((h) => (
-                <li key={h.id}>
-                  {dateFmt.format(new Date(h.changed_at))} ·{" "}
-                  {h.from_status ? `passé de « ${STATUS_STYLES[h.from_status].label} » à « ${STATUS_STYLES[h.to_status].label} »` : "article créé"}
-                </li>
+          <section id="vinted" className="scroll-mt-[calc(var(--bar)+8px)]">
+            <h2>Sur Vinted</h2>
+            <div className="mt-3.5 flex flex-col gap-4">
+              {data.retouchReady && principale?.displayPath ? (
+                <MainPhotoOffer
+                  photo={{ id: principale.id, name: principale.name, displayPath: principale.displayPath, originalUrl: principale.originalUrl, retouch: principale.retouch }}
+                />
+              ) : null}
+              <SendToVinted itemId={item.id} canMarkOnSale={CREATION_STATUSES.includes(item.status)} listing={forVinted!.listing} photoUrls={forVinted!.photoUrls} />
+              {item.label_path ? <LabelLink path={item.label_path} savedAt={item.label_saved_at} /> : null}
+            </div>
+          </section>
+
+          <section>
+            <h2>
+              Annonce
+              <CopyAll title={title} description={description} />
+            </h2>
+            <div className="mt-3 flex flex-col gap-4">
+              <CopyBlock label={`Titre, ${title.length} caractères`} text={title || "Complétez la fiche pour générer le titre."} />
+              <CopyBlock label={generated ? "Description, écrite avec votre modèle" : "Description"} text={description} multiline />
+              {measures.length === 0 ? (
+                <p className="m-0 text-sm text-subtle">
+                  Sans mesures, l’annonce ne donne pas les dimensions. <Link href={modifier}>Ajouter des mesures</Link>
+                </p>
+              ) : null}
+              <TemplateChooser
+                itemId={item.id}
+                chosenId={item.listing_template_id ?? null}
+                usedName={template?.name ?? null}
+                templates={templates.custom.map((t) => ({ id: t.id, name: t.name }))}
+                hasSavedDescription={!generated}
+              />
+              <details>
+                <summary className="w-fit cursor-pointer text-sm font-bold">Aussi sur Leboncoin ?</summary>
+                <div className="mt-3">
+                  <CopyBlock
+                    label="Titre, description et prix, prêts à coller"
+                    text={[title.slice(0, 100), "", description, "", item.current_price_cents != null ? `Prix : ${formatCents(item.current_price_cents)}` : null].filter((l) => l != null).join("\n")}
+                    multiline
+                  />
+                  <p className="m-0 mt-2 text-sm text-subtle">Quand il se vend d’un côté, pensez à retirer l’annonce de l’autre.</p>
+                </div>
+              </details>
+            </div>
+          </section>
+
+          <section>
+            <h2>
+              Détails
+              <Link href={modifier} className="rv-lien text-sm">
+                Modifier
+              </Link>
+            </h2>
+            <dl className="rv-infos">
+              <Info nom="Marque" valeur={item.brands?.name} lien={modifier} />
+              <Info nom="Taille" valeur={item.size_label} lien={modifier} />
+              <Info nom="État" valeur={item.condition ? CONDITION_LABELS[item.condition] : null} lien={modifier} />
+              <Info nom="Couleur" valeur={splitColors(item.color).join(", ") || null} lien={modifier} />
+              <Info nom="Bac" valeur={bac} lien={modifier} />
+              <Info nom="Acheté" valeur={item.purchase_price_cents != null ? formatCents(item.purchase_price_cents) : null} sinon="non noté" lien={modifier} />
+              <Info nom="Matière" valeur={item.material} sinon="non notée" lien={modifier} grand />
+              <Info nom="Catégorie" valeur={resolveCategory(item.categories?.key)?.path ?? item.categories?.vinted_path ?? item.categories?.name} lien={modifier} grand />
+              <Info nom="Défauts" valeur={defects.length ? defects.join(", ") : "aucun"} lien={modifier} grand />
+              {measures.map((m) => (
+                <Info key={m.label} nom={m.label} valeur={`${String(m.valueCm).replace(".", ",")} cm`} lien={modifier} />
               ))}
-            </ul>
-          </Card>
+            </dl>
+            {sizing ? (
+              <div className="mt-5 bg-sunken p-4">
+                <SizeAdvice itemId={item.id} sizing={sizing} modelInTitle={!!sizing.estimate.model && new RegExp(`\\b${sizing.estimate.model.model}\\b`).test(item.title ?? "")} />
+              </div>
+            ) : null}
+          </section>
+
+          <section>
+            <h2>
+              Photos
+              {photos.length > 1 ? <span className="text-sm font-normal text-subtle">La première est la photo principale</span> : null}
+            </h2>
+            <div className="mt-3.5 flex flex-col gap-3">
+              <ItemPhotos itemId={item.id} photos={photos} loose={loose ?? []} retouchReady={data.retouchReady} cut={!!data.cutUrl} />
+              {readiness?.photoCheck?.forced ? <PhotoCheckNote itemId={item.id} sentence="" forced /> : null}
+            </div>
+          </section>
+
+          <SimilarItems items={similar} />
 
           <Suspense fallback={null}>
             <ItemAdvice
@@ -294,19 +269,52 @@ async function ItemSheet({ params }: { params: PageProps<"/articles/[code]">["pa
               }}
             />
           </Suspense>
+
+          <section>
+            <h2>Historique</h2>
+            <ul className="m-0 mt-2 flex list-none flex-col p-0">
+              {suivi(item, prices, history).map((l) => (
+                <li key={l.id} className="flex gap-4 border-b border-line py-2.5 last:border-0">
+                  <span className="rv-num w-[86px] shrink-0 text-subtle">{dateFmt.format(new Date(l.date))}</span>
+                  <span>{l.texte}</span>
+                </li>
+              ))}
+            </ul>
+            <div className="mt-4">
+              <DuplicateButton itemId={item.id} code={item.code} />
+            </div>
+          </section>
+
+          <Action code={item.code} statut={readyStatus(item.status, readiness ?? undefined)} manque={toFill} article={{ id: item.id, titre: item.title ?? "Sans titre", prix: item.current_price_cents, ...piece }} />
         </div>
-      </section>
-    </>
+      </div>
+      <DetourageAuto photos={[aDetourer]} />
+    </PrixDeLaFiche>
   );
 }
 
-function Row({ label, value }: { label: string; value: string | null | undefined }) {
+function Info({ nom, valeur, sinon = "à remplir", lien, grand }: { nom: string; valeur: string | null | undefined; sinon?: string; lien: string; grand?: boolean }) {
   return (
-    <>
-      <dt className="text-subtle">{label}</dt>
-      <dd className="m-0 font-[550]">{value || <span className="font-normal text-subtle">à compléter</span>}</dd>
-    </>
+    <div className={cn(grand && "rv-grand", !valeur && sinon === "à remplir" && "rv-manque")}>
+      <dt>{nom}</dt>
+      <dd>{valeur || (sinon === "à remplir" ? <Link href={lien}>{sinon}</Link> : <span className="font-normal text-subtle">{sinon}</span>)}</dd>
+    </div>
   );
+}
+
+/** Prix et étapes mêlés, du plus récent au plus ancien. */
+function suivi(
+  item: { created_at: string; purchase_price_cents: number | null },
+  prices: { id: number; effective_at: string; kind: string; price_cents: number }[],
+  history: { id: number; changed_at: string; from_status: ItemStatus | null; to_status: ItemStatus }[],
+): { id: string; date: string; texte: string }[] {
+  const lignes = [
+    ...prices.map((p) => ({ id: `p${p.id}`, date: p.effective_at, texte: `${PRICE_KIND[p.kind] ?? p.kind} : ${formatCents(p.price_cents)}` })),
+    ...history.map((h) => ({ id: `h${h.id}`, date: h.changed_at, texte: h.from_status ? `Passé en « ${STATUS_STYLES[h.to_status].label} »` : "Article créé" })),
+  ];
+  if (item.purchase_price_cents != null && !prices.some((p) => p.kind === "achat"))
+    lignes.push({ id: "achat", date: item.created_at, texte: `Prix d’achat : ${formatCents(item.purchase_price_cents)}` });
+  return lignes.sort((a, b) => b.date.localeCompare(a.date));
 }
 
 /** Jeans uniquement : taille W/L/FR déduite des mesures, si le barème est installé. */

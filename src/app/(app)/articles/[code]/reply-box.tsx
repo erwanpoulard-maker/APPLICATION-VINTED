@@ -27,7 +27,7 @@ export function ReplyBox({ itemId, replies, context }: { itemId: string; replies
   return (
     <div className="flex flex-col gap-3">
       <QuickReply fixed={context} />
-      <span className="text-xs font-[550] text-subtle">Ou choisissez directement la question :</span>
+      <span className="text-xs font-bold text-subtle">Ou choisissez directement la question :</span>
       <div className="flex flex-wrap gap-1.5">
         {replies.map((r) => (
           <button
@@ -35,7 +35,7 @@ export function ReplyBox({ itemId, replies, context }: { itemId: string; replies
             type="button"
             onClick={() => setKey(r.key === key ? null : r.key)}
             className={cn(
-              "rounded-full border px-2.5 py-1 text-xs font-[550] transition-colors",
+              " border px-2.5 py-1 text-xs font-bold transition-colors",
               r.key === key ? "border-pin bg-pin-soft text-pin-ink" : "border-line-strong bg-surface text-muted hover:bg-sunken",
             )}
           >
@@ -61,12 +61,12 @@ export function ReplyBox({ itemId, replies, context }: { itemId: string; replies
       ) : null}
 
       <details className="text-sm">
-        <summary className="cursor-pointer text-xs font-[550] text-subtle">J’ai fait une offre : me rappeler de relancer</summary>
+        <summary className="cursor-pointer text-xs font-bold text-subtle">J’ai fait une offre : me rappeler de relancer</summary>
         <form action={action} className="mt-2 flex flex-wrap items-center gap-2">
           <input type="hidden" name="item_id" value={itemId} />
-          <input name="buyer" placeholder="Pseudo de l’acheteur" aria-label="Pseudo de l’acheteur" className="h-8 w-40 rounded-md border border-line-strong bg-surface px-2 text-sm" />
-          <input name="offer" inputMode="decimal" placeholder="Offre, €" aria-label="Montant de l’offre" className="h-8 w-24 rounded-md border border-line-strong bg-surface px-2 text-sm" />
-          <select name="hours" defaultValue="24" aria-label="Délai" className="h-8 rounded-md border border-line-strong bg-surface px-2 text-sm">
+          <input name="buyer" placeholder="Pseudo de l’acheteur" aria-label="Pseudo de l’acheteur" className="w-40" />
+          <input name="offer" inputMode="decimal" placeholder="Offre, €" aria-label="Montant de l’offre" className="w-24" />
+          <select name="hours" defaultValue="24" aria-label="Délai">
             <option value="24">dans 24 h</option>
             <option value="48">dans 48 h</option>
             <option value="72">dans 3 jours</option>
@@ -74,7 +74,7 @@ export function ReplyBox({ itemId, replies, context }: { itemId: string; replies
           <Button type="submit" disabled={pending} className="h-8">
             {pending ? "…" : "Me le rappeler"}
           </Button>
-          {state.saved && !pending ? <span className="text-xs text-pin-ink">C’est noté : il apparaîtra dans « Messages ».</span> : null}
+          {state.saved && !pending ? <span className="text-xs text-pin-ink">C’est noté : il apparaîtra dans « Messages ».</span> : null}
           {state.error ? <span className="text-xs text-warn-ink">{state.error}</span> : null}
         </form>
       </details>

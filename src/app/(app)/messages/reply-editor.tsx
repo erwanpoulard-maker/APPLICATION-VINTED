@@ -6,7 +6,7 @@ import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { resetReply, saveReply, type FormState } from "./actions";
 
-const INPUT = "w-full rounded-md border border-line-strong bg-surface px-3 py-2 text-sm text-ink outline-none focus:border-pin";
+const INPUT = "w-full py-2";
 
 export function ReplyEditor({ reply, uses, sales, custom, aftersale }: { reply: { key: string; label: string; body: string }; uses: number; sales: number; custom: boolean; aftersale: boolean }) {
   const router = useRouter();
@@ -16,10 +16,10 @@ export function ReplyEditor({ reply, uses, sales, custom, aftersale }: { reply: 
   const isNew = !reply.key;
 
   return (
-    <details open={open} onToggle={(e) => setOpen((e.target as HTMLDetailsElement).open)} className="rounded-md border border-line px-3 py-2">
+    <details open={open} onToggle={(e) => setOpen((e.target as HTMLDetailsElement).open)} className="border border-line px-3 py-2">
       <summary className="flex cursor-pointer flex-wrap items-center gap-2 text-sm">
-        <span className="font-[550]">{isNew ? "+ Nouvelle réponse" : reply.label}</span>
-        {aftersale ? <span className="rounded-full bg-sunken px-2 text-[11px] text-subtle">après-vente</span> : null}
+        <span className="font-bold">{isNew ? "+ Nouvelle réponse" : reply.label}</span>
+        {aftersale ? <span className="bg-sunken px-2 text-xs text-subtle">après-vente</span> : null}
         {!isNew && uses > 0 ? (
           <span className="ml-auto text-xs text-subtle tabular-nums">
             copiée {uses} fois{sales ? ` · ${plural(sales, "vente(s)")}` : ""}
@@ -29,8 +29,8 @@ export function ReplyEditor({ reply, uses, sales, custom, aftersale }: { reply: 
       </summary>
       <form action={action} className="mt-2 flex flex-col gap-2">
         <input type="hidden" name="key" value={reply.key} />
-        <input name="label" defaultValue={reply.label} placeholder="Question de l’acheteur (ex. « Vous livrez en main propre ? »)" aria-label="Nom de la réponse" className={INPUT} />
-        <textarea name="body" defaultValue={reply.body} rows={4} aria-label="Texte de la réponse" className={`${INPUT} font-mono text-[13px]`} />
+        <input name="label" defaultValue={reply.label} placeholder="Question de l’acheteur (ex. « Vous livrez en main propre ? »)" aria-label="Nom de la réponse" className={INPUT} />
+        <textarea name="body" defaultValue={reply.body} rows={4} aria-label="Texte de la réponse" className={`${INPUT} font-mono text-sm`} />
         <span className="flex flex-wrap items-center gap-2">
           <Button type="submit" variant="primary" disabled={pending} className="h-8">
             {pending ? "…" : "Enregistrer"}

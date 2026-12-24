@@ -126,13 +126,13 @@ export function suggestionsFor(item: CompletionItem, reading: AiReading): Sugges
     const jeanOk = resolveCategory(catKey)?.sizes === "jeans" && /^W\d{2}/.test(matched);
     if (options.length > 1 && !options.includes(matched) && !jeanOk) {
       const s = out.find((x) => x.field === "taille");
-      if (s) Object.assign(s, { checked: false, note: "pas dans la liste de tailles Vinted de cette catégorie : vérifie l’étiquette" });
+      if (s) Object.assign(s, { checked: false, note: "pas dans la liste de tailles Vinted de cette catégorie : vérifiez l’étiquette" });
     }
   }
   push("présentation", item.presentation, reading.details);
 
   // État vide : son réglage par défaut, jamais lu sur les photos.
-  if (!item.condition) out.push({ field: "état", current: null, proposed: DEFAULT_CONDITION, display: "Très bon état (ton état par défaut)", checked: true });
+  if (!item.condition) out.push({ field: "état", current: null, proposed: DEFAULT_CONDITION, display: "Très bon état (votre état par défaut)", checked: true });
 
   // Un titre déjà personnalisé n'est jamais coché d'office, même s'il ressemblait à la catégorie.
   return out.map((s) => (s.field === "titre" && s.current && !gaps.has("titre") ? { ...s, checked: false } : s));

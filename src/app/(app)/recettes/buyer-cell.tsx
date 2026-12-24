@@ -28,7 +28,7 @@ export function BuyerCell({ code, buyer, payment, editable }: { code: string; bu
       placeholder="pseudo Vinted"
       aria-label={`Acheteur de ${code}`}
       disabled={pending}
-      className={`h-7 w-36 rounded-sm border bg-surface px-1.5 text-sm outline-none focus:border-pin ${state === "err" ? "border-warn-line" : state === "ok" ? "border-pin" : "border-line"}`}
+      className={`h-7 w-36 border bg-surface px-1.5 text-sm outline-none focus:border-pin ${state ==="err" ? "border-warn-line" : state === "ok" ? "border-pin" : "border-line"}`}
     />
   );
 }

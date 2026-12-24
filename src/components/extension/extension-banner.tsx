@@ -39,17 +39,17 @@ export function ExtensionBanner() {
     );
 
   return (
-    <div role="status" className="flex flex-wrap items-center gap-3 vd-rise rounded-2xl border border-[#f0c48a] bg-[#fdf1e2]/95 px-4 py-3 text-sm text-[#5a3405]">
+    <div role="status" className="flex flex-wrap items-center gap-3 vd-rise border border-warn-line bg-warn-soft/95 px-4 py-3 text-sm text-warn-ink">
       <span className="min-w-0 flex-1 basis-full sm:basis-0">{text}</span>
       <Link
         href="/extension"
-        className="vd-btn vd-btn-primary relative inline-flex h-[38px] items-center overflow-hidden rounded-full bg-pin px-4 text-sm font-[550] text-white no-underline"
+        className="vd-btn vd-btn-primary relative inline-flex h-[38px] items-center overflow-hidden bg-pin px-4 text-sm font-bold text-white no-underline"
       >
         {state.kind === "outdated" ? "Mettre à jour" : state.kind === "missing" ? "Installer maintenant" : "Voir comment faire"}
       </Link>
       <button
         type="button"
-        className="cursor-pointer bg-transparent p-1 text-sm text-[#5a3405] underline"
+        className="cursor-pointer bg-transparent p-1 text-sm text-warn-ink underline"
         onClick={() => {
           localStorage.setItem(LATER_KEY, key);
           setDismissed(true);

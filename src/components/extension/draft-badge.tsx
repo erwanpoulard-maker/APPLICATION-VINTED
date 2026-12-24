@@ -21,7 +21,7 @@ export function DraftBadge({ code, long = false }: { code: string; long?: boolea
   const when = whenFr(new Date(draft.at));
   return (
     <span
-      className="inline-flex items-center rounded-full bg-[#e4f3ea] px-2 py-0.5 text-xs font-[600] whitespace-nowrap text-[#14432f]"
+      className="inline-flex items-center bg-ciel px-2 py-0.5 text-xs font-bold whitespace-nowrap text-ink"
       title={`Brouillon enregistré sur Vinted ${when}${draft.missing.length ? ` · à compléter : ${draft.missing.join(", ")}` : ""}`}
     >
       {long ? `Brouillon sur Vinted ${when}${draft.missing.length ? ` · à compléter : ${draft.missing.join(", ")}` : ""}` : "Brouillon Vinted"}

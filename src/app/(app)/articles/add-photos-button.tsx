@@ -3,6 +3,7 @@
 import { useRef, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
 import { uploadPhotosForItem } from "@/lib/photos/add-to-item";
+import { Trait } from "@/components/ui/icons";
 import { attachPhotos } from "./photo-actions";
 
 /**
@@ -60,10 +61,14 @@ export function AddPhotosButton({ itemId, onDone, className }: { itemId: string;
         onClick={() => input.current?.click()}
         className={
           className ??
-          "h-9 rounded-md border border-line-strong bg-surface px-3 text-[13px] font-[550] hover:bg-pin-soft disabled:opacity-60"
+          "rv-outil"
         }
       >
-        {busy ?? "＋ Ajouter des photos"}
+        {busy ?? (
+          <>
+            <Trait name="plus" /> Ajouter des photos
+          </>
+        )}
       </button>
       {note ? <span className={note.ok ? "text-xs text-pin-ink" : "text-xs text-warn-ink"}>{note.text}</span> : null}
       {error ? <span role="alert" className="text-xs text-warn-ink">{error}</span> : null}

@@ -27,7 +27,7 @@ export function FollowupRow(p: { id: string; code: string | null; title: string 
     <li className="flex flex-col gap-2 border-b border-line py-3 last:border-0">
       <span className="text-sm">
         {p.code ? (
-          <Link href={`/articles/${p.code}`} className="font-[550]">
+          <Link href={`/articles/${p.code}`} className="font-bold">
             {p.title ?? p.code}
           </Link>
         ) : (
@@ -41,7 +41,7 @@ export function FollowupRow(p: { id: string; code: string | null; title: string 
       <CopyBlock label="Relance à copier" text={p.message} multiline />
       <span className="flex flex-wrap gap-2">
         <Button type="button" variant="primary" className="h-8" disabled={pending} onClick={() => run(() => closeFollowup(p.id, "fait"))}>
-          Relancé ✓
+          Relancé
         </Button>
         <Button type="button" variant="ghost" className="h-8" disabled={pending} onClick={() => run(() => closeFollowup(p.id, "annule"))}>
           Plus la peine
@@ -57,7 +57,7 @@ export function AftersaleItem(p: { itemId: string; code: string; title: string |
   return (
     <li className="flex flex-col gap-2 border-b border-line py-3 last:border-0">
       <span className="text-sm">
-        <Link href={`/articles/${p.code}`} className="font-[550]">
+        <Link href={`/articles/${p.code}`} className="font-bold">
           {p.title ?? p.code}
         </Link>
         <span className="text-subtle"> · {p.label}</span>
@@ -65,7 +65,7 @@ export function AftersaleItem(p: { itemId: string; code: string; title: string |
       <CopyBlock label="Message à copier" text={p.message} multiline />
       <span className="flex flex-wrap gap-2">
         <Button type="button" variant="primary" className="h-8" disabled={pending} onClick={() => run(() => aftersaleAct(p.itemId, p.step, "fait"))}>
-          Envoyé ✓
+          Envoyé
         </Button>
         <Button type="button" variant="ghost" className="h-8" disabled={pending} onClick={() => run(() => aftersaleAct(p.itemId, p.step, "fait"))}>
           Passer

@@ -5,7 +5,7 @@ import { Button } from "@/components/ui/button";
 import type { LifecycleRule } from "@/lib/domain/lifecycle";
 import { saveLifecycleRules, type FormState } from "../publication/actions";
 
-const INPUT = "h-8 rounded-md border border-line-strong bg-surface px-2 text-sm tabular-nums outline-none focus:border-pin";
+const INPUT = "tabular-nums";
 
 /** Jusqu'à quatre étapes : « J+7 baisse de 10 % », « J+14 republier »… */
 export function LifecycleRulesForm({ rules, dbReady }: { rules: LifecycleRule[]; dbReady: boolean }) {
@@ -33,7 +33,7 @@ export function LifecycleRulesForm({ rules, dbReady }: { rules: LifecycleRule[];
         {state.saved && !pending ? <span className="text-xs text-pin-ink">Enregistré</span> : null}
       </div>
       {!dbReady ? <p className="m-0 text-xs text-subtle">Étapes par défaut affichées : modifiables une fois la base mise à jour.</p> : null}
-      {state.error ? <p className="m-0 rounded-sm border px-2 py-1 text-xs tone-orange">{state.error}</p> : null}
+      {state.error ? <p className="m-0 border px-2 py-1 text-xs tone-orange">{state.error}</p> : null}
     </form>
   );
 }

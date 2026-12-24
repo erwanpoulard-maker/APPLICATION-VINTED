@@ -43,3 +43,6 @@ next-env.d.ts
 
 # extension emballée au build
 /public/pli-extension.zip
+
+# moteur du détourage, copié depuis node_modules
+/public/detourage/ort-*

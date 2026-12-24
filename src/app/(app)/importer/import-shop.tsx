@@ -7,24 +7,24 @@ export async function ImportShop() {
   if (shops.length < 2) return null;
   const current = shops.find((s) => s.active) ?? shops[0];
   return (
-    <div className="flex flex-wrap items-center gap-2 rounded-lg border-2 border-pin bg-surface px-4 py-3 text-sm">
+    <div className="rv-plein flex flex-wrap items-center gap-x-4 gap-y-2 bg-ciel px-(--gouttiere) py-3">
       <span>
-        📥 Les articles de cette séance iront dans la boutique de <b>{current.name}</b> (n° {current.prefix}-…).
+        Les articles de cette séance iront dans la boutique de <b>{current.name}</b> (n° {current.prefix}-…).
       </span>
-      <span className="text-subtle">Les photos sont à quelqu’un d’autre ?</span>
+      <span>Les photos sont à quelqu’un d’autre ?</span>
       {shops
         .filter((s) => !s.active)
         .map((s) => (
           <form key={s.id} action={switchShop}>
             <input type="hidden" name="shop" value={s.id} />
             <input type="hidden" name="back" value="/importer" />
-            <button type="submit" className="cursor-pointer rounded-full border border-line-strong bg-surface px-3 py-1 text-[13px] font-[600] text-ink hover:bg-sunken">
+            <button type="submit" className="rv-lien">
               Importer pour {s.name}
             </button>
           </form>
         ))}
-      <span className="w-full text-xs text-subtle">
-        Séance mélangée ? Importez tout ici, puis sur chaque fiche « pas la bonne boutique ? » envoie l’article chez la bonne personne en un clic.
+      <span className="w-full text-sm">
+        Séance mélangée ? Importez tout ici, puis sur chaque fiche « pas la bonne boutique ? » envoie l’article chez la bonne personne en un clic.
       </span>
     </div>
   );

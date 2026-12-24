@@ -30,7 +30,7 @@ async function Edit({ params, searchParams }: Pick<PageProps<"/articles/[code]/m
   return (
     <>
       <PageHeader title={`Modifier ${item.code}`} description={item.title ?? undefined} />
-      <div className="flex flex-col-reverse gap-5 lg:flex-row lg:items-start">
+      <div className="flex flex-col-reverse gap-8 lg:gap-14 lg:flex-row lg:items-start">
       <ItemForm
         descriptionTemplate={templates.description}
         hasPhotos={data.photos.length > 0}
@@ -62,11 +62,8 @@ async function Edit({ params, searchParams }: Pick<PageProps<"/articles/[code]/m
           measures: Object.fromEntries(measures.map((m) => [m.key, m.valueCm])),
         }}
       />
-        <aside aria-label="Photos de l’article" className="flex w-full flex-col gap-2 lg:sticky lg:top-4 lg:w-[420px] lg:shrink-0">
-          <h2 className="m-0 text-[13px] font-[550]">
-            Photos <span className="font-normal text-subtle">· {data.photos.length ? "cliquez pour agrandir, vérifiez les défauts annoncés" : "aucune pour l’instant"}</span>
-          </h2>
-          <PanelPhotos photos={data.photos} tall itemId={item.id} />
+        <aside aria-label="Photos de l’article" className="flex w-full flex-col gap-2 lg:sticky lg:top-[calc(var(--bar)+20px)] lg:w-[460px] lg:shrink-0">
+                    <PanelPhotos photos={data.photos} tall itemId={item.id} />
         </aside>
       </div>
     </>

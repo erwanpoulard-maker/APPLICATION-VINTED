@@ -57,7 +57,7 @@ export function StepButtons({
     });
 
   return (
-    <span className={`flex flex-wrap items-center gap-2 ${compact ? "justify-end" : ""}`}>
+    <span className={`flex flex-wrap items-center gap-2 ${compact ?"justify-end" : ""}`}>
       {askPrice ? (
         <form
           className="flex items-center gap-1.5"
@@ -74,7 +74,7 @@ export function StepButtons({
               value={price}
               onChange={(e) => setPrice(e.target.value)}
               aria-label="Prix de vente en euros"
-              className="h-10 w-[84px] rounded-md border border-line-strong bg-surface px-2 text-sm tabular-nums md:h-8 md:w-[72px] outline-none focus:border-pin"
+              className="w-[84px] tabular-nums md:w-[72px]"
             />
             €
           </label>
@@ -91,8 +91,8 @@ export function StepButtons({
         </Button>
       ) : null}
       {back && !askPrice ? (
-        <button type="button" title={back.hint} disabled={pending} onClick={() => go(back.to)} className="h-8 rounded-md border border-line-strong bg-surface px-2.5 text-xs font-[550] text-ink hover:bg-pin-soft disabled:opacity-40">
-          ↩ {back.label}
+        <button type="button" title={back.hint} disabled={pending} onClick={() => go(back.to)} className="rv-lien disabled:opacity-40">
+          {back.label}
         </button>
       ) : null}
       {done && !pending ? <span role="status" className="text-xs text-pin-ink">{done}</span> : null}

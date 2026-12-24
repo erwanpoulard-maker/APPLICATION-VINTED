@@ -2,7 +2,6 @@ import { Suspense } from "react";
 import Link from "next/link";
 import { connection } from "next/server";
 import { ButtonLink } from "@/components/ui/button";
-import { Card, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/empty-state";
 import { PageHeader } from "@/components/ui/page-header";
 import { cn } from "@/components/ui/cn";
@@ -36,25 +35,35 @@ async function Seasons() {
 
   return (
     <>
-      <div className="grid gap-4 lg:grid-cols-[3fr_2fr]">
+      <div className="rv-bord rv-mois">
         <MonthCard month={month} stock={stock} current />
         <MonthCard month={next} stock={null} />
       </div>
 
-      <Card>
-        <CardTitle aside="vert plein : forte demande, à publier · contour : période d’achat">Toute l’année</CardTitle>
-        <div className="-mx-1 overflow-x-auto px-1">
-          <table className="w-full min-w-[760px] table-fixed border-separate border-spacing-[3px] text-[13px]">
+      <section>
+        <h2 className="rv-h2">Toute l’année</h2>
+        <p className="rv-soush flex flex-wrap gap-x-6 gap-y-2">
+          <span className="flex items-center gap-2">
+            <i className="size-5 bg-pin" /> forte demande, à publier
+          </span>
+          <span className="flex items-center gap-2">
+            <i className="size-5 bg-ciel" /> période d’achat
+          </span>
+          <span className="flex items-center gap-2">
+            <i className="size-5 bg-placeholder" /> se vend aussi
+          </span>
+        </p>
+        <div className="md:overflow-x-auto">
+          <table className="rv-annee">
             <thead>
               <tr>
-                <th className="w-[190px]" />
+                <th />
                 {MONTH_NAMES.map((m, i) => (
-                  <th
-                    key={m}
-                    scope="col"
-                    className={cn("pb-1 text-center font-[550] text-subtle", i + 1 === month && "text-pin")}
-                  >
-                    {SHORT[i]}
+                  <th key={m} scope="col" data-ici={i + 1 === month || undefined}>
+                    <span className="hidden md:inline">{SHORT[i]}</span>
+                    <span className="md:hidden" aria-hidden="true">
+                      {SHORT[i][0].toUpperCase()}
+                    </span>
                   </th>
                 ))}
               </tr>
@@ -62,22 +71,18 @@ async function Seasons() {
             <tbody>
               {SEASON_GROUPS.map((g) => (
                 <tr key={g.key}>
-                  <th scope="row" className="pr-2 text-left font-[550]">
-                    {g.label}
-                  </th>
+                  <th scope="row">{g.label}</th>
                   {MONTH_NAMES.map((m, i) => {
                     const sell = g.sell.includes(i + 1);
                     const buy = g.buy.includes(i + 1);
                     return (
                       <td
                         key={m}
+                        data-ici={i + 1 === month || undefined}
                         title={`${g.label}, ${m} : ${sell ? "à publier" : buy ? "à acheter" : g.allYear ? "se vend aussi" : "calme"}`}
-                        className={cn(
-                          "h-7 rounded-[5px]",
-                          sell ? "bg-pin" : buy ? "border-[1.5px] border-pin bg-pin-soft" : g.allYear ? "bg-pin-soft" : "bg-sunken",
-                          i + 1 === month && "outline outline-2 outline-offset-1 outline-ink/40",
-                        )}
-                      />
+                      >
+                        <i className={cn(sell ? "bg-pin" : buy ? "bg-ciel" : g.allYear ? "bg-placeholder" : "bg-sunken")} />
+                      </td>
                     );
                   })}
                 </tr>
@@ -85,13 +90,13 @@ async function Seasons() {
             </tbody>
           </table>
         </div>
-      </Card>
+      </section>
 
-      <p className="m-0 max-w-3xl text-xs leading-relaxed text-subtle">
+      <p className="m-0 max-w-[60em] text-sm text-subtle">
         Ce calendrier est une estimation : il reprend les tendances observées par les revendeurs (vos guides et des calendriers publiés
         par des sites de revendeurs en 2026), pas des chiffres officiels de Vinted. Il change selon la météo, la région et les modes.
         Vos propres ventes restent le meilleur repère. Pour écouler du stock hors saison, voir{" "}
-        <Link href="/conseils/grade-b">vendre au lieu de stocker</Link>.
+        <Link href="/conseils/grade-b" className="rv-lien">vendre au lieu de stocker</Link>.
       </p>
     </>
   );
@@ -106,47 +111,42 @@ function MonthCard({ month, stock, current = false }: { month: number; stock: Se
   const plan = monthPlan(month);
   const name = monthName(month);
   return (
-    <Card className={cn("gap-3", current && "border-pin/40")}>
-      <CardTitle aside={current ? "ce mois-ci" : "le mois prochain"}>
-        <span className="inline-block first-letter:uppercase">{name}</span>
-      </CardTitle>
-      <p className="m-0 text-sm text-muted">{plan.note}</p>
-      <div className="grid gap-4 sm:grid-cols-2">
-        <div className="flex flex-col gap-1.5">
-          <span className="text-[13px] font-semibold">À publier</span>
-          <ul className="m-0 flex list-none flex-col gap-1.5 p-0 text-sm">
+    <section data-ici={current || undefined}>
+      <p>{current ? "Ce mois-ci" : "Le mois prochain"}</p>
+      <h2>{name}</h2>
+      <p className="rv-note">{plan.note}</p>
+      <div className="rv-deux">
+        <div>
+          <h3>À publier</h3>
+          <ul>
             {plan.publish.map((g) => {
               const c = stock ? stockCount(stock, g) : null;
               return (
                 <li key={g.key}>
-                  <span className="font-[550]">{g.label}</span>
-                  <span className="text-subtle"> · {g.examples}</span>
-                  {c && c.offline > 0 ? (
-                    <span className="mt-0.5 block text-xs font-[550] text-pin">
-                      {c.offline} dans votre stock pas encore en ligne
-                    </span>
-                  ) : null}
+                  <b>{g.label}</b>
+                  <span>{g.examples}</span>
+                  {c && c.offline > 0 ? <mark>{c.offline} dans votre stock, pas encore en ligne</mark> : null}
                 </li>
               );
             })}
           </ul>
         </div>
-        <div className="flex flex-col gap-1.5">
-          <span className="text-[13px] font-semibold">À acheter</span>
+        <div>
+          <h3>À acheter</h3>
           {plan.buy.length ? (
-            <ul className="m-0 flex list-none flex-col gap-1.5 p-0 text-sm">
+            <ul>
               {plan.buy.map((g) => (
                 <li key={g.key}>
-                  <span className="font-[550]">{g.label}</span>
-                  <span className="text-subtle"> · pour {monthName(nextSellMonth(g, month) ?? month)}</span>
+                  <b>{g.label}</b>
+                  <span>pour {monthName(nextSellMonth(g, month) ?? month)}</span>
                 </li>
               ))}
             </ul>
           ) : (
-            <p className="m-0 text-sm text-subtle">Rien de particulier.</p>
+            <p>Rien de particulier.</p>
           )}
         </div>
       </div>
-    </Card>
+    </section>
   );
 }

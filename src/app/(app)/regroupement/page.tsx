@@ -17,7 +17,7 @@ export default function UnsortedPage() {
     <>
       <PageHeader
         title="Photos à trier"
-        description="Les photos en attente : photo oubliée, photo seule, sans date fiable, retirée d’un article… « Chercher l’article » propose les articles qui ressemblent le plus, vous choisissez. Rien n’est rangé sans votre clic. En bas, la corbeille : restaurer ou supprimer définitivement."
+        description="Les photos oubliées, seules ou retirées d’un article. « Chercher l’article » propose ceux qui ressemblent le plus, vous choisissez. Rien n’est rangé sans votre clic."
         actions={
           <ButtonLink href="/importer" variant="primary">
             <IconImport size={16} />
@@ -51,20 +51,19 @@ async function Content() {
       )}
       {trashed?.length ? (
         <Card>
-          <CardTitle aside="restaurables ; « Supprimer définitivement » demande confirmation">Corbeille · {plural(trashed.length, "photo(s)")}</CardTitle>
+          <CardTitle aside="restaurables ; « Supprimer définitivement » demande confirmation">Corbeille · {plural(trashed.length, "photo(s)")}</CardTitle>
           <TrashBoard photos={trashed} />
         </Card>
       ) : null}
       {awaiting.length > 0 ? (
         <Card>
           <CardTitle aside="saisis récemment, en attente de leurs photos">Articles sans photo</CardTitle>
-          <ul className="m-0 flex list-none flex-col gap-1.5 p-0 text-sm">
+          <ul className="m-0 grid list-none gap-x-10 p-0 sm:grid-cols-2">
             {awaiting.map((a) => (
-              <li key={a.id}>
-                <Link href={`/articles/${a.code}`} className="font-[550] text-pin-ink">
-                  {a.code}
-                </Link>{" "}
-                · {a.title ?? "sans titre"}
+              <li key={a.id} className="border-b border-line py-3">
+                <Link href={`/articles/${a.code}`} className="block no-underline hover:underline">
+                  <b>{a.title ?? "Sans titre"}</b> <span className="text-sm text-subtle">{a.code}</span>
+                </Link>
               </li>
             ))}
           </ul>

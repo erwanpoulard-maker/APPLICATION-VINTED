@@ -5,7 +5,10 @@ import { plural } from "@/lib/text/plural";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Card, CardTitle } from "@/components/ui/card";
-import { IconImport } from "@/components/ui/icons";
+import { Trait } from "@/components/ui/icons";
+import { teinte } from "@/lib/revers/champs";
+import { calme } from "@/lib/ui/mouvement";
+import { fichiersDeposes } from "@/lib/photos/depot";
 import { cn } from "@/components/ui/cn";
 import { resolveTakenAt, type RawExifDates, type ResolvedDate } from "@/lib/photos/exif-date";
 import { readRawExif, sha256Hex } from "@/lib/photos/exif-read";
@@ -42,6 +45,7 @@ import {
 import { runVision, VisionError } from "@/lib/vision/client";
 import { useWakeLock } from "@/lib/photos/wake-lock";
 import { clearDraft, loadDraft, saveDraft, type ImportDraft } from "@/lib/photos/draft-store";
+import { TableSeance, couleurDuRang, type Decor, type PhaseSeance } from "./table-seance";
 import { PhotoTile } from "./photo-tile";
 import { SelectionBar } from "./selection-bar";
 import { NEW_ITEM, TargetSelect, targetsFor, type ItemChoice } from "./target-select";
@@ -82,11 +86,13 @@ const ACCEPTED = /\.(heic|heif|jpe?g|png)$/i;
 /** iPhone : la pellicule envoie parfois des noms sans extension ; le type suffit alors. */
 const isPhoto = (f: File) => ACCEPTED.test(f.name) || /^image\/(heic|heif|jpeg|png)$/i.test(f.type);
 const timeFmt = new Intl.DateTimeFormat("fr-FR", { hour: "2-digit", minute: "2-digit", second: "2-digit", timeZone: "Europe/Paris" });
+const heureFmt = { format: (d: Date) => hm.format(d).replace(":", " h ") };
+const hm = new Intl.DateTimeFormat("fr-FR", { hour: "numeric", minute: "2-digit", timeZone: "Europe/Paris" });
 const dateTimeFmt = new Intl.DateTimeFormat("fr-FR", { dateStyle: "short", timeStyle: "medium", timeZone: "Europe/Paris" });
 
 const SOURCE_LABEL: Record<string, string> = {
-  exif_original: "EXIF d’origine",
-  exif_digitized: "EXIF numérisation",
+  exif_original: "Appareil photo",
+  exif_digitized: "Appareil photo (numérisation)",
   manuelle: "Saisie à la main",
   absente: "Aucune",
 };
@@ -129,8 +135,10 @@ export function ImportAnalyzer({
   brands = [],
   awaiting = [],
   existing = [],
+  decor = [],
 }: {
   brands?: string[];
+  decor?: Decor[];
   onReady?: (input: {
     photos: PreparedPhoto[];
     grouping: GroupingState;
@@ -147,6 +155,9 @@ export function ImportAnalyzer({
   const [expected, setExpected] = useState<string>("");
   const [defaultBrand, setDefaultBrand] = useState<string>("");
   const [dragOver, setDragOver] = useState(false);
+  /** Photos déjà prêtes pendant la préparation : elles tombent sur la table une à une. */
+  const [arrivees, setArrivees] = useState<PreparedPhoto[]>([]);
+  const [refus, setRefus] = useState<string | null>(null);
   const [grouping, setGrouping] = useState<GroupingState>({ groups: [], trash: [] });
   const [vision, setVision] = useState<VisionStatus>({ state: "idle" });
   const [preview, setPreview] = useState<{ id: string; url: string } | null>(null);
@@ -372,6 +383,7 @@ export function ImportAnalyzer({
   const analyze = useCallback(
     async (files: File[], opts: { append?: boolean; stampNow?: boolean } = {}) => {
       const list = files.filter(isPhoto);
+      setRefus(list.length || !files.length ? null : "Aucune photo là-dedans. Vendia lit les HEIC, les JPEG et les PNG.");
       if (list.length === 0) return;
       abortRef.current?.abort();
       setRestorable(null);
@@ -382,6 +394,7 @@ export function ImportAnalyzer({
       setTwins({ state: "idle", list: [] });
       setSelected([]);
       setProgress({ done: 0, total: list.length });
+      setArrivees(base);
       const seen = new Set<string>(base.map((p) => p.id));
       const results: PreparedPhoto[] = [];
       const dups: string[] = [];
@@ -417,6 +430,7 @@ export function ImportAnalyzer({
           results.push(photo);
         }
         setProgress({ done: Math.min(i + 2, list.length), total: list.length });
+        setArrivees([...base, ...results]);
       }
       const all = [...base, ...results];
       setPhotos(all);
@@ -462,7 +476,8 @@ export function ImportAnalyzer({
     e.preventDefault();
     setDragOver(false);
     if (e.dataTransfer.types.includes("text/x-photo-id")) return;
-    void analyze(Array.from(e.dataTransfer.files));
+    // Une séance est déjà sur la table : les nouvelles photos la rejoignent, rien n'est perdu.
+    void fichiersDeposes(e.dataTransfer).then((f) => analyze(f, { append: photosRef.current.length > 0 }));
   };
 
   const dropOnGroup = (key: string) => ({
@@ -513,7 +528,7 @@ export function ImportAnalyzer({
             : group
               ? [
                   {
-                    label: "⇄",
+                    label: <Trait name="deplacer" size={18} />,
                     title: "Déplacer vers le vêtement n°… (tapez le numéro)",
                     onClick: () => {
                       setSelected((sel) => (sel.includes(id) ? sel : [id]));
@@ -521,12 +536,12 @@ export function ImportAnalyzer({
                       setTimeout(() => moveInputRef.current?.focus(), 0);
                     },
                   },
-                  { label: "←", title: "Vers le vêtement précédent", disabled: groupIndex === 0, onClick: () => setGrouping((s) => shiftPhoto(s, id, -1)) },
-                  { label: "✂", title: "Nouveau vêtement à partir de cette photo", disabled: index === 0, onClick: () => setGrouping((s) => splitAt(s, id)) },
-                  { label: "★", title: "Photo principale", disabled: index === 0, onClick: () => setGrouping((s) => setMain(s, id)) },
-                  { label: "🗑", title: "Écarter (corbeille)", onClick: () => setGrouping((s) => trashPhoto(s, id)) },
+                  { label: <Trait name="gauche" size={18} />, title: "Vers le vêtement précédent", disabled: groupIndex === 0, onClick: () => setGrouping((s) => shiftPhoto(s, id, -1)) },
+                  { label: <Trait name="couper" size={18} />, title: "Nouveau vêtement à partir de cette photo", disabled: index === 0, onClick: () => setGrouping((s) => splitAt(s, id)) },
+                  { label: <Trait name="etoile" size={18} />, title: "Photo principale", disabled: index === 0, onClick: () => setGrouping((s) => setMain(s, id)) },
+                  { label: <Trait name="corbeille" size={18} />, title: "Écarter (corbeille)", onClick: () => setGrouping((s) => trashPhoto(s, id)) },
                   {
-                    label: "→",
+                    label: <Trait name="droite" size={18} />,
                     title: "Vers le vêtement suivant",
                     disabled: groupIndex === grouping.groups.length - 1,
                     onClick: () => setGrouping((s) => shiftPhoto(s, id, 1)),
@@ -542,7 +557,7 @@ export function ImportAnalyzer({
                         groups: [...s.groups, { key: newGroupKey(), photoIds: [id], confidence: 1, source: "manuel", notes: [] }],
                       })),
                   },
-                  { label: "🗑", title: "Écarter (corbeille)", onClick: () => setGrouping((s) => trashPhoto(s, id)) },
+                  { label: <Trait name="corbeille" size={18} />, title: "Écarter (corbeille)", onClick: () => setGrouping((s) => trashPhoto(s, id)) },
                 ]
         }
       />
@@ -554,30 +569,51 @@ export function ImportAnalyzer({
   useWakeLock(busy || vision.state === "running");
   const undated = photos.filter((p) => !p.date.takenAt).length;
 
+  const voulue: PhaseSeance = busy ? "tas" : !photos.length ? "vide" : vision.state === "running" || !grouping.groups.length ? "heure" : "vetements";
+  const [phase, setPhase] = useState<PhaseSeance>("vide");
+  // Le temps de voir les photos se ranger par heure avant qu'elles ne rejoignent leur vêtement.
+  useEffect(() => {
+    if (voulue === phase) return;
+    const t = setTimeout(() => setPhase(voulue), phase === "heure" && voulue === "vetements" && !calme() ? 1400 : 0);
+    return () => clearTimeout(t);
+  }, [voulue, phase]);
+  const surTable = useMemo(
+    () => (busy ? arrivees : chronological.map((id) => byId.get(id)!)).map((p) => ({ id: p.id, url: p.thumbUrl })),
+    [busy, arrivees, chronological, byId],
+  );
+  const groupesTable = useMemo(
+    () => grouping.groups.map((g) => ({ key: g.key, ids: g.photoIds, nom: describeGarment(g.info)?.replace(" · ", ", ") || null })),
+    [grouping.groups],
+  );
+  const heures = chronological.flatMap((id) => byId.get(id)?.date.takenAt ?? []);
+  const aller = (id: string) => document.getElementById(id)?.scrollIntoView({ behavior: calme() ? "auto" : "smooth", block: "start" });
+
   return (
-    <div className={cn("flex flex-col gap-4", selected.length > 0 && "pb-28")}>
-      {restorable && photos.length === 0 ? (
-        <Card className="border-pin">
-          <CardTitle aside="rien n’a encore été envoyé en ligne">Séance non terminée retrouvée sur cet appareil</CardTitle>
-          <p className="m-0 mb-3 text-sm">
-            {plural(restorable.photos.length, "photo(s)")}, {plural(restorable.grouping.groups.length, "vêtement(s)")}, gardée{" "}
-            {whenFr(new Date(restorable.savedAt))}. Vous pouvez la reprendre là où vous l’aviez laissée.
-          </p>
-          <div className="flex flex-wrap gap-2">
-            <Button variant="primary" onClick={() => resume(restorable)}>
-              Reprendre cette séance
+    <div className={cn("rv-plein", selected.length > 0 && "pb-28")}>
+      {restorable && photos.length === 0 && !busy ? (
+        <div className="rv-appel" style={teinte("jaune")}>
+          <div>
+            <h2>Une séance vous attend</h2>
+            <p>
+              {plural(restorable.photos.length, "photo(s)")}, {plural(restorable.grouping.groups.length, "vêtement(s)")}, gardée {whenFr(new Date(restorable.savedAt))} sur cet appareil. Rien n’a encore été envoyé.
+            </p>
+          </div>
+          <div className="flex flex-wrap items-center gap-x-6 gap-y-3">
+            <Button variant="primary" className="rv-noir" onClick={() => resume(restorable)}>
+              La reprendre
             </Button>
-            <Button
-              variant="ghost"
+            <button
+              type="button"
+              className="rv-lien"
               onClick={() => {
                 void clearDraft();
                 setRestorable(null);
               }}
             >
               L’abandonner
-            </Button>
+            </button>
           </div>
-        </Card>
+        </div>
       ) : null}
       <div
         onDragOver={(e) => {
@@ -585,28 +621,9 @@ export function ImportAnalyzer({
           e.preventDefault();
           setDragOver(true);
         }}
-        onDragLeave={() => setDragOver(false)}
+        onDragLeave={(e) => !e.currentTarget.contains(e.relatedTarget as Node | null) && setDragOver(false)}
         onDrop={onDropFiles}
-        className={cn(
-          "flex flex-col items-center gap-3 rounded-xl border-2 border-dashed px-6 text-center transition-colors",
-          photos.length ? "py-6" : "py-12",
-          dragOver ? "border-pin bg-pin-soft" : "border-line-strong bg-surface",
-        )}
       >
-        <span className="flex size-12 items-center justify-center rounded-lg bg-pin-soft text-pin-ink">
-          <IconImport size={22} />
-        </span>
-        {/* PC : glisser-déposer. Téléphone : pellicule ou appareil photo. */}
-        <p className="m-0 hidden text-[15px] font-semibold md:block">{photos.length ? "Déposez une autre séance pour recommencer" : "Déposez un dossier ou des photos ici"}</p>
-        <p className="m-0 text-[15px] font-semibold md:hidden">
-          {photos.length ? "Une photo oubliée ? Ajoutez-la à la séance" : "Choisissez les photos de la séance dans votre pellicule"}
-        </p>
-        <p className="m-0 hidden text-sm text-subtle md:block">HEIC, JPEG ou PNG · plusieurs centaines de photos à la fois</p>
-        <p className="m-0 text-sm text-subtle md:hidden">
-          {photos.length
-            ? "Elles rejoignent la séance en cours, à leur heure de prise de vue."
-            : "Touchez « Sélectionner » en haut de la pellicule, puis glissez le doigt sur les photos pour en prendre plusieurs d’un coup. Les photos sont réduites sur le téléphone avant l’envoi."}
-        </p>
         <input
           ref={inputRef}
           type="file"
@@ -640,90 +657,96 @@ export function ImportAnalyzer({
             e.target.value = "";
           }}
         />
-        <div className="hidden md:block">
-          <Button variant="primary" onClick={() => inputRef.current?.click()} disabled={busy}>
-            Choisir des fichiers
-          </Button>
-        </div>
-        <div className="flex w-full flex-col gap-2 md:hidden">
-          {photos.length ? (
+        <TableSeance phase={phase} photos={surTable} groupes={groupesTable} decor={decor} survol={dragOver} onPanneau={(key) => aller(`vetement-${key}`)}>
+          {busy ? (
             <>
-              <Button variant="primary" onClick={() => addRef.current?.click()} disabled={busy}>
-                Ajouter des photos de la pellicule
-              </Button>
-              <Button onClick={() => cameraRef.current?.click()} disabled={busy}>
-                Prendre une photo maintenant
-              </Button>
-              <Button variant="ghost" onClick={() => inputRef.current?.click()} disabled={busy}>
-                Recommencer avec une autre séance
-              </Button>
+              <div>
+                <h1>Vos photos arrivent</h1>
+                <p className="tabular-nums" aria-live="polite">
+                  {progress!.done} sur {progress!.total}. Elles sont allégées ici, vos originaux ne bougent pas.
+                </p>
+              </div>
+              <div className="rv-avance" aria-hidden="true">
+                <i style={{ transform: `scaleX(${progress!.done / progress!.total})` }} />
+              </div>
             </>
+          ) : !photos.length ? (
+            <>
+              <div>
+                <h1>
+                  <span className="max-md:hidden">Lâchez vos photos ici</span>
+                  <span className="md:hidden">Vos photos</span>
+                </h1>
+                <p>
+                  <span className="max-md:hidden">Le dossier entier, ou les photos en vrac. Vendia retrouve les vêtements, vous vérifiez.</span>
+                  <span className="md:hidden">Touchez « Sélectionner » dans la pellicule, puis glissez le doigt pour en prendre plusieurs d’un coup.</span> La position GPS n’est jamais gardée.
+                </p>
+                {refus ? (
+                  <p role="alert" className="font-bold text-danger">
+                    {refus}
+                  </p>
+                ) : null}
+              </div>
+              <div className="rv-d">
+                <Button variant="primary" onClick={() => inputRef.current?.click()}>
+                  Choisir des photos
+                </Button>
+                <Button className="md:hidden" onClick={() => cameraRef.current?.click()}>
+                  Prendre une photo
+                </Button>
+              </div>
+            </>
+          ) : phase !== "vetements" ? (
+            <div>
+              <h1>{heures.length ? "Rangées par heure" : "Sans heure de prise de vue"}</h1>
+              <p aria-live="polite">
+                {heures.length > 1 ? `De ${heureFmt.format(new Date(heures[0]))} à ${heureFmt.format(new Date(heures.at(-1)!))}. ` : ""}
+                {vision.state === "running" ? `Vendia cherche lesquelles montrent le même vêtement : ${vision.done} sur ${vision.total}.` : heures.length ? "" : "Formez vos vêtements juste en dessous."}
+              </p>
+            </div>
           ) : (
             <>
-              <Button variant="primary" onClick={() => inputRef.current?.click()} disabled={busy}>
-                Choisir mes photos
-              </Button>
-              <Button onClick={() => cameraRef.current?.click()} disabled={busy}>
-                Prendre une photo maintenant
-              </Button>
+              <div>
+                <h1>{plural(grouping.groups.length, "vêtement(s)")}</h1>
+                <p>
+                  {vision.state === "error" || vision.state === "off" ? `${vision.message} Rangés par heure seulement, regardez-les bien. ` : ""}
+                  {toReview ? `${toReview} à vérifier. ` : vision.state === "done" ? "Tout semble cohérent. " : ""}
+                  {expectedNumber && expectedNumber !== grouping.groups.length ? `Vous en annonciez ${expectedNumber}. ` : ""}
+                  {unplaced.length ? `${plural(unplaced.length, "photo(s)")} sans vêtement. ` : ""}
+                  {duplicates.length ? `${plural(duplicates.length, "photo(s)")} en double, ${duplicates.length > 1 ? "ignorées" : "ignorée"}.` : ""}
+                </p>
+                {refus ? (
+                  <p role="alert" className="font-bold text-danger">
+                    {refus}
+                  </p>
+                ) : null}
+              </div>
+              <div className="rv-d">
+                <button type="button" className="rv-lien" onClick={() => addRef.current?.click()}>
+                  Ajouter des photos
+                </button>
+                <button type="button" className="rv-lien" onClick={() => aller("seance")}>
+                  Vérifier
+                </button>
+                <Button variant="primary" onClick={() => aller("creer")}>
+                  {grouping.groups.length > 1 ? `Garder ces ${grouping.groups.length} vêtements` : "Garder ce vêtement"}
+                </Button>
+              </div>
             </>
           )}
-        </div>
-        {busy ? (
-          <p className="m-0 text-sm text-subtle tabular-nums" aria-live="polite">
-            Préparation des photos… {progress.done} / {progress.total}
-          </p>
-        ) : null}
+        </TableSeance>
       </div>
 
       {photos.length > 0 ? (
-        <>
+        <div id="seance" className="rv-page scroll-mt-14">
           <Card>
-            <CardTitle aside={`${plural(photos.length, "photo(s)")} · triées par date de prise de vue`}>Séance analysée</CardTitle>
-            <WeightLine photos={photos} />
+            <CardTitle aside={plural(photos.length, "photo(s)")}>Vérifier la séance</CardTitle>
             {undated > 0 && undated >= photos.length / 2 ? (
-              <p role="alert" className="m-0 mb-3 rounded-md border border-warn-line bg-warn-soft px-3 py-2 text-sm text-warn-ink">
-                {plural(undated, "photo(s)")} sur {photos.length} sont arrivées sans heure de prise de vue : elles ne peuvent pas être regroupées toutes seules et restent « En
-                attente ». Sur iPhone, choisissez-les dans la pellicule (pas dans « Fichiers ») ; si ça recommence, envoyez-les depuis le PC comme avant.
+              <p role="alert" className="m-0 mb-3 bg-jaune px-4 py-3 text-ink">
+                {plural(undated, "photo(s)")} sur {photos.length} sont arrivées sans heure de prise de vue : elles ne peuvent pas être regroupées toutes seules et restent « En
+                attente ». Sur iPhone, choisissez-les dans la pellicule (pas dans « Fichiers ») ; si ça recommence, envoyez-les depuis le PC comme avant.
               </p>
             ) : null}
-            <div className="flex flex-wrap items-end gap-4">
-              <label className="flex flex-col gap-1.5 text-[13px] font-[550]">
-                Nombre de vêtements (facultatif)
-                <input
-                  inputMode="numeric"
-                  value={expected}
-                  onChange={(e) => setExpected(e.target.value.replace(/\D/g, ""))}
-                  placeholder="ex. 5"
-                  className="h-[38px] w-40 rounded-md border border-line-strong bg-surface px-3 text-sm"
-                />
-              </label>
-              <label className="flex flex-col gap-1.5 text-[13px] font-[550]">
-                Marque de tout le lot (facultatif)
-                <input
-                  value={defaultBrand}
-                  onChange={(e) => setDefaultBrand(e.target.value)}
-                  placeholder="ex. Zara"
-                  list="marques-lot"
-                  className="h-[38px] w-48 rounded-md border border-line-strong bg-surface px-3 text-sm"
-                />
-                <datalist id="marques-lot">
-                  {brands.map((b) => (
-                    <option key={b} value={b} />
-                  ))}
-                </datalist>
-              </label>
-              <Button onClick={() => void launchVision(photos, expectedNumber, defaultBrand)} disabled={vision.state === "running"}>
-                Relancer la reconnaissance
-              </Button>
-              <Button variant="ghost" onClick={() => setGrouping(dateGroups(photos, expectedNumber))}>
-                Regrouper par date seulement
-              </Button>
-              <Button variant="ghost" onClick={() => void findTwins(grouping.groups, unplaced)} disabled={twins.state === "running" || grouping.groups.length === 0}>
-                {twins.state === "running" ? "Recherche des doublons…" : "Chercher les vêtements déjà vus"}
-              </Button>
-            </div>
-            <VisionBanner status={vision} />
             {twins.state === "done" ? (
               <p className="m-0 mt-2 text-sm">
                 {twins.list.length
@@ -734,38 +757,66 @@ export function ImportAnalyzer({
               <p className="m-0 mt-2 text-sm text-warn-ink">{twins.message}</p>
             ) : null}
             {saved === "ok" ? (
-              <p className="m-0 mt-2 text-xs text-subtle">Séance gardée sur cet appareil : si l’onglet se ferme, vous la retrouverez ici. Rien n’est en ligne avant l’envoi.</p>
+              <p className="m-0 mt-1 text-sm text-subtle">Séance gardée sur cet appareil : si l’onglet se ferme, vous la retrouverez ici. Rien n’est en ligne avant l’envoi.</p>
             ) : saved === "echec" ? (
               <p className="m-0 mt-2 text-xs text-warn-ink">Le navigateur refuse de garder la séance sur cet appareil : ne fermez pas l’onglet avant d’avoir envoyé.</p>
             ) : null}
-            {duplicates.length > 0 ? (
-              <p className="m-0 mt-3 rounded-md border border-line bg-sunken px-3 py-2 text-sm">
-                {plural(duplicates.length, "doublon(s) ignoré(s)")} : {duplicates.join(", ")}
-              </p>
-            ) : null}
-            {grouping.groups.length > 0 ? (
-              <p className="m-0 mt-3 text-sm">
-                <strong>{plural(grouping.groups.length, "vêtement(s)")}</strong>
-                {toReview ? <span className="text-warn-ink"> · {toReview} à vérifier (en orange)</span> : <span className="text-pin-ink"> · tout semble cohérent</span>}
-                {expectedNumber && expectedNumber !== grouping.groups.length ? (
-                  <span className="text-warn-ink"> · vous en annonciez {expectedNumber}</span>
-                ) : null}
-              </p>
-            ) : null}
-            <p className="m-0 mt-2 text-xs text-subtle">
-              Pour corriger : glissez une photo d’un vêtement à l’autre, ou survolez-la pour la déplacer (← →), commencer un nouveau vêtement (✂), la
-              choisir comme photo principale (★), la tourner (↻) ou l’écarter (🗑). Plus rapide : cochez une ou plusieurs photos (Maj + clic pour une série), tapez le numéro du vêtement et Entrée. La marque du lot s’applique aux vêtements sans marque lue.
+            <p className="m-0 mt-3 max-w-[60em]">
+              Une photo est chez le mauvais vêtement ? Glissez-la chez le bon. Pour en déplacer plusieurs, cochez-les, tapez le numéro du vêtement, puis Entrée.
             </p>
+            <details className="mt-4">
+              <summary className="rv-lien cursor-pointer list-none">Mal regroupées ?</summary>
+              <div className="mt-5 flex flex-col gap-4">
+                <p className="m-0 max-w-[52em] text-subtle">Dites combien il y a de vêtements, puis relancez. La marque du lot remplit ceux dont l’étiquette n’a pas été lue.</p>
+            <div className="flex flex-wrap items-end gap-4">
+                  <label className="flex flex-col gap-1.5 text-sm font-bold">
+                    Nombre de vêtements
+                    <input
+                      inputMode="numeric"
+                      value={expected}
+                      onChange={(e) => setExpected(e.target.value.replace(/\D/g, ""))}
+                      placeholder="ex. 5"
+                      className="w-40"
+                    />
+                  </label>
+                  <label className="flex flex-col gap-1.5 text-sm font-bold">
+                    Marque de tout le lot
+                    <input
+                      value={defaultBrand}
+                      onChange={(e) => setDefaultBrand(e.target.value)}
+                      placeholder="ex. Zara"
+                      list="marques-lot"
+                      className="w-48"
+                    />
+                    <datalist id="marques-lot">
+                      {brands.map((b) => (
+                        <option key={b} value={b} />
+                      ))}
+                    </datalist>
+                  </label>
+                  <Button onClick={() => void launchVision(photos, expectedNumber, defaultBrand)} disabled={vision.state === "running"}>
+                    Relancer la reconnaissance
+                  </Button>
+                  <Button variant="ghost" onClick={() => setGrouping(dateGroups(photos, expectedNumber))}>
+                    Regrouper par date seulement
+                  </Button>
+                  <Button variant="ghost" onClick={() => void findTwins(grouping.groups, unplaced)} disabled={twins.state === "running" || grouping.groups.length === 0}>
+                    {twins.state === "running" ? "Recherche des doublons…" : "Chercher les vêtements déjà vus"}
+                  </Button>
+                </div>
+                <WeightLine photos={photos} />
+              </div>
+            </details>
           </Card>
 
           {unplaced.length > 0 ? (
-            <Card className="border-warn-line">
+            <Card>
               <CardTitle aside="photos seules ou sans date fiable : jamais rangées d’office">En attente</CardTitle>
               <p className="m-0 mb-3 text-sm text-muted">
-                Glissez-les dans un vêtement ci-dessous, ou faites-en un nouveau vêtement. Sinon elles partent dans « Photos à trier », où « Chercher
-                l’article » retrouve l’article déjà créé auquel elles appartiennent (vous validez).
+                Glissez-les dans un vêtement ci-dessous, ou faites-en un nouveau vêtement. Sinon elles partent dans « Photos à trier », où « Chercher
+                l’article » retrouve l’article déjà créé auquel elles appartiennent (vous validez).
               </p>
-              <ul className="m-0 grid list-none grid-cols-[repeat(auto-fill,minmax(130px,1fr))] gap-2 p-0">
+              <ul className="m-0 grid list-none grid-cols-[repeat(auto-fill,minmax(150px,1fr))] gap-3 p-0">
                 {unplaced.map((id) => tile(id, null, 0, -1))}
               </ul>
               {twins.list
@@ -776,18 +827,18 @@ export function ImportAnalyzer({
                   const intoIndex = t.target.kind === "group" ? grouping.groups.findIndex((x) => x.key === (t.target as { key: string }).key) : -1;
                   if (t.target.kind === "group" && intoIndex < 0) return null;
                   return (
-                    <div key={id} className="mt-2 flex flex-wrap items-center gap-2 rounded-md border border-warn-line bg-warn-soft px-3 py-1.5 text-sm">
+                    <div key={id} className="mt-2 flex flex-wrap items-center gap-2 bg-jaune px-4 py-2.5">
                       <span>
                         {name} : sans doute {t.target.kind === "group" ? `le vêtement ${intoIndex + 1}` : `l’article ${t.target.code}${t.target.title ? ` · ${t.target.title}` : ""}`}
-                        <span className="block text-xs text-muted">{t.reason} · {Math.round(t.confidence * 100)} %</span>
+                        <span className="block text-sm">{t.reason} · {Math.round(t.confidence * 100)} %</span>
                       </span>
                       {t.target.kind === "group" ? (
-                        <Button className="h-7 px-2 text-xs" onClick={() => setGrouping((s) => moveMany(s, [id], (t.target as { key: string }).key))}>
+                        <Button className="rv-b" onClick={() => setGrouping((s) => moveMany(s, [id], (t.target as { key: string }).key))}>
                           La ranger dans le vêtement {intoIndex + 1}
                         </Button>
                       ) : (
                         <Button
-                          className="h-7 px-2 text-xs"
+                          className="rv-b"
                           onClick={() => {
                             const itemId = (t.target as { itemId: string }).itemId;
                             setGrouping((s) => {
@@ -805,8 +856,8 @@ export function ImportAnalyzer({
             </Card>
           ) : null}
 
-          <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_210px]">
-          <section className="flex min-w-0 flex-col gap-3" aria-label="Vêtements proposés">
+          <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_230px] lg:gap-10">
+          <section className="flex min-w-0 flex-col gap-12" aria-label="Vêtements proposés">
             {grouping.groups.map((g, gi) => {
               const aiTwin = twins.list.find((t) => t.groupKey === g.key);
               // Sans recherche IA, simple ressemblance type + couleur.
@@ -814,7 +865,7 @@ export function ImportAnalyzer({
               const twinIndex = twinKey ? grouping.groups.findIndex((x) => x.key === twinKey) : -1;
               const twinItem = aiTwin?.target.kind === "item" ? aiTwin.target : null;
               const review = g.confidence < CONFIDENCE_REVIEW_THRESHOLD;
-              const summary = describeGarment(g.info);
+              const summary = describeGarment(g.info)?.replace(" · ", ", ");
               const first = byId.get(g.photoIds[0])?.date.takenAt;
               const last = byId.get(g.photoIds.at(-1)!)?.date.takenAt;
               return (
@@ -822,28 +873,32 @@ export function ImportAnalyzer({
                   key={g.key}
                   id={`vetement-${g.key}`}
                   {...dropOnGroup(g.key)}
-                  className={cn(review && "border-warn-line", dropTarget === g.key && "border-pin bg-pin-soft")}
+                  className={cn("scroll-mt-20", dropTarget === g.key && "bg-pin-soft outline-4 outline-pin")}
                 >
-                  <div className="flex flex-wrap items-baseline gap-2">
-                    <h3 className="m-0 text-[15px] font-semibold">Vêtement {gi + 1}</h3>
-                    {summary ? <span className="text-sm font-[550] text-ink">{summary}</span> : null}
-                    <span className="text-xs text-subtle">
-                      {plural(g.photoIds.length, "photo(s)")}
-                      {first && last ? ` · ${timeFmt.format(new Date(first))} → ${timeFmt.format(new Date(last))}` : ""}
+                  <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+                    <span className="rv-x grid size-12 place-items-center text-[26px]!" style={{ background: "var(--c)", color: "var(--ct)", ...teinte(couleurDuRang(gi)) }} aria-hidden="true">
+                      {gi + 1}
                     </span>
-                    <span className={cn("ml-auto rounded-sm border px-2 py-0.5 text-xs font-[550]", review ? "tone-orange" : "tone-green")}>
+                    <h3 className="m-0 text-[20px] font-bold">
+                      <span className={summary ? "sr-only" : undefined}>Vêtement {gi + 1}</span> {summary}
+                    </h3>
+                    <span className="text-sm text-subtle">
+                      {plural(g.photoIds.length, "photo(s)")}
+                      {first && last ? `, ${heureFmt.format(new Date(first))}${heureFmt.format(new Date(first)) === heureFmt.format(new Date(last)) ? "" : ` à ${heureFmt.format(new Date(last))}`}` : ""}
+                    </span>
+                    <span className={cn("ml-auto px-3 py-1 text-sm font-bold", review ? "bg-jaune" : "bg-sunken")}>
                       {g.source === "manuel" || g.confidence === 1
                         ? "Vérifié par vous"
-                        : `${review ? "À vérifier" : "Confiance élevée"} · ${Math.round(g.confidence * 100)} %`}
+                        : `${review ? "À vérifier" : "Sûr"}, ${Math.round(g.confidence * 100)} %`}
                     </span>
                     {gi > 0 ? (
-                      <Button className="h-7 px-2 text-xs" onClick={() => setGrouping((s) => mergeWithPrevious(s, g.key))}>
-                        Fusionner avec le précédent
-                      </Button>
+                      <button type="button" className="rv-lien" onClick={() => setGrouping((s) => mergeWithPrevious(s, g.key))}>
+                        C’est le même que le {gi}
+                      </button>
                     ) : null}
                   </div>
                   {onReady && (awaiting.length > 0 || existing.length > 0) ? (
-                    <div className="mt-2 flex flex-wrap items-center gap-2 text-xs text-muted">
+                    <div className="mt-3 flex flex-wrap items-center gap-3 text-sm">
                       Destination :
                       <TargetSelect
                         label={`Article pour le vêtement ${gi + 1}`}
@@ -851,7 +906,7 @@ export function ImportAnalyzer({
                         onChange={(v) => setTarget(g.key, v === NEW_ITEM ? null : v)}
                         awaiting={awaiting}
                         existing={existing}
-                        className="h-7 max-w-[320px] rounded-md border border-line-strong bg-surface px-1.5 text-xs"
+                        className="max-w-[340px]"
                       />
                       {targets[g.key] && targets[g.key] !== NEW_ITEM && !awaiting.some((a) => a.id === targets[g.key]) ? (
                         <span className="text-pin-ink">les photos s’ajouteront à cet article déjà enregistré</span>
@@ -859,42 +914,42 @@ export function ImportAnalyzer({
                     </div>
                   ) : null}
                   {g.info?.distinctive || g.info?.material || g.info?.defects.length ? (
-                    <p className="m-0 mt-1 text-xs text-muted">
+                    <p className="m-0 mt-2 text-sm text-muted">
                       {[g.info.distinctive, g.info.material, g.info.defects.length ? `défauts : ${g.info.defects.join(", ")}` : null]
                         .filter(Boolean)
                         .join(" · ")}
                     </p>
                   ) : null}
-                  {g.notes.length ? <p className={cn("m-0 mt-1 text-xs", review ? "text-warn-ink" : "text-subtle")}>{g.notes.join(" · ")}</p> : null}
+                  {g.notes.length ? <p className={cn("m-0 mt-2 text-sm", review ? "text-warn-ink" : "text-subtle")}>{g.notes.join(" · ")}</p> : null}
                   {photoGap(g, targets[g.key]) ? (
-                    <p className="m-0 mt-1 text-xs text-warn-ink">
-                      📷 Photos à compléter · {photoGap(g, targets[g.key])}. L’article sera créé quand même, et signalé jusqu’à ce que vous ajoutiez les photos ou cliquiez « C’est bon comme ça ».
+                    <p className="m-0 mt-2 text-sm text-warn-ink">
+                      Photos à compléter : {photoGap(g, targets[g.key])}. L’article sera créé quand même, et signalé jusqu’à ce que vous ajoutiez les photos ou cliquiez « C’est bon comme ça ».
                     </p>
                   ) : null}
                   {twinKey && twinIndex >= 0 ? (
-                    <div className="m-0 mt-2 flex flex-wrap items-center gap-2 rounded-md border border-warn-line bg-warn-soft px-3 py-1.5 text-sm">
+                    <div className="m-0 mt-2 flex flex-wrap items-center gap-2 bg-jaune px-4 py-2.5">
                       <span>
                         {aiTwin ? `Sans doute le même vêtement que le vêtement ${twinIndex + 1}` : `Ressemble beaucoup au vêtement ${twinIndex + 1}`} (photos prises à un autre moment ?)
-                        {aiTwin ? <span className="block text-xs text-muted">{aiTwin.reason} · {Math.round(aiTwin.confidence * 100)} %</span> : null}
+                        {aiTwin ? <span className="block text-sm">{aiTwin.reason} · {Math.round(aiTwin.confidence * 100)} %</span> : null}
                       </span>
-                      <Button className="h-7 px-2 text-xs" onClick={() => setGrouping((s) => mergeInto(s, g.key, twinKey))}>
+                      <Button className="rv-b" onClick={() => setGrouping((s) => mergeInto(s, g.key, twinKey))}>
                         Ajouter ses photos au vêtement {twinIndex + 1}
                       </Button>
                     </div>
                   ) : null}
                   {twinItem && targets[g.key] !== twinItem.itemId ? (
-                    <div className="m-0 mt-2 flex flex-wrap items-center gap-2 rounded-md border border-warn-line bg-warn-soft px-3 py-1.5 text-sm">
+                    <div className="m-0 mt-2 flex flex-wrap items-center gap-2 bg-jaune px-4 py-2.5">
                       <span>
                         Sans doute déjà en stock : {twinItem.code}
                         {twinItem.title ? ` · ${twinItem.title}` : ""}
-                        <span className="block text-xs text-muted">{aiTwin!.reason} · {Math.round(aiTwin!.confidence * 100)} %</span>
+                        <span className="block text-sm">{aiTwin!.reason} · {Math.round(aiTwin!.confidence * 100)} %</span>
                       </span>
-                      <Button className="h-7 px-2 text-xs" onClick={() => setTarget(g.key, twinItem.itemId)}>
+                      <Button className="rv-b" onClick={() => setTarget(g.key, twinItem.itemId)}>
                         Ajouter ses photos à {twinItem.code}
                       </Button>
                     </div>
                   ) : null}
-                  <ul className="m-0 mt-3 grid list-none grid-cols-[repeat(auto-fill,minmax(130px,1fr))] gap-2 p-0">
+                  <ul className="m-0 mt-3 grid list-none grid-cols-[repeat(auto-fill,minmax(150px,1fr))] gap-3 p-0">
                     {g.photoIds.map((id, i) => tile(id, g, i, gi))}
                   </ul>
                 </Card>
@@ -926,7 +981,7 @@ export function ImportAnalyzer({
           {grouping.trash.length > 0 ? (
             <Card {...dropOnGroup(TRASH_KEY)}>
               <CardTitle aside="rien n’est supprimé : restaurez une photo d’un clic">Corbeille · {plural(grouping.trash.length, "photo(s)")}</CardTitle>
-              <ul className="m-0 grid list-none grid-cols-[repeat(auto-fill,minmax(110px,1fr))] gap-2 p-0 opacity-80">
+              <ul className="m-0 grid list-none grid-cols-[repeat(auto-fill,minmax(130px,1fr))] gap-3 p-0 opacity-80">
                 {grouping.trash.map((id) => tile(id, null, 0, -1))}
               </ul>
             </Card>
@@ -934,17 +989,17 @@ export function ImportAnalyzer({
 
           {onReady && grouping.groups.length > 0 && vision.state !== "running" ? onReady({ photos, grouping: withBrand(grouping, defaultBrand), unplaced, onTarget: setTarget }) : null}
 
-          <details className="rounded-lg border border-line bg-surface px-5 py-3 text-sm">
-            <summary className="cursor-pointer font-[550]">Détail des dates lues</summary>
+          <details className="text-sm">
+            <summary className="rv-lien cursor-pointer list-none">Le détail des dates lues</summary>
             <table className="mt-3 w-full border-collapse text-xs">
               <thead>
                 <tr className="text-left text-subtle">
-                  <th className="py-1.5 pr-3 font-[550]">Fichier</th>
-                  <th className="py-1.5 pr-3 font-[550]">Prise de vue</th>
-                  <th className="py-1.5 pr-3 font-[550]">Source de la date</th>
-                  <th className="py-1.5 pr-3 font-[550]">Appareil</th>
-                  <th className="py-1.5 pr-3 font-[550]">Original (reste sur le PC)</th>
-                  <th className="py-1.5 font-[550]">Envoyé en ligne</th>
+                  <th className="py-1.5 pr-3 font-bold">Fichier</th>
+                  <th className="py-1.5 pr-3 font-bold">Prise de vue</th>
+                  <th className="py-1.5 pr-3 font-bold">Source de la date</th>
+                  <th className="py-1.5 pr-3 font-bold">Appareil</th>
+                  <th className="py-1.5 pr-3 font-bold">Original (reste sur le PC)</th>
+                  <th className="py-1.5 font-bold">Envoyé en ligne</th>
                 </tr>
               </thead>
               <tbody>
@@ -969,18 +1024,8 @@ export function ImportAnalyzer({
               </tbody>
             </table>
           </details>
-        </>
-      ) : (
-        <Card>
-          <CardTitle>Ce qui se passe à l’import</CardTitle>
-          <ol className="m-0 flex flex-col gap-2 pl-5 text-sm text-muted">
-            <li>Lecture EXIF : date de prise de vue d’origine, jamais la date du fichier Windows.</li>
-            <li>Doublons : une photo déjà importée est signalée, pas réimportée (empreinte du fichier).</li>
-            <li>Reconnaissance visuelle : les photos du même vêtement sont regroupées d’après la couleur, les logos et les étiquettes.</li>
-            <li>Vous vérifiez et corrigez d’un geste, puis les articles sont créés avec leurs photos.</li>
-          </ol>
-        </Card>
-      )}
+        </div>
+      ) : null}
 
       {selected.length > 0 ? (
         <SelectionBar
@@ -1014,33 +1059,10 @@ export function ImportAnalyzer({
           }}
         >
           {/* eslint-disable-next-line @next/next/no-img-element -- image locale (objet Blob) */}
-          <img src={preview.url} alt={byId.get(preview.id)?.name ?? ""} className="max-h-full max-w-full rounded-md object-contain" />
+          <img src={preview.url} alt={byId.get(preview.id)?.name ?? ""} className="max-h-full max-w-full object-contain" />
         </div>
       ) : null}
     </div>
-  );
-}
-
-function VisionBanner({ status }: { status: VisionStatus }) {
-  if (status.state === "idle") return null;
-  if (status.state === "running") {
-    return (
-      <p className="m-0 mt-3 rounded-md border border-line bg-pin-soft px-3 py-2 text-sm text-pin-ink" aria-live="polite">
-        Reconnaissance des vêtements en cours… {status.done} / {status.total} photos. En attendant, voici un premier regroupement par date.
-      </p>
-    );
-  }
-  if (status.state === "done") {
-    return (
-      <p className="m-0 mt-3 rounded-md border border-line bg-pin-soft px-3 py-2 text-sm text-pin-ink">
-        Vêtements reconnus d’après les photos (couleur, logos, étiquettes) et leur ordre de prise de vue.
-      </p>
-    );
-  }
-  return (
-    <p className="m-0 mt-3 rounded-md border border-warn-line bg-warn-soft px-3 py-2 text-sm text-warn-ink">
-      {status.message} Regroupement par date seulement : vérifiez bien chaque vêtement.
-    </p>
   );
 }
 
@@ -1099,10 +1121,10 @@ function GroupRail({
   trashKey: string;
   onPick: (key: string) => void;
 }) {
-  const row = "flex w-full items-center gap-2 rounded-md border px-1.5 py-1 text-left text-xs transition-colors";
+  const row = "flex w-full items-center gap-2.5 border-2 px-1.5 py-1 text-left text-sm transition-colors";
   return (
-    <aside className="sticky top-3 hidden max-h-[calc(100dvh-1.5rem)] flex-col gap-1 overflow-y-auto rounded-lg border border-line bg-surface p-2 lg:flex" aria-label="Déposer vers un vêtement">
-      <p className="m-0 px-1 pb-1 text-[11px] text-subtle">
+    <aside className="sticky top-20 hidden max-h-[calc(100dvh-6rem)] flex-col gap-1 overflow-y-auto bg-sunken p-3 lg:flex" aria-label="Déposer vers un vêtement">
+      <p className="m-0 px-1 pb-2 text-sm text-subtle">
         {selectedCount ? `Cliquez un vêtement pour y mettre ${plural(selectedCount, "photo(s)")}` : "Glissez une photo ici, ou cliquez pour aller au vêtement"}
       </p>
       {groups.map((g, i) => {
@@ -1113,16 +1135,16 @@ function GroupRail({
             type="button"
             {...dropProps(g.key)}
             onClick={() => onPick(g.key)}
-            className={cn(row, dropTarget === g.key ? "border-pin bg-pin-soft" : selectedCount ? "border-line hover:border-pin" : "border-transparent hover:bg-sunken")}
+            className={cn(row, dropTarget === g.key ? "border-pin bg-pin-soft" : selectedCount ? "border-line hover:border-pin" : "border-transparent hover:bg-placeholder")}
           >
             {url ? (
               // eslint-disable-next-line @next/next/no-img-element -- image locale (objet Blob)
-              <img src={url} alt="" className="size-9 shrink-0 rounded object-cover" draggable={false} />
+              <img src={url} alt="" className="h-12 w-10 shrink-0 object-cover" draggable={false} />
             ) : (
-              <span className="size-9 shrink-0 rounded bg-placeholder" />
+              <span className="size-9 shrink-0 bg-placeholder" />
             )}
             <span className="min-w-0 flex-1">
-              <span className="block font-[550]">
+              <span className="block font-bold">
                 {i + 1}
                 {flagged.has(g.key) ? <span className="ml-1 text-warn-ink">●</span> : null}
               </span>
@@ -1132,11 +1154,11 @@ function GroupRail({
           </button>
         );
       })}
-      <button type="button" {...dropProps(newKey)} onClick={() => onPick(newKey)} className={cn(row, "mt-1 border-dashed", dropTarget === newKey ? "border-pin bg-pin-soft" : "border-line-strong")}>
-        ✂ Nouveau vêtement
+      <button type="button" {...dropProps(newKey)} onClick={() => onPick(newKey)} className={cn(row, "mt-1", dropTarget === newKey ? "border-pin bg-pin-soft" : "border-line-strong")}>
+        <Trait name="plus" size={18} /> Nouveau vêtement
       </button>
-      <button type="button" {...dropProps(trashKey)} onClick={() => onPick(trashKey)} className={cn(row, "border-dashed", dropTarget === trashKey ? "border-pin bg-pin-soft" : "border-line-strong")}>
-        🗑 Corbeille
+      <button type="button" {...dropProps(trashKey)} onClick={() => onPick(trashKey)} className={cn(row, dropTarget === trashKey ? "border-pin bg-pin-soft" : "border-line-strong")}>
+        <Trait name="corbeille" size={18} /> Corbeille
       </button>
     </aside>
   );

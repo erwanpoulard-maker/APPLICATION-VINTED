@@ -1,185 +1,150 @@
-import { plural } from "@/lib/text/plural";
-import { Suspense } from "react";
+import { Suspense, type ReactNode } from "react";
 import Link from "next/link";
-import { connection } from "next/server";
-import { Bienvenue, Parcours } from "@/components/home/parcours";
-import { Card, CardTitle, Kpi } from "@/components/ui/card";
-import { Skeleton } from "@/components/ui/empty-state";
-import { IconCalendar, IconChevronRight, IconClock, IconSend } from "@/components/ui/icons";
-import { currentMonth, monthName, monthPlan } from "@/lib/advice/seasons";
+import { Bienvenue } from "@/components/home/bienvenue";
 import { ShopsOverview } from "@/components/home/shops-overview";
-import { PageHeader } from "@/components/ui/page-header";
-import { StatusBadge } from "@/components/ui/status-badge";
-import { getDashboardStats } from "@/lib/data/queries";
+import { ButtonLink } from "@/components/ui/button";
+import { cn } from "@/components/ui/cn";
+import { Defile } from "@/components/revers/defile";
+import { DetourageAuto } from "@/components/revers/detourage-auto";
+import { Ouverture } from "@/components/revers/ouverture";
+import { currentMonth, monthName, monthPlan, seasonGroupFor } from "@/lib/advice/seasons";
+import { getDashboardStats, listItems } from "@/lib/data/queries";
 import { getPublishingSummary } from "@/lib/data/publishing";
-import type { ItemStatus } from "@/lib/domain/status";
+import { pieceDe, type Piece } from "@/lib/revers/piece";
+import { teinte, type Champ } from "@/lib/revers/champs";
 import { formatCents } from "@/lib/money";
+import { plural } from "@/lib/text/plural";
 
-export const metadata = { title: "Tableau de bord" };
+export const metadata = { title: "Accueil" };
 
-export default function DashboardPage() {
+export default function HomePage() {
   return (
     <>
-      <PageHeader
-        eyebrow={<Today />}
-        title="Bonjour, voici votre atelier"
-      />
-      <Suspense fallback={null}>
-        <ShopsOverview />
-      </Suspense>
-      <Suspense fallback={<DashboardSkeleton />}>
-        <DashboardData />
+      <h1 className="sr-only">Accueil</h1>
+      <Suspense fallback={<div className="rv-defile rv-plein bg-placeholder!" aria-hidden="true" />}>
+        <Home />
       </Suspense>
     </>
   );
 }
 
-function Today() {
+async function Home() {
+  const [rows, stats, pub] = await Promise.all([listItems(), getDashboardStats(), getPublishingSummary()]);
+  const pieces = (rows ?? []).map(pieceDe);
+  const photosToSort = stats?.photosToSort ?? 0;
+
+  // Premier passage : rien dans Vendia. Une seule chose à montrer, par où commencer.
+  if (!pieces.some((p) => p.etape !== "vendu"))
+    return (
+      <>
+        <Bienvenue photosToSort={photosToSort} />
+        <Shops />
+      </>
+    );
+
+  const enVente = pieces.filter((p) => p.etape === "vente");
+  // Un article proposé par le cycle de vie ET par le rappel ne compte qu'une fois.
+  const aRevoir = new Set([...pub.lifecycleItemIds, ...(stats?.dueReminderItemIds ?? [])]);
+  const month = currentMonth();
+  const forts = monthPlan(month).publish;
+  const deSaison = pieces.filter((p) => p.etape !== "vendu" && forts.some((g) => g.key === seasonGroupFor({ category: p.categorie, title: p.titre })?.key));
+  const revoir = pieces.filter((p) => aRevoir.has(p.id));
+  const aPublier = pub.toPublishToday;
+
+  const blocs: ReactNode[] = [];
+  if (photosToSort)
+    blocs.push(
+      <Bloc key="photos" champ="rose" titre={`${plural(photosToSort, "photo(s)")} à trier`} texte="Elles n’ont pas encore trouvé leur article.">
+        <ButtonLink href="/regroupement" variant="primary" className="rv-noir">
+          Les trier
+        </ButtonLink>
+      </Bloc>,
+    );
+  if (aRevoir.size)
+    blocs.push(
+      <Bloc
+        key="revoir"
+        champ="jaune"
+        titre={`${plural(aRevoir.size, "annonce(s)")} à réexaminer`}
+        texte={pub.lifecycle ? "En ligne depuis un moment. C’est le moment de revoir leur prix ou de les republier." : "Un rappel est arrivé à son jour."}
+        deco={revoir.slice(0, 1)}
+      >
+        <ButtonLink href="/rappels" variant="primary" className="rv-noir">
+          Les revoir
+        </ButtonLink>
+      </Bloc>,
+    );
+  else if (aPublier)
+    blocs.push(
+      <Bloc key="publier" champ="jaune" titre={`${plural(aPublier, "annonce(s)")} à publier aujourd’hui`} texte={`Vers ${pub.time.replace(":", " h ").replace(/ 00$/, "")}, d’après votre planning.`} deco={pieces.filter((p) => p.etape === "pret").slice(0, 1)}>
+        <ButtonLink href="/publication" variant="primary" className="rv-noir">
+          Voir la série
+        </ButtonLink>
+      </Bloc>,
+    );
+  blocs.push(
+    <Bloc
+      key="saison"
+      champ="klein"
+      titre={`En ${monthName(month)}, ${forts[0].label.toLowerCase()}`}
+      texte={
+        deSaison.length
+          ? `C’est ce qui se vend le mieux en ce moment, et vous en avez ${deSaison.length}. ${forts.length > 1 ? `Ensuite : ${forts.slice(1, 3).map((g) => g.label.toLowerCase()).join(", ")}.` : ""}`
+          : `C’est ce qui se vend le mieux en ce moment. Vous n’en avez pas encore en stock.`
+      }
+      deco={deSaison.filter((p) => !revoir.slice(0, 1).includes(p)).slice(0, 2)}
+    >
+      <ButtonLink href="/saisons" className="rv-b">
+        Voir la saison
+      </ButtonLink>
+    </Bloc>,
+  );
+
   return (
-    <Suspense fallback={<span>&nbsp;</span>}>
-      <TodayLabel />
+    <>
+      <Ouverture images={pieces.filter((p) => !p.aDetourer && p.img && /jean|pantalon/i.test(`${p.categorie} ${p.titre}`)).map((p) => p.img!)} />
+      <Defile pieces={pieces.filter((p) => p.etape !== "vendu")} />
+      <div className="rv-suite rv-plein">
+        <span>
+          <b>{formatCents(enVente.reduce((s, p) => s + (p.prix ?? 0), 0), { round: true })}</b> en vitrine
+        </span>
+        <span>
+          <b>{formatCents(stats?.revenueThisMonthCents ?? 0, { round: true })}</b> gagnés ce mois
+        </span>
+        <span>
+          <b>{enVente.length}</b> {enVente.length > 1 ? "annonces" : "annonce"} en ligne
+        </span>
+        <Link href="/argent" className="rv-lien">
+          Voir l’argent
+        </Link>
+      </div>
+      <Shops />
+      <div className={cn("rv-rangees rv-plein", blocs.length === 1 && "rv-une", blocs.length === 3 && "rv-trois")}>{blocs}</div>
+      <DetourageAuto photos={pieces.map((p) => p.aDetourer)} />
+    </>
+  );
+}
+
+function Shops() {
+  return (
+    <Suspense fallback={null}>
+      <ShopsOverview />
     </Suspense>
   );
 }
 
-async function TodayLabel() {
-  // L'heure courante rend ce fragment dynamique : il est donc calculé à chaque visite.
-  await connection();
-  const label = new Intl.DateTimeFormat("fr-FR", { weekday: "long", day: "numeric", month: "long", timeZone: "Europe/Paris" }).format(new Date());
-  return <span className="first-letter:uppercase">{label}</span>;
-}
-
-function DashboardSkeleton() {
+function Bloc({ champ, titre, texte, deco = [], children }: { champ: Champ; titre: string; texte: string; deco?: Piece[]; children: ReactNode }) {
   return (
-    <>
-      <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-[repeat(auto-fit,minmax(210px,1fr))] sm:gap-3">
-        {[0, 1, 2, 3].map((i) => (
-          <Skeleton key={i} className="h-[110px]" />
-        ))}
-      </div>
-      <Skeleton className="h-56" />
-    </>
-  );
-}
-
-const STOCK_BAR: { status: ItemStatus; color: string }[] = [
-  { status: "brouillon", color: "#D3CDC2" },
-  { status: "pret", color: "#8FA3FF" },
-  { status: "publie", color: "#1D33F0" },
-  { status: "reserve", color: "#0B0B0C" },
-  { status: "en_pause", color: "#A39E95" },
-];
-
-async function DashboardData() {
-  const [stats, pub] = await Promise.all([getDashboardStats(), getPublishingSummary()]);
-  const s = stats ?? {
-    inStock: 0,
-    toPrepare: 0,
-    onSale: 0,
-    soldThisMonth: 0,
-    revenueThisMonthCents: 0,
-    purchaseInStockCents: 0,
-    dueReminders: 0,
-    dueReminderItemIds: [],
-    photosToSort: 0,
-    readyToPublish: 0,
-    byStatus: {},
-  };
-  // Un article proposé par le cycle de vie ET par le rappel ne compte qu'une fois.
-  const toReview = new Set([...pub.lifecycleItemIds, ...s.dueReminderItemIds]).size;
-  const month = currentMonth();
-  const season = monthPlan(month);
-
-  // Premier passage : rien dans Pli. Une seule chose à montrer, par où commencer.
-  if (s.inStock === 0 && s.photosToSort === 0 && s.onSale === 0) return <Bienvenue />;
-
-  return (
-    <>
-      <Parcours counts={{ inStock: s.inStock, photosToSort: s.photosToSort, toComplete: s.toPrepare, ready: pub.ready, onSale: s.onSale }} />
-
-      <section aria-label="Indicateurs" className="grid grid-cols-2 gap-2.5 sm:grid-cols-[repeat(auto-fit,minmax(210px,1fr))] sm:gap-3">
-        <Kpi label="Articles en stock" value={s.inStock} hint={`dont ${s.toPrepare} à préparer`} />
-        <Kpi label="En vente sur Vinted" value={s.onSale} hint={`${plural(pub.ready, "annonce(s) prête(s)")} à publier`} />
-        <Kpi label="Achats en stock" value={formatCents(s.purchaseInStockCents, { round: true })} hint="somme des prix d’achat saisis" />
-        <Kpi
-          dark
-          label="Chiffre d’affaires du mois"
-          value={formatCents(s.revenueThisMonthCents, { round: true })}
-          hint={
-            s.soldThisMonth
-              ? `${plural(s.soldThisMonth, "vente(s)")}, panier moyen ${formatCents(Math.round(s.revenueThisMonthCents / s.soldThisMonth))}`
-              : "aucune vente enregistrée ce mois"
-          }
-        />
-      </section>
-
-      <section className="flex flex-wrap gap-4">
-        <Card className="flex-[2_1_520px]">
-          <CardTitle aside={plural(s.inStock, "article(s) actif(s)")}>Répartition du stock</CardTitle>
-          {s.inStock === 0 ? (
-            <p className="m-0 text-sm text-subtle">
-              Aucun article actif pour l’instant. <Link href="/importer" className="font-[550] text-pin">Importez une séance photo</Link> : les articles se créent tout seuls.
-            </p>
-          ) : (
-            <div className="flex flex-col gap-4">
-              <div role="img" aria-label="Répartition du stock par statut" className="flex h-3 gap-0.5 overflow-hidden rounded-full">
-                {STOCK_BAR.map(({ status, color }) =>
-                  s.byStatus[status] ? <span key={status} style={{ flex: s.byStatus[status], background: color }} /> : null,
-                )}
-              </div>
-              <div className="grid grid-cols-[repeat(auto-fill,minmax(170px,1fr))] gap-x-4 gap-y-2.5">
-                {STOCK_BAR.map(({ status }) => (
-                  <div key={status} className="flex items-center gap-2">
-                    <StatusBadge status={status} />
-                    <span className="ml-auto text-[13px] font-semibold tabular-nums">{s.byStatus[status] ?? 0}</span>
-                  </div>
-                ))}
-              </div>
-            </div>
-          )}
-        </Card>
-
-        <Card className="flex-[1_1_300px] gap-1">
-          <CardTitle>À faire aujourd’hui</CardTitle>
-          <TodoLink
-            href="/publication"
-            tone="blue"
-            icon={<IconSend size={16} />}
-            done={pub.toPublishToday === 0}
-            title={`${plural(pub.toPublishToday, "annonce(s)")} à publier aujourd’hui`}
-            hint={`vers ${pub.time.replace(":", " h ").replace(/ 00$/, "")}, d’après votre planning`}
-          />
-          <TodoLink
-            href="/rappels"
-            tone="orange"
-            icon={<IconClock />}
-            done={toReview === 0}
-            title={`${plural(toReview, "annonce(s)")} à réexaminer`}
-            hint={pub.lifecycle ? `dont ${plural(pub.lifecycle, "proposition(s)")} de baisse ou de republication` : "baisse ou republication proposée"}
-          />
-          <TodoLink
-            href="/saisons"
-            tone="neutral"
-            icon={<IconCalendar />}
-            title={`En ${monthName(month)} : ${season.publish.slice(0, 2).map((g) => g.label.toLowerCase()).join(", ")}`}
-            hint="ce qui se vend le mieux en ce moment"
-          />
-        </Card>
-      </section>
-    </>
-  );
-}
-
-function TodoLink({ href, icon, title, hint, tone, done = false }: { href: string; icon: React.ReactNode; title: string; hint: string; tone: string; done?: boolean }) {
-  // Rien à faire : la ligne reste, mais s'efface pour laisser ressortir le reste.
-  return (
-    <Link href={href} className={`-mx-2.5 flex items-center gap-3 rounded-md p-2.5 no-underline transition-colors hover:bg-sunken ${done ? "opacity-50" : ""}`}>
-      <span className={`tone-${tone} flex size-[34px] items-center justify-center rounded-md`}>{icon}</span>
-      <span className="flex flex-1 flex-col">
-        <span className="text-sm font-[550]">{title}</span>
-        <span className="text-xs text-subtle">{hint}</span>
-      </span>
-      <IconChevronRight className="text-subtle" />
-    </Link>
+    <section className="rv-bloc" style={teinte(champ)}>
+      <h2>{titre}</h2>
+      <p>{texte}</p>
+      <div className="rv-act">{children}</div>
+      {deco.map((p, i) =>
+        p.img ? (
+          // eslint-disable-next-line @next/next/no-img-element -- lien signé temporaire
+          <img key={p.code} className="rv-deco" src={p.img} alt="" data-i={i} />
+        ) : null,
+      )}
+    </section>
   );
 }

@@ -8,6 +8,7 @@ import { PageHeader } from "@/components/ui/page-header";
 import { listPerformance, listSalesReport } from "@/lib/data/performance";
 import { groupStats, stockAges } from "@/lib/domain/performance";
 import { formatCents } from "@/lib/money";
+import { vuesParId } from "@/lib/revers/vues";
 import { StatsSheet } from "./stats-sheet";
 import { AllShopsMoney } from "@/components/shops/all-shops-money";
 
@@ -20,7 +21,7 @@ export default function PerformancePage({
     <>
       <PageHeader
         title="Performance"
-        description="Recopie ici les vues et favoris que Vinted affiche sous chaque annonce : Vendia te dit quoi faire de chacune. Plus bas, ce qui se vend le mieux. Vendia ne lit pas Vinted et n’y change rien."
+        description="Recopiez les vues et les favoris que Vinted affiche sous chaque annonce : Vendia dit quoi faire de chacune. Plus bas, ce qui se vend le mieux."
       />
       <Suspense fallback={null}>
         <AllShopsMoney period="depuis le début" />
@@ -41,46 +42,23 @@ async function now() {
 }
 
 async function Listings() {
-  const rows = await listPerformance(await now());
+  const [rows, vues] = await Promise.all([now().then(listPerformance), vuesParId()]);
   if (rows === null) return <EmptyState title="Base de données non branchée" />;
   if (rows.length === 0)
     return (
       <EmptyState title="Aucune annonce en vente">
-        Après avoir publié un article sur Vinted, clique « Marquer en vente »
+        Après avoir publié un article sur Vinted, cliquez « Marquer en vente »
         sur sa fiche : il apparaîtra ici.
       </EmptyState>
     );
-  const count = (k: string) => rows.filter((r) => r.verdict.kind === k).length;
   const todo = rows.filter((r) => !r.todayDone).length;
   return (
-    <section className="flex flex-col gap-3">
-      <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-        <Kpi
-          label="En vente"
-          value={rows.length}
-          hint={
-            todo
-              ? `${todo} sans relevé aujourd’hui`
-              : "toutes relevées aujourd’hui"
-          }
-        />
-        <Kpi
-          label="Des gens hésitent"
-          value={count("hesitent")}
-          hint="favoris sans vente"
-        />
-        <Kpi
-          label="Vues pas aimées"
-          value={count("pas_aimee")}
-          hint="photo 1 ou prix"
-        />
-        <Kpi
-          label="Peu vues"
-          value={count("peu_vue")}
-          hint="titre, catégorie, photo"
-        />
-      </div>
-      <StatsSheet rows={rows} />
+    <section className="flex flex-col gap-5">
+      <h2 className="rv-h2">
+        {rows.length} annonce{rows.length > 1 ? "s" : ""} en vente
+        {todo ? `, ${todo} sans chiffres aujourd’hui` : ", toutes relevées aujourd’hui"}
+      </h2>
+      <StatsSheet rows={rows} vues={vues} />
     </section>
   );
 }
@@ -111,13 +89,6 @@ async function Report({
   const avgDelay = delays.length
     ? Math.round(delays.reduce((a, b) => a + b, 0) / delays.length)
     : null;
-  const tab = (on: boolean) =>
-    cn(
-      "rounded-md border px-3 py-1.5 text-[13px] font-[550] no-underline transition-colors",
-      on
-        ? "border-ink bg-ink text-white"
-        : "border-line-strong bg-surface text-muted hover:bg-sunken",
-    );
 
   const noCost = report.stock.filter((r) => r.purchaseCents == null).length;
   const stockHint = noCost
@@ -126,18 +97,18 @@ async function Report({
 
   if (report.sold.length === 0)
     return (
-      <section className="flex flex-col gap-3">
-        <h2 className="m-0 text-[17px] font-[650] tracking-[-0.01em]">
+      <section className="flex flex-col gap-5">
+        <h2 className="rv-h2">
           Ce qui se vend
         </h2>
-        <div className="grid gap-2 sm:grid-cols-[2fr_1fr]">
+        <div className="grid gap-8 sm:grid-cols-[2fr_1fr]">
           <Card className="justify-center">
-            <p className="m-0 text-sm font-[550]">
+            <p className="m-0 text-sm font-bold">
               Pas encore de vente notée dans Vendia.
             </p>
             <p className="m-0 mt-1 text-sm text-muted">
-              Dès que tu cliques « Marquer vendu » sur une fiche, tu verras ici
-              ton bénéfice, le temps pour vendre, et quelles catégories et
+              Dès que vous cliquez « Marquer vendu » sur une fiche, vous verrez ici
+              votre bénéfice, le temps pour vendre, et quelles catégories et
               marques rapportent le plus.
             </p>
           </Card>
@@ -149,9 +120,9 @@ async function Report({
         </div>
         {noCost ? (
           <p className="m-0 text-xs text-subtle">
-            Pour un bénéfice juste, ajoute les prix d’achat manquants en une
+            Pour un bénéfice juste, ajoutez les prix d’achat manquants en une
             fois avec{" "}
-            <Link href="/articles/en-lot" className="text-pin">
+            <Link href="/articles/en-lot" className="rv-lien">
               Modifier plusieurs
             </Link>{" "}
             (un prix pour chacun, ou le total d’un lot réparti).
@@ -161,11 +132,11 @@ async function Report({
     );
 
   return (
-    <section className="flex flex-col gap-3">
-      <h2 className="m-0 text-[17px] font-[650] tracking-[-0.01em]">
+    <section className="flex flex-col gap-5">
+      <h2 className="rv-h2">
         Ce qui se vend
       </h2>
-      <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+      <div className="grid grid-cols-2 gap-x-6 gap-y-8 sm:grid-cols-4">
         <Kpi
           label="Ventes"
           value={report.sold.length}
@@ -184,7 +155,7 @@ async function Report({
         <Kpi
           label="Temps moyen de vente"
           value={avgDelay != null ? `${avgDelay} j` : "—"}
-          hint="de « en vente » à « vendu »"
+          hint="de « en vente » à « vendu »"
         />
         <Kpi
           label="Argent dans le stock"
@@ -196,18 +167,20 @@ async function Report({
       <Card>
         <CardTitle
           aside={
-            <span className="flex gap-1.5">
+            <span className="flex gap-1">
               <Link
                 href="/performance"
                 scroll={false}
-                className={tab(by === "category")}
+                className="rv-puce"
+                data-on={by === "category" || undefined}
               >
                 Par catégorie
               </Link>
               <Link
                 href="/performance?par=marque"
                 scroll={false}
-                className={tab(by === "brand")}
+                className="rv-puce"
+                data-on={by === "brand" || undefined}
               >
                 Par marque
               </Link>
@@ -224,42 +197,42 @@ async function Report({
           <div className="-mx-1 overflow-x-auto">
             <table className="w-full min-w-[620px] border-collapse text-sm">
               <thead>
-                <tr className="text-left text-xs text-subtle">
-                  <th className="px-1 py-2 font-[550]">
+                <tr className="text-left text-xs">
+                  <th className="px-1 py-3 font-bold">
                     {by === "brand" ? "Marque" : "Catégorie"}
                   </th>
-                  <th className="px-1 py-2 text-right font-[550]">Vendus</th>
-                  <th className="px-1 py-2 text-right font-[550]">En stock</th>
-                  <th className="px-1 py-2 text-right font-[550]">
+                  <th className="px-1 py-3 text-right font-bold">Vendus</th>
+                  <th className="px-1 py-3 text-right font-bold">En stock</th>
+                  <th className="px-1 py-3 text-right font-bold">
                     Taux de vente
                   </th>
-                  <th className="px-1 py-2 text-right font-[550]">Encaissé</th>
-                  <th className="px-1 py-2 text-right font-[550]">Bénéfice</th>
-                  <th className="px-1 py-2 text-right font-[550]">Vendu en</th>
+                  <th className="px-1 py-3 text-right font-bold">Encaissé</th>
+                  <th className="px-1 py-3 text-right font-bold">Bénéfice</th>
+                  <th className="px-1 py-3 text-right font-bold">Vendu en</th>
                 </tr>
               </thead>
               <tbody>
                 {groups.slice(0, 40).map((g) => (
                   <tr key={g.name} className="border-t border-line">
-                    <td className="max-w-[220px] truncate px-1 py-2 font-[550]">
+                    <td className="max-w-[220px] truncate px-1 py-3 font-bold">
                       {g.name}
                     </td>
-                    <td className="px-1 py-2 text-right tabular-nums">
+                    <td className="px-1 py-3 text-right tabular-nums">
                       {g.sold}
                     </td>
-                    <td className="px-1 py-2 text-right tabular-nums">
+                    <td className="px-1 py-3 text-right tabular-nums">
                       {g.inStock}
                     </td>
-                    <td className="px-1 py-2 text-right tabular-nums">
+                    <td className="px-1 py-3 text-right tabular-nums">
                       {g.sold + g.inStock ? `${g.sellThrough} %` : "—"}
                     </td>
-                    <td className="px-1 py-2 text-right tabular-nums">
+                    <td className="px-1 py-3 text-right tabular-nums">
                       {formatCents(g.revenueCents, { round: true })}
                     </td>
                     <td
                       className={cn(
-                        "px-1 py-2 text-right tabular-nums font-[550]",
-                        g.profitCents < 0 && "text-[#a1281b]",
+                        "px-1 py-3 text-right tabular-nums font-bold",
+                        g.profitCents < 0 && "text-danger",
                       )}
                     >
                       {formatCents(g.profitCents, { round: true })}
@@ -270,7 +243,7 @@ async function Report({
                         </span>
                       ) : null}
                     </td>
-                    <td className="px-1 py-2 text-right tabular-nums">
+                    <td className="px-1 py-3 text-right tabular-nums">
                       {g.avgDaysToSell != null ? `${g.avgDaysToSell} j` : "—"}
                     </td>
                   </tr>
@@ -297,17 +270,17 @@ async function Report({
               <li
                 key={a.label}
                 className={cn(
-                  "flex flex-col gap-1 rounded-md border px-3 py-2.5",
+                  "flex flex-col gap-1 px-4 py-4",
                   i === 3 && a.count
-                    ? "border-[#f3d6a6] bg-[#fdf5e6]"
-                    : "border-line",
+                    ? "bg-jaune"
+                    : "bg-sunken",
                 )}
               >
-                <span className="text-xs text-subtle">{a.label}</span>
-                <span className="text-lg font-[650] tabular-nums">
+                <span className="text-sm font-bold">{a.label}</span>
+                <span className="rv-x text-[40px] tabular-nums">
                   {a.count}
                 </span>
-                <span className="text-xs text-subtle">
+                <span className="text-xs">
                   {formatCents(a.costCents, { round: true })} d’achat
                 </span>
               </li>

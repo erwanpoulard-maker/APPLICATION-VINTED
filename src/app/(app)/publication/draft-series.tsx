@@ -1,18 +1,23 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
-import Link from "next/link";
-import { Button } from "@/components/ui/button";
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { useRouter } from "next/navigation";
+import { Button, ButtonLink } from "@/components/ui/button";
+import { cn } from "@/components/ui/cn";
+import { dire } from "@/components/ui/toast";
+import { Vetement } from "@/components/revers/vetement";
+import { formatCentsShort } from "@/lib/money";
+import { teinte } from "@/lib/revers/champs";
+import type { Piece } from "@/lib/revers/piece";
 import { plural } from "@/lib/text/plural";
+import { moveItem } from "../articles/status-actions";
+import { Brouillon } from "./brouillon";
 import { VINTED_SELL_URL } from "@/lib/extension/listing";
 import { askExtension, readVintedDrafts, toJpegDataUrl, type VintedDraft, shopForExtension } from "@/lib/extension/bridge";
 import { useExtension } from "@/components/extension/use-extension";
 import { loadVintedListing } from "./serie-actions";
 
-export interface SeriesItem {
-  code: string;
-  title: string;
-  thumbUrl: string | null;
+export interface SeriesItem extends Pick<Piece, "id" | "code" | "titre" | "taille" | "prix" | "champ" | "img" | "aDetourer"> {
   /** Ce qui manque encore : l'article part quand même, Vinted gardera un brouillon incomplet. */
   missing?: string[];
 }
@@ -39,10 +44,14 @@ const PAUSES: [number, string][] = [
   [180, "3 minutes"],
   [300, "5 minutes"],
 ];
+const PAUSE_DEFAUT = 90;
 const savedPause = () => {
-  const v = typeof window === "undefined" ? null : Number(window.localStorage.getItem(PAUSE_STORE));
-  return v !== null && PAUSES.some(([s]) => s === v) ? v : 90;
+  // Rien de choisi (null) n'est pas « aucune pause » (0).
+  const brut = window.localStorage.getItem(PAUSE_STORE);
+  const v = brut === null ? NaN : Number(brut);
+  return PAUSES.some(([s]) => s === v) ? v : PAUSE_DEFAUT;
 };
+const sansAbonnement = () => () => {};
 const pauseLabel = (sec: number) => PAUSES.find(([s]) => s === sec)?.[1] ?? `${sec} s`;
 const newSeriesId = () => Math.random().toString(36).slice(2, 10);
 // Lu seulement côté navigateur ; au premier rendu « series » est encore vide, donc rien ne diffère du serveur.
@@ -55,17 +64,18 @@ const savedSeriesId = () => (typeof window === "undefined" ? null : window.local
  */
 export function DraftSeries({ items, noPhoto = 0 }: { items: SeriesItem[]; noPhoto?: number }) {
   const ext = useExtension();
-  const [open, setOpen] = useState(false);
   const [picked, setPicked] = useState<Set<string>>(() => new Set(items.map((i) => i.code)));
   const [series, setSeries] = useState<ExtSeries | null>(null);
   const [mine, setMine] = useState<string | null>(savedSeriesId);
-  const [pauseSec, setPauseSec] = useState<number>(savedPause);
+  const pauseGardee = useSyncExternalStore(sansAbonnement, savedPause, () => PAUSE_DEFAUT);
+  const [pauseChoisie, setPauseSec] = useState<number | null>(null);
+  const pauseSec = pauseChoisie ?? pauseGardee;
   const [preparing, setPreparing] = useState<string | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
   const sent = useRef<string | null>(null);
   const [summary, setSummary] = useState<Record<string, VintedDraft> | null>(null);
 
-  const titleOf = useCallback((code: string) => items.find((i) => i.code === code)?.title ?? code, [items]);
+  const titleOf = useCallback((code: string) => items.find((i) => i.code === code)?.titre ?? code, [items]);
 
   /** Prépare l'article n° index de la série et le passe à l'extension. */
   const sendItem = useCallback(async (s: ExtSeries) => {
@@ -149,158 +159,169 @@ export function DraftSeries({ items, noPhoto = 0 }: { items: SeriesItem[]; noPho
     if (r) setSeries(r.series);
   }
 
-  if (items.length === 0 && !ours) return null;
-  if (ext.kind === "phone" || ext.kind === "browser" || ext.kind === "missing") {
-    return (
-      <p className="m-0 text-sm text-subtle">
-        Brouillons en série : depuis l’ordinateur, avec l’extension Vendia.{" "}
-        {ext.kind === "missing" ? <Link href="/extension">Installer l’extension</Link> : null}
-      </p>
-    );
+  /** Il a publié ses brouillons sur Vinted : on note tout en vente ici, avec un retour en arrière. */
+  const router = useRouter();
+  const [notant, setNotant] = useState(false);
+  async function toutPublie(codes: string[]) {
+    const ids = codes.flatMap((c) => items.find((i) => i.code === c)?.id ?? []);
+    setNotant(true);
+    const erreurs = (await Promise.all(ids.map((id) => moveItem(id, "publie")))).filter((r) => r.error).length;
+    setNotant(false);
+    if (erreurs) return setProblem(`${plural(erreurs, "article(s)")} non notés en vente, réessayez`);
+    oublier();
+    router.refresh();
+    dire(`${plural(ids.length, "article(s)")} en vente`, async () => {
+      await Promise.all(ids.map((id) => moveItem(id, "pret")));
+      router.refresh();
+    });
+  }
+  function oublier() {
+    window.localStorage.removeItem(STORE);
+    setMine(null);
+    setSummary(null);
+    sent.current = null;
   }
 
-  // Série en cours ou arrêtée.
-  if (ours) {
-    const done = ours.index >= ours.total;
-    return (
-      <div className="flex flex-col gap-2 rounded-md border border-line bg-sunken px-3 py-2.5 text-sm">
-        <div className="flex flex-wrap items-center gap-3">
-          <b>
-            {done
-              ? `Série terminée : ${plural(ours.total, "article(s)")}.`
-              : ours.stopped
-                ? `Série arrêtée à ${ours.index + 1} sur ${ours.total}.`
-                : `Série en cours : ${ours.index + 1} sur ${ours.total}`}
-          </b>
-          <progress max={ours.total} value={ours.index} className="h-2 w-40" />
-          {running ? (
-            <>
-              <span className="text-subtle">{preparing ?? `${ours.codes[ours.index]} · ${titleOf(ours.codes[ours.index])}`}</span>
-              <Button type="button" onClick={stop}>
-                Arrêter la série
-              </Button>
-            </>
-          ) : null}
-          {ours.stopped && !done ? (
-            <Button type="button" variant="primary" onClick={() => start(ours.codes, ours.index, ours.id)}>
-              Reprendre ({ours.codes[ours.index]})
-            </Button>
-          ) : null}
-          {done || ours.stopped ? (
-            <Button
-              type="button"
-              onClick={() => {
-                window.localStorage.removeItem(STORE);
-                setMine(null);
-                sent.current = null;
-              }}
-            >
-              Nouvelle série
-            </Button>
-          ) : null}
-        </div>
-        {summary && ours ? (
-          <ul className="m-0 flex list-none flex-col gap-0.5 p-0 text-xs">
-            {ours.codes.map((c) => {
-              const d = summary[c];
-              return (
-                <li key={c}>
-                  <Link href={`/articles/${c}`} className="font-mono">
-                    {c}
-                  </Link>{" "}
-                  {titleOf(c) !== c ? titleOf(c) : ""} :{" "}
-                  {!d ? (
-                    <span className="text-subtle">passé, pas de brouillon</span>
-                  ) : d.missing.length ? (
-                    <span className="text-[#6b3d06]">à compléter sur Vinted : {d.missing.join(", ")}</span>
-                  ) : (
-                    <span className="text-[#14432f]">brouillon complet</span>
-                  )}
-                </li>
-              );
-            })}
-          </ul>
-        ) : null}
-        {running ? (
-          <p className="m-0 text-xs text-subtle">
-            Chaque article est rempli puis enregistré en brouillon, même s’il manque une information, et le suivant s’ouvre tout seul
-            {ours.pauseSec ? ` après une pause de ${pauseLabel(ours.pauseSec)} (compte à rebours dans Vinted, bouton « Passer la pause »)` : ""}. Rien n’est publié. Garde
-            cette page Vendia ouverte et ne touche pas l’onglet Vinted pendant la série. Si rien ne bouge,{" "}
-            <button type="button" className="underline" onClick={() => start(ours.codes, ours.index, ours.id)}>
-              rouvrir Vinted sur {ours.codes[ours.index]}
-            </button>
-            .
-          </p>
-        ) : null}
-        {problem ? <p className="m-0 text-[#a1281b]">Problème : {problem}.</p> : null}
-      </div>
-    );
-  }
-
+  const [vu, setVu] = useState<string | null>(null);
   const chosen = items.filter((i) => picked.has(i.code));
+  const enCours = ours && !finished ? ours.codes[ours.index] : null;
+  const montre = items.find((i) => i.code === (running ? enCours : vu)) ?? items[0];
+  const horsPc = ext.kind === "phone" || ext.kind === "browser" || ext.kind === "missing";
+  const minutes = Math.max(1, Math.round((chosen.length * 12 + (chosen.length - 1) * pauseSec) / 60));
+
+  const titre = !ours
+    ? `${plural(items.length, "brouillon(s)")} à préparer`
+    : finished
+      ? "À vous de publier"
+      : ours.stopped
+        ? `Série arrêtée à ${ours.index + 1} sur ${ours.total}`
+        : `Brouillon ${ours.index + 1} sur ${ours.total}`;
+
+  const etat = (code: string) => {
+    if (!ours || !ours.codes.includes(code)) return null;
+    const rang = ours.codes.indexOf(code);
+    if (rang === ours.index && !ours.stopped) return "En cours";
+    if (rang >= ours.index) return null;
+    const d = summary?.[code];
+    if (finished && summary && !d) return "Pas de brouillon";
+    return d?.missing.length ? "À finir sur Vinted" : "En brouillon";
+  };
+
   return (
-    <div className="flex flex-col gap-2 rounded-md border border-line bg-sunken px-3 py-2.5 text-sm">
-      <div className="flex flex-wrap items-center gap-3">
-        <Button type="button" variant="primary" onClick={() => setOpen((o) => !o)} disabled={ext.kind === "checking"}>
-          Mettre en brouillon en série…
-        </Button>
-        <span className="text-xs text-subtle">
-          Les articles cochés passent dans Vinted l’un après l’autre et sont enregistrés en brouillon, même incomplets. Rien n’est publié : tu termines et
-          publies toi-même depuis tes brouillons Vinted.
-        </span>
-        {noPhoto ? (
-          <span className="basis-full text-xs text-warn-ink">
-            Mis de côté : {plural(noPhoto, "article(s)")} sans aucune photo. Vinted n’enregistre pas une annonce sans photo, ajoute au moins une photo d’abord.
-          </span>
-        ) : null}
-      </div>
-      {open ? (
-        <>
-          <div className="flex gap-3 text-xs">
-            <button type="button" className="underline" onClick={() => setPicked(new Set(items.map((i) => i.code)))}>
-              Tout cocher
-            </button>
-            <button type="button" className="underline" onClick={() => setPicked(new Set())}>
-              Tout décocher
-            </button>
-          </div>
-          <ul className="m-0 flex max-h-80 list-none flex-col overflow-auto p-0">
-            {items.map((i) => (
-              <li key={i.code} className="border-b border-line last:border-0">
-                <label className="flex cursor-pointer items-center gap-3 py-1.5">
+    <div className="rv-envoi rv-plein">
+      <div className="rv-g">
+        <h1>{titre}</h1>
+        <p>
+          {finished
+            ? "Les brouillons sont dans votre compte Vinted. Relisez-les et cliquez sur « Ajouter ». Ensuite, dites-le ici."
+            : running
+              ? "Gardez cette page ouverte et ne touchez pas à l’onglet Vinted. Rien n’est publié."
+              : "Vendia remplit, vous relisez et vous publiez. Rien ne part sans vous."}
+        </p>
+        <ol className="rv-queue">
+          {items.map((i) => {
+            const e = etat(i.code);
+            const fait = e === "En brouillon" || e === "À finir sur Vinted";
+            return (
+              <li key={i.code} className={cn(i.code === enCours && running && "rv-la", !ours && !horsPc && !picked.has(i.code) && "rv-non", montre?.code === i.code && "rv-vu")}>
+                {!ours && !horsPc ? (
                   <input
                     type="checkbox"
+                    aria-label={`Mettre ${i.titre} dans la série`}
                     checked={picked.has(i.code)}
-                    onChange={(e) =>
+                    onChange={(ev) =>
                       setPicked((p) => {
                         const n = new Set(p);
-                        if (e.target.checked) n.add(i.code);
+                        if (ev.target.checked) n.add(i.code);
                         else n.delete(i.code);
                         return n;
                       })
                     }
                   />
-                  {i.thumbUrl ? (
-                    // eslint-disable-next-line @next/next/no-img-element
-                    <img src={i.thumbUrl} alt="" className="h-8 w-8 rounded-sm object-cover" />
-                  ) : null}
-                  <span className="font-mono text-xs text-subtle">{i.code}</span>
-                  <span className="truncate">{i.title}</span>
-                  {i.missing?.length ? <span className="shrink-0 text-xs text-warn-ink">incomplet : manque {i.missing.join(", ")}</span> : null}
-                </label>
+                ) : null}
+                <button type="button" className="rv-ligne" onClick={() => setVu(i.code)} aria-pressed={montre?.code === i.code}>
+                  <span className="rv-c rv-revers" style={{ ...teinte(i.champ), "--f": fait ? "24px" : "0px", "--rev": "var(--color-ink)" } as React.CSSProperties}>
+                    <Vetement piece={i} />
+                  </span>
+                  <span className="rv-n">
+                    {i.titre}
+                    <small>
+                      {i.missing?.length
+                        ? `manque ${i.missing.join(", ")}`
+                        : [i.taille, i.prix ? `${formatCentsShort(i.prix)} €` : null].filter(Boolean).join(", ")}
+                    </small>
+                  </span>
+                </button>
+                {e ? <span className="rv-s">{e}</span> : null}
               </li>
-            ))}
-          </ul>
-          <div className="flex flex-wrap items-center gap-3">
-            <label className="flex items-center gap-2 text-sm">
-              Pause entre deux brouillons :
+            );
+          })}
+        </ol>
+        {noPhoto ? (
+          <p className="mb-5!">
+            {plural(noPhoto, "article(s)")} sans aucune photo {noPhoto > 1 ? "restent" : "reste"} de côté : Vinted n’enregistre pas une annonce sans photo.
+          </p>
+        ) : null}
+
+        {horsPc ? (
+          <div className="rv-suivre">
+            {ext.kind === "missing" ? (
+              <>
+                <ButtonLink href="/extension" variant="primary">
+                  Installer l’extension
+                </ButtonLink>
+                <span>C’est elle qui remplit Vinted à votre place. Une seule fois, 5 minutes.</span>
+              </>
+            ) : (
+              <span>La série se lance depuis l’ordinateur, dans Chrome, avec l’extension Vendia.</span>
+            )}
+          </div>
+        ) : finished && ours ? (
+          <div className="rv-suivre">
+            <Button type="button" variant="primary" disabled={notant} onClick={() => toutPublie(ours.codes.filter((c) => !summary || summary[c]))}>
+              {notant ? "Un instant…" : "Je les ai publiés"}
+            </Button>
+            <button type="button" className="rv-lien" onClick={oublier}>
+              Pas encore, nouvelle série
+            </button>
+          </div>
+        ) : ours?.stopped ? (
+          <div className="rv-suivre">
+            <Button type="button" variant="primary" onClick={() => start(ours.codes, ours.index, ours.id)}>
+              Reprendre à {titleOf(ours.codes[ours.index])}
+            </Button>
+            <button type="button" className="rv-lien" onClick={oublier}>
+              Nouvelle série
+            </button>
+          </div>
+        ) : ours ? (
+          <>
+            <div className="rv-avance" aria-hidden="true">
+              <i style={{ transform: `scaleX(${ours.index / ours.total})` }} />
+            </div>
+            <div className="rv-suivre">
+              <Button type="button" onClick={stop}>
+                Arrêter la série
+              </Button>
+              <span aria-live="polite">{preparing ?? (ours.pauseSec ? `Une pause de ${pauseLabel(ours.pauseSec)} entre deux, le compte à rebours est dans Vinted.` : "Le suivant s’ouvre tout seul.")}</span>
+              <button type="button" className="rv-lien" onClick={() => start(ours.codes, ours.index, ours.id)}>
+                Rien ne bouge ? Rouvrir Vinted
+              </button>
+            </div>
+          </>
+        ) : (
+          <div className="rv-suivre">
+            <Button type="button" variant="primary" disabled={!chosen.length || ext.kind === "checking"} onClick={() => start(chosen.map((i) => i.code), 0)}>
+              {chosen.length === items.length ? "Lancer la série" : `Lancer la série (${chosen.length})`}
+            </Button>
+            <label>
+              Pause entre deux
               <select
                 value={pauseSec}
                 onChange={(e) => {
                   setPauseSec(Number(e.target.value));
                   window.localStorage.setItem(PAUSE_STORE, e.target.value);
                 }}
-                className="h-[34px] rounded-md border border-line bg-surface px-2"
               >
                 {PAUSES.map(([sec, label]) => (
                   <option key={sec} value={sec}>
@@ -309,18 +330,21 @@ export function DraftSeries({ items, noPhoto = 0 }: { items: SeriesItem[]; noPho
                 ))}
               </select>
             </label>
-            {chosen.length > 1 ? (
-              <span className="text-xs text-subtle">
-                Environ {Math.max(1, Math.round((chosen.length * 12 + (chosen.length - 1) * pauseSec) / 60))} min pour {plural(chosen.length, "article(s)")}.
-              </span>
+            {chosen.length > 1 ? <span>Environ {minutes} min en tout.</span> : null}
+            {items.length > 1 ? (
+              <button type="button" className="rv-lien" onClick={() => setPicked(new Set(chosen.length === items.length ? [] : items.map((i) => i.code)))}>
+                {chosen.length === items.length ? "Tout décocher" : "Tout cocher"}
+              </button>
             ) : null}
-            <Button type="button" variant="primary" disabled={!chosen.length} onClick={() => start(chosen.map((i) => i.code), 0)}>
-              Lancer la série ({plural(chosen.length, "article(s)")})
-            </Button>
           </div>
-        </>
-      ) : null}
-      {problem ? <p className="m-0 text-[#a1281b]">Problème : {problem}.</p> : null}
+        )}
+        {problem ? (
+          <p role="alert" className="mt-4! font-bold text-danger">
+            Problème : {problem}.
+          </p>
+        ) : null}
+      </div>
+      {montre ? <Brouillon key={montre.code} item={montre} remplir={running} manqueVinted={summary?.[montre.code]?.missing} /> : null}
     </div>
   );
 }

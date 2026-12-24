@@ -15,10 +15,7 @@ export const metadata = { title: "Réglages" };
 export default function SettingsPage() {
   return (
     <>
-      <PageHeader title="Réglages" description="Modèles d’annonce, marge minimale, rappels, catégories et mesures." />
-      <p className="m-0 text-sm text-subtle">
-        <a href="/bienvenue#revoir" className="font-semibold text-pin-ink">Revoir l’intro de Vendia</a> (l’animation d’entrée, vue une seule fois).
-      </p>
+      <PageHeader title="Réglages" description="Vos annonces, votre marge minimale, les rappels et votre mot de passe." />
       <Suspense fallback={<Skeleton className="h-96" />}>
         <SettingsContent />
       </Suspense>
@@ -31,9 +28,9 @@ async function SettingsContent() {
   const s = data?.settings;
 
   return (
-    <div className="flex flex-col gap-4">
+    <div className="rv-reglages">
       <Card id="modeles">
-        <CardTitle aside="utilisés sur chaque fiche article, prêts à copier dans Vinted">Titre et description des annonces</CardTitle>
+        <CardTitle aside="utilisés sur chaque fiche, repris par l’extension">Titre et description des annonces</CardTitle>
         <TemplateEditor title={templates.titre} description={templates.description} />
       </Card>
 
@@ -43,11 +40,11 @@ async function SettingsContent() {
       </Card>
 
       <Card>
-        <CardTitle>Atelier</CardTitle>
+        <CardTitle aside="numérotation et rappels">Articles</CardTitle>
         <div className="flex flex-col gap-4">
           <p className="m-0 text-sm">
             <span className="text-subtle">Numéro des articles : </span>
-            <span className="font-mono font-[550]">{s ? `${s.item_code_prefix}-0001, prochain n° ${s.next_item_number}` : "A-0001"}</span>
+            <span className="font-bold">{s ? `${s.item_code_prefix}-0001, prochain n° ${s.next_item_number}` : "A-0001"}</span>
           </p>
           <ReminderForm initial={s?.reminder_default_days ?? 21} />
         </div>
@@ -56,10 +53,10 @@ async function SettingsContent() {
       <Card>
         <CardTitle aside="catalogue Vinted : chaque catégorie apparaît ici dès qu’un article l’utilise">Catégories utilisées et mesures</CardTitle>
         {data && data.categories.some((c) => c.account_id) ? (
-          <ul className="m-0 grid list-none gap-3 p-0 sm:grid-cols-2">
+          <ul className="m-0 grid list-none gap-x-8 p-0 sm:grid-cols-2">
             {data.categories.filter((c) => c.account_id).map((c) => (
-              <li key={c.id} className="rounded-md border border-line bg-sunken px-3 py-2.5 text-sm">
-                <span className="font-[550]">{c.name}</span>
+              <li key={c.id} className="border-b border-line py-3">
+                <span className="font-bold">{c.name}</span>
                 <span className="block text-xs text-subtle">
                   {c.measure_definitions.length
                     ? [...c.measure_definitions]
@@ -85,10 +82,19 @@ async function SettingsContent() {
         <CardTitle aside="pour un gros lot d’articles">Import Excel</CardTitle>
         <p className="m-0 text-sm text-muted">
           Les mesures se remplissent par Excel sur la page{" "}
-          <Link href="/mesures" className="font-[550] text-ink underline">
+          <Link href="/mesures" className="rv-lien">
             Mesures à saisir
           </Link>
           {" "}: le fichier à remplir liste vos articles avec leur numéro. Les articles eux-mêmes se créent depuis l’import de photos.
+        </p>
+      </Card>
+
+      <Card>
+        <CardTitle aside="l’animation d’entrée">Ouverture de Vendia</CardTitle>
+        <p className="m-0">
+          <Link href="/?ouverture=1" className="rv-lien">
+            Revoir l’ouverture
+          </Link>
         </p>
       </Card>
     </div>

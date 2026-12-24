@@ -39,12 +39,12 @@ export function PhotosToggle({ code, count }: { code: string; count?: number }) 
           setOpen(next);
           if (next && !data) void load();
         }}
-        className="h-9 rounded-md border border-line-strong bg-surface px-3 text-[13px] font-[550] hover:bg-pin-soft"
+        className="rv-lien"
       >
-        📷 Photos{count != null ? ` (${count})` : ""} {open ? "▴" : "▾"}
+        {open ? "Fermer les photos" : `Photos${count != null ? ` (${count})` : ""}`}
       </button>
       {open ? (
-        <div className="basis-full rounded-md border border-line bg-sunken/50 p-3">
+        <div className="basis-full bg-sunken p-4">
           {loading && !data ? <p className="m-0 text-sm text-subtle">Chargement des photos…</p> : null}
           {error ? <p className="m-0 text-sm text-warn-ink">{error}</p> : null}
           {data ? (

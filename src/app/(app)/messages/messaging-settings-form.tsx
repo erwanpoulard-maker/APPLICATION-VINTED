@@ -14,7 +14,7 @@ const DAYS = [
   { v: 6, l: "sam" },
   { v: 0, l: "dim" },
 ];
-const INPUT = "h-8 rounded-md border border-line-strong bg-surface px-2 text-sm tabular-nums outline-none focus:border-pin";
+const INPUT = "tabular-nums";
 
 export function MessagingSettingsForm({ initial }: { initial: MessagingSettings }) {
   const [state, action, pending] = useActionState<FormState, FormData>(saveMessagingSettings, {});
@@ -25,7 +25,7 @@ export function MessagingSettingsForm({ initial }: { initial: MessagingSettings 
         Je dépose mes colis le
         <span className="flex flex-wrap gap-1">
           {DAYS.map((d) => (
-            <label key={d.v} className="flex cursor-pointer items-center rounded-md border border-line-strong px-2 py-1 text-xs has-[:checked]:border-pin has-[:checked]:bg-pin-soft">
+            <label key={d.v} className="flex cursor-pointer items-center border border-line-strong px-2 py-1 text-xs has-[:checked]:border-pin has-[:checked]:bg-pin-soft">
               <input type="checkbox" name="ship_days" value={d.v} defaultChecked={initial.shippingDays.includes(d.v)} className="sr-only" />
               {d.l}
             </label>
@@ -35,7 +35,7 @@ export function MessagingSettingsForm({ initial }: { initial: MessagingSettings 
         <input name="cutoff" type="time" defaultValue={initial.cutoff} aria-label="Heure limite de dépôt" className={INPUT} />
       </div>
       <div className="flex flex-col gap-1.5">
-        <span>Mes remises lot réglées dans Vinted (Vinted les applique tout seul ; recopiez-les ici) :</span>
+        <span>Mes remises lot réglées dans Vinted (Vinted les applique tout seul ; recopiez-les ici) :</span>
         {rows.map((r, i) => (
           <span key={i} className="flex items-center gap-2">
             dès
@@ -52,7 +52,7 @@ export function MessagingSettingsForm({ initial }: { initial: MessagingSettings 
         {state.saved && !pending ? <span className="text-xs text-pin-ink">Enregistré</span> : null}
       </span>
       {!initial.dbReady ? <p className="m-0 text-xs text-subtle">Valeurs par défaut affichées : modifiables une fois la base mise à jour.</p> : null}
-      {state.error ? <p className="m-0 rounded-sm border px-2 py-1 text-xs tone-orange">{state.error}</p> : null}
+      {state.error ? <p className="m-0 border px-2 py-1 text-xs tone-orange">{state.error}</p> : null}
     </form>
   );
 }

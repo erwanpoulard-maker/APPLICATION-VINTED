@@ -9,19 +9,18 @@ import { cn } from "@/components/ui/cn";
 import type { StorageRow } from "@/lib/data/storage";
 import { PhotoCheckNote } from "../articles/photo-check-note";
 import { saveLocation } from "./actions";
+import { Vignette } from "@/components/revers/vignette";
+import type { Vue } from "@/lib/revers/vues";
 import { EditableRow } from "@/components/ui/edit-on-double-click";
 
 type RowState = "saving" | "saved" | { error: string };
-
-const INPUT =
-  "h-[38px] w-full rounded-md border border-line-strong bg-surface px-3 text-sm text-ink outline-none focus:border-pin focus:shadow-[0_0_0_3px_rgb(14_107_79/0.15)]";
 
 /**
  * Saisie des emplacements au clavier : tapez « Bac 3 », Entrée enregistre et
  * passe à l'article suivant. Ctrl+D recopie l'emplacement de l'article du dessus.
  * Cochez plusieurs articles pour les ranger d'un coup.
  */
-export function StorageSheet({ rows, known }: { rows: StorageRow[]; known: string[] }) {
+export function StorageSheet({ rows, known, vues = {} }: { rows: StorageRow[]; known: string[]; vues?: Record<string, Vue> }) {
   const [values, setValues] = useState<Record<string, string>>(() => Object.fromEntries(rows.map((r) => [r.id, r.location ?? ""])));
   const [saved, setSaved] = useState<Record<string, string>>(() => Object.fromEntries(rows.map((r) => [r.id, r.location ?? ""])));
   const [state, setState] = useState<Record<string, RowState>>({});
@@ -67,7 +66,7 @@ export function StorageSheet({ rows, known }: { rows: StorageRow[]; known: strin
     setSaved((s) => ({ ...s, ...Object.fromEntries(ids.map((id) => [id, loc])) }));
     setState((s) => ({ ...s, ...Object.fromEntries(ids.map((id) => [id, "saved" as const])) }));
     remember(r.location);
-    setBulkMsg(`✓ ${ids.length} article${ids.length > 1 ? "s" : ""} ${loc ? `rangé${ids.length > 1 ? "s" : ""} dans « ${loc} »` : "sans emplacement"}`);
+    setBulkMsg(`${ids.length} article${ids.length > 1 ? "s" : ""} ${loc ? `rangé${ids.length > 1 ? "s" : ""} dans « ${loc} »` : "sans emplacement"}`);
   };
 
   const allChecked = checked.size === rows.length && rows.length > 0;
@@ -81,15 +80,15 @@ export function StorageSheet({ rows, known }: { rows: StorageRow[]; known: strin
         ))}
       </datalist>
 
-      <div className="flex flex-wrap items-center gap-2 rounded-lg border border-line bg-surface px-4 py-3">
+      <div className="rv-lot" data-on={checked.size > 0 || undefined}>
         {checked.size === 0 ? (
-          <span className="text-sm text-subtle">
-            <span className="md:hidden">Touchez le champ « Emplacement » d’un article pour le ranger, ou cochez-en plusieurs pour les ranger au même endroit d’un coup.</span>
+          <span>
+            <span className="md:hidden">Touchez la case « Bac » d’un article pour le ranger, ou cochez-en plusieurs pour les ranger au même endroit d’un coup.</span>
             <span className="hidden md:inline">Tapez l’emplacement dans la colonne de droite (Entrée passe à la ligne suivante), ou cochez plusieurs articles pour les ranger au même endroit d’un coup.</span>
           </span>
         ) : (
           <>
-            <span className="text-sm font-[550]">
+            <span className="text-[20px] font-bold">
               {checked.size} coché{checked.size > 1 ? "s" : ""}
             </span>
             <form
@@ -108,31 +107,31 @@ export function StorageSheet({ rows, known }: { rows: StorageRow[]; known: strin
                 }}
                 placeholder="Bac 3"
                 aria-label="Emplacement pour les articles cochés"
-                className={cn(INPUT, "w-[180px]")}
+                className="w-[180px]"
               />
-              <Button type="submit" variant="primary">
+              <Button type="submit" className="rv-b">
                 Ranger ici
               </Button>
             </form>
-            {bulkMsg ? <span className="text-xs text-pin-ink">{bulkMsg}</span> : null}
-            <Button variant="ghost" className="ml-auto" onClick={() => setChecked(new Set())}>
+            {bulkMsg ? <span role="status" className="font-bold">{bulkMsg}</span> : null}
+            <button type="button" className="rv-lien ml-auto" onClick={() => setChecked(new Set())}>
               Tout décocher
-            </Button>
+            </button>
           </>
         )}
       </div>
 
-      <div className="rounded-lg border border-line bg-surface md:overflow-x-auto">
+      <div className="border-t-2 border-ink">
         <table className="block w-full border-collapse text-sm md:table">
           <thead className="hidden md:table-header-group">
-            <tr className="border-b border-line text-left text-xs font-[550] text-subtle">
-              <th className="w-10 py-2.5 pl-4">
-                <input type="checkbox" checked={allChecked} onChange={toggleAll} aria-label="Tout cocher" className="size-4 accent-[#0e6b4f]" />
+            <tr className="border-b border-line text-left text-xs font-bold">
+              <th className="w-10 py-2.5 pl-1">
+                <input type="checkbox" checked={allChecked} onChange={toggleAll} aria-label="Tout cocher" className="size-5" />
               </th>
-              <th className="px-3 py-2.5 font-[550]">Article</th>
-              <th className="px-3 py-2.5 font-[550]">Statut</th>
-              <th className="px-3 py-2.5 font-[550]">Étape suivante</th>
-              <th className="px-3 py-2.5 font-[550]">Emplacement</th>
+              <th className="px-3 py-2.5 font-bold">Article</th>
+              <th className="px-3 py-2.5 font-bold">Statut</th>
+              <th className="px-3 py-2.5 font-bold">Étape suivante</th>
+              <th className="px-3 py-2.5 font-bold">Emplacement</th>
               <th className="w-[110px] px-3 py-2.5" />
             </tr>
           </thead>
@@ -146,11 +145,11 @@ export function StorageSheet({ rows, known }: { rows: StorageRow[]; known: strin
                   code={r.code}
                   className={cn(
                     // Téléphone : chaque ligne devient une carte (case + article, puis statut, étape et emplacement).
-                    "flex flex-wrap items-center gap-x-3 gap-y-2 border-b border-line px-3 py-3 last:border-0 md:table-row md:p-0",
+                    "flex flex-wrap items-center gap-x-3 gap-y-2 border-b border-line py-4 md:table-row md:p-0",
                     checked.has(r.id) && "bg-pin-soft",
                   )}
                 >
-                  <td className="flex md:table-cell md:py-2 md:pl-4">
+                  <td className="flex md:table-cell md:py-2 md:pl-1">
                     <input
                       type="checkbox"
                       tabIndex={-1}
@@ -164,22 +163,15 @@ export function StorageSheet({ rows, known }: { rows: StorageRow[]; known: strin
                         })
                       }
                       aria-label={`Cocher ${r.code}`}
-                      className="size-5 accent-[#0e6b4f] md:size-4"
+                      className="size-5"
                     />
                   </td>
                   <td className="w-[calc(100%-2rem)] min-w-0 md:w-auto md:px-3 md:py-2">
-                    <Link href={`/articles?ouvert=${encodeURIComponent(r.code)}`} tabIndex={-1} className="flex items-center gap-3 no-underline">
-                      {r.thumbUrl ? (
-                        // eslint-disable-next-line @next/next/no-img-element -- lien signé temporaire
-                        <img src={r.thumbUrl} alt="" className="size-14 shrink-0 rounded-sm object-cover md:size-11" />
-                      ) : (
-                        <span className="size-14 shrink-0 rounded-sm bg-placeholder md:size-11" />
-                      )}
+                    <Link href={`/articles/${encodeURIComponent(r.code)}`} tabIndex={-1} className="flex items-center gap-3 no-underline">
+                      <Vignette vue={vues[r.id]} secours={r.thumbUrl} />
                       <span className="flex min-w-0 flex-col">
-                        <span className="font-mono text-[15px] font-[650] tracking-[-0.01em]">{r.code}</span>
-                        <span className="truncate text-xs text-subtle">
-                          {[r.brand, r.size ? `taille ${r.size}` : null, r.title].filter(Boolean).join(" · ") || "Sans titre"}
-                        </span>
+                        <span className="line-clamp-2 leading-tight font-bold">{r.title || [r.brand, r.size].filter(Boolean).join(" ") || "Sans titre"}</span>
+                        <span className="mt-1 text-xs text-subtle">{[r.code, r.brand, r.size].filter(Boolean).join(" · ")}</span>
                       </span>
                     </Link>
                     {r.photoNote ? (
@@ -188,20 +180,21 @@ export function StorageSheet({ rows, known }: { rows: StorageRow[]; known: strin
                       </div>
                     ) : null}
                   </td>
-                  <td className="pl-8 md:table-cell md:px-3 md:py-2">
+                  <td className="ml-8 flex-1 md:table-cell md:px-3 md:py-2">
                     <StatusBadge status={r.status} />
                     {r.missing.length ? <span className="mt-1 block text-xs text-subtle">manque : {r.missing.join(", ")}</span> : null}
                   </td>
-                  <td className="md:table-cell md:px-3 md:py-2">
-                    <StepButtons itemId={r.id} status={r.status} priceCents={r.priceCents} muted={r.missing.length > 0} />
+                  <td className="order-1 ml-8 w-full md:table-cell md:w-auto md:px-3 md:py-2">
+                    <StepButtons itemId={r.id} status={r.status} priceCents={r.priceCents} muted />
                   </td>
-                  <td className="w-full pl-8 md:table-cell md:w-[240px] md:px-3 md:py-2">
+                  <td className="flex w-[150px] items-center gap-2 md:table-cell md:w-[190px] md:px-3 md:py-2">
+                    <span className="text-xs font-bold md:hidden">Bac</span>
                     <input
                       data-location
                       list="emplacements"
                       autoComplete="off"
                       value={values[r.id] ?? ""}
-                      placeholder="—"
+                      placeholder="ex. B3"
                       aria-label={`Emplacement de ${r.code}`}
                       onChange={(e) => {
                         const v = e.target.value;
@@ -233,12 +226,12 @@ export function StorageSheet({ rows, known }: { rows: StorageRow[]; known: strin
                       }}
                       onFocus={(e) => e.currentTarget.select()}
                       onBlur={() => void save(r.id)}
-                      className={INPUT}
+                      className="min-w-0 font-bold"
                     />
                   </td>
-                  <td className="pl-8 text-xs empty:hidden md:table-cell md:px-3 md:py-2 md:text-right">
+                  <td className="order-2 ml-8 text-xs md:ml-0 md:table-cell md:px-3 md:py-2 md:text-right">
                     <span className={cn("text-subtle", st === "saved" && "text-pin-ink", typeof st === "object" && "text-warn-ink")}>
-                      {st === "saving" ? "Enregistrement…" : st === "saved" ? "✓ Rangé" : typeof st === "object" ? st.error : dirty ? "à enregistrer" : ""}
+                      {st === "saving" ? "Enregistrement…" : st === "saved" ? "Rangé" : typeof st === "object" ? st.error : dirty ? "à enregistrer" : ""}
                     </span>
                   </td>
                 </EditableRow>

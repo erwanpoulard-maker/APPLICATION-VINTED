@@ -1,33 +1,28 @@
 "use client";
 
 import Link from "next/link";
-import { Suspense } from "react";
+import { Suspense, useEffect, useRef } from "react";
 import { usePathname } from "next/navigation";
-import { cn } from "@/components/ui/cn";
 import { sectionTabs } from "./nav-items";
 
 function Tabs() {
   const tabs = sectionTabs(usePathname());
+  const nav = useRef<HTMLElement>(null);
+  const current = tabs?.current;
+  // Sur téléphone la rangée défile : l'onglet ouvert doit toujours être visible en entier.
+  useEffect(() => {
+    const n = nav.current;
+    const a = n?.querySelector<HTMLElement>("[aria-current]");
+    if (n && a) n.scrollLeft = a.offsetLeft - (n.clientWidth - a.offsetWidth) / 2;
+  }, [current]);
   if (!tabs) return null;
   return (
-    <nav aria-label="Pages de cette rubrique" className="vd-rise -mx-4 -mb-2 flex gap-1 overflow-x-auto px-4 shadow-[inset_0_-1px_0_var(--color-line)] [scrollbar-width:none] sm:mx-0 sm:px-0">
-      {tabs.pages.map((p) => {
-        const on = p.href === tabs.current;
-        return (
-          <Link
-            key={p.href}
-            href={p.href}
-            aria-current={on ? "page" : undefined}
-            className={cn(
-              "relative shrink-0 px-3 py-2.5 text-[14px] font-[550] whitespace-nowrap no-underline transition-colors duration-200",
-              on ? "text-ink" : "text-muted hover:text-ink",
-            )}
-          >
-            {p.label}
-            {on ? <span aria-hidden="true" className="vd-tab-line absolute inset-x-2 bottom-0 h-[3px] rounded-full bg-[image:var(--pin-grad)]" /> : null}
-          </Link>
-        );
-      })}
+    <nav ref={nav} aria-label="Pages de cette rubrique" className="rv-onglets">
+      {tabs.pages.map((p) => (
+        <Link key={p.href} href={p.href} aria-current={p.href === tabs.current ? "page" : undefined}>
+          {p.label}
+        </Link>
+      ))}
     </nav>
   );
 }

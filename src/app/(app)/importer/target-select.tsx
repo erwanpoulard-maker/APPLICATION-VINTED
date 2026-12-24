@@ -55,9 +55,9 @@ export function TargetSelect({
       value={value}
       onChange={(e) => onChange(e.target.value)}
       disabled={disabled}
-      className={className ?? "h-[34px] max-w-[300px] rounded-md border border-line-strong bg-surface px-2 text-sm"}
+      className={className ?? "max-w-[300px]"}
     >
-      <option value={NEW_ITEM}>➕ Nouvel article</option>
+      <option value={NEW_ITEM}>Nouvel article</option>
       {awaiting.length ? (
         <optgroup label="Saisis avant la séance (sans photo)">
           {awaiting.map((a) => (

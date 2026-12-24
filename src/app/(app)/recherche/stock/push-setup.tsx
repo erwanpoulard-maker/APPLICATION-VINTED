@@ -88,7 +88,7 @@ export function PushSetup() {
       if (saved.error) throw new Error(saved.error);
       setState({ kind: "on", endpoint: sub.endpoint });
       const test = await sendTestPush();
-      setNote(test.sent ? "C’est prêt : une alerte d’essai vient de partir sur cet appareil." : "C’est prêt. (L’alerte d’essai n’est pas partie : touchez « Envoyer un essai ».)");
+      setNote(test.sent ? "C’est prêt : une alerte d’essai vient de partir sur cet appareil." : "C’est prêt. (L’alerte d’essai n’est pas partie : touchez « Envoyer un essai ».)");
     } catch (e) {
       setNote(e instanceof Error && e.message !== "clé" ? e.message : "L’abonnement n’a pas abouti. Réessayez dans un instant.");
     } finally {
@@ -122,8 +122,8 @@ export function PushSetup() {
           <p className="m-0">Sur iPhone, les alertes arrivent quand Vendia est sur l’écran d’accueil :</p>
           <ol className="m-0 pl-5">
             <li>dans Safari, touchez le bouton Partager (carré avec une flèche) ;</li>
-            <li>choisissez « Sur l’écran d’accueil », puis « Ajouter » ;</li>
-            <li>ouvrez Vendia depuis la nouvelle icône, revenez sur cette page et touchez « Recevoir les alertes ».</li>
+            <li>choisissez « Sur l’écran d’accueil », puis « Ajouter » ;</li>
+            <li>ouvrez Vendia depuis la nouvelle icône, revenez sur cette page et touchez « Recevoir les alertes ».</li>
           </ol>
         </div>
       ) : null}
@@ -131,25 +131,25 @@ export function PushSetup() {
       {state.kind === "denied" ? (
         <p className="m-0">
           Les notifications sont refusées pour Vendia sur cet appareil.{" "}
-          {state.ios ? "Réglages de l’iPhone → Notifications → Vendia → Autoriser les notifications, puis revenez ici." : "Cliquez sur le cadenas à gauche de l’adresse → Notifications → Autoriser, puis rechargez la page."}
+          {state.ios ? "Réglages de l’iPhone, Notifications, Vendia, Autoriser les notifications, puis revenez ici." : "Cliquez sur le cadenas à gauche de l’adresse, puis sur Notifications, Autoriser, et rechargez la page."}
         </p>
       ) : null}
       {state.kind === "off" ? (
         <>
           <p className="m-0">Recevez les alertes de stock sur cet appareil, même Vendia fermé.</p>
-          <button type="button" disabled={busy} className="self-start rounded-full bg-pin px-3 py-1.5 font-semibold text-white disabled:opacity-60" onClick={enable}>
+          <button type="button" disabled={busy} className="self-start bg-pin px-3 py-1.5 font-bold text-white disabled:opacity-60" onClick={enable}>
             {busy ? "Activation…" : "Recevoir les alertes ici"}
           </button>
         </>
       ) : null}
       {state.kind === "on" ? (
         <>
-          <p className="m-0">✓ Les alertes de stock arrivent sur cet appareil.</p>
+          <p className="m-0">Les alertes de stock arrivent sur cet appareil.</p>
           <div className="flex flex-wrap gap-2">
-            <button type="button" disabled={busy} className="rounded-full border border-line-strong px-3 py-1.5 hover:bg-sunken disabled:opacity-60" onClick={test}>
+            <button type="button" disabled={busy} className="rv-outil no-underline" onClick={test}>
               Envoyer un essai
             </button>
-            <button type="button" disabled={busy} className="rounded-full px-3 py-1.5 text-subtle underline hover:text-ink" onClick={disable}>
+            <button type="button" disabled={busy} className="px-3 py-1.5 text-subtle underline hover:text-ink" onClick={disable}>
               Couper sur cet appareil
             </button>
           </div>

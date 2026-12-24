@@ -9,7 +9,7 @@ export async function ShopsOverview() {
   const { data, error } = await supabase.rpc("shops_overview");
   if (error || !data || data.length < 2) return null;
   return (
-    <section aria-label="Vos boutiques" className="grid grid-cols-1 gap-2.5 sm:grid-cols-[repeat(auto-fit,minmax(230px,1fr))]">
+    <section aria-label="Vos boutiques" className="grid grid-cols-1 gap-8 sm:grid-cols-[repeat(auto-fit,minmax(230px,1fr))]">
       {data.map((s) => {
         const parts = [
           s.a_preparer ? `${s.a_preparer} à préparer` : null,
@@ -20,20 +20,20 @@ export async function ShopsOverview() {
         return (
           <div
             key={s.id}
-            className={cn("flex flex-col gap-2 rounded-lg border bg-surface px-4 py-3", s.active ? "border-pin ring-1 ring-pin" : "border-line")}
+            className={cn("flex flex-col gap-2 border-t-2 pt-4", s.active ? "border-pin" : "border-ink")}
           >
-            <div className="flex items-center gap-2">
-              <span className="flex size-6 items-center justify-center rounded-full bg-pin font-mono text-[11px] font-bold text-white">{s.prefix}</span>
-              <b className="text-[15px]">{s.name}</b>
-              {s.active ? <span className="ml-auto text-xs text-pin-ink">ouverte</span> : null}
+            <div className="flex items-center gap-3">
+              <span className="rv-x grid size-9 place-items-center bg-pin text-[20px]! text-white">{s.prefix}</span>
+              <b className="text-[20px]">{s.name}</b>
+              {s.active ? <span className="ml-auto text-sm font-bold text-pin">ouverte</span> : null}
             </div>
-            <p className="m-0 text-[13px] text-subtle">{parts.length ? parts.join(" · ") : "Rien en cours"}</p>
-            {s.a_expedier ? <p className="m-0 text-[13px] font-[600] text-[#a1281b]">📦 {s.a_expedier} colis à envoyer</p> : null}
+            <p className="m-0">{parts.length ? parts.join(" · ") : "Rien en cours"}</p>
+            {s.a_expedier ? <p className="m-0 text-sm font-bold text-danger">{s.a_expedier} colis à envoyer</p> : null}
             {s.active ? null : (
               <form action={switchShop} className="mt-auto">
                 <input type="hidden" name="shop" value={s.id} />
-                <button type="submit" className="cursor-pointer rounded-full border border-line-strong bg-surface px-3 py-1 text-[13px] font-[600] text-ink hover:bg-sunken">
-                  Ouvrir la boutique {s.name}
+                <button type="submit" className="rv-outil">
+                  Ouvrir {s.name}
                 </button>
               </form>
             )}

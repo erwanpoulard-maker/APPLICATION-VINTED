@@ -38,7 +38,7 @@ export function LabelInbox() {
     for (const l of links) {
       const r = await linkVinted(l.shopId, l.memberId, l.login ?? "");
       doneIds.push(l.shopId);
-      notes.push(r.ok ? `compte Vinted « ${l.login || l.memberId} » relié à la boutique « ${l.shopName ?? ""} »` : `compte Vinted « ${l.login || l.memberId} » non relié : ${r.error ?? "réessayez depuis la page Boutiques"}`);
+      notes.push(r.ok ? `compte Vinted « ${l.login || l.memberId} » relié à la boutique « ${l.shopName ?? ""} »` : `compte Vinted « ${l.login || l.memberId} » non relié : ${r.error ?? "réessayez depuis la page Boutiques"}`);
     }
     await askExtension({ type: "links-done", shopIds: doneIds }, ["links-done"], 1500);
     setLinked(notes);
@@ -100,28 +100,28 @@ export function LabelInbox() {
   const waitingList = Object.entries(waiting);
   if (!done.length && !lost.length && !off && !waitingList.length && !linked.length) return null;
   return (
-    <div className="flex flex-col gap-1 rounded-lg border border-line bg-sunken px-4 py-3 text-sm">
+    <div className="flex flex-col gap-1.5 bg-pin px-5 py-4 font-semibold text-white">
       {linked.map((n) => (
         <p key={n} className="m-0">
-          🔗 {n.charAt(0).toUpperCase() + n.slice(1)}.
+          {n.charAt(0).toUpperCase() + n.slice(1)}.
         </p>
       ))}
       {done.length ? (
         <p className="m-0">
-          📄 {done.length > 1 ? `${done.length} bordereaux rangés` : "Bordereau rangé"} et {done.length > 1 ? "articles marqués vendus" : "article marqué vendu"} : {done.join(", ")}.
+          {done.length > 1 ? `${done.length} bordereaux rangés` : "Bordereau rangé"} et {done.length > 1 ? "articles marqués vendus" : "article marqué vendu"} : {done.join(", ")}.
         </p>
       ) : null}
       {waitingList.map(([name, n]) => (
         <p key={name} className="m-0">
-          📄 {n > 1 ? `${n} bordereaux attendent` : "1 bordereau attend"} la boutique « {name} » : ouvrez-la (en haut de l’écran) pour {n > 1 ? "les" : "le"} ranger.
+          {n > 1 ? `${n} bordereaux attendent` : "1 bordereau attend"} la boutique « {name} » : ouvrez-la (en haut de l’écran) pour {n > 1 ? "les" : "le"} ranger.
         </p>
       ))}
       {lost.length ? (
-        <p className="m-0 text-warn-ink">
-          Bordereau reçu de Vinted sans article retrouvé dans cette boutique ({lost.join(", ")}). Il reste gardé : <Link href="/bordereaux">choisissez l’article</Link>.
+        <p className="m-0">
+          Bordereau reçu de Vinted sans article retrouvé dans cette boutique ({lost.join(", ")}). Il reste gardé : <Link href="/bordereaux" className="underline">choisissez l’article</Link>.
         </p>
       ) : null}
-      {off ? <p className="m-0 text-warn-ink">Des bordereaux attendent, mais la base de Vendia n’est pas encore prête à les garder.</p> : null}
+      {off ? <p className="m-0">Des bordereaux attendent, mais la base de Vendia n’est pas encore prête à les garder.</p> : null}
     </div>
   );
 }

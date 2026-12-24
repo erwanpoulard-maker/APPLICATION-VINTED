@@ -70,8 +70,8 @@ const ACTION_LABEL: Record<OfferAdvice["action"], { label: string; tone: string 
   refuser: { label: "Refuser", tone: "tone-orange" },
 };
 
-const INPUT = "w-full rounded-md border border-line-strong bg-surface px-3 py-2 text-sm text-ink outline-none focus:border-pin";
-const CHIP = "rounded-full border px-2.5 py-1 text-xs font-[550] transition-colors";
+const INPUT = "w-full py-2";
+const CHIP = " border px-2.5 py-1 text-xs font-bold transition-colors";
 
 /** Ce qu'on répond, et pourquoi, pour un message et un article. */
 function buildReply(entry: Entry, ctx: ReplyContext | null) {
@@ -278,10 +278,10 @@ export function QuickReply({
         </div>
       ) : null}
 
-      <label className="flex flex-col gap-1.5 text-[13px] font-[550]">
+      <label className="flex flex-col gap-1.5 text-sm font-bold">
         <span className="flex items-center gap-2">
           Message reçu sur Vinted
-          <button type="button" onClick={pasteFromClipboard} className="ml-auto rounded-md border border-line-strong bg-surface px-2.5 py-1 text-xs font-[550] text-ink hover:bg-sunken">
+          <button type="button" onClick={pasteFromClipboard} className="ml-auto rv-outil no-underline">
             Coller
           </button>
         </span>
@@ -294,17 +294,17 @@ export function QuickReply({
             update({ text: e.target.value, intents: null, offer: null, edited: null, done: false, ...reuse });
                   }}
           rows={3}
-          placeholder="Collez ici le message de l’acheteur, ex. « Bonjour, tu me le fais à 15 € ? »"
+          placeholder="Collez ici le message de l’acheteur, ex. « Bonjour, tu me le fais à 15 € ? »"
           className={INPUT}
         />
       </label>
 
       {hasText && !fixed ? (
-        <div className="flex flex-col gap-1.5 text-[13px]">
-          <span className="font-[550]">Article</span>
+        <div className="flex flex-col gap-1.5 text-sm">
+          <span className="font-bold">Article</span>
           {item ? (
             <span className="flex flex-wrap items-center gap-2">
-              <span className="rounded-md border border-line bg-sunken px-2.5 py-1">
+              <span className="border border-line bg-sunken px-2.5 py-1">
                 <span className="font-mono text-xs text-subtle">{item.code}</span> {item.title ?? "Sans titre"}
               </span>
               <button type="button" onClick={() => pickItem(null)} className="text-xs text-subtle underline">
@@ -334,7 +334,7 @@ export function QuickReply({
                 <ul className="m-0 flex list-none flex-col gap-1 p-0">
                   {filtered.map((i) => (
                     <li key={i.code}>
-                      <button type="button" onClick={() => pickItem(i.code)} className="w-full rounded-md border border-line bg-surface px-2.5 py-1.5 text-left text-sm hover:bg-sunken">
+                      <button type="button" onClick={() => pickItem(i.code)} className="w-full border border-line bg-surface px-2.5 py-1.5 text-left text-sm hover:bg-sunken">
                         <span className="font-mono text-xs text-subtle">{i.code}</span> {i.title ?? "Sans titre"}
                         {i.size ? <span className="text-subtle"> · {i.size}</span> : null}
                         {i.online === false ? <span className="text-xs text-subtle"> · pas en vente</span> : null}
@@ -351,8 +351,8 @@ export function QuickReply({
       ) : null}
 
       {hasText ? (
-        <div className="flex flex-col gap-1.5 text-[13px]">
-          <span className="font-[550]">
+        <div className="flex flex-col gap-1.5 text-sm">
+          <span className="font-bold">
             {r.detected.length ? "L’acheteur parle de" : "Vendia n’a pas reconnu la question : choisissez-la"}
           </span>
           <span className="flex flex-wrap gap-1.5">
@@ -366,7 +366,6 @@ export function QuickReply({
                   onClick={() => toggleIntent(i)}
                   className={cn(CHIP, on ? "border-pin bg-pin-soft text-pin-ink" : "border-line-strong bg-surface text-muted hover:bg-sunken")}
                 >
-                  {on ? "✓ " : ""}
                   {INTENT_LABELS[i]}
                 </button>
               );
@@ -381,16 +380,16 @@ export function QuickReply({
       ) : null}
 
       {hasText && r.intents.includes("prix") && ctx?.levels ? (
-        <div className="flex flex-col gap-2 rounded-md border border-line bg-sunken p-3 text-[13px]">
+        <div className="flex flex-col gap-2 border border-line bg-sunken p-3 text-sm">
           <span className="flex flex-wrap items-center gap-2">
-            <span className="font-[550]">Montant proposé</span>
+            <span className="font-bold">Montant proposé</span>
             <input
               inputMode="decimal"
               value={entry.offer ?? (r.offerCents != null ? String(r.offerCents / 100).replace(".", ",") : "")}
               onChange={(e) => update({ offer: e.target.value, edited: null })}
               placeholder="aucun"
               aria-label="Montant proposé par l’acheteur"
-              className="h-8 w-24 rounded-md border border-line-strong bg-surface px-2 text-sm"
+              className="w-24"
             />
             <span className="text-xs text-subtle">
               affiché {formatEuroShort(ctx.levels.listed)}
@@ -399,7 +398,7 @@ export function QuickReply({
           </span>
           {r.advice ? (
             <span className="flex flex-wrap items-center gap-2">
-              <span className={cn("rounded-sm border px-2 py-0.5 text-sm font-[650]", ACTION_LABEL[r.advice.action].tone)}>
+              <span className={cn(" border px-2 py-0.5 text-sm font-bold", ACTION_LABEL[r.advice.action].tone)}>
                 {ACTION_LABEL[r.advice.action].label}
                 {r.advice.counter != null ? ` à ${formatEuroShort(r.advice.counter)}` : null}
               </span>
@@ -430,10 +429,10 @@ export function QuickReply({
       {hasText && ctx && r.base ? (
         <div className="flex flex-col gap-2">
           <span className="flex flex-wrap items-center gap-1.5 text-xs">
-            <span className="font-[550] text-subtle">Ton :</span>
+            <span className="font-bold text-subtle">Ton :</span>
             {!r.litige ? <ToneChip on={entry.tone.vous} onClick={() => setTone("vous")} label="Vouvoyer" /> : <span className="text-subtle">vouvoiement (litige)</span>}
             <ToneChip on={entry.tone.merci} onClick={() => setTone("merci")} label="Ajouter un merci" />
-            <ToneChip on={entry.tone.sansBonjour} onClick={() => setTone("sansBonjour")} label="Sans « Bonjour »" />
+            <ToneChip on={entry.tone.sansBonjour} onClick={() => setTone("sansBonjour")} label="Sans « Bonjour »" />
             <ToneChip on={entry.tone.sansEmoji} onClick={() => setTone("sansEmoji")} label="Sans émoji" />
           </span>
           <textarea
@@ -450,11 +449,11 @@ export function QuickReply({
           ) : null}
           <span className="flex flex-wrap items-center gap-2">
             <Button type="button" variant="primary" onClick={copy}>
-              {copied === "ok" ? "Copié ✓ collez-le dans Vinted" : "Copier la réponse"}
+              {copied === "ok" ? "Copié, collez-le dans Vinted" : "Copier la réponse"}
             </Button>
             {!fixed ? (
               <Button type="button" onClick={goNext}>
-                {pending.filter((e) => e.id !== entry.id).length ? `Message suivant (${pending.filter((e) => e.id !== entry.id).length}) →` : "Nouveau message →"}
+                {pending.filter((e) => e.id !== entry.id).length ? `Message suivant (${pending.filter((e) => e.id !== entry.id).length})` : "Nouveau message →"}
               </Button>
             ) : null}
             {copied === "ko" ? <span className="text-xs text-warn-ink">La copie n’a pas marché : sélectionnez le texte et copiez-le à la main.</span> : null}
@@ -470,7 +469,6 @@ export function QuickReply({
 function ToneChip({ on, onClick, label }: { on: boolean; onClick: () => void; label: string }) {
   return (
     <button type="button" onClick={onClick} aria-pressed={on} className={cn(CHIP, on ? "border-pin bg-pin-soft text-pin-ink" : "border-line-strong bg-surface text-muted hover:bg-sunken")}>
-      {on ? "✓ " : ""}
       {label}
     </button>
   );

@@ -17,7 +17,7 @@ const OUTLINE: Record<Shape, React.ReactNode> = {
   pieds: <path d="M6 42 L6 31 Q8 22 20 25 L34 29 Q50 31 58 39 L58 44 L6 44 Z" />,
   sac: (
     <>
-      <rect x="12" y="24" width="40" height="30" rx="3" />
+      <rect x="12" y="24" width="40" height="30" />
       <path d="M22 24 Q22 12 32 12 Q42 12 42 24" />
     </>
   ),
@@ -44,18 +44,18 @@ const ARROWS: Record<Shape, Partial<Record<MeasureKey, [number, number, number, 
   sac: { largeur: [12, 59, 52, 59], hauteur: [57, 24, 57, 54], profondeur: [52, 54, 61, 47] },
 };
 
-/** Petit schéma : la silhouette du vêtement et, en vert, où prendre la mesure. */
-export function MeasureDiagram({ measure, shape, size = 56 }: { measure: MeasureKey; shape: Shape; size?: number }) {
+/** Petit schéma : la silhouette du vêtement et, en bleu, où prendre la mesure. */
+export function MeasureDiagram({ measure, shape, size = 72 }: { measure: MeasureKey; shape: Shape; size?: number }) {
   const id = useId();
   const arrow = ARROWS[shape][measure] ?? (measure === "longueur" ? ARROWS.haut.longueur : null);
   return (
-    <svg width={size} height={size} viewBox="0 0 64 64" aria-hidden className="shrink-0 rounded-md bg-sunken">
+    <svg width={size} height={size} viewBox="0 0 64 64" aria-hidden className="shrink-0">
       <defs>
         <marker id={`${id}-a`} viewBox="0 0 10 10" refX="5" refY="5" markerWidth="4" markerHeight="4" orient="auto-start-reverse">
-          <path d="M0 0 L10 5 L0 10 z" fill="#0e6b4f" />
+          <path d="M0 0 L10 5 L0 10 z" fill="#1D33F0" />
         </marker>
       </defs>
-      <g fill="#fff" stroke="#9aa39f" strokeWidth="1.6" strokeLinejoin="round">
+      <g fill="#fff" stroke="#0A0A14" strokeWidth="1.8" strokeLinejoin="miter">
         {OUTLINE[shape]}
       </g>
       {arrow ? (
@@ -64,9 +64,8 @@ export function MeasureDiagram({ measure, shape, size = 56 }: { measure: Measure
           y1={arrow[1]}
           x2={arrow[2]}
           y2={arrow[3]}
-          stroke="#0e6b4f"
-          strokeWidth="2.6"
-          strokeLinecap="round"
+          stroke="#1D33F0"
+          strokeWidth="3.4"
           markerStart={`url(#${id}-a)`}
           markerEnd={`url(#${id}-a)`}
         />
