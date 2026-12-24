@@ -83,3 +83,17 @@ export async function savePassword(_prev: PasswordFormState, formData: FormData)
   }
   return { saved: true };
 }
+
+/** Frais habituels d'une vente, repris sur chaque nouvelle vente (même réglage que dans « Trouver »). */
+export async function saveFees(_prev: MarginFormState, formData: FormData): Promise<MarginFormState> {
+  const supabase = await createClient();
+  const accountId = await getCurrentAccountId();
+  if (!supabase || !accountId) return { error: "La base de données n’est pas encore branchée." };
+  const raw = String(formData.get("fees") ?? "").trim();
+  const value = raw ? parseEurosToCents(raw) : 0;
+  if (value == null) return { error: `Montant illisible : « ${raw} »` };
+  const { error } = await supabase.from("account_settings").update({ sourcing_cost_per_sale_cents: value }).eq("account_id", accountId);
+  if (error) return { error: "Frais non enregistrés, réessayez." };
+  refresh();
+  return { saved: true };
+}

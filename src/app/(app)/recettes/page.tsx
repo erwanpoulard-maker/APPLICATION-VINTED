@@ -8,6 +8,7 @@ import { PageHeader } from "@/components/ui/page-header";
 import { Trait } from "@/components/ui/icons";
 import { listPurchases, listSales } from "@/lib/data/books";
 import { DAC7, dac7Progress, dayKey, monthKey, totalsByMonth } from "@/lib/domain/books";
+import { beneficeNet } from "@/lib/domain/benefice";
 import { formatCents } from "@/lib/money";
 import { BuyerCell } from "./buyer-cell";
 import { AllShopsMoney } from "@/components/shops/all-shops-money";
@@ -114,6 +115,7 @@ async function Books({ searchParams }: { searchParams: PageProps<"/recettes">["s
                       <th className="py-1 font-bold">Acheteur</th>
                       <th className="py-1 font-bold">Règlement</th>
                       <th className="py-1 text-right font-bold">Montant</th>
+                      <th className="py-1 text-right font-bold">Bénéfice</th>
                     </tr>
                   </thead>
                   <tbody className="block md:table-row-group">
@@ -129,6 +131,10 @@ async function Books({ searchParams }: { searchParams: PageProps<"/recettes">["s
                         </td>
                         <td className="order-6 text-subtle md:py-3">{r.payment}</td>
                         <td className="order-3 ml-auto font-bold tabular-nums md:ml-0 md:py-3 md:text-right ">{formatCents(r.amountCents)}</td>
+                        <td className="order-7 ml-auto tabular-nums md:ml-0 md:py-3 md:text-right">
+                          <span className="text-subtle md:hidden">bénéfice </span>
+                          <Link href={`/articles/${r.code}#benefice`}>{((net) => (net == null ? "à compléter" : formatCents(net)))(beneficeNet({ ...r, saleCents: r.amountCents }))}</Link>
+                        </td>
                       </tr>
                     ))}
                   </tbody>

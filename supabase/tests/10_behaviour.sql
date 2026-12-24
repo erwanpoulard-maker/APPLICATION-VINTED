@@ -225,6 +225,12 @@ select pg_temp.check((select created from create_shop_for_vinted('555', 'cousin.
 select pg_temp.check((select name from create_shop_for_vinted('123', 'maman.v')) = 'Maman', 'compte déjà relié : sa boutique existante');
 select pg_temp.check((select count(*) from money_by_shop()) = 3, 'argent : une ligne par boutique');
 select pg_temp.check((select sum(stock) from money_by_shop()) >= (select count(*) from items where status in ('brouillon', 'pret')), 'argent : le stock de toutes les boutiques');
+create temp table avant as select sum(encaisse) as encaisse, sum(benefice) as benefice from money_by_shop();
+insert into items (account_id, title, purchase_price_cents, status) values (current_account_id(), 'Bénéfice net', 400, 'vendu');
+insert into sales (item_id, sold_at, sale_price_cents, fees_cents, shipping_cents) select id, now(), 2200, 30, 150 from items where title = 'Bénéfice net';
+select pg_temp.check((select sum(m.benefice) - (select benefice from avant) from money_by_shop() m) = 1620, 'argent : bénéfice net des frais et de l''envoi');
+delete from items where title = 'Bénéfice net';
+drop table avant;
 reset role;
 select set_config('request.jwt.claim.sub', '22222222-2222-2222-2222-222222222222', false);
 set role authenticated;

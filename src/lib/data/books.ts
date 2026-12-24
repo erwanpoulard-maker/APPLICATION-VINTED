@@ -14,17 +14,19 @@ export async function listLots() {
   if (!supabase) return { lots: [], dbReady: false };
   const { data, error } = await supabase
     .from("supplier_lots")
-    .select("id, code, supplier, bought_at, total_cost_cents, notes, items(id, code, title, status, purchase_price_cents, deleted_at, sales(sale_price_cents))")
+    .select("id, code, supplier, bought_at, total_cost_cents, notes, items(id, code, title, status, purchase_price_cents, deleted_at, sales(sale_price_cents, fees_cents, shipping_cents))")
     .order("bought_at", { ascending: false, nullsFirst: false })
     .order("created_at", { ascending: false });
   if (error) return { lots: [], dbReady: false };
   const lots = (data ?? []).map((l) => {
     const items = (l.items ?? []).filter((i) => !i.deleted_at).sort((a, b) => a.code.localeCompare(b.code));
-    const sale = (i: (typeof items)[number]) => (Array.isArray(i.sales) ? i.sales[0] : i.sales)?.sale_price_cents ?? null;
+    const vente = (i: (typeof items)[number]) => (Array.isArray(i.sales) ? i.sales[0] : i.sales) ?? null;
+    const sale = (i: (typeof items)[number]) => vente(i)?.sale_price_cents ?? null;
+    const fees = (i: (typeof items)[number]) => (vente(i)?.fees_cents ?? 0) + (vente(i)?.shipping_cents ?? 0);
     return {
       ...l,
       items: items.map((i) => ({ id: i.id, code: i.code, title: i.title, status: i.status, purchaseCents: i.purchase_price_cents, saleCents: sale(i) })),
-      stats: lotStats(l.total_cost_cents, items.map((i) => ({ status: i.status, purchaseCents: i.purchase_price_cents, saleCents: sale(i) }))),
+      stats: lotStats(l.total_cost_cents, items.map((i) => ({ status: i.status, purchaseCents: i.purchase_price_cents, saleCents: sale(i), feesCents: fees(i) }))),
     };
   });
   return { lots, dbReady: true };
@@ -43,18 +45,18 @@ export async function listSales(year: number): Promise<{ rows: SaleRow[]; itemId
   const { from, to } = yearBounds(year);
   const full = await supabase
     .from("sales")
-    .select("item_id, sold_at, sale_price_cents, buyer_name, payment_method, items(code, title, purchase_price_cents)")
+    .select("item_id, sold_at, sale_price_cents, fees_cents, shipping_cents, buyer_name, payment_method, items(code, title, purchase_price_cents)")
     .gte("sold_at", from)
     .lt("sold_at", to)
     .order("sold_at", { ascending: false })
     .limit(5000);
   let withBuyer = true;
-  let data: { item_id: string; sold_at: string; sale_price_cents: number; buyer_name?: string | null; payment_method?: string; items: { code: string; title: string | null; purchase_price_cents: number | null } | null }[] | null = full.data;
+  let data: { item_id: string; sold_at: string; sale_price_cents: number; fees_cents: number; shipping_cents: number; buyer_name?: string | null; payment_method?: string; items: { code: string; title: string | null; purchase_price_cents: number | null } | null }[] | null = full.data;
   if (full.error) {
     withBuyer = false;
     const basic = await supabase
       .from("sales")
-      .select("item_id, sold_at, sale_price_cents, items(code, title, purchase_price_cents)")
+      .select("item_id, sold_at, sale_price_cents, fees_cents, shipping_cents, items(code, title, purchase_price_cents)")
       .gte("sold_at", from)
       .lt("sold_at", to)
       .order("sold_at", { ascending: false })
@@ -72,6 +74,8 @@ export async function listSales(year: number): Promise<{ rows: SaleRow[]; itemId
       payment: s.payment_method ?? "Vinted",
       amountCents: s.sale_price_cents,
       purchaseCents: s.items?.purchase_price_cents ?? null,
+      feesCents: s.fees_cents,
+      shippingCents: s.shipping_cents,
     })),
     itemIds: rows.map((s) => s.item_id),
     withBuyer,

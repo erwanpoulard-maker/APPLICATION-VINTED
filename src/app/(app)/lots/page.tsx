@@ -47,7 +47,7 @@ async function Lots() {
               <Kpi label="Articles" value={l.stats.count} hint={`${plural(l.stats.sold, "vendu(s)")}, ${l.stats.inStock} en stock`} />
               <Kpi label="Coût" value={formatCents(l.stats.cost, { round: true })} hint={l.total_cost_cents != null ? "prix total du lot" : "somme des prix d’achat"} />
               <Kpi label="Rentré" value={formatCents(l.stats.revenue, { round: true })} hint={l.stats.recoveredPct != null ? `${l.stats.recoveredPct} % du coût` : "coût inconnu"} />
-              <Kpi dark={l.stats.profit >= 0} label="Bénéfice" value={formatCents(l.stats.profit, { round: true })} hint={l.stats.profit >= 0 ? "lot remboursé" : "pas encore remboursé"} />
+              <Kpi dark={l.stats.profit >= 0} label="Bénéfice" value={formatCents(l.stats.profit, { round: true })} hint={`${l.stats.profit >= 0 ? "lot remboursé" : "pas encore remboursé"}${l.stats.fees ? `, ${formatCents(l.stats.fees, { round: true })} de frais retirés` : ""}`} />
             </section>
             <div className="mt-8 flex flex-col gap-5">
               <AddItemsForm lotId={l.id} />

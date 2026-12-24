@@ -5,7 +5,8 @@ import { Skeleton } from "@/components/ui/empty-state";
 import { PageHeader } from "@/components/ui/page-header";
 import { getSettings, getTextTemplates } from "@/lib/data/queries";
 import { TemplateEditor } from "./template-editor";
-import { MarginForm } from "./margin-form";
+import { DEFAULT_MARGIN_SETTINGS } from "@/lib/sourcing/margin";
+import { FeesForm, MarginForm } from "./margin-form";
 import { ReminderForm } from "./reminder-form";
 import { PasswordForm } from "./password-form";
 import { formatCentsInput } from "@/lib/money";
@@ -36,7 +37,10 @@ async function SettingsContent() {
 
       <Card id="prix">
         <CardTitle aside="sert au prix plancher et aux conseils face aux offres">Prix et offres</CardTitle>
-        <MarginForm initial={formatCentsInput(s?.min_margin_cents) ?? ""} />
+        <div className="flex flex-col gap-6">
+          <MarginForm initial={formatCentsInput(s?.min_margin_cents) ?? ""} />
+          <FeesForm initial={formatCentsInput(s?.sourcing_cost_per_sale_cents ?? DEFAULT_MARGIN_SETTINGS.costPerSaleCents)!} />
+        </div>
       </Card>
 
       <Card>

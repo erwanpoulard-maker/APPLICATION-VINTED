@@ -30,6 +30,7 @@ export function Vendu({ article: a, onClose }: { article: AVendre; onClose: () =
   const [phase, setPhase] = useState<"prix" | "plie">("prix");
   const [texte, setTexte] = useState(formatCentsShort(a.prix));
   const [somme, setSomme] = useState(0);
+  const [reste, setReste] = useState<number | null>(null);
   const [erreur, setErreur] = useState<string | null>(null);
   const [pending, start] = useTransition();
   const fond = useRef<HTMLDivElement>(null);
@@ -70,6 +71,7 @@ export function Vendu({ article: a, onClose }: { article: AVendre; onClose: () =
       const r = await moveItem(a.id, "vendu", cents);
       if (r.error) return setErreur(r.error);
       setSomme(cents);
+      setReste(r.reste ?? null);
       setPhase("plie");
     });
   };
@@ -122,14 +124,14 @@ export function Vendu({ article: a, onClose }: { article: AVendre; onClose: () =
           </div>
         </form>
       ) : (
-        <Pliage a={a} somme={somme} pending={pending} erreur={erreur} annuler={annuler} suite={() => { onClose(); router.push("/argent"); }} />
+        <Pliage a={a} somme={somme} reste={reste} pending={pending} erreur={erreur} annuler={annuler} suite={() => { onClose(); router.push("/argent"); }} />
       )}
     </div>,
     document.body,
   );
 }
 
-function Pliage({ a, somme, pending, erreur, annuler, suite }: { a: AVendre; somme: number; pending: boolean; erreur: string | null; annuler: () => void; suite: () => void }) {
+function Pliage({ a, somme, reste, pending, erreur, annuler, suite }: { a: AVendre; somme: number; reste: number | null; pending: boolean; erreur: string | null; annuler: () => void; suite: () => void }) {
   const boite = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const b = boite.current!;
@@ -231,7 +233,7 @@ function Pliage({ a, somme, pending, erreur, annuler, suite }: { a: AVendre; som
         <LogoMark />
       </div>
       <div className="rv-txt" style={{ opacity: 0 }}>
-        <span>{erreur ?? `${a.titre}, vendu.`}</span>
+        <span>{erreur ?? `${a.titre}, vendu.${reste == null ? "" : reste >= 0 ? ` Il vous reste ${court(reste)}, achat et frais retirés.` : ` Vous perdez ${court(-reste)} avec l’achat et les frais.`}`}</span>
         <div>
           <button type="button" className={cn("rv-btn rv-revers", a.champ === "klein" && "rv-b")} onClick={suite}>
             Continuer

@@ -1,3 +1,5 @@
+import { compter, compteVide, type Compte } from "./benefice";
+
 /**
  * L'argent : rentabilité des lots fournisseur, livre des recettes, registre
  * des achats. Montants en centimes. Information seulement : ne remplace pas
@@ -10,6 +12,8 @@ export interface LotItem {
   status: string;
   purchaseCents: number | null;
   saleCents: number | null;
+  /** Frais et envoi payés sur la vente. */
+  feesCents?: number;
 }
 
 export interface LotStats {
@@ -19,6 +23,8 @@ export interface LotStats {
   revenue: number;
   /** Coût retenu : le prix total du lot s'il est saisi, sinon la somme des prix d'achat. */
   cost: number;
+  /** Frais et envois payés sur les ventes du lot. */
+  fees: number;
   profit: number;
   /** Part du coût déjà rentrée (100 % = lot remboursé). */
   recoveredPct: number | null;
@@ -29,6 +35,7 @@ const SOLD = new Set(["vendu", "expedie", "termine"]);
 export function lotStats(totalCostCents: number | null, items: LotItem[]): LotStats {
   const sold = items.filter((i) => SOLD.has(i.status));
   const revenue = sold.reduce((s, i) => s + (i.saleCents ?? 0), 0);
+  const fees = sold.reduce((s, i) => s + (i.feesCents ?? 0), 0);
   const cost = totalCostCents ?? items.reduce((s, i) => s + (i.purchaseCents ?? 0), 0);
   return {
     count: items.length,
@@ -36,8 +43,9 @@ export function lotStats(totalCostCents: number | null, items: LotItem[]): LotSt
     inStock: items.filter((i) => !SOLD.has(i.status) && i.status !== "retire").length,
     revenue,
     cost,
-    profit: revenue - cost,
-    recoveredPct: cost > 0 ? Math.round((revenue / cost) * 100) : null,
+    fees,
+    profit: revenue - cost - fees,
+    recoveredPct: cost > 0 ? Math.round(((revenue - fees) / cost) * 100) : null,
   };
 }
 
@@ -78,6 +86,10 @@ export interface SaleRow {
   payment: string;
   amountCents: number;
   purchaseCents: number | null;
+  /** Emballage, mise en avant… */
+  feesCents: number;
+  /** Envoi payé par le vendeur (0 quand l'acheteur paie le port). */
+  shippingCents: number;
 }
 
 /** Clé de mois AAAA-MM dans le fuseau du compte. */
@@ -89,24 +101,16 @@ export function dayKey(iso: string | number, timeZone = "Europe/Paris"): string 
   return new Intl.DateTimeFormat("en-CA", { timeZone, year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date(iso));
 }
 
-export interface MonthTotal {
+export interface MonthTotal extends Compte {
   month: string;
-  count: number;
-  revenue: number;
-  /** Bénéfice sur les ventes dont le prix d'achat est connu. */
-  profit: number;
-  missingPurchase: number;
 }
 
 export function totalsByMonth(sales: SaleRow[]): MonthTotal[] {
   const map = new Map<string, MonthTotal>();
   for (const s of sales) {
     const k = monthKey(s.soldAt);
-    const t = map.get(k) ?? { month: k, count: 0, revenue: 0, profit: 0, missingPurchase: 0 };
-    t.count++;
-    t.revenue += s.amountCents;
-    if (s.purchaseCents != null) t.profit += s.amountCents - s.purchaseCents;
-    else t.missingPurchase++;
+    const t = map.get(k) ?? { month: k, ...compteVide() };
+    compter(t, { ...s, saleCents: s.amountCents });
     map.set(k, t);
   }
   return [...map.values()].sort((a, b) => b.month.localeCompare(a.month));

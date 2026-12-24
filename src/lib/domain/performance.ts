@@ -1,3 +1,5 @@
+import { beneficeNet } from "./benefice";
+
 /**
  * Performance des annonces et bilan des ventes. Les vues et favoris sont ceux
  * que l'utilisateur recopie depuis Vinted : Vendia ne lit jamais Vinted. Le
@@ -111,6 +113,8 @@ export interface SoldRow {
   brand: string | null;
   saleCents: number;
   purchaseCents: number | null;
+  feesCents?: number;
+  shippingCents?: number;
   /** Première mise en vente. */
   listedAt: string | null;
   soldAt: string;
@@ -155,7 +159,8 @@ export function groupStats(sold: SoldRow[], stock: StockRow[], by: "category" | 
     const g = get(s[by]);
     g.sold++;
     g.revenueCents += s.saleCents;
-    if (s.purchaseCents != null) g.profitCents += s.saleCents - s.purchaseCents;
+    const net = beneficeNet(s);
+    if (net != null) g.profitCents += net;
     else g.unknownCost++;
     if (s.listedAt) {
       g.daysSum += Math.max(0, (Date.parse(s.soldAt) - Date.parse(s.listedAt)) / DAY);
