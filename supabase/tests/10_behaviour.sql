@@ -334,3 +334,44 @@ set role authenticated;
 select pg_temp.check((select count(*) from accounts) = 1, 'C ne voit que sa boutique');
 select pg_temp.check((select count(*) from storage.objects) = 0, 'C ne voit aucun fichier des autres');
 reset role;
+
+-- Abonnement Stripe : seul le serveur écrit, une lecture ancienne ne compte pas, coupé reste coupé.
+select set_config('request.jwt.claim.sub', '22222222-2222-2222-2222-222222222222', false);
+update user_access set status = 'essai', trial_ends_at = now() - interval '1 day' where user_id::text like '2222%';
+set role authenticated;
+do $$ begin
+  perform subscription_sync('cus_b', 'sub_1', 'active', now(), null, now(), now());
+  raise exception 'abonnement écrit par un inscrit';
+exception when insufficient_privilege then null; end $$;
+do $$ begin
+  perform subscription_customer('22222222-2222-2222-2222-222222222222', 'cus_vole');
+  raise exception 'client écrit par un inscrit';
+exception when insufficient_privilege then null; end $$;
+do $$ begin
+  perform owner_set_offer(100, '', '', '', '', '', '', '');
+  raise exception 'prix changé par un inscrit';
+exception when others then
+  if sqlerrm <> 'Réservé au propriétaire de Vendia' then raise; end if;
+end $$;
+reset role;
+set role service_role;
+select subscription_customer('22222222-2222-2222-2222-222222222222', 'cus_b');
+select subscription_sync('cus_b', 'sub_1', 'active', now() + interval '1 month', null, now(), now());
+reset role;
+set role authenticated;
+select pg_temp.check(private.has_access() and (select status = 'paye' and ai_used = 0 from user_access), 'payé : accès rouvert, IA remise à zéro');
+reset role;
+select subscription_sync('cus_b', 'sub_1', 'canceled', null, null, now(), now() - interval '1 hour');
+select pg_temp.check((select status from user_access where user_id::text like '2222%') = 'paye', 'lecture ancienne ignorée');
+select subscription_sync('cus_b', 'sub_1', 'past_due', now(), null, now(), now());
+select pg_temp.check((select status from user_access where user_id::text like '2222%') = 'paye', 'carte refusée : accès gardé pendant les relances');
+select subscription_sync('cus_b', 'sub_1', 'canceled', null, null, now(), now());
+set role authenticated;
+select pg_temp.check(not private.has_access() and (select status = 'fini' from user_access), 'abonnement terminé : accès fermé');
+reset role;
+update user_access set status = 'coupe' where user_id::text like '2222%';
+select subscription_sync('cus_b', 'sub_1', 'active', now(), null, now(), now());
+select pg_temp.check((select status from user_access where user_id::text like '2222%') = 'coupe', 'coupé par le propriétaire : un paiement ne rouvre pas');
+set role anon;
+select pg_temp.check((select price_cents from subscription_offer()) = 1490, 'prix visible sans compte');
+reset role;
