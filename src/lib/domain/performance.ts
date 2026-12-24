@@ -1,7 +1,7 @@
 /**
  * Performance des annonces et bilan des ventes. Les vues et favoris sont ceux
- * que l'utilisateur recopie depuis Vinted : Vendia ne lit jamais Vinted. Le
- * conseil dit quoi faire ; c'est l'utilisateur qui le fait, sur Vinted.
+ * que l'extension lit quand l'utilisateur ouvre son dressing Vinted, ou qu'il
+ * tape à la main. Le conseil dit quoi faire ; c'est l'utilisateur qui le fait, sur Vinted.
  */
 
 const DAY = 24 * 3600 * 1000;
@@ -42,7 +42,7 @@ export interface Performance {
 
 const VERDICTS: Record<VerdictKind, Omit<Verdict, "kind">> = {
   trop_tot: { label: "Trop tôt", tone: "neutral", advice: "En ligne depuis moins de 3 jours : on attend avant de juger." },
-  a_saisir: { label: "Chiffres à noter", tone: "neutral", advice: "Recopiez ses vues et favoris depuis Vinted pour avoir un conseil." },
+  a_saisir: { label: "Chiffres à noter", tone: "neutral", advice: "Ouvrez votre dressing Vinted pour lire ses vues et favoris, ou tapez-les ici." },
   hesitent: {
     label: "Des gens hésitent",
     tone: "good",
