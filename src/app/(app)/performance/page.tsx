@@ -9,6 +9,8 @@ import { listPerformance, listSalesReport } from "@/lib/data/performance";
 import { groupStats, stockAges } from "@/lib/domain/performance";
 import { formatCents } from "@/lib/money";
 import { vuesParId } from "@/lib/revers/vues";
+import { createClient } from "@/lib/supabase/server";
+import { ClosetHelp } from "./closet-help";
 import { StatsSheet } from "./stats-sheet";
 import { AllShopsMoney } from "@/components/shops/all-shops-money";
 
@@ -21,7 +23,12 @@ export default function PerformancePage({
     <>
       <PageHeader
         title="Performance"
-        description="Recopiez les vues et les favoris que Vinted affiche sous chaque annonce : Vendia dit quoi faire de chacune. Plus bas, ce qui se vend le mieux."
+        description="Sur votre ordinateur, ouvrez votre dressing Vinted et descendez jusqu’en bas : vues et favoris arrivent ici tout seuls, et Vendia dit quoi faire de chaque annonce. Vous pouvez aussi les taper à la main."
+        actions={
+          <Suspense fallback={null}>
+            <Closet />
+          </Suspense>
+        }
       />
       <Suspense fallback={null}>
         <AllShopsMoney period="depuis le début" />
@@ -39,6 +46,13 @@ export default function PerformancePage({
 async function now() {
   await connection();
   return Date.now();
+}
+
+async function Closet() {
+  const supabase = await createClient();
+  if (!supabase) return null;
+  const { data } = await supabase.rpc("my_shops");
+  return <ClosetHelp memberId={data?.find((s) => s.active)?.vinted_member_id ?? null} />;
 }
 
 async function Listings() {

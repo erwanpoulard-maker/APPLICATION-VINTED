@@ -53,7 +53,7 @@ src/
   lib/domain/         statuts, rappels
   lib/supabase/       clients Supabase et types de la base
   lib/stock/          suivi du stock Temu : état de la taille voulue, alertes, notifications
-extension/            extension Chrome (remplissage Vinted, Temu, suivi du stock en arrière-plan)
+extension/            extension Chrome (remplissage Vinted, vues et favoris du dressing, Temu, suivi du stock en arrière-plan)
 public/sw.js          service worker : alertes sur le téléphone (Web Push)
 supabase/
   migrations/         schéma, fonctions, règles de sécurité, tâches, catégories par défaut
