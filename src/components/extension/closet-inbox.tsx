@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { usePathname, useRouter } from "next/navigation";
+import { useRouter } from "next/navigation";
 import { askExtension } from "@/lib/extension/bridge";
 import { createClient } from "@/lib/supabase/client";
 import { closetShop, type ClosetItem } from "@/lib/domain/closet";
@@ -20,7 +20,6 @@ type ToMark = ClosetResult["toMark"][number];
  */
 export function ClosetInbox() {
   const router = useRouter();
-  const pathname = usePathname();
   const [toMark, setToMark] = useState<ToMark[]>([]);
   const [waiting, setWaiting] = useState("");
   const [error, setError] = useState("");
@@ -28,10 +27,6 @@ export function ClosetInbox() {
   const running = useRef(false);
   const again = useRef(false);
   const source = useRef<{ memberId: string; at: number } | null>(null);
-  const page = useRef(pathname);
-  useEffect(() => {
-    page.current = pathname;
-  }, [pathname]);
 
   const run = useCallback(async () => {
     if (running.current) {
@@ -65,7 +60,7 @@ export function ClosetInbox() {
         await askExtension({ type: "closet-done", memberId: c.memberId, at: c.at, keep: r.toMark.map((m) => m.vintedId) }, ["closet-done"], 1500);
         if (r.saved) {
           dire(`Vues et favoris de ${plural(r.saved, "annonce(s)")} mis à jour`);
-          if (page.current === "/performance") router.refresh();
+          if (window.location.pathname === "/performance") router.refresh();
         }
       }
       setWaiting(elsewhere);
