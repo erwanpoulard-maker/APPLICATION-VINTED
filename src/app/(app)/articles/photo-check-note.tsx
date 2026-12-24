@@ -48,16 +48,16 @@ export function PhotoCheckNote({
   return (
     <div
       role="status"
-      className={`flex flex-wrap items-center gap-x-3 gap-y-1.5 rounded-md border border-warn-line bg-warn-soft text-warn-ink ${compact ? "px-2 py-1 text-xs" : "px-3 py-2 text-sm"}`}
+      className={`flex flex-wrap items-center gap-x-3 gap-y-1.5 border border-warn-line bg-warn-soft text-warn-ink ${compact ?"px-2 py-1 text-xs" : "px-3 py-2 text-sm"}`}
     >
       <span className="min-w-0 flex-1">
-        <strong className="font-[650]">📷 Photos à compléter</strong> · {sentence}
+        <strong className="font-bold">📷 Photos à compléter</strong> · {sentence}
       </span>
       <Button
         variant="secondary"
         onClick={() => set(true)}
         disabled={pending}
-        className={compact ? "h-7 px-2 text-xs" : "h-8 px-2.5 text-[13px]"}
+        className={compact ? "h-7 px-2 text-xs" : "h-8 px-2.5 text-sm"}
         title="L'article redevient prêt à publier et ne sera plus signalé"
       >
         {pending ? "…" : "C’est bon comme ça"}

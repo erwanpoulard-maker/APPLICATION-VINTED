@@ -1,49 +1,40 @@
 "use client";
 
 import { useEffect, useRef } from "react";
+import { calme } from "@/lib/ui/mouvement";
+
+const NUMBER = /-?\d[\d\s\u202f\u00a0]*(?:[.,]\d+)?/;
+const toNumber = (raw: string) => Number(raw.replace(/[\s\u202f\u00a0]/g, "").replace(",", "."));
 
 /**
- * Le chiffre défile de 0 à sa valeur quand la carte apparaît.
- * Le texte rendu reste toujours la vraie valeur (lecteurs d'écran, page sans JavaScript) :
- * l'animation n'écrit dans le DOM que pendant son passage, puis remet le texte exact.
- * Elle ne joue que si l'entrée de la carte est encore en cours (sinon le chiffre clignoterait).
+ * Un montant qui change sous les yeux défile de l'ancienne valeur à la nouvelle.
+ * À l'arrivée sur la page, il est simplement là : pas de compteur qui part de zéro.
  */
 export function CountUp({ value }: { value: number | string }) {
   const ref = useRef<HTMLSpanElement>(null);
   const text = String(value);
+  const before = useRef(text);
 
   useEffect(() => {
     const el = ref.current;
-    if (!el) return;
-    const m = /-?\d[\d\s\u202f\u00a0]*(?:[.,]\d+)?/.exec(text);
-    if (!m) return;
-    const raw = m[0];
-    const target = Number(raw.replace(/[\s\u202f\u00a0]/g, "").replace(",", "."));
-    if (!Number.isFinite(target) || target === 0) return;
-    if (matchMedia("(prefers-reduced-motion: reduce)").matches || document.documentElement.dataset.motion === "off") return;
-    const host = el.closest(".vd-kpi-num");
-    const entering = host?.getAnimations().some((a) => a.playState === "running") ?? false;
-    if (!entering) return;
-
-    const decimals = /[.,](\d+)$/.exec(raw)?.[1].length ?? 0;
+    const from = NUMBER.exec(before.current);
+    const to = NUMBER.exec(text);
+    const changed = before.current !== text;
+    before.current = text;
+    if (!el || !changed || !from || !to || calme()) return;
+    const a = toNumber(from[0]);
+    const b = toNumber(to[0]);
+    if (!Number.isFinite(a) || !Number.isFinite(b)) return;
+    const decimals = /[.,](\d+)\s*$/.exec(to[0])?.[1].length ?? 0;
     const fmt = new Intl.NumberFormat("fr-FR", { minimumFractionDigits: decimals, maximumFractionDigits: decimals });
-    const before = text.slice(0, m.index);
-    const after = text.slice(m.index + raw.length);
-    const trailing = /\s$/.test(raw) ? " " : "";
+    const head = text.slice(0, to.index);
+    const tail = (/\s$/.test(to[0]) ? "\u00a0" : "") + text.slice(to.index + to[0].length);
     const start = performance.now();
-    const duration = 1100;
-    let frame = 0;
-    const tick = (now: number) => {
-      const t = Math.min(1, (now - start) / duration);
-      const eased = 1 - Math.pow(1 - t, 4);
-      if (t < 1) {
-        el.textContent = before + fmt.format(target * eased) + trailing + after;
-        frame = requestAnimationFrame(tick);
-      } else {
-        el.textContent = text;
-      }
-    };
-    frame = requestAnimationFrame(tick);
+    let frame = requestAnimationFrame(function step(now) {
+      const t = Math.min(1, (now - start) / 800);
+      el.textContent = t < 1 ? head + fmt.format(a + (b - a) * (1 - (1 - t) ** 4)) + tail : text;
+      if (t < 1) frame = requestAnimationFrame(step);
+    });
     return () => {
       cancelAnimationFrame(frame);
       el.textContent = text;

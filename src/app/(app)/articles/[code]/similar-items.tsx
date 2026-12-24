@@ -19,13 +19,13 @@ export function SimilarItems({ items }: { items: SimilarItem[] }) {
       <ul className="m-0 flex list-none flex-col p-0">
         {items.map((i) => (
           <li key={i.id} className="flex flex-wrap items-center gap-x-3 gap-y-0.5 border-b border-line py-2 text-sm last:border-0">
-            <Link href={`/articles/${i.code}`} className="min-w-0 flex-1 truncate font-[550] no-underline">
+            <Link href={`/articles/${i.code}`} className="min-w-0 flex-1 truncate font-bold no-underline">
               {i.title ?? i.code}
             </Link>
             <span className="text-xs text-subtle">
               {[i.size, RELATION[i.sizeRelation], formatCents(i.priceCents)].filter(Boolean).join(" · ")}
             </span>
-            <span className={`rounded-full px-2 text-[11px] ${i.online ? "tone-green" : "bg-sunken text-subtle"}`}>{i.online ? "en vente" : "pas encore en ligne"}</span>
+            <span className={`px-2 text-xs ${i.online ?"tone-green" : "bg-sunken text-subtle"}`}>{i.online ? "en vente" : "pas encore en ligne"}</span>
           </li>
         ))}
       </ul>

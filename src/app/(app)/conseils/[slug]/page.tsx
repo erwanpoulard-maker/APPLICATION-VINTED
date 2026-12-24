@@ -34,10 +34,10 @@ async function Sheet({ params }: { params: PageProps<"/conseils/[slug]">["params
     <>
       <section className="flex flex-wrap items-end gap-4">
         <div className="flex min-w-0 flex-col gap-1">
-          <span className="text-[13px] text-subtle">
+          <span className="text-sm text-subtle">
             <Link href="/conseils">Conseils</Link> · {themeLabel(sheet.theme)}
           </span>
-          <h1 className="m-0 text-[28px] font-[650] tracking-[-0.025em]">{sheet.title}</h1>
+          <h1 className="m-0 text-[28px] font-bold">{sheet.title}</h1>
         </div>
         {editable ? (
           <div className="mb-0.5 ml-auto flex gap-2">
@@ -51,7 +51,7 @@ async function Sheet({ params }: { params: PageProps<"/conseils/[slug]">["params
       {editable ? null : <SetupSqlNotice />}
 
       <Card className="gap-4">
-        {sheet.summary ? <p className="m-0 rounded-md bg-pin-soft px-3.5 py-2.5 text-[14.5px] font-[550] text-ink">{sheet.summary}</p> : null}
+        {sheet.summary ? <p className="m-0 bg-pin-soft px-3.5 py-2.5 text-sm font-bold text-ink">{sheet.summary}</p> : null}
         <SheetBody body={sheet.body} />
         <p className="m-0 border-t border-line pt-3 text-xs text-subtle">
           Source : {sheet.source ?? "non précisée"}

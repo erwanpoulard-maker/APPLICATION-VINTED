@@ -31,9 +31,9 @@ export default function ArticlesPage({ searchParams }: PageProps<"/articles">) {
         description="Le tableau de tout votre stock. Un clic sur un article l’ouvre à droite ; un double-clic l’ouvre directement en modification."
         actions={
           <>
-            <ButtonLink href="/articles/a-completer">✨ Compléter avec l’IA</ButtonLink>
+            <ButtonLink href="/articles/a-completer">Compléter avec l’IA</ButtonLink>
             <ButtonLink href="/articles/en-lot">Modifier plusieurs</ButtonLink>
-            <a href="/articles/export" className="inline-flex h-10 items-center rounded-md border border-line-strong bg-surface px-3.5 text-sm font-[550] text-ink no-underline hover:bg-sunken md:h-[38px]" download>
+            <a href="/articles/export" className="inline-flex h-10 items-center border border-line-strong bg-surface px-3.5 text-sm font-bold text-ink no-underline hover:bg-sunken md:h-[38px]" download>
               Sauvegarde Excel
             </a>
             <ButtonLink href="/articles/nouveau" variant="primary">
@@ -73,7 +73,7 @@ async function ArticlesTable({ searchParams }: { searchParams: PageProps<"/artic
               href={t.status ? `/articles?statut=${t.status}` : "/articles"}
               aria-current={on ? "page" : undefined}
               className={cn(
-                "shrink-0 rounded-md border px-3 py-2 text-[13px] font-[550] whitespace-nowrap no-underline transition-colors md:py-1.5",
+                "shrink-0 border px-3 py-2 text-sm font-bold whitespace-nowrap no-underline transition-colors md:py-1.5",
                 on ? "border-ink bg-ink text-white" : "border-line-strong bg-surface text-muted hover:bg-sunken",
               )}
             >
@@ -107,20 +107,20 @@ async function ArticlesTable({ searchParams }: { searchParams: PageProps<"/artic
                 scroll={false}
                 aria-current={it.code === open ? "true" : undefined}
                 className={cn(
-                  "flex items-center gap-3 rounded-lg border border-line bg-surface p-2.5 no-underline active:bg-sunken",
+                  "flex items-center gap-3 border border-line bg-surface p-2.5 no-underline active:bg-sunken",
                   it.code === open && "border-pin bg-pin-soft",
                 )}
               >
                 {it.thumbUrl ? (
                   // eslint-disable-next-line @next/next/no-img-element -- lien signé temporaire vers le stockage privé
-                  <img src={it.thumbUrl} alt="" className="size-[68px] shrink-0 rounded-md object-cover" />
+                  <img src={it.thumbUrl} alt="" className="size-[68px] shrink-0 object-cover" />
                 ) : (
-                  <span className="size-[68px] shrink-0 rounded-md bg-placeholder" title="Pas encore de photo" />
+                  <span className="size-[68px] shrink-0 bg-placeholder" title="Pas encore de photo" />
                 )}
                 <span className="flex min-w-0 flex-1 flex-col gap-1">
                   <span className="flex items-baseline gap-2">
-                    <span className="line-clamp-2 min-w-0 flex-1 text-[15px] leading-snug font-[550]">{it.title ?? "Sans titre"}</span>
-                    <span className="shrink-0 text-[15px] font-[650] tabular-nums">{formatCents(it.current_price_cents)}</span>
+                    <span className="line-clamp-2 min-w-0 flex-1 text-sm leading-snug font-bold">{it.title ?? "Sans titre"}</span>
+                    <span className="shrink-0 text-sm font-bold tabular-nums">{formatCents(it.current_price_cents)}</span>
                   </span>
                   <span className="truncate font-mono text-xs text-subtle">
                     {[it.code, it.brand, it.size_label ? `T. ${it.size_label}` : null, it.storage_location].filter(Boolean).join(" · ")}
@@ -133,16 +133,16 @@ async function ArticlesTable({ searchParams }: { searchParams: PageProps<"/artic
             </li>
           ))}
         </ul>
-        <div className="hidden overflow-x-auto rounded-lg border border-line bg-surface md:block">
+        <div className="hidden overflow-x-auto border border-line bg-surface md:block">
           <table className="w-full border-collapse text-sm">
             <thead>
-              <tr className="border-b border-line text-left text-xs font-[550] text-subtle">
-                <th className="px-4 py-2.5 font-[550]">Article</th>
-                <th className="px-4 py-2.5 font-[550]">Marque</th>
-                <th className="px-4 py-2.5 font-[550]">Taille</th>
-                <th className="px-4 py-2.5 font-[550]">Rangement</th>
-                <th className="px-4 py-2.5 text-right font-[550]">Prix</th>
-                <th className="px-4 py-2.5 font-[550]">Statut</th>
+              <tr className="border-b border-line text-left text-xs font-bold text-subtle">
+                <th className="px-4 py-2.5 font-bold">Article</th>
+                <th className="px-4 py-2.5 font-bold">Marque</th>
+                <th className="px-4 py-2.5 font-bold">Taille</th>
+                <th className="px-4 py-2.5 font-bold">Rangement</th>
+                <th className="px-4 py-2.5 text-right font-bold">Prix</th>
+                <th className="px-4 py-2.5 font-bold">Statut</th>
               </tr>
             </thead>
             <tbody>
@@ -152,18 +152,18 @@ async function ArticlesTable({ searchParams }: { searchParams: PageProps<"/artic
                   code={it.code}
                   back={base}
                   aria-current={it.code === open ? "true" : undefined}
-                  className={cn("border-b border-line last:border-0 hover:bg-[#f8faf8]", it.code === open && "bg-pin-soft hover:bg-pin-soft")}
+                  className={cn("border-b border-line last:border-0 hover:bg-sunken", it.code === open && "bg-pin-soft hover:bg-pin-soft")}
                 >
                   <td className="px-4 py-2.5">
                     <Link href={hrefFor(it.code)} scroll={false} className="flex items-center gap-3 no-underline">
                       {it.thumbUrl ? (
                         // eslint-disable-next-line @next/next/no-img-element -- lien signé temporaire vers le stockage privé
-                        <img src={it.thumbUrl} alt="" className="size-11 shrink-0 rounded-sm object-cover" />
+                        <img src={it.thumbUrl} alt="" className="size-11 shrink-0 object-cover" />
                       ) : (
-                        <span className="size-11 shrink-0 rounded-sm bg-placeholder" title="Pas encore de photo" />
+                        <span className="size-11 shrink-0 bg-placeholder" title="Pas encore de photo" />
                       )}
                       <span className="flex flex-col">
-                        <span className="font-[550]">{it.title ?? "Sans titre"}</span>
+                        <span className="font-bold">{it.title ?? "Sans titre"}</span>
                         <span className="font-mono text-xs text-subtle">
                           {it.code}
                           {it.category ? ` · ${it.category}` : ""}

@@ -5,30 +5,30 @@ import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { addItemsToLot, deleteLot, removeItemFromLot, saveLot, spreadLotCost, type FormState } from "./actions";
 
-const INPUT = "h-[38px] rounded-md border border-line-strong bg-surface px-3 text-sm text-ink outline-none focus:border-pin";
+const INPUT = "h-[38px] border border-line-strong bg-surface px-3 text-sm text-ink outline-none focus:border-pin";
 
 export function LotForm({ initial }: { initial?: { id: string; code: string; supplier: string | null; bought_at: string | null; cost: string; notes: string | null } }) {
   const [state, action, pending] = useActionState<FormState, FormData>(saveLot, {});
   return (
-    <form action={action} className="flex flex-wrap items-end gap-2 text-[13px]">
+    <form action={action} className="flex flex-wrap items-end gap-2 text-sm">
       <input type="hidden" name="id" value={initial?.id ?? ""} />
-      <label className="flex flex-col gap-1 font-[550]">
+      <label className="flex flex-col gap-1 font-bold">
         Code
         <input name="code" defaultValue={initial?.code} placeholder="PRL1" className={`${INPUT} w-24 uppercase`} />
       </label>
-      <label className="flex flex-col gap-1 font-[550]">
+      <label className="flex flex-col gap-1 font-bold">
         Fournisseur
         <input name="supplier" defaultValue={initial?.supplier ?? ""} placeholder="Grossiste, friperie…" className={`${INPUT} w-44`} />
       </label>
-      <label className="flex flex-col gap-1 font-[550]">
+      <label className="flex flex-col gap-1 font-bold">
         Acheté le
         <input name="bought_at" type="date" defaultValue={initial?.bought_at ?? ""} className={INPUT} />
       </label>
-      <label className="flex flex-col gap-1 font-[550]">
+      <label className="flex flex-col gap-1 font-bold">
         Prix total
         <input name="cost" inputMode="decimal" defaultValue={initial?.cost ?? ""} placeholder="120 €" className={`${INPUT} w-24`} />
       </label>
-      <label className="flex flex-col gap-1 font-[550]">
+      <label className="flex flex-col gap-1 font-bold">
         Note
         <input name="notes" defaultValue={initial?.notes ?? ""} placeholder="40 pièces, grade A" className={`${INPUT} w-48`} />
       </label>

@@ -60,7 +60,7 @@ export function AddPhotosButton({ itemId, onDone, className }: { itemId: string;
         onClick={() => input.current?.click()}
         className={
           className ??
-          "h-9 rounded-md border border-line-strong bg-surface px-3 text-[13px] font-[550] hover:bg-pin-soft disabled:opacity-60"
+          "h-9 border border-line-strong bg-surface px-3 text-sm font-bold hover:bg-pin-soft disabled:opacity-60"
         }
       >
         {busy ?? "＋ Ajouter des photos"}

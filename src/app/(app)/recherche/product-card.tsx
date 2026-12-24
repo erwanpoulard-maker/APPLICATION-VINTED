@@ -64,7 +64,7 @@ function StockLine({ row }: { row: ProductRow }) {
   const wanted = choiceLabel(cleanChoice(row.stock_choice));
   return (
     <Link href={`/recherche/stock#p-${row.id}`} className="flex flex-wrap items-center gap-1.5 self-start text-xs no-underline">
-      <span className={cn("rounded-full px-2 py-0.5 font-semibold", linked ? STATE_CLS[state] : "bg-[#fff3d6] text-[#7a5300]")}>
+      <span className={cn(" px-2 py-0.5 font-bold", linked ? STATE_CLS[state] : "bg-warn-soft text-warn-ink")}>
         {linked ? `Stock Temu : ${STATE_LABEL[state].toLowerCase()}` : "Stock : ajoutez le lien Temu"}
         {linked && state === "stock_faible" && row.stock_left != null ? ` (${row.stock_left})` : ""}
       </span>
@@ -75,11 +75,11 @@ function StockLine({ row }: { row: ProductRow }) {
 }
 
 const QUALITY_CLS: Record<QualityTier, string> = {
-  tres_bas: "bg-[#fdeceb] text-[#a1281b]",
-  entree: "bg-[#fff3d6] text-[#7a5300]",
+  tres_bas: "bg-danger-soft text-danger",
+  entree: "bg-warn-soft text-warn-ink",
   milieu: "bg-sunken text-ink",
-  bon: "bg-[#e3f4e8] text-[#1d6b37]",
-  premium: "bg-[#e6e9ff] text-[#2f3fe0]",
+  bon: "bg-ciel text-ink",
+  premium: "bg-pin-soft text-pin",
 };
 
 const SHIP: Record<string, string> = { petit: "petit colis", moyen: "colis moyen", grand: "grand colis" };
@@ -87,10 +87,10 @@ const SHIP: Record<string, string> = { petit: "petit colis", moyen: "colis moyen
 function DeepBlock({ deep }: { deep: DeepAnalysis }) {
   const q = deep.quality;
   return (
-    <div className="flex flex-col gap-2 rounded-md bg-sunken p-3 text-[13px] leading-snug">
-      <p className="m-0 font-semibold">{deep.verdict}</p>
+    <div className="flex flex-col gap-2 bg-sunken p-3 text-sm leading-snug">
+      <p className="m-0 font-bold">{deep.verdict}</p>
       <div>
-        <p className="m-0 text-xs font-semibold text-subtle">Qualité</p>
+        <p className="m-0 text-xs font-bold text-subtle">Qualité</p>
         {q.materials ? <p className="m-0">Matières : {q.materials}</p> : null}
         <p className="m-0">Finitions : {q.finishing}</p>
         <p className="m-0">Face à Zara / H&amp;M : {q.vs_mid_market}</p>
@@ -99,18 +99,18 @@ function DeepBlock({ deep }: { deep: DeepAnalysis }) {
         <p className="m-0 text-subtle">Pour le revendre en très bon état : {q.care_tips}</p>
       </div>
       <div>
-        <p className="m-0 text-xs font-semibold text-subtle">Marché</p>
+        <p className="m-0 text-xs font-bold text-subtle">Marché</p>
         <p className="m-0">{deep.market.competition}</p>
         <p className="m-0">Acheteur type : {deep.market.buyer_profile}</p>
         {deep.market.season ? <p className="m-0">Saison : {deep.market.season}</p> : null}
       </div>
       <div>
-        <p className="m-0 text-xs font-semibold text-subtle">Acheter sur Temu</p>
+        <p className="m-0 text-xs font-bold text-subtle">Acheter sur Temu</p>
         <p className="m-0">{deep.buy_advice}</p>
       </div>
       <div>
-        <p className="m-0 text-xs font-semibold text-subtle">Annonce Vinted</p>
-        <p className="m-0 font-semibold">{deep.listing.vinted_title}</p>
+        <p className="m-0 text-xs font-bold text-subtle">Annonce Vinted</p>
+        <p className="m-0 font-bold">{deep.listing.vinted_title}</p>
         <ul className="m-0 pl-4">
           {deep.listing.selling_points.map((x) => (
             <li key={x}>{x}</li>
@@ -120,7 +120,7 @@ function DeepBlock({ deep }: { deep: DeepAnalysis }) {
       </div>
       {deep.red_flags.length ? (
         <div>
-          <p className="m-0 text-xs font-semibold text-[#a1281b]">Points de vigilance</p>
+          <p className="m-0 text-xs font-bold text-danger">Points de vigilance</p>
           <ul className="m-0 pl-4">
             {deep.red_flags.map((x) => (
               <li key={x}>{x}</li>
@@ -133,9 +133,9 @@ function DeepBlock({ deep }: { deep: DeepAnalysis }) {
 }
 
 const VERDICT = {
-  acheter: { label: "À acheter", cls: "bg-[#e3f4e8] text-[#1d6b37]" },
-  tester: { label: "À tester", cls: "bg-[#fff3d6] text-[#7a5300]" },
-  eviter: { label: "À éviter", cls: "bg-[#fdeceb] text-[#a1281b]" },
+  acheter: { label: "À acheter", cls: "bg-ciel text-ink" },
+  tester: { label: "À tester", cls: "bg-warn-soft text-warn-ink" },
+  eviter: { label: "À éviter", cls: "bg-danger-soft text-danger" },
 } as const;
 
 const SOURCE: Record<string, string> = { tendances: "Tendances", capture: "Capture", temu: "Page Temu", saisie: "Saisie" };
@@ -185,22 +185,22 @@ export function ProductCard({ row }: { row: ProductRow }) {
     <Card className={cn("gap-3", row.status === "ecarte" && "opacity-60", pending && "opacity-70")}>
       <div className="flex gap-3">
         {row.image_url ? (
-          <span className="size-20 shrink-0 overflow-hidden rounded-xl bg-sunken shadow-[inset_0_0_0_1px_rgb(11_11_12/0.06)]">
+          <span className="size-20 shrink-0 overflow-hidden bg-sunken">
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img src={row.image_url} alt="" referrerPolicy="no-referrer" className="vd-zoom size-full object-cover" />
           </span>
         ) : null}
         <div className="flex min-w-0 flex-1 flex-col gap-1">
           <div className="flex flex-wrap items-center gap-1.5">
-            {verdict ? <span className={cn("rounded-full px-2 py-0.5 text-xs font-semibold", verdict.cls)}>{verdict.label}</span> : <span className="rounded-full bg-sunken px-2 py-0.5 text-xs">En attente d’analyse</span>}
+            {verdict ? <span className={cn(" px-2 py-0.5 text-xs font-bold", verdict.cls)}>{verdict.label}</span> : <span className="bg-sunken px-2 py-0.5 text-xs">En attente d’analyse</span>}
             {row.analyzed_at ? <span className="text-xs tabular-nums text-subtle">note {m.score}/100</span> : null}
-            {row.status === "garde" ? <span className="rounded-full bg-sunken px-2 py-0.5 text-xs">Gardé</span> : null}
-            {row.status === "achete" ? <span className="rounded-full bg-pin px-2 py-0.5 text-xs text-white">Acheté</span> : null}
+            {row.status === "garde" ? <span className="bg-sunken px-2 py-0.5 text-xs">Gardé</span> : null}
+            {row.status === "achete" ? <span className="bg-pin px-2 py-0.5 text-xs text-white">Acheté</span> : null}
             <span className="text-xs text-subtle">{[SOURCE[row.source], row.category].filter(Boolean).join(" · ")}</span>
           </div>
-          <h3 className="m-0 text-[15px] leading-snug font-semibold">{row.title}</h3>
+          <h3 className="m-0 text-sm leading-snug font-bold">{row.title}</h3>
           {row.risk_level !== "ok" ? (
-            <p className={cn("m-0 text-xs", row.risk_level === "interdit" ? "text-[#a1281b]" : "text-[#7a5300]")}>
+            <p className={cn("m-0 text-xs", row.risk_level === "interdit" ? "text-danger" : "text-warn-ink")}>
               {row.risk_level === "interdit" ? "⛔ Interdit : " : "⚠️ Attention : "}
               {row.risk_note ?? "à vérifier avant d’acheter."}
             </p>
@@ -212,12 +212,12 @@ export function ProductCard({ row }: { row: ProductRow }) {
       <dl className="m-0 grid grid-cols-3 gap-2 text-sm">
         <div>
           <dt className="text-xs text-subtle">{row.bought_price_cents != null ? "Payé" : "Prix Temu"}</dt>
-          <dd className="m-0 font-semibold tabular-nums">{formatCents(row.bought_price_cents ?? row.temu_price_cents)}</dd>
+          <dd className="m-0 font-bold tabular-nums">{formatCents(row.bought_price_cents ?? row.temu_price_cents)}</dd>
           {row.temu_sales ? <dd className="m-0 text-xs text-subtle">{row.temu_sales}</dd> : null}
         </div>
         <div>
           <dt className="text-xs text-subtle">Revente Vinted</dt>
-          <dd className="m-0 font-semibold tabular-nums">{formatCents(m.saleCents)}</dd>
+          <dd className="m-0 font-bold tabular-nums">{formatCents(m.saleCents)}</dd>
           <dd className="m-0 text-xs text-subtle">
             {m.saleSource === "vinted"
               ? `relevé : ${row.vinted?.prices.length ?? row.vinted_prices_cents.length} annonces, ${formatCents(row.vinted?.typicalCents ?? null)} demandé`
@@ -228,7 +228,7 @@ export function ProductCard({ row }: { row: ProductRow }) {
         </div>
         <div>
           <dt className="text-xs text-subtle">Bénéfice</dt>
-          <dd className={cn("m-0 font-bold tabular-nums", (m.profitCents ?? 0) > 0 ? "text-[#1d6b37]" : "text-[#a1281b]")}>{formatCents(m.profitCents)}</dd>
+          <dd className={cn("m-0 font-bold tabular-nums", (m.profitCents ?? 0) > 0 ? "text-ink" : "text-danger")}>{formatCents(m.profitCents)}</dd>
           {m.roi != null ? <dd className="m-0 text-xs text-subtle">{m.roi >= 0 ? `+${Math.round(m.roi * 100)} % de la mise` : "à perte"}</dd> : null}
         </div>
       </dl>
@@ -245,7 +245,7 @@ export function ProductCard({ row }: { row: ProductRow }) {
         <div className="flex flex-col gap-1 text-xs">
           <p className="m-0 flex flex-wrap items-center gap-1.5">
             {tier ? (
-              <span className={cn("rounded-full px-2 py-0.5 font-semibold", QUALITY_CLS[tier])} title={TIER_REFERENCE[tier]}>
+              <span className={cn(" px-2 py-0.5 font-bold", QUALITY_CLS[tier])} title={TIER_REFERENCE[tier]}>
                 Qualité {row.quality_score ?? "?"}/10 · {TIER_LABEL[tier]}
               </span>
             ) : null}
@@ -274,7 +274,7 @@ export function ProductCard({ row }: { row: ProductRow }) {
 
       {deep ? (
         <details open={false}>
-          <summary className="cursor-pointer text-xs font-semibold">Analyse approfondie</summary>
+          <summary className="cursor-pointer text-xs font-bold">Analyse approfondie</summary>
           <div className="mt-2">
             <DeepBlock deep={deep} />
           </div>
@@ -285,40 +285,40 @@ export function ProductCard({ row }: { row: ProductRow }) {
         <button
           type="button"
           disabled={deepBusy}
-          className="rounded-full bg-pin px-3 py-1 font-semibold text-white disabled:opacity-60"
+          className="bg-pin px-3 py-1 font-bold text-white disabled:opacity-60"
           onClick={runDeep}
           title="Recherche web, photo et matières : 1 à 2 minutes"
         >
           {deepBusy ? "Analyse en cours (1 à 2 min)…" : deep ? "Refaire l’analyse approfondie" : "Analyse approfondie"}
         </button>
-        <a className="rounded-full border border-line-strong px-3 py-1 no-underline hover:bg-sunken" href={row.temu_url ?? temuSearchUrl(query)} target="_blank" rel="noreferrer">
+        <a className="border border-line-strong px-3 py-1 no-underline hover:bg-sunken" href={row.temu_url ?? temuSearchUrl(query)} target="_blank" rel="noreferrer">
           Voir sur Temu
         </a>
-        <a className="rounded-full border border-line-strong px-3 py-1 no-underline hover:bg-sunken" href={vintedSearchUrl(query)} target="_blank" rel="noreferrer" title="Sur ordinateur, l’extension Vendia peut relever les prix de cette page">
+        <a className="border border-line-strong px-3 py-1 no-underline hover:bg-sunken" href={vintedSearchUrl(query)} target="_blank" rel="noreferrer" title="Sur ordinateur, l’extension Vendia peut relever les prix de cette page">
           Vérifier sur Vinted
         </a>
         {row.status !== "garde" && row.status !== "achete" ? (
-          <button type="button" title="Vous le choisissez pour le vendre : son stock Temu sera suivi" className="rounded-full border border-line-strong px-3 py-1 hover:bg-sunken" onClick={() => run(() => setSourcingStatus(row.id, "garde"))}>
+          <button type="button" title="Vous le choisissez pour le vendre : son stock Temu sera suivi" className="border border-line-strong px-3 py-1 hover:bg-sunken" onClick={() => run(() => setSourcingStatus(row.id, "garde"))}>
             Garder
           </button>
         ) : null}
         {row.stock_watch === false && (row.status === "garde" || row.status === "achete") ? (
-          <button type="button" className="rounded-full border border-line-strong px-3 py-1 hover:bg-sunken" onClick={() => run(() => setStockWatch(row.id, true))}>
+          <button type="button" className="border border-line-strong px-3 py-1 hover:bg-sunken" onClick={() => run(() => setStockWatch(row.id, true))}>
             Suivre le stock
           </button>
         ) : null}
         {row.status !== "ecarte" ? (
-          <button type="button" className="rounded-full border border-line-strong px-3 py-1 hover:bg-sunken" onClick={() => run(() => setSourcingStatus(row.id, "ecarte"))}>
+          <button type="button" className="border border-line-strong px-3 py-1 hover:bg-sunken" onClick={() => run(() => setSourcingStatus(row.id, "ecarte"))}>
             Écarter
           </button>
         ) : (
-          <button type="button" className="rounded-full border border-line-strong px-3 py-1 hover:bg-sunken" onClick={() => run(() => setSourcingStatus(row.id, "nouveau"))}>
+          <button type="button" className="border border-line-strong px-3 py-1 hover:bg-sunken" onClick={() => run(() => setSourcingStatus(row.id, "nouveau"))}>
             Remettre
           </button>
         )}
         <details className="relative">
-          <summary className="cursor-pointer list-none rounded-full border border-line-strong px-3 py-1 hover:bg-sunken">Plus…</summary>
-          <div className="mt-2 flex flex-col gap-2 rounded-md border border-line bg-surface p-3">
+          <summary className="cursor-pointer list-none border border-line-strong px-3 py-1 hover:bg-sunken">Plus…</summary>
+          <div className="mt-2 flex flex-col gap-2 border border-line bg-surface p-3">
             <form
               className="flex items-center gap-2"
               onSubmit={(e) => {
@@ -329,8 +329,8 @@ export function ProductCard({ row }: { row: ProductRow }) {
               <label className="text-xs text-subtle" htmlFor={`paid-${row.id}`}>
                 Acheté pour
               </label>
-              <input id={`paid-${row.id}`} inputMode="decimal" className="h-8 w-20 rounded-md border border-line-strong px-2 text-sm" value={price} onChange={(e) => setPrice(e.target.value)} placeholder="€" />
-              <button type="submit" className="rounded-full bg-pin px-3 py-1 text-xs font-semibold text-white">
+              <input id={`paid-${row.id}`} inputMode="decimal" className="h-8 w-20 border border-line-strong px-2 text-sm" value={price} onChange={(e) => setPrice(e.target.value)} placeholder="€" />
+              <button type="submit" className="bg-pin px-3 py-1 text-xs font-bold text-white">
                 OK
               </button>
             </form>
@@ -342,13 +342,13 @@ export function ProductCard({ row }: { row: ProductRow }) {
                 Arrêter le suivi du stock
               </button>
             ) : null}
-            <button type="button" className="text-left text-xs text-[#a1281b] underline" onClick={() => run(() => deleteSourcing([row.id]))}>
+            <button type="button" className="text-left text-xs text-danger underline" onClick={() => run(() => deleteSourcing([row.id]))}>
               Supprimer de la liste
             </button>
           </div>
         </details>
       </div>
-      {error ? <p className="m-0 text-xs text-[#a1281b]">{error}</p> : null}
+      {error ? <p className="m-0 text-xs text-danger">{error}</p> : null}
     </Card>
   );
 }

@@ -46,7 +46,7 @@ export function TrashBoard({ photos }: { photos: Photo[] }) {
           </>
         ) : null}
         {confirming ? (
-          <span role="alert" className="flex flex-wrap items-center gap-2 rounded-md border border-warn-line bg-warn-soft px-3 py-1.5 text-warn-ink">
+          <span role="alert" className="flex flex-wrap items-center gap-2 border border-warn-line bg-warn-soft px-3 py-1.5 text-warn-ink">
             Supprimer définitivement {plural(selected.length, "photo(s)")} ? Elles disparaissent du site (vos originaux restent sur le PC).
             <Button className="h-7 px-2 text-xs" disabled={pending} onClick={() => run(() => deleteForever(selected))}>
               Oui, supprimer
@@ -63,12 +63,12 @@ export function TrashBoard({ photos }: { photos: Photo[] }) {
           const on = selected.includes(p.id);
           return (
             <li key={p.id}>
-              <label className={cn("block cursor-pointer overflow-hidden rounded-md border bg-placeholder", on ? "border-pin ring-2 ring-pin" : "border-line")}>
+              <label className={cn("block cursor-pointer overflow-hidden border bg-placeholder", on ? "border-pin ring-2 ring-pin" : "border-line")}>
                 {p.thumbUrl ? (
                   // eslint-disable-next-line @next/next/no-img-element -- lien signé temporaire vers le stockage privé
                   <img src={p.thumbUrl} alt={p.name} className="aspect-[3/4] w-full object-cover opacity-80" />
                 ) : null}
-                <span className="flex items-center gap-1.5 px-1.5 py-1 text-[11px] text-subtle">
+                <span className="flex items-center gap-1.5 px-1.5 py-1 text-xs text-subtle">
                   <input
                     type="checkbox"
                     checked={on}

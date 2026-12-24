@@ -34,23 +34,23 @@ export function OfferCalculator({ levels }: { levels: PriceLevels }) {
 
       <Ladder levels={levels} />
 
-      <label className="flex flex-col gap-1.5 text-[13px] font-[550]">
+      <label className="flex flex-col gap-1.5 text-sm font-bold">
         Une offre reçue ?
         <input
           inputMode="decimal"
           value={raw}
           onChange={(e) => setRaw(e.target.value)}
           placeholder="Montant proposé, ex. 15"
-          className="h-[38px] w-full rounded-md border border-line-strong bg-surface px-3 text-sm text-ink outline-none transition-[border-color,box-shadow] focus:border-pin focus:shadow-[0_0_0_3px_rgb(14_107_79/0.15)]"
+          className="h-[38px] w-full border border-line-strong bg-surface px-3 text-sm text-ink outline-none transition-[border-color,box-shadow] focus:border-pin"
         />
       </label>
 
       {raw.trim() && !advice ? <p className="m-0 text-xs text-subtle">Montant illisible.</p> : null}
 
       {advice ? (
-        <div className="flex flex-col gap-2.5 rounded-md border border-line bg-sunken p-3">
+        <div className="flex flex-col gap-2.5 border border-line bg-sunken p-3">
           <div className="flex flex-wrap items-center gap-2">
-            <span className={cn("rounded-sm border px-2 py-0.5 text-sm font-[650]", ACTION[advice.action].tone)}>
+            <span className={cn(" border px-2 py-0.5 text-sm font-bold", ACTION[advice.action].tone)}>
               {ACTION[advice.action].label}
               {advice.counter != null ? ` à ${formatEuroShort(advice.counter)}` : null}
             </span>
@@ -79,10 +79,10 @@ export function OfferCalculator({ levels }: { levels: PriceLevels }) {
 
 function Level({ label, value, note, strong = false }: { label: string; value: number; note?: string; strong?: boolean }) {
   return (
-    <div className={cn("rounded-md border px-2 py-2", strong ? "tone-green" : "border-line bg-surface")}>
+    <div className={cn(" border px-2 py-2", strong ? "tone-green" : "border-line bg-surface")}>
       <dt className="text-xs text-subtle">{label}</dt>
-      <dd className="m-0 text-lg font-[650] tabular-nums tracking-[-0.02em]">{formatEuroShort(value)}</dd>
-      {note ? <span className="text-[11px] text-subtle">{note}</span> : null}
+      <dd className="m-0 text-lg font-bold tabular-nums">{formatEuroShort(value)}</dd>
+      {note ? <span className="text-xs text-subtle">{note}</span> : null}
     </div>
   );
 }
@@ -92,13 +92,13 @@ function Ladder({ levels }: { levels: PriceLevels }) {
   const { steps } = counterLadder(levels);
   if (steps.length < 2) return null;
   return (
-    <p className="m-0 rounded-md border border-line bg-surface px-3 py-2 text-xs text-muted">
-      <span className="font-[550] text-ink">Vos paliers de contre-offre : </span>
+    <p className="m-0 border border-line bg-surface px-3 py-2 text-xs text-muted">
+      <span className="font-bold text-ink">Vos paliers de contre-offre : </span>
       {steps.map((s, i) => (
         <span key={s}>
           {i > 0 ? " → " : ""}
           {i === steps.length - 1 ? "dernier prix " : `${i + 1}${i === 0 ? "re" : "e"} `}
-          <span className="font-[650] text-ink tabular-nums">{formatEuroShort(s)}</span>
+          <span className="font-bold text-ink tabular-nums">{formatEuroShort(s)}</span>
         </span>
       ))}
       . Si l’acheteur refuse, passez au palier suivant.

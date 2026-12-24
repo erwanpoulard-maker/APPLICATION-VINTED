@@ -91,7 +91,7 @@ export function StockView({ data, now }: { data: StockPageData; now: number }) {
         {linked.length === 0 && unlinked.length === 0 ? (
           <p className="m-0 text-sm text-subtle">
             Aucun produit suivi. Dans{" "}
-            <Link href="/recherche?vue=garde" className="font-semibold">
+            <Link href="/recherche?vue=garde" className="font-bold">
               Trouver des produits
             </Link>
             , « Garder » un produit le met en suivi : c’est ainsi que vous choisissez ce que vous vendez.
@@ -105,7 +105,7 @@ export function StockView({ data, now }: { data: StockPageData; now: number }) {
         )}
         {unlinked.length ? (
           <div className="mt-4 flex flex-col gap-2">
-            <h3 className="m-0 text-sm font-semibold">Lien Temu à ajouter ({unlinked.length})</h3>
+            <h3 className="m-0 text-sm font-bold">Lien Temu à ajouter ({unlinked.length})</h3>
             <p className="m-0 text-xs text-subtle">
               Ces produits viennent d’une capture d’écran ou des tendances : Vendia ne connaît pas encore leur page Temu. Sur Temu, ouvrez le produit, touchez « Partager » puis « Copier le lien », et collez-le ici.
             </p>
@@ -118,7 +118,7 @@ export function StockView({ data, now }: { data: StockPageData; now: number }) {
         ) : null}
         {notWatched.length ? (
           <details className="mt-4">
-            <summary className="cursor-pointer text-sm font-semibold">Gardés ou achetés, sans suivi ({notWatched.length})</summary>
+            <summary className="cursor-pointer text-sm font-bold">Gardés ou achetés, sans suivi ({notWatched.length})</summary>
             <ul className="m-0 mt-2 flex list-none flex-col gap-2 p-0">
               {notWatched.map((p) => (
                 <li key={p.id} className="flex flex-wrap items-center gap-2 text-sm">

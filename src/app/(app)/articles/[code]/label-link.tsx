@@ -9,7 +9,7 @@ export async function LabelLink({ path, savedAt }: { path: string; savedAt: stri
   const when = savedAt ? new Intl.DateTimeFormat("fr-FR", { day: "numeric", month: "long" }).format(new Date(savedAt)) : null;
   return (
     <p className="m-0 text-sm">
-      <a href={data.signedUrl} target="_blank" rel="noreferrer" className="font-[550] underline">
+      <a href={data.signedUrl} target="_blank" rel="noreferrer" className="font-bold underline">
         📄 Ouvrir le bordereau
       </a>
       {when ? <span className="text-subtle"> · rangé le {when}</span> : null}

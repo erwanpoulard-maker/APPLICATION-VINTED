@@ -101,19 +101,19 @@ export function CommitPanel({
         {grouping.groups.map((g, i) => {
           const main = byId.get(g.photoIds[0]);
           return (
-            <li key={g.key} className="flex flex-wrap items-center gap-3 rounded-md border border-line px-3 py-2">
+            <li key={g.key} className="flex flex-wrap items-center gap-3 border border-line px-3 py-2">
               {main?.thumbUrl ? (
                 // eslint-disable-next-line @next/next/no-img-element -- image locale (objet Blob)
-                <img src={main.thumbUrl} alt="" className="size-12 rounded-sm object-cover" />
+                <img src={main.thumbUrl} alt="" className="size-12 object-cover" />
               ) : (
-                <span className="size-12 rounded-sm bg-placeholder" />
+                <span className="size-12 bg-placeholder" />
               )}
               <span className="min-w-0 flex-1 text-sm">
                 <strong>Vêtement {i + 1}</strong> · {plural(g.photoIds.length, "photo(s)")}
                 {describeGarment(g.info) ? <span className="block truncate text-subtle">{describeGarment(g.info)}</span> : null}
               </span>
               <TargetSelect
-                className="h-10 w-full rounded-md border border-line-strong bg-surface px-2 text-sm md:h-[34px] md:w-auto md:max-w-[300px]"
+                className="h-10 w-full border border-line-strong bg-surface px-2 text-sm md:h-[34px] md:w-auto md:max-w-[300px]"
                 label={`Article pour le vêtement ${i + 1}`}
                 value={target(g.key)}
                 onChange={(v) => onTarget(g.key, v === NEW ? null : v)}
@@ -134,16 +134,16 @@ export function CommitPanel({
         <p className="m-0 mt-2 text-sm text-subtle">{plural(grouping.trash.length, "photo(s)")} à la corbeille ne seront pas envoyées (elles restent sur votre appareil).</p>
       ) : null}
       {duplicateTarget ? (
-        <p role="alert" className="m-0 mt-3 rounded-md border border-warn-line bg-warn-soft px-3 py-2 text-sm text-warn-ink">
+        <p role="alert" className="m-0 mt-3 border border-warn-line bg-warn-soft px-3 py-2 text-sm text-warn-ink">
           Deux vêtements visent le même article : choisissez-en un autre ou « Nouvel article ».
         </p>
       ) : null}
       {error ? (
-        <p role="alert" className="m-0 mt-3 rounded-md border border-warn-line bg-warn-soft px-3 py-2 text-sm text-warn-ink">
+        <p role="alert" className="m-0 mt-3 border border-warn-line bg-warn-soft px-3 py-2 text-sm text-warn-ink">
           {error}
         </p>
       ) : null}
-      <label className="mt-3 flex items-start gap-2 rounded-md border border-line px-3 py-2 text-sm">
+      <label className="mt-3 flex items-start gap-2 border border-line px-3 py-2 text-sm">
         <input
           type="checkbox"
           className="mt-1 accent-pin"
@@ -155,9 +155,9 @@ export function CommitPanel({
           }}
         />
         <span>
-          <strong className="font-[550]">Retouche douce automatique</strong>
+          <strong className="font-bold">Retouche douce automatique</strong>
           <span className="block text-subtle">
-            Lumière, couleur de la lampe, photo redressée et recadrée, fond plus calme. Les originaux sont aussi envoyés, intacts : sur la fiche, ✨ pour
+            Lumière, couleur de la lampe, photo redressée et recadrée, fond plus calme. Les originaux sont aussi envoyés, intacts : sur la fiche, le crayon ✎ sert à
             ajuster ou revenir à l’original.
           </span>
         </span>
@@ -171,7 +171,7 @@ export function CommitPanel({
             <span>
               {progress.label} · {progress.done} / {progress.total} photos envoyées
             </span>
-            <span className="h-2 w-full overflow-hidden rounded-full bg-sunken md:w-64" aria-hidden="true">
+            <span className="h-2 w-full overflow-hidden bg-sunken md:w-64" aria-hidden="true">
               <span className="block h-full bg-pin transition-[width]" style={{ width: `${progress.total ? Math.round((progress.done / progress.total) * 100) : 0}%` }} />
             </span>
             <span className="text-xs">Gardez Vendia ouvert jusqu’au bout{" "}<span className="md:hidden">et l’écran allumé</span>.</span>

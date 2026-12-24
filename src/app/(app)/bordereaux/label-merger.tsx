@@ -123,9 +123,9 @@ export function LabelMerger({ items }: { items: ShipItem[] }) {
           setOver(false);
           void add(e.dataTransfer.files);
         }}
-        className={`flex cursor-pointer flex-col items-center gap-1 rounded-lg border-2 border-dashed px-6 py-8 text-center text-sm ${over ? "border-pin bg-pin-soft" : "border-line-strong bg-sunken"}`}
+        className={`flex cursor-pointer flex-col items-center gap-1 border-2 border-dashed px-6 py-8 text-center text-sm ${over ?"border-pin bg-pin-soft" : "border-line-strong bg-sunken"}`}
       >
-        <span className="font-[550]">Glissez ici les bordereaux PDF téléchargés depuis Vinted</span>
+        <span className="font-bold">Glissez ici les bordereaux PDF téléchargés depuis Vinted</span>
         <span className="text-xs text-subtle">ou cliquez pour les choisir · chacun est gardé sur la fiche de son article</span>
         <input type="file" accept="application/pdf,.pdf" multiple className="sr-only" onChange={(e) => void add(e.target.files)} />
       </label>
@@ -140,7 +140,7 @@ export function LabelMerger({ items }: { items: ShipItem[] }) {
                   value={f.itemId}
                   onChange={(e) => setFiles(files.map((x, k) => (k === i ? { ...x, itemId: e.target.value } : x)))}
                   aria-label={`Article du bordereau ${f.name}`}
-                  className="h-8 max-w-[320px] rounded-md border border-line-strong bg-surface px-2 text-sm"
+                  className="h-8 max-w-[320px] border border-line-strong bg-surface px-2 text-sm"
                 >
                   <option value="">Article ?</option>
                   {items.map((it) => (
@@ -190,7 +190,7 @@ export function LabelMerger({ items }: { items: ShipItem[] }) {
       ) : null}
       {items.length === 0 ? <p className="m-0 text-xs text-subtle">Aucun article dans « Vendu à expédier » : la fiche de préparation n’aura pas les bacs.</p> : null}
       {report.length ? (
-        <ul className="m-0 flex list-none flex-col gap-1 rounded-md border border-line bg-sunken p-3 text-sm">
+        <ul className="m-0 flex list-none flex-col gap-1 border border-line bg-sunken p-3 text-sm">
           {report.map((r) => (
             <li key={r}>{r}</li>
           ))}

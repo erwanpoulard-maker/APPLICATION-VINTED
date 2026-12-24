@@ -20,7 +20,7 @@ export async function ItemAdvice({ input }: { input: ItemAdviceInput }) {
       <ul className="m-0 flex list-none flex-col gap-2.5 p-0 text-sm">
         {hint ? (
           <li className="flex gap-2">
-            <span aria-hidden className={`mt-1.5 size-2 shrink-0 rounded-full ${hint.inSeason ? "bg-pin" : "bg-[#d39a2c]"}`} />
+            <span aria-hidden className={`mt-1.5 size-2 shrink-0 ${hint.inSeason ?"bg-pin" : "bg-warn-soft"}`} />
             <span>
               {hint.text} <Link href="/saisons">Calendrier</Link>
             </span>
@@ -28,7 +28,7 @@ export async function ItemAdvice({ input }: { input: ItemAdviceInput }) {
         ) : null}
         {links.map((l) => (
           <li key={l.slug} className="flex gap-2">
-            <span aria-hidden className="mt-1.5 size-2 shrink-0 rounded-full bg-line-strong" />
+            <span aria-hidden className="mt-1.5 size-2 shrink-0 bg-line-strong" />
             <span>
               {l.reason} <Link href={`/conseils/${l.slug}`}>{titles.get(l.slug) ?? "Voir la fiche"}</Link>
             </span>

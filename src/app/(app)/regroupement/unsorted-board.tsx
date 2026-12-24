@@ -48,7 +48,7 @@ export function UnsortedBoard({ photos, items }: { photos: Photo[]; items: { id:
               aria-label="Ranger la sélection dans l’article"
               value={target}
               onChange={(e) => setTarget(e.target.value)}
-              className="h-8 max-w-[260px] rounded-md border border-line-strong bg-surface px-1.5 text-xs"
+              className="h-8 max-w-[260px] border border-line-strong bg-surface px-1.5 text-xs"
             >
               <option value="">Ranger dans…</option>
               {items.map((i) => (
@@ -107,13 +107,13 @@ function UnsortedCard({
     });
 
   return (
-    <li className={cn("flex flex-col gap-2 rounded-lg border bg-surface p-2.5", selected ? "border-pin ring-2 ring-pin" : "border-line", pending && "opacity-60")}>
+    <li className={cn("flex flex-col gap-2 border bg-surface p-2.5", selected ? "border-pin ring-2 ring-pin" : "border-line", pending && "opacity-60")}>
       <div className="flex gap-2.5">
         {photo.thumbUrl ? (
           // eslint-disable-next-line @next/next/no-img-element -- lien signé temporaire vers le stockage privé
-          <img src={photo.thumbUrl} alt={photo.name} className="aspect-[3/4] w-28 shrink-0 rounded-md object-cover" />
+          <img src={photo.thumbUrl} alt={photo.name} className="aspect-[3/4] w-28 shrink-0 object-cover" />
         ) : (
-          <span className="aspect-[3/4] w-28 shrink-0 rounded-md bg-placeholder" />
+          <span className="aspect-[3/4] w-28 shrink-0 bg-placeholder" />
         )}
         <div className="flex min-w-0 flex-col gap-2">
           <label className="flex items-center gap-1.5 truncate text-xs text-subtle">
@@ -134,7 +134,7 @@ function UnsortedCard({
               aria-label="Ranger dans l’article"
               value={manual}
               onChange={(e) => setManual(e.target.value)}
-              className="h-8 min-w-0 flex-1 rounded-md border border-line-strong bg-surface px-1.5 text-xs"
+              className="h-8 min-w-0 flex-1 border border-line-strong bg-surface px-1.5 text-xs"
             >
               <option value="">Ranger dans…</option>
               {items.map((i) => (
@@ -169,13 +169,13 @@ function UnsortedCard({
         ) : (
           <ul className="m-0 flex list-none flex-col gap-1.5 p-0">
             {search.matches.map((m) => (
-              <li key={m.itemId} className="flex items-center gap-2 rounded-md border border-line bg-sunken p-1.5">
+              <li key={m.itemId} className="flex items-center gap-2 border border-line bg-sunken p-1.5">
                 {m.thumbUrl ? (
                   // eslint-disable-next-line @next/next/no-img-element -- lien signé temporaire
-                  <img src={m.thumbUrl} alt="" className="size-11 shrink-0 rounded-sm object-cover" />
+                  <img src={m.thumbUrl} alt="" className="size-11 shrink-0 object-cover" />
                 ) : null}
                 <span className="flex min-w-0 flex-1 flex-col text-xs">
-                  <span className="truncate font-[550]">
+                  <span className="truncate font-bold">
                     <Link href={`/articles/${m.code}`} target="_blank">
                       {m.code}
                     </Link>{" "}

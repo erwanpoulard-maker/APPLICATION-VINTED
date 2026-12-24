@@ -22,7 +22,7 @@ export function DuplicateButton({ itemId, code }: { itemId: string; code: string
       >
         {pending ? "Copie…" : "J’en ai un autre"}
       </Button>
-      {error ? <span className="self-center text-xs text-[#a1281b]">{error}</span> : null}
+      {error ? <span className="self-center text-xs text-danger">{error}</span> : null}
     </>
   );
 }

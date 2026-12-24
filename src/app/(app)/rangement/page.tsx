@@ -43,7 +43,7 @@ async function Storage({ searchParams }: { searchParams: PageProps<"/rangement">
 
   const tab = (on: boolean) =>
     cn(
-      "flex shrink-0 items-center gap-2 rounded-md border px-3.5 py-2 text-[14px] font-[550] whitespace-nowrap no-underline transition-colors",
+      "flex shrink-0 items-center gap-2 border px-3.5 py-2 text-sm font-bold whitespace-nowrap no-underline transition-colors",
       on ? "border-ink bg-ink text-white" : "border-line-strong bg-surface text-muted hover:bg-sunken",
     );
 
@@ -54,7 +54,7 @@ async function Storage({ searchParams }: { searchParams: PageProps<"/rangement">
           {STOCK_VIEWS.map((v) => (
             <Link key={v.id} href={href(v.id)} className={tab(v.id === view)}>
               {v.label}
-              <span className={cn("rounded-full px-1.5 text-xs tabular-nums", v.id === view ? "bg-white/20" : "bg-sunken")}>{counts[v.id]}</span>
+              <span className={cn(" px-1.5 text-xs tabular-nums", v.id === view ? "bg-white/20" : "bg-sunken")}>{counts[v.id]}</span>
             </Link>
           ))}
         </nav>
@@ -62,7 +62,7 @@ async function Storage({ searchParams }: { searchParams: PageProps<"/rangement">
 
       <div className="flex flex-wrap items-center gap-2">
         <Form action="/rangement" className="flex w-full flex-wrap items-center gap-2 md:w-auto">
-          <label className="flex h-11 min-w-0 flex-1 items-center md:h-[42px] md:w-[420px] md:flex-none gap-2 rounded-md border border-line-strong bg-surface px-3 focus-within:border-pin">
+          <label className="flex h-11 min-w-0 flex-1 items-center md:h-[42px] md:w-[420px] md:flex-none gap-2 border border-line-strong bg-surface px-3 focus-within:border-pin">
             <IconSearch />
             <span className="sr-only">Retrouver un article</span>
             <input
@@ -71,7 +71,7 @@ async function Storage({ searchParams }: { searchParams: PageProps<"/rangement">
               autoFocus={!!q || undefined}
               autoComplete="off"
               placeholder="N° d’article (A-0012 ou 12), bac, marque…"
-              className="min-w-0 flex-1 border-0 bg-transparent text-[15px] text-ink outline-none"
+              className="min-w-0 flex-1 border-0 bg-transparent text-sm text-ink outline-none"
             />
           </label>
           <Button type="submit" variant="primary">
@@ -84,7 +84,7 @@ async function Storage({ searchParams }: { searchParams: PageProps<"/rangement">
           ) : null}
         </Form>
         {q ? null : (
-          <Link href={href(view, !unplaced)} className={cn("ml-auto text-sm", unplaced && "font-[550]")}>
+          <Link href={href(view, !unplaced)} className={cn("ml-auto text-sm", unplaced && "font-bold")}>
             {unplaced ? "✓ Seulement sans emplacement · tout afficher" : `Seulement les articles sans emplacement (${counts.sansEmplacement})`}
           </Link>
         )}

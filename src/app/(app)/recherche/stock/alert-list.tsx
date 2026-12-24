@@ -18,12 +18,12 @@ export interface AlertView {
 }
 
 const TONE: Record<string, string> = {
-  taille_epuisee: "border-l-[#c0392b] bg-[#fdf3f2]",
-  epuise: "border-l-[#c0392b] bg-[#fdf3f2]",
-  retire: "border-l-[#c0392b] bg-[#fdf3f2]",
-  stock_faible: "border-l-[#d98e04] bg-[#fffaf0]",
-  retour: "border-l-[#2e8b57] bg-[#f1faf4]",
-  prix: "border-l-[#4f5bd5] bg-[#f4f5ff]",
+  taille_epuisee: "border-l-danger bg-danger-soft",
+  epuise: "border-l-danger bg-danger-soft",
+  retire: "border-l-danger bg-danger-soft",
+  stock_faible: "border-l-warn-line bg-warn-soft",
+  retour: "border-l-pin bg-ciel",
+  prix: "border-l-lilas bg-pin-soft",
 };
 
 /**
@@ -55,16 +55,16 @@ export function AlertList({ alerts }: { alerts: AlertView[] }) {
       <CardTitle aside={`${alerts.filter((a) => a.isNew).length} nouvelle(s)`}>Alertes</CardTitle>
       <ul className="m-0 flex list-none flex-col gap-2 p-0">
         {alerts.map((a) => (
-          <li key={a.id} className={cn("flex flex-col gap-0.5 rounded-md border-l-4 px-3 py-2", TONE[a.kind] ?? "border-l-line-strong bg-sunken")}>
-            <p className="m-0 flex flex-wrap items-center gap-2 text-sm font-semibold">
-              {a.isNew ? <span className="rounded-full bg-pin px-2 py-0.5 text-[11px] font-semibold text-white">Nouveau</span> : null}
+          <li key={a.id} className={cn("flex flex-col gap-0.5 border-l-4 px-3 py-2", TONE[a.kind] ?? "border-l-line-strong bg-sunken")}>
+            <p className="m-0 flex flex-wrap items-center gap-2 text-sm font-bold">
+              {a.isNew ? <span className="bg-pin px-2 py-0.5 text-xs font-bold text-white">Nouveau</span> : null}
               {a.title}
               <span className="text-xs font-normal text-subtle">
                 {a.when}
                 {a.shop ? ` · boutique ${a.shop}` : ""}
               </span>
             </p>
-            {a.body ? <p className="m-0 text-[13px] leading-snug">{a.body}</p> : null}
+            {a.body ? <p className="m-0 text-sm leading-snug">{a.body}</p> : null}
           </li>
         ))}
       </ul>

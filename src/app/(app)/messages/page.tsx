@@ -109,7 +109,7 @@ async function Messages() {
           </li>
         </ul>
         <details className="mt-3 text-xs text-subtle">
-          <summary className="cursor-pointer font-[550]">Trous disponibles</summary>
+          <summary className="cursor-pointer font-bold">Trous disponibles</summary>
           <ul className="m-0 mt-2 flex list-none flex-col gap-1 p-0">
             {fields.map((f) => (
               <li key={f.key}>

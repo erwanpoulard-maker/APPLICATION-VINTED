@@ -1,416 +1,80 @@
 /*
- * Charte « Vitrine », couche mouvement (19 décembre 2026).
- * Tout est décoratif : rien ici ne change ce que fait l'appli.
- * - Ressorts (linear()) pour les appuis, sorties rapides, entrées douces.
- * - Transitions de page natives (View Transitions) : la page part vite, la suivante monte en se nettoyant d'un flou.
- * - Le fond « aurore » bouge très lentement, sans filtre (léger pour l'iPhone).
- * - Tout est coupé si l'appareil demande moins d'animations (voir globals.css).
+ * Mouvement de « Le revers » : peu d'effets, tous à l'angle du V du logo (pente .425).
+ * Tout est décoratif et se coupe si l'appareil demande moins d'animations.
  */
-
-:root {
-  /* Ressort doux : léger dépassement, s'arrête net. */
-  --spring: linear(
-    0, 0.006, 0.025 2.8%, 0.101 6.1%, 0.539 18.9%, 0.721 25.3%, 0.849 31.5%,
-    0.937 38.1%, 0.968 41.8%, 0.991 45.7%, 1.006 50.1%, 1.015 55%, 1.017 63.9%,
-    1.001 85.9%, 1
-  );
-  /* Ressort vif : pour les appuis et les pastilles. */
-  --spring-snap: linear(
-    0, 0.009, 0.035 2.1%, 0.141, 0.281 6.7%, 0.723 12.9%, 0.938 16.7%, 1.017,
-    1.077, 1.121, 1.149 24.3%, 1.159, 1.163, 1.161, 1.154 29.9%, 1.129 32.8%,
-    1.051 39.6%, 1.017 43.1%, 0.991, 0.977 51%, 0.974 53.8%, 0.975 57.1%,
-    0.997 69.8%, 1.003 76.9%, 1
-  );
-  --ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1);
-  --ease-in-quick: cubic-bezier(0.4, 0, 1, 1);
-  --pin-grad: linear-gradient(135deg, #2b44ff 0%, #1d33f0 45%, #5a2df0 100%);
-}
-
-/* ───────────────────────── Fond « aurore » ───────────────────────── */
-.vd-ambient {
-  position: fixed;
-  inset: 0;
-  z-index: -1;
-  overflow: hidden;
-  pointer-events: none;
-  contain: strict;
-}
-.vd-ambient i {
-  position: absolute;
-  display: block;
-  border-radius: 9999px;
-  will-change: transform;
-}
-.vd-ambient i:nth-child(1) {
-  width: 70vmax;
-  height: 70vmax;
-  left: -25vmax;
-  top: -30vmax;
-  background: radial-gradient(closest-side, rgb(29 51 240 / 0.16), rgb(29 51 240 / 0));
-  animation: vd-drift-a 38s ease-in-out infinite alternate;
-}
-.vd-ambient i:nth-child(2) {
-  width: 60vmax;
-  height: 60vmax;
-  right: -25vmax;
-  top: 10vh;
-  background: radial-gradient(closest-side, rgb(124 77 255 / 0.13), rgb(124 77 255 / 0));
-  animation: vd-drift-b 46s ease-in-out infinite alternate;
-}
-.vd-ambient i:nth-child(3) {
-  width: 55vmax;
-  height: 55vmax;
-  left: 10vw;
-  bottom: -35vmax;
-  background: radial-gradient(closest-side, rgb(255 168 120 / 0.16), rgb(255 168 120 / 0));
-  animation: vd-drift-c 52s ease-in-out infinite alternate;
-}
-@keyframes vd-drift-a {
-  to { transform: translate3d(18vw, 14vh, 0) scale(1.15); }
-}
-@keyframes vd-drift-b {
-  to { transform: translate3d(-16vw, 22vh, 0) scale(0.9); }
-}
-@keyframes vd-drift-c {
-  to { transform: translate3d(14vw, -18vh, 0) scale(1.2); }
-}
-/* Version sombre (écran de connexion). */
-.vd-ambient-dark i:nth-child(1) { background: radial-gradient(closest-side, rgb(29 51 240 / 0.55), rgb(29 51 240 / 0)); }
-.vd-ambient-dark i:nth-child(2) { background: radial-gradient(closest-side, rgb(124 77 255 / 0.4), rgb(124 77 255 / 0)); }
-.vd-ambient-dark i:nth-child(3) { background: radial-gradient(closest-side, rgb(255 120 90 / 0.22), rgb(255 120 90 / 0)); }
-
-/* ───────────────────────── Entrées ───────────────────────── */
-@keyframes vd-rise {
+@keyframes rv-entre {
   from {
     opacity: 0;
-    transform: translate3d(0, 14px, 0) scale(0.985);
-    filter: blur(6px);
+    transform: translate3d(0, 14px, 0);
   }
 }
-@keyframes vd-fade {
-  from { opacity: 0; }
+@keyframes rv-attente {
+  50% {
+    background: var(--color-line);
+  }
 }
-@keyframes vd-pop {
+@keyframes rv-pose {
   from {
     opacity: 0;
-    transform: scale(0.6);
+    transform: translate3d(0, 46px, 0) rotate(5deg) scale(0.94);
   }
 }
-@keyframes vd-word {
+@keyframes rv-tiroir {
   from {
-    opacity: 0;
-    transform: translate3d(0, 0.55em, 0) rotate(2deg);
-    filter: blur(8px);
+    transform: translate3d(0, 100%, 0);
   }
 }
-@keyframes vd-draw {
-  from { transform: scaleX(0); }
-}
-@keyframes vd-sheet {
-  from { transform: translate3d(0, 100%, 0); }
-}
-@keyframes vd-float {
-  50% { transform: translate3d(0, -4px, 0) rotate(-3deg); }
-}
-@keyframes vd-shimmer {
-  to { transform: translateX(100%); }
-}
-@keyframes vd-ping {
-  75%, 100% {
-    transform: scale(2.4);
-    opacity: 0;
-  }
-}
-
-/*
- * « backwards » et un seul « from » : une fois l'entrée finie, plus aucun style n'est posé
- * (pas de transform résiduel qui gênerait un menu ou une fenêtre à l'intérieur).
- */
 .vd-rise {
-  animation: vd-rise 0.7s var(--ease-out-expo) backwards;
-  animation-delay: calc(var(--i, 0) * 55ms + 40ms);
+  animation: rv-entre 0.45s var(--ease-revers) backwards;
 }
-
-/* Cartes : montent les unes après les autres dans une grille ou une liste. */
-.vd-card {
-  animation: vd-rise 0.7s var(--ease-out-expo) backwards;
-  animation-delay: 60ms;
-}
-:where(*) > .vd-card:nth-child(2) { animation-delay: 110ms; }
-:where(*) > .vd-card:nth-child(3) { animation-delay: 160ms; }
-:where(*) > .vd-card:nth-child(4) { animation-delay: 210ms; }
-:where(*) > .vd-card:nth-child(5) { animation-delay: 260ms; }
-:where(*) > .vd-card:nth-child(6) { animation-delay: 310ms; }
-:where(*) > .vd-card:nth-child(n + 7) { animation-delay: 350ms; }
-
-/* Lueur qui suit la souris (ordinateur seulement ; --mx/--my posés par ClickFx). */
-.vd-glow {
-  position: relative;
-}
-@media (hover: hover) and (pointer: fine) {
-  .vd-glow::before {
-    content: "";
-    position: absolute;
-    inset: 0;
-    border-radius: inherit;
-    pointer-events: none;
-    opacity: 0;
-    transition: opacity 0.4s var(--ease-out-soft);
-    background: radial-gradient(420px circle at var(--mx, 50%) var(--my, 0%), rgb(29 51 240 / 0.07), transparent 60%);
-  }
-  .vd-glow:hover::before { opacity: 1; }
-  /* Pas de soulèvement si la carte contient une fenêtre plein écran (elle resterait coincée dans la carte). */
-  .vd-card:hover:not(:has(.fixed)) { transform: translate3d(0, -2px, 0); }
-}
-.vd-card {
-  transition:
-    box-shadow 0.35s var(--ease-out-soft),
-    border-color 0.35s var(--ease-out-soft),
-    transform 0.5s var(--spring);
-}
-
-/* Chiffres clés : le nombre monte d'un masque. */
-.vd-kpi-num {
-  display: inline-block;
-  animation: vd-word 0.9s var(--ease-out-expo) backwards;
-  animation-delay: 160ms;
-}
-.vd-kpi-dark {
-  background: var(--pin-grad) !important;
-  box-shadow: 0 18px 40px -22px rgb(29 51 240 / 0.9), inset 0 1px 0 rgb(255 255 255 / 0.18);
-  position: relative;
-  overflow: hidden;
-}
-.vd-kpi-dark::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-  background: radial-gradient(120% 80% at 100% 0%, rgb(255 255 255 / 0.22), transparent 55%);
-}
-
-/* Titres : mot par mot. */
-.vd-title {
-  display: block;
-}
-.vd-title .vd-w {
-  display: inline-block;
-  white-space: pre;
-  animation: vd-word 0.85s var(--ease-out-expo) backwards;
-  animation-delay: calc(var(--i, 0) * 45ms + 30ms);
-}
-.vd-title-bar {
-  display: block;
-  height: 4px;
-  width: 56px;
-  margin-top: 10px;
-  border-radius: 9999px;
-  background: var(--pin-grad);
-  transform-origin: left;
-  animation: vd-draw 0.9s var(--ease-out-expo) 0.25s backwards;
-}
-
-/* ───────────────────────── Boutons ───────────────────────── */
-.vd-btn {
-  transition:
-    background-color 0.2s var(--ease-out-soft),
-    box-shadow 0.3s var(--ease-out-soft),
-    transform 0.45s var(--spring-snap),
-    border-color 0.2s var(--ease-out-soft);
-}
-.vd-btn:active:not(:disabled) {
-  transform: scale(0.95);
-  transition-duration: 0.12s;
-  transition-timing-function: var(--ease-out-soft);
-}
-.vd-btn-primary {
-  background-image: var(--pin-grad);
-  box-shadow:
-    0 1px 0 rgb(255 255 255 / 0.25) inset,
-    0 8px 20px -10px rgb(29 51 240 / 0.85);
-}
-.vd-btn-primary::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-  background: linear-gradient(110deg, transparent 30%, rgb(255 255 255 / 0.35) 50%, transparent 70%);
-  transform: translateX(-120%);
-  transition: transform 0.8s var(--ease-out-expo);
-}
-@media (hover: hover) {
-  .vd-btn-primary:hover:not(:disabled) {
-    box-shadow:
-      0 1px 0 rgb(255 255 255 / 0.25) inset,
-      0 14px 28px -12px rgb(29 51 240 / 0.95);
-    transform: translate3d(0, -1px, 0);
-  }
-  .vd-btn-primary:hover::after { transform: translateX(120%); }
-}
-
-/* Squelettes : un reflet qui passe, plus doux qu'un clignotement. */
 .vd-skeleton {
-  position: relative;
-  overflow: hidden;
   background: var(--color-placeholder);
-}
-.vd-skeleton::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  transform: translateX(-100%);
-  background: linear-gradient(90deg, transparent, rgb(255 255 255 / 0.65), transparent);
-  animation: vd-shimmer 1.4s var(--ease-out-soft) infinite;
+  animation: rv-attente 1.4s ease-in-out infinite;
 }
 
-/* États vides : l'icône flotte. */
-.vd-float { animation: vd-float 4s ease-in-out infinite; }
-
-/* Pastille « en direct » qui pulse. */
-.vd-ping { position: relative; }
-.vd-ping::before {
-  content: "";
-  position: absolute;
-  inset: 0;
-  border-radius: inherit;
-  background: currentColor;
-  animation: vd-ping 1.6s cubic-bezier(0, 0, 0.2, 1) infinite;
-}
-
-/* ───────────────────────── Navigation ───────────────────────── */
-/* Pastille du menu actif : glisse d'une entrée à l'autre pendant la transition de page. */
-.vd-nav-pill {
-  view-transition-name: vd-nav-pill;
-}
-.vd-tab-line {
-  view-transition-name: vd-tab-line;
-}
-::view-transition-group(vd-nav-pill),
-::view-transition-group(vd-tab-line) {
-  animation-duration: 0.5s;
-  animation-timing-function: var(--spring);
-  z-index: 50;
-}
-
-/* Dock du téléphone : verre fumé qui flotte au-dessus du contenu. */
-.vd-dock {
-  background: rgb(12 12 16 / 0.86);
-  -webkit-backdrop-filter: saturate(180%) blur(22px);
-  backdrop-filter: saturate(180%) blur(22px);
-  box-shadow:
-    0 20px 40px -18px rgb(0 0 0 / 0.55),
-    inset 0 1px 0 rgb(255 255 255 / 0.08);
-  animation: vd-rise 0.8s var(--ease-out-expo) 0.15s backwards;
-}
-.vd-dock-icon {
-  transition: transform 0.5s var(--spring-snap);
-}
-.vd-dock a:active .vd-dock-icon,
-.vd-dock button:active .vd-dock-icon {
-  transform: scale(0.82);
-  transition-duration: 0.1s;
-}
-[aria-current="page"] > .vd-dock-icon,
-[aria-expanded="true"] > .vd-dock-icon {
-  transform: translate3d(0, -1px, 0) scale(1.06);
-}
-.vd-sheet {
-  animation: vd-sheet 0.55s var(--spring) backwards;
-}
-.vd-backdrop {
-  animation: vd-fade 0.3s var(--ease-out-soft) backwards;
-}
-.vd-sheet .vd-rise {
-  animation-duration: 0.55s;
-  animation-delay: calc(var(--i, 0) * 25ms + 80ms);
-}
-
-/* Barre du haut : verre dépoli. */
-.vd-glass {
-  background: rgb(255 255 255 / 0.72);
-  -webkit-backdrop-filter: saturate(180%) blur(18px);
-  backdrop-filter: saturate(180%) blur(18px);
-}
-
-/* Liens du menu latéral : petite glissade au survol. */
-.vd-side-link {
-  transition:
-    background-color 0.2s var(--ease-out-soft),
-    color 0.2s var(--ease-out-soft),
-    transform 0.4s var(--spring-snap);
-}
-@media (hover: hover) {
-  .vd-side-link:hover { transform: translate3d(3px, 0, 0); }
-}
-
-/* Champs : halo bleu au focus. */
-@layer base {
-  input:not([type="checkbox"], [type="radio"], [type="range"], [type="color"], [type="file"]),
-  select,
-  textarea {
-    transition:
-      border-color 0.2s var(--ease-out-soft),
-      box-shadow 0.25s var(--ease-out-soft),
-      background-color 0.2s var(--ease-out-soft);
-  }
-  input:not([type="checkbox"], [type="radio"], [type="range"], [type="color"], [type="file"]):focus,
-  select:focus,
-  textarea:focus {
-    box-shadow: 0 0 0 4px rgb(29 51 240 / 0.12);
-  }
-  /* Le champ de recherche du haut a son propre cadre : le halo va sur le cadre. */
-  .vd-field:focus-within {
-    box-shadow: 0 0 0 4px rgb(29 51 240 / 0.12);
-  }
-  .vd-field input:focus {
-    box-shadow: none;
-  }
-  input[type="checkbox"],
-  input[type="radio"] {
-    accent-color: var(--color-pin);
-  }
-}
-
-/* Images de produits : léger zoom au survol. */
-@media (hover: hover) {
-  .vd-zoom {
-    transition: transform 0.6s var(--ease-out-expo);
-  }
-  .vd-glow:hover .vd-zoom { transform: scale(1.06); }
-}
-
-/* ───────────────────────── Transitions de page ───────────────────────── */
-/* Les clics passent pendant l'animation. */
+/* Changement de page : la nouvelle arrive en biais, à l'angle du logo. Les menus ne bougent pas. */
 ::view-transition {
   pointer-events: none;
 }
-/* Le reste de l'écran (menus, bandeaux) change sans fondu : seule la page bouge. */
 ::view-transition-old(root),
 ::view-transition-new(root) {
   animation: none;
 }
-::view-transition-old(.vd-page-out) {
-  animation: vd-page-out 0.18s var(--ease-in-quick) both;
+::view-transition-old(.rv-sort) {
+  animation: none;
 }
-::view-transition-new(.vd-page-in) {
-  animation: vd-page-in 0.55s var(--ease-out-expo) 0.06s both;
+::view-transition-new(.rv-arrive) {
+  animation: rv-biais 0.52s cubic-bezier(0.7, 0, 0.15, 1) both;
 }
-::view-transition-group(.vd-page-in),
-::view-transition-group(.vd-page-out) {
-  animation-duration: 0.55s;
+::view-transition-group(.rv-sort),
+::view-transition-group(.rv-arrive) {
+  animation-duration: 0.52s;
 }
-@keyframes vd-page-out {
-  to {
-    opacity: 0;
-    transform: translate3d(0, -6px, 0) scale(0.99);
-    filter: blur(4px);
-  }
+.rv-barre {
+  view-transition-name: barre;
 }
-@keyframes vd-page-in {
+.rv-dock {
+  view-transition-name: dock;
+}
+::view-transition-group(barre),
+::view-transition-group(dock) {
+  z-index: 5;
+  animation: none;
+}
+::view-transition-old(barre),
+::view-transition-old(dock) {
+  display: none;
+}
+::view-transition-new(barre),
+::view-transition-new(dock) {
+  animation: none;
+}
+@keyframes rv-biais {
   from {
-    opacity: 0;
-    transform: translate3d(0, 18px, 0);
-    filter: blur(8px);
+    clip-path: polygon(calc(100% + 85vh) 0, calc(100% + 86vh) 0, calc(100% + 86vh) 100%, 100% 100%, 100% 200vh);
+  }
+  to {
+    clip-path: polygon(0 0, calc(100% + 86vh) 0, calc(100% + 86vh) 100%, -85vh 100%, -85vh 200vh);
   }
 }
 
@@ -421,7 +85,6 @@
     animation-duration: 0s !important;
     animation-delay: 0s !important;
   }
-  .vd-ambient i { animation: none; }
 }
 html[data-motion="off"]::view-transition-old(*),
 html[data-motion="off"]::view-transition-new(*),

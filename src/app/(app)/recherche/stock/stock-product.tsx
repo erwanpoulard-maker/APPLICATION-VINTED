@@ -27,11 +27,11 @@ export interface StockProductView {
 
 export const STATE_CLS: Record<StockState, string> = {
   inconnu: "bg-sunken text-subtle",
-  en_stock: "bg-[#e3f4e8] text-[#1d6b37]",
-  stock_faible: "bg-[#fff3d6] text-[#7a5300]",
-  taille_epuisee: "bg-[#fdeceb] text-[#a1281b]",
-  epuise: "bg-[#fdeceb] text-[#a1281b]",
-  retire: "bg-[#fdeceb] text-[#a1281b]",
+  en_stock: "bg-ciel text-ink",
+  stock_faible: "bg-warn-soft text-warn-ink",
+  taille_epuisee: "bg-danger-soft text-danger",
+  epuise: "bg-danger-soft text-danger",
+  retire: "bg-danger-soft text-danger",
 };
 
 function useRun() {
@@ -51,10 +51,10 @@ export function WatchButton({ id }: { id: string }) {
   const { pending, error, run } = useRun();
   return (
     <>
-      <button type="button" disabled={pending} className="rounded-full border border-line-strong px-3 py-1 text-xs hover:bg-sunken disabled:opacity-60" onClick={() => run(() => setStockWatch(id, true))}>
+      <button type="button" disabled={pending} className="border border-line-strong px-3 py-1 text-xs hover:bg-sunken disabled:opacity-60" onClick={() => run(() => setStockWatch(id, true))}>
         Suivre le stock
       </button>
-      {error ? <span className="w-full text-xs text-[#a1281b]">{error}</span> : null}
+      {error ? <span className="w-full text-xs text-danger">{error}</span> : null}
     </>
   );
 }
@@ -93,26 +93,26 @@ export function StockProduct({ p }: { p: StockProductView }) {
       <div className="flex gap-3">
         {p.image ? (
           // eslint-disable-next-line @next/next/no-img-element
-          <img src={p.image} alt="" referrerPolicy="no-referrer" className="size-14 shrink-0 rounded-md bg-sunken object-cover" />
+          <img src={p.image} alt="" referrerPolicy="no-referrer" className="size-14 shrink-0 bg-sunken object-cover" />
         ) : null}
         <div className="flex min-w-0 flex-1 flex-col gap-1">
           <div className="flex flex-wrap items-center gap-1.5">
-            <span className={cn("rounded-full px-2 py-0.5 text-xs font-semibold", STATE_CLS[p.state])}>
+            <span className={cn(" px-2 py-0.5 text-xs font-bold", STATE_CLS[p.state])}>
               {p.linked ? STATE_LABEL[p.state] : "Lien Temu manquant"}
               {p.state === "stock_faible" && p.left != null ? ` · ${p.left} restant(s)` : ""}
             </span>
-            {wantedLabel ? <span className="rounded-full bg-sunken px-2 py-0.5 text-xs">Votre choix : {wantedLabel}</span> : null}
-            {p.status === "achete" ? <span className="rounded-full bg-pin px-2 py-0.5 text-xs text-white">Acheté</span> : null}
+            {wantedLabel ? <span className="bg-sunken px-2 py-0.5 text-xs">Votre choix : {wantedLabel}</span> : null}
+            {p.status === "achete" ? <span className="bg-pin px-2 py-0.5 text-xs text-white">Acheté</span> : null}
             {p.price ? <span className="text-xs tabular-nums text-subtle">Prix Temu {p.price}</span> : null}
           </div>
-          <h3 className="m-0 text-[15px] leading-snug font-semibold">{p.title}</h3>
+          <h3 className="m-0 text-sm leading-snug font-bold">{p.title}</h3>
           {p.linked ? (
             <p className="m-0 text-xs text-subtle">
               {p.checked ? `Vérifié ${p.checked}` : "Pas encore vérifié : ce sera fait depuis Chrome sur votre PC."}
               {p.since ? ` · dans cet état depuis ${p.since.replace(/^il y a /, "")}` : ""}
             </p>
           ) : null}
-          {p.problem ? <p className="m-0 text-xs text-[#7a5300]">Dernier essai : {p.problem}</p> : null}
+          {p.problem ? <p className="m-0 text-xs text-warn-ink">Dernier essai : {p.problem}</p> : null}
         </div>
       </div>
 
@@ -130,11 +130,11 @@ export function StockProduct({ p }: { p: StockProductView }) {
                   title={v.available ? (v.left != null ? `${v.left} en stock` : "en stock") : "épuisé"}
                   onClick={() => pick(o.name, v.value)}
                   className={cn(
-                    "rounded-full border px-2.5 py-1",
+                    " border px-2.5 py-1",
                     isPicked(o.name, v.value)
                       ? v.available
                         ? "border-pin bg-pin text-white"
-                        : "border-[#a1281b] bg-[#a1281b] text-white line-through"
+                        : "border-danger bg-danger text-white line-through"
                       : "border-line-strong bg-surface hover:bg-sunken",
                     !v.available && !isPicked(o.name, v.value) && "text-subtle line-through",
                   )}
@@ -162,8 +162,8 @@ export function StockProduct({ p }: { p: StockProductView }) {
           <label htmlFor={`size-${p.id}`} className="text-subtle">
             Taille voulue (facultatif)
           </label>
-          <input id={`size-${p.id}`} value={size} onChange={(e) => setSize(e.target.value)} placeholder="M, 38, Noir…" className="h-8 w-28 rounded-md border border-line-strong px-2 text-sm" />
-          <button type="submit" disabled={pending} className="rounded-full border border-line-strong px-3 py-1 hover:bg-sunken">
+          <input id={`size-${p.id}`} value={size} onChange={(e) => setSize(e.target.value)} placeholder="M, 38, Noir…" className="h-8 w-28 border border-line-strong px-2 text-sm" />
+          <button type="submit" disabled={pending} className="border border-line-strong px-3 py-1 hover:bg-sunken">
             OK
           </button>
           <span className="text-subtle">Les tailles de la page Temu s’afficheront après la première vérification.</span>
@@ -182,11 +182,11 @@ export function StockProduct({ p }: { p: StockProductView }) {
             value={link}
             onChange={(e) => setLink(e.target.value)}
             placeholder="Lien Temu du produit"
-            className="h-9 min-w-0 flex-1 rounded-md border border-line-strong px-2 text-sm"
+            className="h-9 min-w-0 flex-1 border border-line-strong px-2 text-sm"
             inputMode="url"
             autoComplete="off"
           />
-          <button type="submit" disabled={pending || !link.trim()} className="rounded-full bg-pin px-3 py-1.5 text-sm font-semibold text-white disabled:opacity-60">
+          <button type="submit" disabled={pending || !link.trim()} className="bg-pin px-3 py-1.5 text-sm font-bold text-white disabled:opacity-60">
             Suivre ce lien
           </button>
         </form>
@@ -194,20 +194,20 @@ export function StockProduct({ p }: { p: StockProductView }) {
 
       <div className="flex flex-wrap items-center gap-1.5 text-sm">
         {p.url && p.linked ? (
-          <a className="rounded-full border border-line-strong px-3 py-1 no-underline hover:bg-sunken" href={p.url} target="_blank" rel="noreferrer">
+          <a className="border border-line-strong px-3 py-1 no-underline hover:bg-sunken" href={p.url} target="_blank" rel="noreferrer">
             Voir sur Temu
           </a>
         ) : null}
         {p.linked && hasExtension ? (
-          <button type="button" disabled={checking} className="rounded-full border border-line-strong px-3 py-1 hover:bg-sunken disabled:opacity-60" onClick={checkNow}>
+          <button type="button" disabled={checking} className="border border-line-strong px-3 py-1 hover:bg-sunken disabled:opacity-60" onClick={checkNow}>
             {checking ? "Vérification…" : "Vérifier maintenant"}
           </button>
         ) : null}
-        <button type="button" disabled={pending} className="rounded-full px-3 py-1 text-subtle underline hover:text-ink" onClick={() => run(() => setStockWatch(p.id, false))}>
+        <button type="button" disabled={pending} className="px-3 py-1 text-subtle underline hover:text-ink" onClick={() => run(() => setStockWatch(p.id, false))}>
           Arrêter le suivi
         </button>
       </div>
-      {error ? <p className="m-0 text-xs text-[#a1281b]">{error}</p> : null}
+      {error ? <p className="m-0 text-xs text-danger">{error}</p> : null}
     </div>
   );
 }

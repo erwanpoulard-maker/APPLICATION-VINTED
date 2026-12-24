@@ -43,8 +43,8 @@ export async function ItemPanel({
   const prevHref = prev ? hrefFor(prev) : undefined;
   const nextHref = next ? hrefFor(next) : undefined;
 
-  const nav = "flex h-10 items-center md:h-9 rounded-md border border-line-strong bg-surface px-3 text-sm font-[550] no-underline hover:bg-sunken";
-  const off = "flex h-10 items-center md:h-9 rounded-md border border-line px-3 text-sm text-subtle opacity-50";
+  const nav = "flex h-10 items-center md:h-9 border border-line-strong bg-surface px-3 text-sm font-bold no-underline hover:bg-sunken";
+  const off = "flex h-10 items-center md:h-9 border border-line px-3 text-sm text-subtle opacity-50";
 
   return (
     <>
@@ -52,7 +52,7 @@ export async function ItemPanel({
       <Link href={closeHref} scroll={false} aria-label="Fermer" className="fixed inset-0 z-30 bg-black/25 lg:hidden" />
       <aside
         aria-label={`Article ${item.code}`}
-        className="fixed inset-y-0 right-0 z-40 flex w-full max-w-[600px] flex-col border-l border-line bg-surface pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)] shadow-2xl"
+        className="fixed inset-y-0 right-0 z-40 flex w-full max-w-[600px] flex-col border-l border-line bg-surface pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)]"
       >
         <header className="flex items-center gap-2 border-b border-line px-4 py-3">
           {prevHref ? (
@@ -77,11 +77,11 @@ export async function ItemPanel({
 
         <div className="flex flex-1 flex-col gap-4 overflow-y-auto p-4">
           <div className="flex flex-wrap items-center gap-2">
-            <span className="font-mono text-[13px] text-subtle">{item.code}</span>
+            <span className="font-mono text-sm text-subtle">{item.code}</span>
             <StatusBadge status={displayStatus(readyStatus(item.status, readiness), reminders.some((r) => new Date(r.due_at) <= new Date()))} />
-            <span className="ml-auto text-lg font-[650] tabular-nums">{formatCents(item.current_price_cents)}</span>
+            <span className="ml-auto text-lg font-bold tabular-nums">{formatCents(item.current_price_cents)}</span>
           </div>
-          <h2 className="m-0 text-xl font-[650] tracking-[-0.02em]">{item.title ?? "Sans titre"}</h2>
+          <h2 className="m-0 text-xl font-bold">{item.title ?? "Sans titre"}</h2>
 
           <PanelPhotos photos={photos} />
 
@@ -93,8 +93,8 @@ export async function ItemPanel({
             <ButtonLink href={`/articles/${item.code}`}>Fiche complète</ButtonLink>
           </div>
           <StepButtons itemId={item.id} status={item.status} priceCents={item.current_price_cents} muted={toFill.length > 0} />
-          {toFill.length ? <p className="m-0 -mt-2 text-[13px] text-subtle">Pour publier, il manque : {toFill.join(", ")}</p> : null}
-          {readiness?.photoNote ? <p className="m-0 -mt-2 text-[13px] text-subtle">📷 Photos à compléter · {readiness.photoNote}</p> : null}
+          {toFill.length ? <p className="m-0 -mt-2 text-sm text-subtle">Pour publier, il manque : {toFill.join(", ")}</p> : null}
+          {readiness?.photoNote ? <p className="m-0 -mt-2 text-sm text-subtle">📷 Photos à compléter · {readiness.photoNote}</p> : null}
 
           <CopyBlock label={`Titre · ${title.length} caractères`} text={title || "Complétez la fiche pour générer le titre."} />
           <CopyBlock label="Description" text={description} multiline />
@@ -120,7 +120,7 @@ function Row({ label, value }: { label: string; value: string | null | undefined
   return (
     <>
       <dt className="text-subtle">{label}</dt>
-      <dd className="m-0 font-[550]">{value || <span className="font-normal text-subtle">à compléter</span>}</dd>
+      <dd className="m-0 font-bold">{value || <span className="font-normal text-subtle">à compléter</span>}</dd>
     </>
   );
 }

@@ -15,11 +15,11 @@ import { saveItem, type FormState } from "./actions";
 import { PriceFields } from "./price-fields";
 
 const INPUT =
-  "h-[38px] w-full rounded-md border border-line-strong bg-surface px-3 text-sm text-ink outline-none transition-[border-color,box-shadow] focus:border-pin focus:shadow-[0_0_0_3px_rgb(14_107_79/0.15)]";
+  "h-[38px] w-full border border-line-strong bg-surface px-3 text-sm text-ink outline-none transition-[border-color,box-shadow] focus:border-pin ";
 
 function Field({ label, children, hint }: { label: string; children: React.ReactNode; hint?: string }) {
   return (
-    <label className="flex flex-col gap-1.5 text-[13px] font-[550]">
+    <label className="flex flex-col gap-1.5 text-sm font-bold">
       {label}
       {children}
       {hint ? <span className="text-xs font-normal text-subtle">{hint}</span> : null}
@@ -176,7 +176,7 @@ export function ItemForm({
   };
 
   return (
-    <form ref={formRef} action={action} className="flex w-full max-w-3xl min-w-0 flex-1 flex-col gap-5 rounded-lg border border-line bg-surface p-6">
+    <form ref={formRef} action={action} className="flex w-full max-w-3xl min-w-0 flex-1 flex-col gap-5 border border-line bg-surface p-6">
       {initial.itemId ? <input type="hidden" name="item_id" value={initial.itemId} /> : null}
       <input type="hidden" name="category_key" value={categoryKey ?? ""} />
       {returnTo ? <input type="hidden" name="retour" value={returnTo} /> : null}
@@ -184,9 +184,9 @@ export function ItemForm({
       {descriptionAuto ? <input type="hidden" name="description_is_auto" value="1" /> : null}
 
       {initial.itemId && hasPhotos ? (
-        <div className="flex flex-wrap items-center gap-3 rounded-md border border-pin/30 bg-pin-soft px-3 py-2.5">
+        <div className="flex flex-wrap items-center gap-3 border border-pin/30 bg-pin-soft px-3 py-2.5">
           <Button type="button" onClick={() => void askAi()} disabled={ai.running}>
-            {ai.running ? "Analyse des photos…" : "✨ Remplir avec l’IA d’après les photos"}
+            {ai.running ? "Analyse des photos…" : "Remplir avec l’IA d’après les photos"}
           </Button>
           <span className="text-xs text-muted">
             {ai.message ?? "Complète les champs vides (marque, couleur, matière…) et propose un titre et une présentation."}
@@ -212,7 +212,7 @@ export function ItemForm({
       ) : null}
 
       <fieldset className="m-0 flex flex-col gap-2 border-0 p-0">
-        <legend className="mb-1.5 text-[13px] font-[550]">Catégorie Vinted</legend>
+        <legend className="mb-1.5 text-sm font-bold">Catégorie Vinted</legend>
         <CategoryPicker
           value={categoryKey}
           onChange={(key) => {
@@ -325,7 +325,7 @@ export function ItemForm({
 
       {category?.measures.length ? (
         <fieldset className="m-0 flex flex-col gap-2 border-0 p-0">
-          <legend className="mb-1.5 text-[13px] font-[550]">
+          <legend className="mb-1.5 text-sm font-bold">
             Mesures à plat, en cm <span className="font-normal text-subtle">· facultatives : remplies, elles s’ajoutent à la description</span>
           </legend>
           <div className="grid gap-3 sm:grid-cols-3">
@@ -359,7 +359,7 @@ export function ItemForm({
 
       <div className="flex flex-col gap-1.5">
         <div className="flex flex-wrap items-center gap-2">
-          <label htmlFor="description" className="text-[13px] font-[550]">
+          <label htmlFor="description" className="text-sm font-bold">
             Description de l’annonce
           </label>
           <Button type="button" variant="ghost" className="ml-auto" onClick={() => regenerate()}>
@@ -395,12 +395,12 @@ export function ItemForm({
       </datalist>
 
       {state.error ? (
-        <p role="alert" className="m-0 rounded-md border border-warn-line bg-warn-soft px-3 py-2 text-sm text-warn-ink">
+        <p role="alert" className="m-0 border border-warn-line bg-warn-soft px-3 py-2 text-sm text-warn-ink">
           {state.error}
         </p>
       ) : null}
       {/* Sur ordinateur, les boutons restent visibles en bas de l'écran : pas besoin de descendre tout en bas. */}
-      <div className="-mx-6 -mb-6 flex flex-wrap items-center gap-2 rounded-b-lg border-t border-line bg-surface px-6 py-3 md:sticky md:bottom-0 md:z-10">
+      <div className="-mx-6 -mb-6 flex flex-wrap items-center gap-2 border-t border-line bg-surface px-6 py-3 md:sticky md:bottom-0 md:z-10">
         <Button
           type="submit"
           variant="primary"

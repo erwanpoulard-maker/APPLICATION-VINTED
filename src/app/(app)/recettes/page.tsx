@@ -52,13 +52,13 @@ async function Books({ searchParams }: { searchParams: PageProps<"/recettes">["s
     <div className="flex flex-col gap-4">
       <div className="flex flex-wrap items-center gap-2">
         <ButtonLink href={`/recettes?annee=${year - 1}`}>← {year - 1}</ButtonLink>
-        <span className="px-2 text-lg font-[650] tabular-nums">{year}</span>
+        <span className="px-2 text-lg font-bold tabular-nums">{year}</span>
         {year < thisYear ? <ButtonLink href={`/recettes?annee=${year + 1}`}>{year + 1} →</ButtonLink> : null}
         <span className="flex w-full flex-wrap gap-2 sm:ml-auto sm:w-auto">
-          <a href={`/recettes/export?annee=${year}`} className="inline-flex h-10 items-center rounded-md bg-pin whitespace-nowrap md:h-[38px] px-3.5 text-sm font-[550] text-white no-underline hover:bg-pin-hover">
+          <a href={`/recettes/export?annee=${year}`} className="inline-flex h-10 items-center bg-pin whitespace-nowrap md:h-[38px] px-3.5 text-sm font-bold text-white no-underline hover:bg-pin-hover">
             Télécharger le livre des recettes
           </a>
-          <a href={`/recettes/export?annee=${year}&type=achats`} className="inline-flex h-10 items-center rounded-md border whitespace-nowrap md:h-[38px] border-line-strong bg-surface px-3.5 text-sm font-[550] text-ink no-underline hover:bg-sunken">
+          <a href={`/recettes/export?annee=${year}&type=achats`} className="inline-flex h-10 items-center border whitespace-nowrap md:h-[38px] border-line-strong bg-surface px-3.5 text-sm font-bold text-ink no-underline hover:bg-sunken">
             Registre des achats
           </a>
         </span>
@@ -93,7 +93,7 @@ async function Books({ searchParams }: { searchParams: PageProps<"/recettes">["s
           return (
             <Card key={m.month}>
               <details open={m.month === month || months[0].month === m.month}>
-                <summary className="flex cursor-pointer flex-wrap items-center gap-3 text-[15px] font-semibold">
+                <summary className="flex cursor-pointer flex-wrap items-center gap-3 text-sm font-bold">
                   <span className="first-letter:uppercase">{monthFmt.format(new Date(`${m.month}-15T12:00:00Z`))}</span>
                   <span className="text-sm font-normal text-subtle">
                     {plural(m.count, "vente(s)")} · {formatCents(m.revenue)} · bénéfice {formatCents(m.profit)}
@@ -102,12 +102,12 @@ async function Books({ searchParams }: { searchParams: PageProps<"/recettes">["s
                 <table className="mt-3 block w-full border-collapse text-sm md:table">
                   <thead className="hidden md:table-header-group">
                     <tr className="text-left text-xs text-subtle">
-                      <th className="py-1 font-[550]">Date</th>
-                      <th className="py-1 font-[550]">N°</th>
-                      <th className="py-1 font-[550]">Article</th>
-                      <th className="py-1 font-[550]">Acheteur</th>
-                      <th className="py-1 font-[550]">Règlement</th>
-                      <th className="py-1 text-right font-[550]">Montant</th>
+                      <th className="py-1 font-bold">Date</th>
+                      <th className="py-1 font-bold">N°</th>
+                      <th className="py-1 font-bold">Article</th>
+                      <th className="py-1 font-bold">Acheteur</th>
+                      <th className="py-1 font-bold">Règlement</th>
+                      <th className="py-1 text-right font-bold">Montant</th>
                     </tr>
                   </thead>
                   <tbody className="block md:table-row-group">
@@ -122,7 +122,7 @@ async function Books({ searchParams }: { searchParams: PageProps<"/recettes">["s
                           <BuyerCell code={r.code} buyer={r.buyer} payment={r.payment} editable={!!sales?.withBuyer} />
                         </td>
                         <td className="order-6 text-subtle md:py-1.5">{r.payment}</td>
-                        <td className="order-3 ml-auto font-[550] tabular-nums md:ml-0 md:py-1.5 md:text-right md:font-normal">{formatCents(r.amountCents)}</td>
+                        <td className="order-3 ml-auto font-bold tabular-nums md:ml-0 md:py-1.5 md:text-right md:font-normal">{formatCents(r.amountCents)}</td>
                       </tr>
                     ))}
                   </tbody>

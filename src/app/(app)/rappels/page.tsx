@@ -55,10 +55,10 @@ async function ReminderList() {
 
   return (
     <div className="flex flex-col gap-4">
-      <h2 className="m-0 text-[15px] font-semibold">Délai de réexamen atteint</h2>
+      <h2 className="m-0 text-sm font-bold">Délai de réexamen atteint</h2>
       {sections.filter((s) => s.rows.length > 0).map((s) => (
         <Card key={s.title}>
-          <h2 className="m-0 mb-3 text-[15px] font-semibold">
+          <h2 className="m-0 mb-3 text-sm font-bold">
             {s.title} <span className="font-normal text-subtle">{s.rows.length}</span>
           </h2>
           {s.rows.length === 0 ? (
@@ -68,7 +68,7 @@ async function ReminderList() {
               {s.rows.map((r) => (
                 <li key={r.id} className="flex flex-wrap items-center gap-3 border-b border-line py-2.5 last:border-0">
                   <Link href={`/articles/${r.items?.code}`} className="flex flex-1 flex-col no-underline">
-                    <span className="text-sm font-[550]">{r.items?.title ?? "Article"}</span>
+                    <span className="text-sm font-bold">{r.items?.title ?? "Article"}</span>
                     <span className="font-mono text-xs text-subtle">
                       {r.items?.code} · {formatCents(r.items?.current_price_cents)}
                     </span>
@@ -120,7 +120,7 @@ async function Lifecycle() {
         </ul>
       )}
       <details className="mt-3 text-sm">
-        <summary className="cursor-pointer text-xs font-[550] text-subtle">Régler les étapes</summary>
+        <summary className="cursor-pointer text-xs font-bold text-subtle">Régler les étapes</summary>
         <div className="mt-3">
           <LifecycleRulesForm rules={data.rules} dbReady={data.dbReady} />
         </div>
@@ -135,7 +135,7 @@ async function Lifecycle() {
 
 function CardTitleLine({ title, count }: { title: string; count: number }) {
   return (
-    <h2 className="m-0 mb-3 text-[15px] font-semibold">
+    <h2 className="m-0 mb-3 text-sm font-bold">
       {title} <span className="font-normal text-subtle">{count}</span>
     </h2>
   );

@@ -63,7 +63,7 @@ async function Edit({ params, searchParams }: Pick<PageProps<"/articles/[code]/m
         }}
       />
         <aside aria-label="Photos de l’article" className="flex w-full flex-col gap-2 lg:sticky lg:top-4 lg:w-[420px] lg:shrink-0">
-          <h2 className="m-0 text-[13px] font-[550]">
+          <h2 className="m-0 text-sm font-bold">
             Photos <span className="font-normal text-subtle">· {data.photos.length ? "cliquez pour agrandir, vérifiez les défauts annoncés" : "aucune pour l’instant"}</span>
           </h2>
           <PanelPhotos photos={data.photos} tall itemId={item.id} />

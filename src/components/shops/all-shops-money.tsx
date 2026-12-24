@@ -34,14 +34,14 @@ export async function AllShopsMoney({ from, to, period }: { from?: string; to?: 
             <b className="tabular-nums">{formatCents(sum("stock_cout"), { round: true })}</b>
           </span>
         </div>
-        <table className="w-full border-collapse text-[13px]">
+        <table className="w-full border-collapse text-sm">
           <thead>
             <tr className="text-left text-subtle">
-              <th className="py-1 font-[500]">Boutique</th>
-              <th className="py-1 text-right font-[500]">Ventes</th>
-              <th className="py-1 text-right font-[500]">Encaissé</th>
-              <th className="py-1 text-right font-[500]">Bénéfice</th>
-              <th className="py-1 text-right font-[500] max-sm:hidden">Stock</th>
+              <th className="py-1 font-normal">Boutique</th>
+              <th className="py-1 text-right font-normal">Ventes</th>
+              <th className="py-1 text-right font-normal">Encaissé</th>
+              <th className="py-1 text-right font-normal">Bénéfice</th>
+              <th className="py-1 text-right font-normal max-sm:hidden">Stock</th>
             </tr>
           </thead>
           <tbody>

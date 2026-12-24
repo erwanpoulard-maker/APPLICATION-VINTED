@@ -27,7 +27,7 @@ export function SizeAdvice({ itemId, sizing, modelInTitle }: { itemId: string; s
         </p>
       ))}
       {otherBrandGuide ? <p className="m-0 text-xs text-subtle">Barème {otherBrandGuide} utilisé par défaut : W et L sont des pouces pour toutes les marques, le FR reste indicatif.</p> : null}
-      {conflict ? <p className="m-0 rounded-md border border-warn-line bg-warn-soft px-3 py-2 text-xs text-warn-ink">{conflict}</p> : null}
+      {conflict ? <p className="m-0 border border-warn-line bg-warn-soft px-3 py-2 text-xs text-warn-ink">{conflict}</p> : null}
       {proposed ? (
         <div>
           <Button variant="primary" disabled={pending} onClick={() => run(() => applySize(itemId, proposed))}>
@@ -36,7 +36,7 @@ export function SizeAdvice({ itemId, sizing, modelInTitle }: { itemId: string; s
         </div>
       ) : null}
       {estimate.model ? (
-        <div className="mt-1 rounded-md border border-line bg-sunken px-3 py-2">
+        <div className="mt-1 border border-line bg-sunken px-3 py-2">
           <p className="m-0 text-xs">Piste, pas une certitude : {estimate.model.text}</p>
           {!modelInTitle ? (
             <Button className="mt-2" disabled={pending} onClick={() => run(() => confirmModel(itemId, estimate.model!.model))}>

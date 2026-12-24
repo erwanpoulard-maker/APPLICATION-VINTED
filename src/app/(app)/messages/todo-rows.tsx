@@ -27,7 +27,7 @@ export function FollowupRow(p: { id: string; code: string | null; title: string 
     <li className="flex flex-col gap-2 border-b border-line py-3 last:border-0">
       <span className="text-sm">
         {p.code ? (
-          <Link href={`/articles/${p.code}`} className="font-[550]">
+          <Link href={`/articles/${p.code}`} className="font-bold">
             {p.title ?? p.code}
           </Link>
         ) : (
@@ -57,7 +57,7 @@ export function AftersaleItem(p: { itemId: string; code: string; title: string |
   return (
     <li className="flex flex-col gap-2 border-b border-line py-3 last:border-0">
       <span className="text-sm">
-        <Link href={`/articles/${p.code}`} className="font-[550]">
+        <Link href={`/articles/${p.code}`} className="font-bold">
           {p.title ?? p.code}
         </Link>
         <span className="text-subtle"> · {p.label}</span>

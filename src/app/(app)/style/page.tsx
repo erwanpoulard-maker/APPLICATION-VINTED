@@ -31,8 +31,8 @@ export default function StylePage() {
         <div className="grid grid-cols-[repeat(auto-fill,minmax(150px,1fr))] gap-3">
           {COLORS.map(([name, hex, cls]) => (
             <div key={name} className="flex flex-col gap-1.5">
-              <span className={`h-14 rounded-md border border-line ${cls}`} />
-              <span className="text-[13px] font-[550]">{name}</span>
+              <span className={`h-14 border border-line ${cls}`} />
+              <span className="text-sm font-bold">{name}</span>
               <span className="font-mono text-xs text-subtle">{hex}</span>
             </div>
           ))}
@@ -40,10 +40,10 @@ export default function StylePage() {
       </Card>
       <Card>
         <CardTitle aside="Geist et Geist Mono, chiffres tabulaires">Typographie</CardTitle>
-        <p className="m-0 text-[28px] font-[650] tracking-[-0.025em]">Titre de page 28</p>
-        <p className="m-0 text-[15px] font-semibold">Titre de carte 15</p>
+        <p className="m-0 text-[28px] font-bold">Titre de page 28</p>
+        <p className="m-0 text-sm font-bold">Titre de carte 15</p>
         <p className="m-0 text-sm">Texte courant 14 : Pull col V à losanges bleus, coton Pima.</p>
-        <p className="m-0 font-mono text-[13px] text-subtle">A-0026 · 09/12/2026 08:18:49</p>
+        <p className="m-0 font-mono text-sm text-subtle">A-0026 · 09/12/2026 08:18:49</p>
       </Card>
       <Card>
         <CardTitle>Statuts</CardTitle>

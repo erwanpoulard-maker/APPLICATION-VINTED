@@ -1,0 +1,233 @@
+/* Le cadre commun : barre du haut, barre du téléphone, onglets, gabarit des pages. */
+@layer components {
+  .rv-barre {
+    position: sticky;
+    top: 0;
+    z-index: 30;
+    height: var(--bar);
+    padding-top: env(safe-area-inset-top, 0px);
+    padding-inline: var(--gouttiere);
+    background: #fff;
+    display: flex;
+    align-items: stretch;
+  }
+  .rv-barre .rv-logo { display: flex; align-items: center; margin-right: 18px; }
+  .rv-barre .rv-logo svg { transition: transform 0.5s var(--ease-revers); }
+  .rv-barre .rv-logo:hover svg { transform: rotate(-8deg) scale(1.06); }
+  .rv-barre nav { display: flex; }
+  .rv-barre nav > a,
+  .rv-barre nav > details > summary {
+    position: relative;
+    display: flex;
+    align-items: center;
+    height: 100%;
+    padding: 0 16px;
+    font-weight: 700;
+    font-size: 17px;
+    text-decoration: none;
+    list-style: none;
+    user-select: none;
+  }
+  .rv-barre nav summary::-webkit-details-marker { display: none; }
+  .rv-barre nav > a::after,
+  .rv-barre nav > details > summary::after {
+    content: "";
+    position: absolute;
+    left: 16px;
+    right: 16px;
+    bottom: 0;
+    height: 5px;
+    background: var(--color-ink);
+    transform: scaleX(0);
+    transform-origin: left;
+    transition: transform 0.35s var(--ease-revers);
+  }
+  .rv-barre nav > a:hover::after,
+  .rv-barre nav > details > summary:hover::after { transform: scaleX(0.35); }
+  .rv-barre nav > a[aria-current]::after,
+  .rv-barre nav > details[data-la] > summary::after { transform: none; }
+  .rv-barre .rv-bout { margin-left: auto; display: flex; align-items: center; gap: 14px; }
+  .rv-loupe {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-height: 44px;
+    min-width: 44px;
+    justify-content: center;
+    padding: 0 14px;
+    background: var(--color-sunken);
+    color: var(--color-subtle);
+    font-size: 16px;
+  }
+  .rv-loupe:hover { background: var(--color-placeholder); }
+  .rv-loupe kbd { font: 600 14px var(--font-sans); margin-left: 22px; }
+  .rv-barre .rv-btn { min-height: 44px; padding: 0 20px 0 22px; }
+  .rv-menu {
+    position: absolute;
+    top: 100%;
+    z-index: 40;
+    min-width: 240px;
+    padding: 10px 0;
+    background: var(--color-ink);
+    color: #fff;
+  }
+  .rv-menu a { display: flex; align-items: center; min-height: 46px; padding: 0 22px; font-weight: 700; text-decoration: none; }
+  .rv-menu a:hover,
+  .rv-menu a:focus-visible { background: var(--color-pin); outline-offset: -4px; outline-color: #fff; }
+
+  /* Onglets d'une rubrique */
+  .rv-onglets {
+    display: flex;
+    gap: 2px;
+    overflow-x: auto;
+    scrollbar-width: none;
+    padding: 14px calc(var(--gouttiere) - 14px) 0;
+  }
+  .rv-onglets a {
+    flex: none;
+    display: flex;
+    align-items: center;
+    min-height: 44px;
+    padding: 0 14px;
+    font-weight: 700;
+    text-decoration: none;
+    white-space: nowrap;
+  }
+  .rv-onglets a:hover { background: var(--color-sunken); }
+  .rv-onglets a[aria-current] { background: var(--color-ink); color: #fff; }
+
+  /* Bandeaux au-dessus de la page */
+  main:has(> .rv-bandeaux > *) { --bandeau: 62px; }
+  .rv-bandeaux { display: grid; }
+  .rv-bandeaux > * { padding-inline: var(--gouttiere) !important; border-width: 0 !important; }
+
+  /* Gabarit : tout est posé dans une colonne large ; .rv-plein va d'un bord à l'autre. */
+  .rv-corps {
+    display: grid;
+    grid-template-columns: [plein-start] var(--gouttiere) [corps-start] minmax(0, 1420px) [corps-end] minmax(var(--gouttiere), 1fr) [plein-end];
+    align-content: start;
+    row-gap: 30px;
+    min-height: calc(100svh - var(--bar));
+    padding-block: 26px calc(64px + var(--dock));
+    background: #fff;
+  }
+  .rv-corps > * { grid-column: corps; min-width: 0; }
+  .rv-corps > .rv-plein { grid-column: plein; }
+  /* Une page faite de grandes scènes touche la barre du haut et le bas de l'écran. */
+  .rv-corps:has(> .rv-plein) { padding-block: 0 var(--dock); row-gap: 0; }
+
+  /* Rubrique d'une page : un trait d'encre, un titre, pas de boîte. */
+  .rv-carte { border-top: 2px solid var(--color-ink); padding-top: 18px; padding-bottom: 6px; }
+
+  /* Barre du téléphone */
+  .rv-dock { display: none; }
+  .rv-toast {
+    position: fixed;
+    z-index: 50;
+    left: 50%;
+    bottom: calc(26px + var(--dock));
+    transform: translate(-50%, 0);
+    background: var(--color-ink);
+    color: #fff;
+    padding: 0 22px;
+    min-height: 52px;
+    display: flex;
+    align-items: center;
+    gap: 20px;
+    font-weight: 700;
+    max-width: calc(100vw - 32px);
+    width: max-content;
+    animation: rv-entre 0.35s var(--ease-revers);
+  }
+  .rv-toast button { border-bottom: 2px solid; font-weight: 700; }
+
+  @media (max-width: 1180px) {
+    .rv-loupe kbd { display: none; }
+    .rv-loupe { min-width: 0; }
+    .rv-barre nav > a, .rv-barre nav > details > summary { padding: 0 12px; }
+    .rv-barre nav > a::after, .rv-barre nav > details > summary::after { left: 12px; right: 12px; }
+  }
+  @media (max-width: 1020px) {
+    .rv-loupe span { display: none; }
+  }
+  @media (max-width: 767px) {
+    .rv-barre nav, .rv-barre .rv-btn { display: none; }
+    .rv-barre .rv-bout { gap: 8px; }
+    .rv-dock {
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      position: fixed;
+      z-index: 30;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      height: var(--dock);
+      padding-bottom: env(safe-area-inset-bottom, 0px);
+      background: #fff;
+      border-top: 2px solid var(--color-ink);
+    }
+    .rv-dock a {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 3px;
+      font-size: 14px;
+      font-weight: 700;
+      font-stretch: 85%;
+      text-decoration: none;
+    }
+    .rv-dock a[aria-current] { background: var(--color-ink); color: #fff; }
+    .rv-dock a.rv-plus { background: var(--color-pin); color: #fff; }
+    .rv-tiroir {
+      position: fixed;
+      inset: var(--bar) 0 var(--dock);
+      z-index: 29;
+      overflow-y: auto;
+      background: var(--color-ink);
+      color: #fff;
+      padding: 18px 16px 40px;
+      animation: rv-tiroir 0.4s var(--ease-revers);
+    }
+    .rv-tiroir h2 { font-family: var(--font-display); font-weight: 400; font-size: 26px; letter-spacing: -0.03em; margin: 18px 0 4px; }
+    .rv-tiroir a { display: flex; align-items: center; min-height: 46px; font-size: 18px; font-weight: 600; text-decoration: none; border-bottom: 1px solid #33333f; }
+    .rv-tiroir a[aria-current] { color: var(--color-jaune); }
+  }
+}
+
+/* Boutons, titres, étiquettes : compléments aux grandes pièces de revers.css. */
+@layer components {
+  .rv-btn { text-decoration: none; border: 0; }
+  .rv-btn.rv-c2 { background: var(--color-placeholder); color: var(--color-ink); --rev: var(--color-pin); }
+  .rv-btn.rv-c2:hover { background: #dadae2; }
+  .rv-btn.rv-c2:focus-visible, .rv-btn.rv-nu:focus-visible { outline-color: var(--color-pin); }
+  .rv-btn.rv-nu { background: transparent; color: var(--color-ink); padding: 0 14px; --f: 0px; }
+  .rv-btn.rv-nu:hover { background: var(--color-sunken); }
+  .rv-btn.rv-danger { background: var(--color-danger-soft); color: #8f1c04; --rev: var(--color-danger); }
+  .rv-btn:disabled { background: #d3d3dc; color: #3a3a46; cursor: default; --f: 0px; }
+  .rv-titre { font-family: var(--font-display); font-weight: 400; font-size: clamp(36px, 4.6vw, 66px); line-height: .9; letter-spacing: -.035em; margin: 0; text-wrap: balance; }
+  .rv-etat { --f: 0px; padding-left: 12px; }
+  .rv-etat.rv-plie { --f: 8px; padding-left: 18px; }
+}
+
+/* Connexion : le mot VENDIA, où le V est celui du logo. */
+@layer components {
+  .rv-porte { min-height: 100dvh; background: var(--color-pin); color: #fff; display: grid; grid-template-columns: minmax(0, 1fr) 460px; }
+  .rv-porte h1 { align-self: end; margin: 0; padding: 0 0 3.2vw 2.4vw; display: flex; align-items: flex-end; font-family: var(--font-display); font-weight: 400; font-size: calc((100vw - 460px) * .212); line-height: .74; letter-spacing: -.045em; white-space: nowrap; }
+  .rv-porte h1 svg { height: .96em; margin-right: -.03em; flex: none; }
+  .rv-porte-papier { background: #fff; color: var(--color-ink); padding: 40px 44px; display: flex; flex-direction: column; justify-content: center; }
+  @media (max-width: 860px) {
+    .rv-porte { grid-template-columns: minmax(0, 1fr); grid-template-rows: 1fr auto; }
+    .rv-porte h1 { padding: 8vh 0 7vw 5vw; font-size: 20vw; }
+    .rv-porte-papier { padding: 28px 20px calc(36px + env(safe-area-inset-bottom, 0px)); }
+  }
+}
+
+/* Ouverture : VENDIA, où le V est un vêtement plié. */
+@layer components {
+  .rv-ouverture { position: fixed; inset: 0; z-index: 80; background: var(--color-pin); color: #fff; overflow: hidden; cursor: pointer; }
+  .rv-ouverture .rv-m { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); display: flex; align-items: flex-end; font-family: var(--font-display); font-size: 19.5vw; line-height: .78; letter-spacing: -.045em; white-space: nowrap; }
+  .rv-ouverture .rv-v { position: relative; width: .86em; height: .78em; flex: none; }
+  .rv-ouverture .rv-v img { position: absolute; right: -.1em; bottom: -.12em; width: 1.12em; height: 1.04em; max-width: none; object-fit: contain; object-position: right bottom; }
+  .rv-ouverture .rv-v svg { position: absolute; right: .02em; bottom: .02em; height: .75em; }
+}

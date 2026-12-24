@@ -113,7 +113,7 @@ async function Report({
     : null;
   const tab = (on: boolean) =>
     cn(
-      "rounded-md border px-3 py-1.5 text-[13px] font-[550] no-underline transition-colors",
+      " border px-3 py-1.5 text-sm font-bold no-underline transition-colors",
       on
         ? "border-ink bg-ink text-white"
         : "border-line-strong bg-surface text-muted hover:bg-sunken",
@@ -127,12 +127,12 @@ async function Report({
   if (report.sold.length === 0)
     return (
       <section className="flex flex-col gap-3">
-        <h2 className="m-0 text-[17px] font-[650] tracking-[-0.01em]">
+        <h2 className="m-0 text-base font-bold">
           Ce qui se vend
         </h2>
         <div className="grid gap-2 sm:grid-cols-[2fr_1fr]">
           <Card className="justify-center">
-            <p className="m-0 text-sm font-[550]">
+            <p className="m-0 text-sm font-bold">
               Pas encore de vente notée dans Vendia.
             </p>
             <p className="m-0 mt-1 text-sm text-muted">
@@ -162,7 +162,7 @@ async function Report({
 
   return (
     <section className="flex flex-col gap-3">
-      <h2 className="m-0 text-[17px] font-[650] tracking-[-0.01em]">
+      <h2 className="m-0 text-base font-bold">
         Ce qui se vend
       </h2>
       <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
@@ -225,23 +225,23 @@ async function Report({
             <table className="w-full min-w-[620px] border-collapse text-sm">
               <thead>
                 <tr className="text-left text-xs text-subtle">
-                  <th className="px-1 py-2 font-[550]">
+                  <th className="px-1 py-2 font-bold">
                     {by === "brand" ? "Marque" : "Catégorie"}
                   </th>
-                  <th className="px-1 py-2 text-right font-[550]">Vendus</th>
-                  <th className="px-1 py-2 text-right font-[550]">En stock</th>
-                  <th className="px-1 py-2 text-right font-[550]">
+                  <th className="px-1 py-2 text-right font-bold">Vendus</th>
+                  <th className="px-1 py-2 text-right font-bold">En stock</th>
+                  <th className="px-1 py-2 text-right font-bold">
                     Taux de vente
                   </th>
-                  <th className="px-1 py-2 text-right font-[550]">Encaissé</th>
-                  <th className="px-1 py-2 text-right font-[550]">Bénéfice</th>
-                  <th className="px-1 py-2 text-right font-[550]">Vendu en</th>
+                  <th className="px-1 py-2 text-right font-bold">Encaissé</th>
+                  <th className="px-1 py-2 text-right font-bold">Bénéfice</th>
+                  <th className="px-1 py-2 text-right font-bold">Vendu en</th>
                 </tr>
               </thead>
               <tbody>
                 {groups.slice(0, 40).map((g) => (
                   <tr key={g.name} className="border-t border-line">
-                    <td className="max-w-[220px] truncate px-1 py-2 font-[550]">
+                    <td className="max-w-[220px] truncate px-1 py-2 font-bold">
                       {g.name}
                     </td>
                     <td className="px-1 py-2 text-right tabular-nums">
@@ -258,8 +258,8 @@ async function Report({
                     </td>
                     <td
                       className={cn(
-                        "px-1 py-2 text-right tabular-nums font-[550]",
-                        g.profitCents < 0 && "text-[#a1281b]",
+                        "px-1 py-2 text-right tabular-nums font-bold",
+                        g.profitCents < 0 && "text-danger",
                       )}
                     >
                       {formatCents(g.profitCents, { round: true })}
@@ -297,14 +297,14 @@ async function Report({
               <li
                 key={a.label}
                 className={cn(
-                  "flex flex-col gap-1 rounded-md border px-3 py-2.5",
+                  "flex flex-col gap-1 border px-3 py-2.5",
                   i === 3 && a.count
-                    ? "border-[#f3d6a6] bg-[#fdf5e6]"
+                    ? "border-warn-line bg-warn-soft"
                     : "border-line",
                 )}
               >
                 <span className="text-xs text-subtle">{a.label}</span>
-                <span className="text-lg font-[650] tabular-nums">
+                <span className="text-lg font-bold tabular-nums">
                   {a.count}
                 </span>
                 <span className="text-xs text-subtle">

@@ -106,7 +106,7 @@ export function VintedAccountWatch() {
 
   if (!created.length && !question && !error) return null;
   return (
-    <div className="flex flex-col gap-2 rounded-lg border border-pin bg-pin/10 px-4 py-3 text-sm">
+    <div className="flex flex-col gap-2 border border-pin bg-pin/10 px-4 py-3 text-sm">
       {created.map((c) => (
         <div key={c.id} className="flex flex-wrap items-center gap-2">
           <span className="min-w-0 flex-1">
@@ -114,7 +114,7 @@ export function VintedAccountWatch() {
           </span>
           <form action={switchShop}>
             <input type="hidden" name="shop" value={c.id} />
-            <button type="submit" className="cursor-pointer rounded-full border border-pin bg-white px-3 py-1.5 text-[13px] font-[600] text-ink hover:bg-sunken">
+            <button type="submit" className="cursor-pointer border border-pin bg-white px-3 py-1.5 text-sm font-bold text-ink hover:bg-sunken">
               Ouvrir {c.name}
             </button>
           </form>
@@ -127,11 +127,11 @@ export function VintedAccountWatch() {
           </p>
           <div className="flex flex-wrap gap-2">
             {question.free.map((s) => (
-              <button key={s.id} type="button" disabled={busy} onClick={() => void answer(s.id)} className="cursor-pointer rounded-full border border-pin bg-pin px-3 py-1.5 text-[13px] font-[600] text-white hover:bg-pin-hover disabled:opacity-60">
+              <button key={s.id} type="button" disabled={busy} onClick={() => void answer(s.id)} className="cursor-pointer border border-pin bg-pin px-3 py-1.5 text-sm font-bold text-white hover:bg-pin-hover disabled:opacity-60">
                 C’est {s.name}
               </button>
             ))}
-            <button type="button" disabled={busy} onClick={() => void answer(null)} className="cursor-pointer rounded-full border border-pin bg-white px-3 py-1.5 text-[13px] font-[600] text-ink hover:bg-sunken disabled:opacity-60">
+            <button type="button" disabled={busy} onClick={() => void answer(null)} className="cursor-pointer border border-pin bg-white px-3 py-1.5 text-sm font-bold text-ink hover:bg-sunken disabled:opacity-60">
               Nouvelle boutique
             </button>
             <button type="button" disabled={busy} onClick={later} className="cursor-pointer border-0 bg-transparent px-1 text-xs text-subtle underline">

@@ -17,7 +17,7 @@ export default function SettingsPage() {
     <>
       <PageHeader title="Réglages" description="Modèles d’annonce, marge minimale, rappels, catégories et mesures." />
       <p className="m-0 text-sm text-subtle">
-        <a href="/bienvenue#revoir" className="font-semibold text-pin-ink">Revoir l’intro de Vendia</a> (l’animation d’entrée, vue une seule fois).
+        <a href="/bienvenue#revoir" className="font-bold text-pin-ink">Revoir l’intro de Vendia</a> (l’animation d’entrée, vue une seule fois).
       </p>
       <Suspense fallback={<Skeleton className="h-96" />}>
         <SettingsContent />
@@ -47,7 +47,7 @@ async function SettingsContent() {
         <div className="flex flex-col gap-4">
           <p className="m-0 text-sm">
             <span className="text-subtle">Numéro des articles : </span>
-            <span className="font-mono font-[550]">{s ? `${s.item_code_prefix}-0001, prochain n° ${s.next_item_number}` : "A-0001"}</span>
+            <span className="font-mono font-bold">{s ? `${s.item_code_prefix}-0001, prochain n° ${s.next_item_number}` : "A-0001"}</span>
           </p>
           <ReminderForm initial={s?.reminder_default_days ?? 21} />
         </div>
@@ -58,8 +58,8 @@ async function SettingsContent() {
         {data && data.categories.some((c) => c.account_id) ? (
           <ul className="m-0 grid list-none gap-3 p-0 sm:grid-cols-2">
             {data.categories.filter((c) => c.account_id).map((c) => (
-              <li key={c.id} className="rounded-md border border-line bg-sunken px-3 py-2.5 text-sm">
-                <span className="font-[550]">{c.name}</span>
+              <li key={c.id} className="border border-line bg-sunken px-3 py-2.5 text-sm">
+                <span className="font-bold">{c.name}</span>
                 <span className="block text-xs text-subtle">
                   {c.measure_definitions.length
                     ? [...c.measure_definitions]
@@ -85,7 +85,7 @@ async function SettingsContent() {
         <CardTitle aside="pour un gros lot d’articles">Import Excel</CardTitle>
         <p className="m-0 text-sm text-muted">
           Les mesures se remplissent par Excel sur la page{" "}
-          <Link href="/mesures" className="font-[550] text-ink underline">
+          <Link href="/mesures" className="font-bold text-ink underline">
             Mesures à saisir
           </Link>
           {" "}: le fichier à remplir liste vos articles avec leur numéro. Les articles eux-mêmes se créent depuis l’import de photos.

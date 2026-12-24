@@ -83,10 +83,10 @@ export function MainPhotoOffer({ photo, compact = false }: { photo: RetouchableP
   ) : null;
 
   if (state === "done") {
-    if (compact) return <span className="text-xs text-subtle">✨ retouchée</span>;
+    if (compact) return <span className="text-xs text-subtle">retouchée</span>;
     return (
       <p className="m-0 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-subtle">
-        ✨ Photo principale retouchée : c’est elle qui part sur Vinted.
+        Photo principale retouchée : c’est elle qui part sur Vinted.
         <button type="button" className="text-pin underline" onClick={() => setAdjust(true)}>
           Ajuster
         </button>
@@ -114,15 +114,15 @@ export function MainPhotoOffer({ photo, compact = false }: { photo: RetouchableP
   if (!open) {
     return (
       <Button variant="ghost" className="h-8 px-2 text-xs" onClick={() => setOpen(true)} title="Voir la photo principale avant / après retouche douce">
-        ✨ Photo principale
+        Photo principale
       </Button>
     );
   }
 
   return (
-    <div className="flex w-full basis-full flex-col gap-2 rounded-md border border-line bg-sunken p-3">
+    <div className="flex w-full basis-full flex-col gap-2 border border-line bg-sunken p-3">
       <p className="m-0 text-sm">
-        <strong className="font-[550]">Retoucher la photo principale ?</strong>{" "}
+        <strong className="font-bold">Retoucher la photo principale ?</strong>{" "}
         <span className="text-muted">Lumière, couleur de la lampe, cadrage. Le vêtement n’est pas modifié, l’original est gardé.</span>
       </p>
       <div className="grid max-w-[420px] grid-cols-2 gap-2">
@@ -132,7 +132,7 @@ export function MainPhotoOffer({ photo, compact = false }: { photo: RetouchableP
         ].map((v) => (
           <figure key={v.label} className="m-0 flex flex-col gap-1">
             <figcaption className="text-xs text-subtle">{v.label}</figcaption>
-            <div className="flex aspect-[3/4] items-center justify-center overflow-hidden rounded-sm bg-placeholder">
+            <div className="flex aspect-[3/4] items-center justify-center overflow-hidden bg-placeholder">
               <canvas ref={v.ref} className="max-h-full max-w-full" style={{ width: "auto", height: "auto" }} />
             </div>
           </figure>

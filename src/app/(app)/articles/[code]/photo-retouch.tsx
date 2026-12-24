@@ -144,15 +144,15 @@ export function PhotoRetouch({
 
   return (
     <div role="dialog" aria-modal="true" aria-label="Retoucher la photo" className="fixed inset-0 z-50 flex items-stretch justify-center bg-black/80 p-3 sm:p-6">
-      <div className="flex max-h-full w-full max-w-[1200px] flex-col overflow-y-auto rounded-lg bg-surface shadow-xl lg:flex-row lg:overflow-hidden">
+      <div className="flex max-h-full w-full max-w-[1200px] flex-col overflow-y-auto bg-surface lg:flex-row lg:overflow-hidden">
         <div className="grid shrink-0 grid-cols-2 gap-2 bg-sunken p-3 lg:min-h-0 lg:flex-1 lg:shrink">
           {[
             { ref: before, label: "Avant (original, gardé)" },
             { ref: after, label: "Après" },
           ].map((v) => (
             <figure key={v.label} className="m-0 flex min-h-0 flex-col gap-1.5">
-              <figcaption className="text-xs font-[550] text-subtle">{v.label}</figcaption>
-              <div className="flex min-h-[200px] flex-1 items-center justify-center overflow-hidden rounded-md bg-placeholder">
+              <figcaption className="text-xs font-bold text-subtle">{v.label}</figcaption>
+              <div className="flex min-h-[200px] flex-1 items-center justify-center overflow-hidden bg-placeholder">
                 <canvas ref={v.ref} className="max-h-[42vh] max-w-full object-contain lg:max-h-[75vh]" style={{ width: "auto", height: "auto" }} />
               </div>
             </figure>
@@ -161,12 +161,12 @@ export function PhotoRetouch({
 
         <div className="flex w-full shrink-0 flex-col gap-3 p-4 lg:w-[360px] lg:overflow-y-auto">
           <div>
-            <h2 className="m-0 text-lg font-[650]">Retouche douce</h2>
+            <h2 className="m-0 text-lg font-bold">Retouche douce</h2>
             <p className="m-0 text-sm text-muted">On corrige la prise de vue, jamais le vêtement : ni filtre, ni lissage, ni défaut gommé.</p>
           </div>
 
           {analysis ? (
-            <ul className="m-0 list-none rounded-md bg-sunken p-2.5 text-xs text-muted">
+            <ul className="m-0 list-none bg-sunken p-2.5 text-xs text-muted">
               {analysis.notes.map((n) => (
                 <li key={n}>{n}</li>
               ))}
@@ -176,7 +176,7 @@ export function PhotoRetouch({
           {settings ? (
             <>
               <label className="flex flex-col gap-1">
-                <span className="flex justify-between text-sm font-[550]">
+                <span className="flex justify-between text-sm font-bold">
                   Intensité <span className="tabular-nums">{Math.round(settings.intensity * 100)} %</span>
                 </span>
                 <input
@@ -200,7 +200,7 @@ export function PhotoRetouch({
                       <label className={cn("flex items-start gap-2", off && "opacity-50")}>
                         <input type="checkbox" className="mt-1 accent-pin" checked={!off && settings[t.key]} disabled={off} onChange={(e) => set({ [t.key]: e.target.checked })} />
                         <span>
-                          <span className="block text-sm font-[550]">{t.label}</span>
+                          <span className="block text-sm font-bold">{t.label}</span>
                           <span className="block text-xs text-subtle">{off ? "Pas possible sur un gros plan : le vêtement remplit la photo." : SETTING_HELP[t.key]}</span>
                         </span>
                       </label>
@@ -232,7 +232,7 @@ export function PhotoRetouch({
               </ul>
 
               {others.length > 0 ? (
-                <label className="flex items-start gap-2 rounded-md border border-line p-2.5 text-sm">
+                <label className="flex items-start gap-2 border border-line p-2.5 text-sm">
                   <input type="checkbox" className="mt-1 accent-pin" checked={applyAll} onChange={(e) => setApplyAll(e.target.checked)} />
                   <span>
                     {others.length === 1 ? "Mêmes réglages sur l’autre photo de l’article" : `Mêmes réglages sur les ${others.length} autres photos de l’article`}
@@ -244,7 +244,7 @@ export function PhotoRetouch({
           ) : null}
 
           {error ? (
-            <p role="alert" className="m-0 rounded-md border border-warn-line bg-warn-soft px-3 py-2 text-sm text-warn-ink">
+            <p role="alert" className="m-0 border border-warn-line bg-warn-soft px-3 py-2 text-sm text-warn-ink">
               {error}
             </p>
           ) : null}

@@ -137,7 +137,7 @@ export function PushSetup() {
       {state.kind === "off" ? (
         <>
           <p className="m-0">Recevez les alertes de stock sur cet appareil, même Vendia fermé.</p>
-          <button type="button" disabled={busy} className="self-start rounded-full bg-pin px-3 py-1.5 font-semibold text-white disabled:opacity-60" onClick={enable}>
+          <button type="button" disabled={busy} className="self-start bg-pin px-3 py-1.5 font-bold text-white disabled:opacity-60" onClick={enable}>
             {busy ? "Activation…" : "Recevoir les alertes ici"}
           </button>
         </>
@@ -146,10 +146,10 @@ export function PushSetup() {
         <>
           <p className="m-0">✓ Les alertes de stock arrivent sur cet appareil.</p>
           <div className="flex flex-wrap gap-2">
-            <button type="button" disabled={busy} className="rounded-full border border-line-strong px-3 py-1.5 hover:bg-sunken disabled:opacity-60" onClick={test}>
+            <button type="button" disabled={busy} className="border border-line-strong px-3 py-1.5 hover:bg-sunken disabled:opacity-60" onClick={test}>
               Envoyer un essai
             </button>
-            <button type="button" disabled={busy} className="rounded-full px-3 py-1.5 text-subtle underline hover:text-ink" onClick={disable}>
+            <button type="button" disabled={busy} className="px-3 py-1.5 text-subtle underline hover:text-ink" onClick={disable}>
               Couper sur cet appareil
             </button>
           </div>

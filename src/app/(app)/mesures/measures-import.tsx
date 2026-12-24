@@ -110,7 +110,7 @@ export function MeasuresImport({ items }: { items: MeasureRow[] }) {
           </p>
           {parsed.ignoredHeaders.length ? <p className="m-0 text-xs text-subtle">Colonnes ignorées : {parsed.ignoredHeaders.join(", ")}</p> : null}
           {parsed.entries.length ? (
-            <div className="max-h-[420px] overflow-auto rounded-md border border-line">
+            <div className="max-h-[420px] overflow-auto border border-line">
               <table className="w-full border-collapse text-sm">
                 <tbody>
                   {parsed.entries.map((e) => {

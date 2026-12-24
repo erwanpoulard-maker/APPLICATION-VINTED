@@ -59,7 +59,7 @@ function markSeen(id: string, photoCount: number) {
   }
 }
 
-const field = "w-full rounded-md border border-line-strong bg-surface px-2.5 py-2 text-sm outline-none focus:border-pin";
+const field = "w-full border border-line-strong bg-surface px-2.5 py-2 text-sm outline-none focus:border-pin";
 
 /** L'IA peut relire cet article : des photos, et au moins une case qu'elle sait remplir. */
 const canAsk = (r: CompletionRow) => r.item.photoCount > 0 && r.gaps.ai.length > 0;
@@ -169,7 +169,7 @@ export function CompletionBoard({ rows }: { rows: CompletionRow[] }) {
 
   return (
     <div className="flex flex-col gap-4">
-      <section className="sticky top-0 z-10 flex flex-col gap-3 rounded-lg border border-line bg-surface p-4 shadow-sm">
+      <section className="sticky top-0 z-10 flex flex-col gap-3 border border-line bg-surface p-4">
         <p className="m-0 text-sm text-muted">
           <strong className="text-ink">{incomplete.length}</strong> article{incomplete.length > 1 ? "s" : ""} sur {rows.length} ont des cases vides ·{" "}
           <strong className="text-ink">{rows.filter(canAsk).length}</strong> peuvent être complétés par l’IA · {complete} complet{complete > 1 ? "s" : ""}, rien à faire.
@@ -181,7 +181,7 @@ export function CompletionBoard({ rows }: { rows: CompletionRow[] }) {
             </Button>
           ) : null}
           <Button variant="primary" disabled={running || !pickedAskable.length} onClick={() => void run(pickedAskable)}>
-            {running ? "L’IA lit les photos…" : `✨ Remplir avec l’IA (${pickedAskable.length} article${pickedAskable.length > 1 ? "s" : ""})`}
+            {running ? "L’IA lit les photos…" : `Remplir avec l’IA (${pickedAskable.length} article${pickedAskable.length > 1 ? "s" : ""})`}
           </Button>
           {running ? (
             <Button variant="ghost" onClick={() => (stopRef.current = true)}>
@@ -201,8 +201,8 @@ export function CompletionBoard({ rows }: { rows: CompletionRow[] }) {
         </div>
         {progress ? (
           <div className="flex flex-col gap-1">
-            <div className="h-2 overflow-hidden rounded-full bg-sunken" role="progressbar" aria-valuemin={0} aria-valuemax={progress.total} aria-valuenow={progress.done}>
-              <div className="h-full rounded-full bg-pin transition-[width] duration-300" style={{ width: `${(progress.done / progress.total) * 100}%` }} />
+            <div className="h-2 overflow-hidden bg-sunken" role="progressbar" aria-valuemin={0} aria-valuemax={progress.total} aria-valuenow={progress.done}>
+              <div className="h-full bg-pin transition-[width] duration-300" style={{ width: `${(progress.done / progress.total) * 100}%` }} />
             </div>
             <span className="text-xs text-subtle">
               {progress.current
@@ -225,7 +225,7 @@ export function CompletionBoard({ rows }: { rows: CompletionRow[] }) {
             type="button"
             onClick={() => setView(id)}
             className={cn(
-              "rounded-md border px-3 py-1.5 text-[13px] font-[550] transition-colors",
+              " border px-3 py-1.5 text-sm font-bold transition-colors",
               view === id ? "border-ink bg-ink text-white" : "border-line-strong bg-surface text-muted hover:bg-sunken",
             )}
           >
@@ -235,13 +235,13 @@ export function CompletionBoard({ rows }: { rows: CompletionRow[] }) {
       </div>
 
       {shown.length === 0 ? (
-        <p className="m-0 rounded-lg border border-dashed border-line-strong bg-surface px-4 py-8 text-center text-sm text-subtle">
+        <p className="m-0 border border-dashed border-line-strong bg-surface px-4 py-8 text-center text-sm text-subtle">
           {view === "ia" ? "L’IA n’a rien à compléter : il ne reste que tes cases à toi (onglet « Tous les incomplets »)." : "Tous tes articles sont complets."}
         </p>
       ) : (
-        <div className="rounded-lg border border-line bg-surface">
+        <div className="border border-line bg-surface">
           {askable.length ? (
-            <label className="flex items-center gap-3 border-b border-line px-3 py-2.5 text-sm font-[550]">
+            <label className="flex items-center gap-3 border-b border-line px-3 py-2.5 text-sm font-bold">
               <input
                 type="checkbox"
                 className="size-4"
@@ -320,13 +320,13 @@ function Row({
         />
         {r.thumbUrl ? (
           // eslint-disable-next-line @next/next/no-img-element -- lien signé temporaire
-          <img src={r.thumbUrl} alt="" className="size-14 shrink-0 rounded object-cover" />
+          <img src={r.thumbUrl} alt="" className="size-14 shrink-0 object-cover" />
         ) : (
-          <span className="size-14 shrink-0 rounded bg-sunken" />
+          <span className="size-14 shrink-0 bg-sunken" />
         )}
         <div className="flex min-w-0 flex-1 flex-col gap-1">
           <span className="flex flex-wrap items-baseline gap-x-2">
-            <Link href={`/articles/${r.code}/modifier`} className="font-mono text-sm font-[650] text-ink">
+            <Link href={`/articles/${r.code}/modifier`} className="font-mono text-sm font-bold text-ink">
               {r.code}
             </Link>
             <span className="truncate text-sm">{r.title ?? "Sans titre"}</span>
@@ -334,25 +334,25 @@ function Row({
           {r.category ? <span className="truncate text-xs text-subtle">{r.category}</span> : null}
           <span className="flex flex-wrap gap-1.5 text-xs">
             {r.gaps.ai.length ? (
-              <span className="rounded bg-pin-soft px-1.5 py-0.5 text-pin-ink">L’IA peut remplir : {r.gaps.ai.join(", ")}</span>
+              <span className="bg-pin-soft px-1.5 py-0.5 text-pin-ink">L’IA peut remplir : {r.gaps.ai.join(", ")}</span>
             ) : null}
             {r.gaps.own.length ? (
-              <span className="rounded bg-warn-soft px-1.5 py-0.5 text-warn-ink">À toi : {r.gaps.own.join(", ")}</span>
+              <span className="bg-warn-soft px-1.5 py-0.5 text-warn-ink">À toi : {r.gaps.own.join(", ")}</span>
             ) : null}
-            {seen && ask && !phase ? <span className="rounded bg-sunken px-1.5 py-0.5 text-subtle">Déjà relu par l’IA : rien trouvé de plus, pas recoché</span> : null}
-            {why === "pas de photo" ? <span className="rounded bg-sunken px-1.5 py-0.5 text-subtle">Pas de photo : l’IA ne peut rien lire</span> : null}
+            {seen && ask && !phase ? <span className="bg-sunken px-1.5 py-0.5 text-subtle">Déjà relu par l’IA : rien trouvé de plus, pas recoché</span> : null}
+            {why === "pas de photo" ? <span className="bg-sunken px-1.5 py-0.5 text-subtle">Pas de photo : l’IA ne peut rien lire</span> : null}
           </span>
         </div>
         <PhaseLabel phase={phase} onRetry={onRetry} disabled={disabled} />
       </div>
 
       {phase?.kind === "proposition" || phase?.kind === "enregistrement" ? (
-        <div className="ml-7 flex flex-col gap-2 rounded-md border border-pin/30 bg-pin-soft/40 p-3">
+        <div className="ml-7 flex flex-col gap-2 border border-pin/30 bg-pin-soft/40 p-3">
           {phase.suggestions.length === 0 ? (
             <p className="m-0 text-sm text-muted">L’IA n’a rien lu de plus sur les photos (étiquettes absentes ou illisibles ?). Complète la fiche à la main.</p>
           ) : (
             <>
-              <span className="text-xs font-[550] text-muted">Ce que l’IA propose. Coche ce que tu gardes, corrige si besoin :</span>
+              <span className="text-xs font-bold text-muted">Ce que l’IA propose. Coche ce que tu gardes, corrige si besoin :</span>
               {phase.suggestions.map((s, i) => (
                 <div key={s.field} className="flex items-start gap-2.5">
                   <input
@@ -363,7 +363,7 @@ function Row({
                     className="mt-2.5 size-4 shrink-0"
                   />
                   <div className="flex min-w-0 flex-1 flex-col gap-1">
-                    <span className="text-xs font-[550]">
+                    <span className="text-xs font-bold">
                       {LABELS[s.field]}
                       {s.current ? (
                         <span className="font-normal text-warn-ink">
@@ -421,7 +421,7 @@ function PhaseLabel({ phase, onRetry, disabled }: { phase: Phase | undefined; on
       </span>
     );
   return (
-    <span className={cn("shrink-0 text-right text-xs", phase.kind === "enregistre" ? "font-[550] text-pin-ink" : "text-subtle")}>
+    <span className={cn("shrink-0 text-right text-xs", phase.kind === "enregistre" ? "font-bold text-pin-ink" : "text-subtle")}>
       {phase.kind === "enregistre" ? `✓ ${phase.count} case${phase.count > 1 ? "s" : ""} enregistrée${phase.count > 1 ? "s" : ""}` : text[phase.kind]}
     </span>
   );

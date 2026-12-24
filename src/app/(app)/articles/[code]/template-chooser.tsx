@@ -37,9 +37,9 @@ export function TemplateChooser({
     });
 
   return (
-    <div className="flex flex-col gap-1.5 rounded-md border border-line bg-sunken px-3 py-2 text-xs">
+    <div className="flex flex-col gap-1.5 border border-line bg-sunken px-3 py-2 text-xs">
       <div className="flex flex-wrap items-center gap-2">
-        <label htmlFor={`tpl-${itemId}`} className="font-[550] text-subtle">
+        <label htmlFor={`tpl-${itemId}`} className="font-bold text-subtle">
           Modèle
         </label>
         <select
@@ -47,7 +47,7 @@ export function TemplateChooser({
           value={chosenId ?? ""}
           disabled={pending}
           onChange={(e) => run(() => setItemTemplate(itemId, e.target.value || null))}
-          className="h-8 rounded-md border border-line-strong bg-surface px-2 text-sm"
+          className="h-8 border border-line-strong bg-surface px-2 text-sm"
         >
           <option value="">Automatique{!chosenId && usedName ? ` (${usedName})` : !chosenId ? " (modèle général)" : ""}</option>
           {templates.map((t) => (
@@ -63,7 +63,7 @@ export function TemplateChooser({
           confirm ? (
             <span className="ml-auto flex items-center gap-2">
               Remplacer la description de la fiche par celle du modèle ?
-              <button type="button" className="font-[550] text-pin-ink underline" onClick={() => run(() => resetDescriptionToTemplate(itemId))}>
+              <button type="button" className="font-bold text-pin-ink underline" onClick={() => run(() => resetDescriptionToTemplate(itemId))}>
                 Oui
               </button>
               <button type="button" className="underline" onClick={() => setConfirm(false)}>

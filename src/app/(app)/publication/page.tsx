@@ -104,7 +104,7 @@ async function Plan() {
               <li key={i.id} className="flex flex-wrap items-center gap-3 border-b border-line py-2 last:border-0">
                 <Link href={`/articles/${i.code}/modifier`} className="flex flex-1 items-center gap-3 no-underline">
                   <span className="font-mono text-xs whitespace-nowrap text-subtle">{i.code}</span>
-                  <span className="text-sm font-[550]">{i.title ?? "Sans titre"}</span>
+                  <span className="text-sm font-bold">{i.title ?? "Sans titre"}</span>
                 </Link>
                 {i.missing.some((m) => m !== "photos à compléter") ? (
                   <span className="text-xs text-warn-ink">manque : {i.missing.filter((m) => m !== "photos à compléter").join(", ")}</span>
@@ -136,12 +136,12 @@ function PlanList({ items }: { items: PlanItem[] }) {
         <li key={i.id} className="flex flex-wrap items-center gap-3 border-b border-line py-2 last:border-0">
           {i.thumbUrl ? (
             // eslint-disable-next-line @next/next/no-img-element
-            <img src={i.thumbUrl} alt="" className="h-11 w-11 shrink-0 rounded-sm object-cover" />
+            <img src={i.thumbUrl} alt="" className="h-11 w-11 shrink-0 object-cover" />
           ) : (
-            <span className="h-11 w-11 shrink-0 rounded-sm bg-sunken" />
+            <span className="h-11 w-11 shrink-0 bg-sunken" />
           )}
           <Link href={`/articles/${i.code}`} className="flex min-w-0 flex-1 flex-col no-underline">
-            <span className="truncate text-sm font-[550]">{i.title}</span>
+            <span className="truncate text-sm font-bold">{i.title}</span>
             <span className="font-mono text-xs whitespace-nowrap text-subtle">
               {i.code} · {formatCents(i.priceCents)}
             </span>

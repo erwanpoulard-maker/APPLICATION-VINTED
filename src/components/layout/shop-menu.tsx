@@ -32,23 +32,23 @@ export function ShopMenu({ shops }: { shops: MenuShop[] }) {
     <details ref={ref} className="relative shrink-0">
       <summary
         className={cn(
-          "flex cursor-pointer list-none items-center gap-2 rounded-full border px-3 py-1.5 text-[13px] select-none [&::-webkit-details-marker]:hidden max-md:h-9",
+          "flex cursor-pointer list-none items-center gap-2 border px-3 py-1.5 text-sm select-none [&::-webkit-details-marker]:hidden max-md:h-9",
           several ? "border-pin bg-pin/10 text-ink" : "border-line text-subtle",
         )}
         title="Changer de boutique"
       >
-        <span className="flex size-5 items-center justify-center rounded-full bg-pin font-mono text-[10.5px] font-bold text-white">{current.prefix}</span>
+        <span className="flex size-5 items-center justify-center bg-pin font-mono text-xs font-bold text-white">{current.prefix}</span>
         <span className="max-w-[11rem] truncate">
           <span className="text-subtle max-sm:hidden">Boutique : </span>
-          <span className="font-[600]">{current.name}</span>
+          <span className="font-bold">{current.name}</span>
         </span>
-        <span aria-hidden="true" className="text-[10px]">▾</span>
+        <span aria-hidden="true" className="text-xs">▾</span>
       </summary>
-      <div className="absolute left-0 z-50 mt-1.5 flex w-72 max-w-[calc(100vw-2rem)] flex-col gap-0.5 rounded-lg border border-line bg-surface p-1.5 shadow-lg">
-        <p className="m-0 px-2.5 pt-1 pb-1.5 text-[11.5px] text-subtle">Boutique ouverte : tout Vendia ne montre qu’elle.</p>
+      <div className="absolute left-0 z-50 mt-1.5 flex w-72 max-w-[calc(100vw-2rem)] flex-col gap-0.5 border border-line bg-surface p-1.5">
+        <p className="m-0 px-2.5 pt-1 pb-1.5 text-xs text-subtle">Boutique ouverte : tout Vendia ne montre qu’elle.</p>
         {shops.map((s) =>
           s.active ? (
-            <span key={s.id} className="flex items-center gap-2 rounded-md bg-sunken px-2.5 py-2 text-[13.5px] font-[600]">
+            <span key={s.id} className="flex items-center gap-2 bg-sunken px-2.5 py-2 text-sm font-bold">
               <span className="w-6 font-mono text-xs text-subtle">{s.prefix}</span>
               {s.name}
               <span className="ml-auto text-pin-ink">✓</span>
@@ -57,7 +57,7 @@ export function ShopMenu({ shops }: { shops: MenuShop[] }) {
             <form key={s.id} action={switchShop}>
               <input type="hidden" name="shop" value={s.id} />
               <input type="hidden" name="back" value={pathname} />
-              <button type="submit" className="flex w-full cursor-pointer items-center gap-2 rounded-md border-0 bg-transparent px-2.5 py-2 text-left text-[13.5px] text-ink hover:bg-sunken">
+              <button type="submit" className="flex w-full cursor-pointer items-center gap-2 border-0 bg-transparent px-2.5 py-2 text-left text-sm text-ink hover:bg-sunken">
                 <span className="w-6 font-mono text-xs text-subtle">{s.prefix}</span>
                 {s.name}
               </button>
@@ -65,14 +65,14 @@ export function ShopMenu({ shops }: { shops: MenuShop[] }) {
           ),
         )}
         <div className="my-1 border-t border-line" />
-        <p className="m-0 px-2.5 pt-1 text-[11.5px] text-subtle">
+        <p className="m-0 px-2.5 pt-1 text-xs text-subtle">
           Un autre compte Vinted ? Connectez-vous-y sur Vinted : sa boutique se crée toute seule.
         </p>
         <div className="px-2.5 pt-1.5 pb-2">
           <NewShopForm nextName={nextShopName(shops.map((s) => s.name))} />
         </div>
         {several ? (
-          <Link href="/boutiques" className="rounded-md px-2.5 py-1.5 text-xs text-subtle no-underline hover:bg-sunken" onClick={() => ref.current && (ref.current.open = false)}>
+          <Link href="/boutiques" className="px-2.5 py-1.5 text-xs text-subtle no-underline hover:bg-sunken" onClick={() => ref.current && (ref.current.open = false)}>
             Renommer, voir les comptes Vinted reliés
           </Link>
         ) : null}

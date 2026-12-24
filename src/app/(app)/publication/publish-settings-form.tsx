@@ -15,7 +15,7 @@ const DAYS = [
   { v: 0, l: "dim" },
 ];
 
-const INPUT = "h-[38px] rounded-md border border-line-strong bg-surface px-3 text-sm text-ink outline-none focus:border-pin";
+const INPUT = "h-[38px] border border-line-strong bg-surface px-3 text-sm text-ink outline-none focus:border-pin";
 
 /** « 5 annonces par jour à 17 h, du lundi au dimanche ». */
 export function PublishSettingsForm({ initial, dbReady }: { initial: PublishSettings; dbReady: boolean }) {
@@ -28,7 +28,7 @@ export function PublishSettingsForm({ initial, dbReady }: { initial: PublishSett
         <input name="time" type="time" defaultValue={initial.time} aria-label="Heure de publication" className={INPUT} />
         <span className="flex flex-wrap gap-1">
           {DAYS.map((d) => (
-            <label key={d.v} className="flex cursor-pointer items-center gap-1 rounded-md border border-line-strong px-2 py-1.5 text-xs has-[:checked]:border-pin has-[:checked]:bg-pin-soft">
+            <label key={d.v} className="flex cursor-pointer items-center gap-1 border border-line-strong px-2 py-1.5 text-xs has-[:checked]:border-pin has-[:checked]:bg-pin-soft">
               <input type="checkbox" name="days" value={d.v} defaultChecked={initial.days.includes(d.v)} className="sr-only" />
               {d.l}
             </label>
@@ -40,7 +40,7 @@ export function PublishSettingsForm({ initial, dbReady }: { initial: PublishSett
         {state.saved && !pending ? <span className="text-xs text-pin-ink">Enregistré</span> : null}
       </div>
       {!dbReady ? <p className="m-0 text-xs text-subtle">Réglage par défaut affiché : il sera modifiable une fois la base mise à jour.</p> : null}
-      {state.error ? <p className="m-0 rounded-sm border px-2 py-1 text-xs tone-orange">{state.error}</p> : null}
+      {state.error ? <p className="m-0 border px-2 py-1 text-xs tone-orange">{state.error}</p> : null}
     </form>
   );
 }

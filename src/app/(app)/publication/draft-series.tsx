@@ -163,7 +163,7 @@ export function DraftSeries({ items, noPhoto = 0 }: { items: SeriesItem[]; noPho
   if (ours) {
     const done = ours.index >= ours.total;
     return (
-      <div className="flex flex-col gap-2 rounded-md border border-line bg-sunken px-3 py-2.5 text-sm">
+      <div className="flex flex-col gap-2 border border-line bg-sunken px-3 py-2.5 text-sm">
         <div className="flex flex-wrap items-center gap-3">
           <b>
             {done
@@ -212,9 +212,9 @@ export function DraftSeries({ items, noPhoto = 0 }: { items: SeriesItem[]; noPho
                   {!d ? (
                     <span className="text-subtle">passé, pas de brouillon</span>
                   ) : d.missing.length ? (
-                    <span className="text-[#6b3d06]">à compléter sur Vinted : {d.missing.join(", ")}</span>
+                    <span className="text-warn-ink">à compléter sur Vinted : {d.missing.join(", ")}</span>
                   ) : (
-                    <span className="text-[#14432f]">brouillon complet</span>
+                    <span className="text-ink">brouillon complet</span>
                   )}
                 </li>
               );
@@ -232,14 +232,14 @@ export function DraftSeries({ items, noPhoto = 0 }: { items: SeriesItem[]; noPho
             .
           </p>
         ) : null}
-        {problem ? <p className="m-0 text-[#a1281b]">Problème : {problem}.</p> : null}
+        {problem ? <p className="m-0 text-danger">Problème : {problem}.</p> : null}
       </div>
     );
   }
 
   const chosen = items.filter((i) => picked.has(i.code));
   return (
-    <div className="flex flex-col gap-2 rounded-md border border-line bg-sunken px-3 py-2.5 text-sm">
+    <div className="flex flex-col gap-2 border border-line bg-sunken px-3 py-2.5 text-sm">
       <div className="flex flex-wrap items-center gap-3">
         <Button type="button" variant="primary" onClick={() => setOpen((o) => !o)} disabled={ext.kind === "checking"}>
           Mettre en brouillon en série…
@@ -282,7 +282,7 @@ export function DraftSeries({ items, noPhoto = 0 }: { items: SeriesItem[]; noPho
                   />
                   {i.thumbUrl ? (
                     // eslint-disable-next-line @next/next/no-img-element
-                    <img src={i.thumbUrl} alt="" className="h-8 w-8 rounded-sm object-cover" />
+                    <img src={i.thumbUrl} alt="" className="h-8 w-8 object-cover" />
                   ) : null}
                   <span className="font-mono text-xs text-subtle">{i.code}</span>
                   <span className="truncate">{i.title}</span>
@@ -300,7 +300,7 @@ export function DraftSeries({ items, noPhoto = 0 }: { items: SeriesItem[]; noPho
                   setPauseSec(Number(e.target.value));
                   window.localStorage.setItem(PAUSE_STORE, e.target.value);
                 }}
-                className="h-[34px] rounded-md border border-line bg-surface px-2"
+                className="h-[34px] border border-line bg-surface px-2"
               >
                 {PAUSES.map(([sec, label]) => (
                   <option key={sec} value={sec}>
@@ -320,7 +320,7 @@ export function DraftSeries({ items, noPhoto = 0 }: { items: SeriesItem[]; noPho
           </div>
         </>
       ) : null}
-      {problem ? <p className="m-0 text-[#a1281b]">Problème : {problem}.</p> : null}
+      {problem ? <p className="m-0 text-danger">Problème : {problem}.</p> : null}
     </div>
   );
 }

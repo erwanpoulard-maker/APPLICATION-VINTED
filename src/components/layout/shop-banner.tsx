@@ -12,17 +12,17 @@ export async function ShopBanner() {
   const home = shops[0];
   if (!active || active.id === home.id) return null;
   return (
-    <div className="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-lg border-2 border-[#c2410c] bg-[#fff4ec] px-4 py-2.5 text-sm text-[#5a2508]">
-      <span className="flex size-7 shrink-0 items-center justify-center rounded-full bg-[#c2410c] font-mono text-xs font-bold text-white">{active.prefix}</span>
+    <div className="flex flex-wrap items-center gap-x-3 gap-y-2 border-2 border-ink bg-warn-soft px-4 py-2.5 text-sm text-warn-ink">
+      <span className="flex size-7 shrink-0 items-center justify-center bg-ink font-mono text-xs font-bold text-white">{active.prefix}</span>
       <span className="min-w-0 flex-1">
         Vous êtes dans <b>{active.name}</b><span className="max-sm:hidden"> : les articles que vous voyez et créez ici sont rangés dans {active.name}</span>.{" "}
-        <span className="text-[#7a3a12] max-sm:hidden">
+        <span className="text-warn-ink max-sm:hidden">
           {active.vintedLogin ? `Son compte Vinted : « ${active.vintedLogin} ».` : "Sur Vinted, connectez-vous au compte de cette boutique avant d’envoyer un article."}
         </span>
       </span>
       <form action={switchShop}>
         <input type="hidden" name="shop" value={home.id} />
-        <button type="submit" className="cursor-pointer rounded-full border border-[#c2410c] bg-white px-3 py-1.5 text-[13px] font-[600] text-[#7a2e0b] hover:bg-[#fff8f3]">
+        <button type="submit" className="cursor-pointer border border-ink bg-white px-3 py-1.5 text-sm font-bold text-warn-ink hover:bg-warn-soft">
           Revenir à {home.name}
         </button>
       </form>

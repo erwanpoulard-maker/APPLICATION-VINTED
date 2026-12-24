@@ -100,7 +100,7 @@ export function LabelInbox() {
   const waitingList = Object.entries(waiting);
   if (!done.length && !lost.length && !off && !waitingList.length && !linked.length) return null;
   return (
-    <div className="flex flex-col gap-1 rounded-lg border border-line bg-sunken px-4 py-3 text-sm">
+    <div className="flex flex-col gap-1 border border-line bg-sunken px-4 py-3 text-sm">
       {linked.map((n) => (
         <p key={n} className="m-0">
           🔗 {n.charAt(0).toUpperCase() + n.slice(1)}.

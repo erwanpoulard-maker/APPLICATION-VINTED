@@ -35,7 +35,7 @@ export function ImportWorkspace({
         <ul className="m-0 flex list-none flex-col gap-1.5 p-0 text-sm">
           {result.items.map((i) => (
             <li key={i.itemId}>
-              <Link href={`/articles/${i.code}`} className="font-[550] text-pin-ink">
+              <Link href={`/articles/${i.code}`} className="font-bold text-pin-ink">
                 {i.code}
               </Link>{" "}
               · {i.title ?? "sans titre"} · {plural(i.photoCount, "photo(s)")}{i.created ? "" : " · article existant"}

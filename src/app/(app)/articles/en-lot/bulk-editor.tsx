@@ -25,7 +25,7 @@ export interface BulkItem {
 }
 
 const STAGES = STOCK_VIEWS.filter((v) => v.id === "tout" || v.id === "creation" || v.id === "vente");
-const field = "h-10 rounded-md border border-line-strong bg-surface px-2.5 text-sm outline-none focus:border-pin";
+const field = "h-10 border border-line-strong bg-surface px-2.5 text-sm outline-none focus:border-pin";
 
 export function BulkEditor({ items, brands }: { items: BulkItem[]; brands: string[] }) {
   const [stage, setStage] = useState<string>("tout");
@@ -115,10 +115,10 @@ export function BulkEditor({ items, brands }: { items: BulkItem[]; brands: strin
 
   return (
     <div className="flex flex-col gap-4">
-      <section className="flex flex-col gap-3 rounded-lg border border-line bg-surface p-4">
-        <h2 className="m-0 text-[15px] font-semibold">Ce qui change</h2>
+      <section className="flex flex-col gap-3 border border-line bg-surface p-4">
+        <h2 className="m-0 text-sm font-bold">Ce qui change</h2>
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-          <label className="flex flex-col gap-1 text-xs font-[550] text-subtle">
+          <label className="flex flex-col gap-1 text-xs font-bold text-subtle">
             Prix affiché
             <span className="flex gap-2">
               <select value={priceOp} onChange={(e) => setPriceOp(e.target.value as PriceOp)} className={cn(field, "flex-1")}>
@@ -129,11 +129,11 @@ export function BulkEditor({ items, brands }: { items: BulkItem[]; brands: strin
               <input value={priceVal} onChange={(e) => setPriceVal(e.target.value)} inputMode="decimal" placeholder={priceOp === "fixer" ? "15" : "10"} className={cn(field, "w-20 text-right")} />
             </span>
           </label>
-          <label className="flex flex-col gap-1 text-xs font-[550] text-subtle">
+          <label className="flex flex-col gap-1 text-xs font-bold text-subtle">
             Bac de rangement
             <input value={storage} onChange={(e) => setStorage(e.target.value)} placeholder="ex. B3" className={field} />
           </label>
-          <label className="flex flex-col gap-1 text-xs font-[550] text-subtle">
+          <label className="flex flex-col gap-1 text-xs font-bold text-subtle">
             État
             <select value={condition} onChange={(e) => setCondition(e.target.value as ItemCondition | "")} className={field}>
               <option value="">Ne pas changer</option>
@@ -144,7 +144,7 @@ export function BulkEditor({ items, brands }: { items: BulkItem[]; brands: strin
               ))}
             </select>
           </label>
-          <label className="flex flex-col gap-1 text-xs font-[550] text-subtle">
+          <label className="flex flex-col gap-1 text-xs font-bold text-subtle">
             Marque
             <input value={brand} onChange={(e) => setBrand(e.target.value)} list="bulk-brands" placeholder="Ne pas changer" className={field} />
             <datalist id="bulk-brands">
@@ -153,7 +153,7 @@ export function BulkEditor({ items, brands }: { items: BulkItem[]; brands: strin
               ))}
             </datalist>
           </label>
-          <label className="flex flex-col gap-1 text-xs font-[550] text-subtle sm:col-span-2">
+          <label className="flex flex-col gap-1 text-xs font-bold text-subtle sm:col-span-2">
             Prix d’achat
             <span className="flex flex-wrap items-center gap-2">
               <input value={purchase} onChange={(e) => setPurchase(e.target.value)} inputMode="decimal" placeholder="€" className={cn(field, "w-24 text-right")} />
@@ -170,12 +170,12 @@ export function BulkEditor({ items, brands }: { items: BulkItem[]; brands: strin
           <Button variant="primary" onClick={apply} disabled={pending || !picked.size || !summary.length || !!invalid}>
             {pending ? "Enregistrement…" : `Appliquer à ${picked.size} article${picked.size > 1 ? "s" : ""}`}
           </Button>
-          <span className={cn("text-sm", invalid ? "text-[#a1281b]" : "text-muted")}>
+          <span className={cn("text-sm", invalid ? "text-danger" : "text-muted")}>
             {invalid ?? (summary.length ? `Changera : ${summary.join(", ")}.` : "Remplis au moins une case ci-dessus.")}
           </span>
         </div>
         {msg ? (
-          <div className={cn("rounded-md px-3 py-2 text-sm", msg.ok ? "bg-pin-soft text-pin" : "bg-[#fdf0ee] text-[#a1281b]")}>
+          <div className={cn(" px-3 py-2 text-sm", msg.ok ? "bg-pin-soft text-pin" : "bg-danger-soft text-danger")}>
             {msg.lines.map((l) => (
               <p key={l} className="m-0">
                 {l}
@@ -193,7 +193,7 @@ export function BulkEditor({ items, brands }: { items: BulkItem[]; brands: strin
             type="button"
             onClick={() => setStage(s.id)}
             className={cn(
-              "rounded-md border px-3 py-1.5 text-[13px] font-[550] transition-colors",
+              " border px-3 py-1.5 text-sm font-bold transition-colors",
               stage === s.id ? "border-ink bg-ink text-white" : "border-line-strong bg-surface text-muted hover:bg-sunken",
             )}
           >
@@ -203,8 +203,8 @@ export function BulkEditor({ items, brands }: { items: BulkItem[]; brands: strin
         <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Chercher : marque, bac, taille…" className={cn(field, "min-w-[200px] flex-1")} />
       </div>
 
-      <div className="rounded-lg border border-line bg-surface">
-        <label className="flex items-center gap-3 border-b border-line px-3 py-2.5 text-sm font-[550]">
+      <div className="border border-line bg-surface">
+        <label className="flex items-center gap-3 border-b border-line px-3 py-2.5 text-sm font-bold">
           <input type="checkbox" checked={allShownPicked} onChange={toggleAll} className="size-4" />
           Tout cocher ({shown.length}) <span className="font-normal text-subtle">· {picked.size} coché{picked.size > 1 ? "s" : ""}</span>
         </label>
@@ -215,12 +215,12 @@ export function BulkEditor({ items, brands }: { items: BulkItem[]; brands: strin
                 <input type="checkbox" checked={picked.has(i.id)} onChange={() => toggle(i.id)} className="size-4 shrink-0" />
                 {i.thumbUrl ? (
                   // eslint-disable-next-line @next/next/no-img-element
-                  <img src={i.thumbUrl} alt="" className="size-10 shrink-0 rounded object-cover" />
+                  <img src={i.thumbUrl} alt="" className="size-10 shrink-0 object-cover" />
                 ) : (
-                  <span className="size-10 shrink-0 rounded bg-sunken" />
+                  <span className="size-10 shrink-0 bg-sunken" />
                 )}
                 <span className="flex min-w-0 flex-1 flex-col">
-                  <span className="truncate text-sm font-[550]">{i.title ?? "Article sans titre"}</span>
+                  <span className="truncate text-sm font-bold">{i.title ?? "Article sans titre"}</span>
                   <span className="truncate font-mono text-xs text-subtle">
                     {[i.code, i.brand, i.size, i.storage ? `bac ${i.storage}` : null].filter(Boolean).join(" · ")}
                   </span>

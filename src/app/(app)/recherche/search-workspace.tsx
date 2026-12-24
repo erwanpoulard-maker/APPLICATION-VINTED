@@ -163,16 +163,16 @@ export function SearchWorkspace({ pending }: { pending: number }) {
             value={theme}
             onChange={(e) => setTheme(e.target.value)}
             placeholder="Thème (facultatif) : déco chambre, cuisine, sport, enfant…"
-            className="h-10 rounded-md border border-line-strong px-3"
+            className="h-10 border border-line-strong px-3"
           />
           <div className="flex flex-wrap items-center gap-2">
             <label className="flex items-center gap-1.5">
               <span className="text-xs text-subtle">Prix Temu max</span>
-              <input value={budget} onChange={(e) => setBudget(e.target.value)} inputMode="decimal" placeholder="€" className="h-10 w-20 rounded-md border border-line-strong px-2" />
+              <input value={budget} onChange={(e) => setBudget(e.target.value)} inputMode="decimal" placeholder="€" className="h-10 w-20 border border-line-strong px-2" />
             </label>
             <label className="flex items-center gap-1.5">
               <span className="text-xs text-subtle">Nombre</span>
-              <select value={count} onChange={(e) => setCount(e.target.value)} className="h-10 rounded-md border border-line-strong px-2">
+              <select value={count} onChange={(e) => setCount(e.target.value)} className="h-10 border border-line-strong px-2">
                 <option value="10">10</option>
                 <option value="20">20</option>
                 <option value="30">30</option>
@@ -210,7 +210,7 @@ export function SearchWorkspace({ pending }: { pending: number }) {
             onChange={(e) => setPaste(e.target.value)}
             rows={2}
             placeholder={"Ou collez, une ligne par produit :\nLampe de chevet tactile ; 6,49 €   (ou un lien Temu)"}
-            className="rounded-md border border-line-strong px-3 py-2"
+            className="border border-line-strong px-3 py-2"
           />
           {paste.trim() ? (
             <Button onClick={runPaste} disabled={disabled} className="self-end">
@@ -226,13 +226,13 @@ export function SearchWorkspace({ pending }: { pending: number }) {
       {busy || message ? (
         <div className="lg:col-span-2" role="status" aria-live="polite">
           {busy ? (
-            <p className="m-0 flex items-center gap-2 rounded-md bg-sunken px-3 py-2 text-sm">
-              <span className="inline-block size-3 animate-spin rounded-full border-2 border-pin border-t-transparent" />
+            <p className="m-0 flex items-center gap-2 bg-sunken px-3 py-2 text-sm">
+              <span className="inline-block size-3 animate-spin border-2 border-pin border-t-transparent" />
               <strong>{busy.label}</strong>
               {busy.detail ? <span className="text-subtle">{busy.detail}</span> : null}
             </p>
           ) : message ? (
-            <p className={`m-0 rounded-md px-3 py-2 text-sm ${message.ok ? "bg-[#e3f4e8] text-[#1d6b37]" : "bg-[#fdeceb] text-[#a1281b]"}`}>{message.text}</p>
+            <p className={`m-0 px-3 py-2 text-sm ${message.ok ?"bg-ciel text-ink" : "bg-danger-soft text-danger"}`}>{message.text}</p>
           ) : null}
         </div>
       ) : null}

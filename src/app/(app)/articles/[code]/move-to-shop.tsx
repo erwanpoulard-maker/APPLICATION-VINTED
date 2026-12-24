@@ -17,12 +17,12 @@ export function MoveToShop({ itemId, current, others }: { itemId: string; curren
 
   if (done)
     return (
-      <span className="flex flex-wrap items-center gap-2 rounded-md bg-[#e4f3ea] px-2.5 py-1.5 text-[13px] text-[#14432f]">
+      <span className="flex flex-wrap items-center gap-2 bg-ciel px-2.5 py-1.5 text-sm text-ink">
         ✓ Déplacé dans la boutique de {done.target.name}, sous le n° <b className="font-mono">{done.code}</b>.
         <form action={switchShop}>
           <input type="hidden" name="shop" value={done.target.id} />
           <input type="hidden" name="back" value={`/articles/${done.code}`} />
-          <button type="submit" className="cursor-pointer rounded-full border border-[#1f5a44] bg-white px-2.5 py-0.5 text-[12.5px] font-[600] text-[#14432f]">
+          <button type="submit" className="cursor-pointer border border-ciel bg-white px-2.5 py-0.5 text-xs font-bold text-ink">
             L’ouvrir chez {done.target.name}
           </button>
         </form>
@@ -30,8 +30,8 @@ export function MoveToShop({ itemId, current, others }: { itemId: string; curren
     );
 
   return (
-    <span className="flex flex-wrap items-center gap-1.5 text-[13px] text-subtle">
-      Boutique : <b className="font-[600] text-ink">{current}</b>
+    <span className="flex flex-wrap items-center gap-1.5 text-sm text-subtle">
+      Boutique : <b className="font-bold text-ink">{current}</b>
       {open ? (
         <>
           <span>→ déplacer vers</span>
@@ -47,7 +47,7 @@ export function MoveToShop({ itemId, current, others }: { itemId: string; curren
                   else setError(r.error ?? "Déplacement impossible.");
                 })
               }
-              className="cursor-pointer rounded-full border border-line-strong bg-surface px-2.5 py-0.5 text-[12.5px] font-[600] text-ink hover:bg-sunken disabled:opacity-50"
+              className="cursor-pointer border border-line-strong bg-surface px-2.5 py-0.5 text-xs font-bold text-ink hover:bg-sunken disabled:opacity-50"
             >
               {t.name}
             </button>

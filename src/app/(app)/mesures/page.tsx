@@ -35,13 +35,13 @@ async function Sheet({ searchParams }: { searchParams: PageProps<"/mesures">["se
   const rows = everything && (all ? everything : everything.filter((r) => Object.keys(r.values).length === 0 && (r.fields.length > 0 || !r.category)));
   const tab = (on: boolean) =>
     cn(
-      "rounded-md border px-3 py-1.5 text-[13px] font-[550] no-underline transition-colors",
+      " border px-3 py-1.5 text-sm font-bold no-underline transition-colors",
       on ? "border-ink bg-ink text-white" : "border-line-strong bg-surface text-muted hover:bg-sunken",
     );
   return (
     <div className="flex flex-col gap-3">
       {everything?.length ? <MeasuresImport items={everything} /> : null}
-      <h2 className="m-0 mt-2 text-[15px] font-[650]">Ou tapez les mesures ici, article par article</h2>
+      <h2 className="m-0 mt-2 text-sm font-bold">Ou tapez les mesures ici, article par article</h2>
       <nav aria-label="Filtre" className="flex gap-1.5">
         <Link href="/mesures" className={tab(!all)}>
           Sans mesures

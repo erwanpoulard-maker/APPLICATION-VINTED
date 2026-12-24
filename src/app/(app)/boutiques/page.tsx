@@ -44,13 +44,13 @@ async function ShopsContent() {
           <div className="flex flex-col gap-3 text-sm">
             <p className="m-0">
               <span className="text-subtle">Numéros des articles : </span>
-              <span className="font-mono font-[550]">{s.prefix}-0001, {s.prefix}-0002…</span>
+              <span className="font-mono font-bold">{s.prefix}-0001, {s.prefix}-0002…</span>
             </p>
             <div className="m-0 flex flex-wrap items-center gap-2">
               <span className="text-subtle">Compte Vinted : </span>
               {s.vintedMemberId ? (
                 <>
-                  <span className="font-[550]">{s.vintedLogin || `n° ${s.vintedMemberId}`}</span>
+                  <span className="font-bold">{s.vintedLogin || `n° ${s.vintedMemberId}`}</span>
                   <form action={unlinkVinted}>
                     <input type="hidden" name="shop" value={s.id} />
                     <button type="submit" className="cursor-pointer border-0 bg-transparent p-0 text-xs text-subtle underline">

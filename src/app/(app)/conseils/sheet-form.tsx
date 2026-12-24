@@ -8,9 +8,9 @@ import { ADVICE_THEMES } from "@/lib/advice/themes";
 import { saveSheet, type SheetFormState } from "./actions";
 
 const INPUT =
-  "h-[38px] w-full rounded-md border border-line-strong bg-surface px-3 text-sm text-ink outline-none focus:border-pin focus:shadow-[0_0_0_3px_rgb(14_107_79/0.15)]";
-const AREA = "w-full rounded-md border border-line-strong bg-surface px-3 py-2 text-sm leading-relaxed text-ink outline-none focus:border-pin";
-const LABEL = "flex flex-col gap-1.5 text-[13px] font-[550]";
+  "h-[38px] w-full border border-line-strong bg-surface px-3 text-sm text-ink outline-none focus:border-pin ";
+const AREA = "w-full border border-line-strong bg-surface px-3 py-2 text-sm leading-relaxed text-ink outline-none focus:border-pin";
+const LABEL = "flex flex-col gap-1.5 text-sm font-bold";
 
 interface Initial {
   slug: string;
@@ -59,7 +59,7 @@ export function SheetForm({ initial }: { initial?: Initial }) {
           Mots-clés (séparés par des virgules)
           <input name="tags" defaultValue={initial?.tags.join(", ")} placeholder="pull, laine" className={INPUT} />
         </label>
-        {state.error ? <p className="m-0 text-sm text-[#a1281b]">{state.error}</p> : null}
+        {state.error ? <p className="m-0 text-sm text-danger">{state.error}</p> : null}
         <div className="flex gap-2">
           <Button type="submit" variant="primary" disabled={pending}>
             {pending ? "Enregistrement…" : "Enregistrer"}
@@ -70,7 +70,7 @@ export function SheetForm({ initial }: { initial?: Initial }) {
         </div>
       </Card>
       <Card className="gap-3">
-        <span className="text-[13px] font-[550] text-subtle">Aperçu</span>
+        <span className="text-sm font-bold text-subtle">Aperçu</span>
         {body.trim() ? <SheetBody body={body} /> : <p className="m-0 text-sm text-subtle">Le texte s’affichera ici.</p>}
       </Card>
     </form>

@@ -40,12 +40,12 @@ export function LifecycleRow({ r }: { r: LifecycleRowData }) {
     <li className="flex flex-wrap items-center gap-3 border-b border-line py-3 last:border-0">
       {r.thumbUrl ? (
         // eslint-disable-next-line @next/next/no-img-element
-        <img src={r.thumbUrl} alt="" className="h-12 w-12 shrink-0 rounded-sm object-cover" />
+        <img src={r.thumbUrl} alt="" className="h-12 w-12 shrink-0 object-cover" />
       ) : (
-        <span className="h-12 w-12 shrink-0 rounded-sm bg-sunken" />
+        <span className="h-12 w-12 shrink-0 bg-sunken" />
       )}
       <div className="flex min-w-[200px] flex-1 flex-col">
-        <Link href={`/articles/${r.code}`} className="text-sm font-[550] no-underline">
+        <Link href={`/articles/${r.code}`} className="text-sm font-bold no-underline">
           {r.title ?? r.code}
         </Link>
         <span className="text-xs text-subtle">
@@ -73,7 +73,7 @@ export function LifecycleRow({ r }: { r: LifecycleRowData }) {
               onChange={(e) => setPrice(e.target.value)}
               inputMode="decimal"
               aria-label="Nouveau prix en euros"
-              className="h-10 w-[84px] rounded-md md:h-8 md:w-[72px] border border-line-strong bg-surface px-2 text-sm tabular-nums outline-none focus:border-pin"
+              className="h-10 w-[84px] md:h-8 md:w-[72px] border border-line-strong bg-surface px-2 text-sm tabular-nums outline-none focus:border-pin"
             />
             <Button type="submit" variant="primary" disabled={pending} className="h-10 md:h-8">
               Prix changé sur Vinted ✓

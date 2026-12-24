@@ -6,6 +6,7 @@ import type { Json, Tables } from "@/lib/supabase/database.types";
 import type { ItemStatus } from "@/lib/domain/status";
 import { effectiveTemplate } from "@/lib/text/templates";
 import { retouchState } from "@/lib/photos/retouch";
+import { cheminDecoupe } from "@/lib/photos/detourage/chemin";
 import { CREATION_STATUSES, getReadiness, readyStatus } from "./readiness";
 import type { ListingTemplate } from "@/lib/domain/listing-templates";
 
@@ -76,10 +77,15 @@ export async function getDashboardStats(): Promise<DashboardStats | null> {
 
 export type ItemListRow = Pick<
   Tables<"items">,
-  "id" | "code" | "title" | "status" | "size_label" | "current_price_cents" | "created_at" | "storage_location"
+  "id" | "code" | "item_number" | "title" | "status" | "size_label" | "color" | "condition" | "current_price_cents" | "purchase_price_cents" | "created_at" | "storage_location"
 > & {
   brand: string | null;
   category: string | null;
+  categoryKey: string | null;
+  /** Photo principale : le vêtement détouré s'il l'est déjà, sinon la photo telle quelle. */
+  cutUrl: string | null;
+  photoUrl: string | null;
+  displayPath: string | null;
   dueReminder: boolean;
   thumbUrl: string | null;
   /** En création : ce qui manque pour publier (vide = prêt). */
@@ -93,7 +99,7 @@ export async function listItems(filter?: { status?: ItemStatus }): Promise<ItemL
   let query = supabase
     .from("items")
     .select(
-      "id, code, title, status, size_label, current_price_cents, created_at, storage_location, brands(name), categories(name), main_photo:photos!items_main_photo_fk(thumb_path)",
+      "id, code, item_number, title, status, size_label, color, condition, current_price_cents, purchase_price_cents, created_at, storage_location, brands(name), categories(name, key), main_photo:photos!items_main_photo_fk(thumb_path, display_path)",
     )
     .is("deleted_at", null)
     .order("item_number", { ascending: false })
@@ -116,12 +122,20 @@ export async function listItems(filter?: { status?: ItemStatus }): Promise<ItemL
   const rows = (data ?? [])
     .map((r) => ({ ...r, status: readyStatus(r.status, readiness.get(r.id)), missing: readiness.get(r.id)?.missing ?? [] }))
     .filter((r) => !derived || r.status === filter!.status || (filter!.status === "brouillon" && r.status === "photos_a_valider"));
-  const signed = await signPhotoPaths(supabase, rows.map((r) => r.main_photo?.thumb_path ?? null));
+  const signed = await signPhotoPaths(
+    supabase,
+    rows.flatMap(({ main_photo: p }) => (p ? [p.thumb_path, p.display_path, p.display_path ? cheminDecoupe(p.display_path) : null] : [])),
+  );
+  const url = (path: string | null | undefined) => (path ? (signed.get(path) ?? null) : null);
 
   return rows.map(({ brands, categories, main_photo, ...row }) => ({
     ...row,
     brand: brands?.name ?? null,
     category: categories?.name ?? null,
+    categoryKey: categories?.key ?? null,
+    cutUrl: main_photo?.display_path ? url(cheminDecoupe(main_photo.display_path)) : null,
+    photoUrl: url(main_photo?.display_path),
+    displayPath: main_photo?.display_path ?? null,
     dueReminder: dueSet.has(row.id),
     thumbUrl: main_photo?.thumb_path ? (signed.get(main_photo.thumb_path) ?? null) : null,
   }));
@@ -173,13 +187,14 @@ export async function getItemByCode(code: string) {
     supabase.from("item_defects").select("description").eq("item_id", item.id),
   ]);
   const retouchOf = (p: PhotoRow) => (retouchState(p.retouch) === "done" && p.display_path ? retouchPathsOf(p.display_path) : null);
-  const signed = await signPhotoPaths(
-    supabase,
-    photos.rows.flatMap((p) => {
+  const mainPath = photos.rows[0]?.display_path ?? null;
+  const signed = await signPhotoPaths(supabase, [
+    mainPath ? cheminDecoupe(mainPath) : null,
+    ...photos.rows.flatMap((p) => {
       const r = retouchOf(p);
       return [p.thumb_path, p.display_path, r?.display ?? null, r?.thumb ?? null];
     }),
-  );
+  ]);
 
   return {
     item,
@@ -195,6 +210,8 @@ export async function getItemByCode(code: string) {
     prices: prices.data ?? [],
     history: history.data ?? [],
     reminders: reminders.data ?? [],
+    /** Le vêtement de la photo principale, détouré pour l'affichage. */
+    cutUrl: mainPath ? (signed.get(cheminDecoupe(mainPath)) ?? null) : null,
     /** Faux tant que la colonne « retouch » n'existe pas dans la base (ajout-retouche.sql). */
     retouchReady: photos.retouchReady,
     photos: photos.rows.map((p) => {

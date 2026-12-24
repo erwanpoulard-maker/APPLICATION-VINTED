@@ -14,7 +14,7 @@ import { EditableRow } from "@/components/ui/edit-on-double-click";
 type RowState = "saving" | "saved" | { error: string };
 
 const INPUT =
-  "h-[38px] w-full rounded-md border border-line-strong bg-surface px-3 text-sm text-ink outline-none focus:border-pin focus:shadow-[0_0_0_3px_rgb(14_107_79/0.15)]";
+  "h-[38px] w-full border border-line-strong bg-surface px-3 text-sm text-ink outline-none focus:border-pin ";
 
 /**
  * Saisie des emplacements au clavier : tapez « Bac 3 », Entrée enregistre et
@@ -81,7 +81,7 @@ export function StorageSheet({ rows, known }: { rows: StorageRow[]; known: strin
         ))}
       </datalist>
 
-      <div className="flex flex-wrap items-center gap-2 rounded-lg border border-line bg-surface px-4 py-3">
+      <div className="flex flex-wrap items-center gap-2 border border-line bg-surface px-4 py-3">
         {checked.size === 0 ? (
           <span className="text-sm text-subtle">
             <span className="md:hidden">Touchez le champ « Emplacement » d’un article pour le ranger, ou cochez-en plusieurs pour les ranger au même endroit d’un coup.</span>
@@ -89,7 +89,7 @@ export function StorageSheet({ rows, known }: { rows: StorageRow[]; known: strin
           </span>
         ) : (
           <>
-            <span className="text-sm font-[550]">
+            <span className="text-sm font-bold">
               {checked.size} coché{checked.size > 1 ? "s" : ""}
             </span>
             <form
@@ -122,17 +122,17 @@ export function StorageSheet({ rows, known }: { rows: StorageRow[]; known: strin
         )}
       </div>
 
-      <div className="rounded-lg border border-line bg-surface md:overflow-x-auto">
+      <div className="border border-line bg-surface md:overflow-x-auto">
         <table className="block w-full border-collapse text-sm md:table">
           <thead className="hidden md:table-header-group">
-            <tr className="border-b border-line text-left text-xs font-[550] text-subtle">
+            <tr className="border-b border-line text-left text-xs font-bold text-subtle">
               <th className="w-10 py-2.5 pl-4">
-                <input type="checkbox" checked={allChecked} onChange={toggleAll} aria-label="Tout cocher" className="size-4 accent-[#0e6b4f]" />
+                <input type="checkbox" checked={allChecked} onChange={toggleAll} aria-label="Tout cocher" className="size-4 accent-pin" />
               </th>
-              <th className="px-3 py-2.5 font-[550]">Article</th>
-              <th className="px-3 py-2.5 font-[550]">Statut</th>
-              <th className="px-3 py-2.5 font-[550]">Étape suivante</th>
-              <th className="px-3 py-2.5 font-[550]">Emplacement</th>
+              <th className="px-3 py-2.5 font-bold">Article</th>
+              <th className="px-3 py-2.5 font-bold">Statut</th>
+              <th className="px-3 py-2.5 font-bold">Étape suivante</th>
+              <th className="px-3 py-2.5 font-bold">Emplacement</th>
               <th className="w-[110px] px-3 py-2.5" />
             </tr>
           </thead>
@@ -164,19 +164,19 @@ export function StorageSheet({ rows, known }: { rows: StorageRow[]; known: strin
                         })
                       }
                       aria-label={`Cocher ${r.code}`}
-                      className="size-5 accent-[#0e6b4f] md:size-4"
+                      className="size-5 accent-pin md:size-4"
                     />
                   </td>
                   <td className="w-[calc(100%-2rem)] min-w-0 md:w-auto md:px-3 md:py-2">
                     <Link href={`/articles?ouvert=${encodeURIComponent(r.code)}`} tabIndex={-1} className="flex items-center gap-3 no-underline">
                       {r.thumbUrl ? (
                         // eslint-disable-next-line @next/next/no-img-element -- lien signé temporaire
-                        <img src={r.thumbUrl} alt="" className="size-14 shrink-0 rounded-sm object-cover md:size-11" />
+                        <img src={r.thumbUrl} alt="" className="size-14 shrink-0 object-cover md:size-11" />
                       ) : (
-                        <span className="size-14 shrink-0 rounded-sm bg-placeholder md:size-11" />
+                        <span className="size-14 shrink-0 bg-placeholder md:size-11" />
                       )}
                       <span className="flex min-w-0 flex-col">
-                        <span className="font-mono text-[15px] font-[650] tracking-[-0.01em]">{r.code}</span>
+                        <span className="font-mono text-sm font-bold">{r.code}</span>
                         <span className="truncate text-xs text-subtle">
                           {[r.brand, r.size ? `taille ${r.size}` : null, r.title].filter(Boolean).join(" · ") || "Sans titre"}
                         </span>

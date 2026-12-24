@@ -33,7 +33,7 @@ async function StockContent() {
   if (!data) return <EmptyState title="Base de données non branchée">Le suivi du stock a besoin de la base Vendia.</EmptyState>;
   if (!data.ready)
     return (
-      <Card className="border-[#f1d9a6] bg-[#fff8e8]">
+      <Card className="border-warn-line bg-warn-soft">
         <p className="m-0 text-sm">
           Il manque une petite mise à jour de la base : collez le fichier <strong>ajout-suivi-stock.sql</strong> dans Supabase (SQL Editor → New query → Run), puis rechargez cette page.
         </p>

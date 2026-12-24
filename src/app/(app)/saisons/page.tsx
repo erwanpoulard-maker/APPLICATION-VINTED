@@ -44,7 +44,7 @@ async function Seasons() {
       <Card>
         <CardTitle aside="vert plein : forte demande, à publier · contour : période d’achat">Toute l’année</CardTitle>
         <div className="-mx-1 overflow-x-auto px-1">
-          <table className="w-full min-w-[760px] table-fixed border-separate border-spacing-[3px] text-[13px]">
+          <table className="w-full min-w-[760px] table-fixed border-separate border-spacing-[3px] text-sm">
             <thead>
               <tr>
                 <th className="w-[190px]" />
@@ -52,7 +52,7 @@ async function Seasons() {
                   <th
                     key={m}
                     scope="col"
-                    className={cn("pb-1 text-center font-[550] text-subtle", i + 1 === month && "text-pin")}
+                    className={cn("pb-1 text-center font-bold text-subtle", i + 1 === month && "text-pin")}
                   >
                     {SHORT[i]}
                   </th>
@@ -62,7 +62,7 @@ async function Seasons() {
             <tbody>
               {SEASON_GROUPS.map((g) => (
                 <tr key={g.key}>
-                  <th scope="row" className="pr-2 text-left font-[550]">
+                  <th scope="row" className="pr-2 text-left font-bold">
                     {g.label}
                   </th>
                   {MONTH_NAMES.map((m, i) => {
@@ -73,7 +73,7 @@ async function Seasons() {
                         key={m}
                         title={`${g.label}, ${m} : ${sell ? "à publier" : buy ? "à acheter" : g.allYear ? "se vend aussi" : "calme"}`}
                         className={cn(
-                          "h-7 rounded-[5px]",
+                          "h-7 ",
                           sell ? "bg-pin" : buy ? "border-[1.5px] border-pin bg-pin-soft" : g.allYear ? "bg-pin-soft" : "bg-sunken",
                           i + 1 === month && "outline outline-2 outline-offset-1 outline-ink/40",
                         )}
@@ -113,16 +113,16 @@ function MonthCard({ month, stock, current = false }: { month: number; stock: Se
       <p className="m-0 text-sm text-muted">{plan.note}</p>
       <div className="grid gap-4 sm:grid-cols-2">
         <div className="flex flex-col gap-1.5">
-          <span className="text-[13px] font-semibold">À publier</span>
+          <span className="text-sm font-bold">À publier</span>
           <ul className="m-0 flex list-none flex-col gap-1.5 p-0 text-sm">
             {plan.publish.map((g) => {
               const c = stock ? stockCount(stock, g) : null;
               return (
                 <li key={g.key}>
-                  <span className="font-[550]">{g.label}</span>
+                  <span className="font-bold">{g.label}</span>
                   <span className="text-subtle"> · {g.examples}</span>
                   {c && c.offline > 0 ? (
-                    <span className="mt-0.5 block text-xs font-[550] text-pin">
+                    <span className="mt-0.5 block text-xs font-bold text-pin">
                       {c.offline} dans votre stock pas encore en ligne
                     </span>
                   ) : null}
@@ -132,12 +132,12 @@ function MonthCard({ month, stock, current = false }: { month: number; stock: Se
           </ul>
         </div>
         <div className="flex flex-col gap-1.5">
-          <span className="text-[13px] font-semibold">À acheter</span>
+          <span className="text-sm font-bold">À acheter</span>
           {plan.buy.length ? (
             <ul className="m-0 flex list-none flex-col gap-1.5 p-0 text-sm">
               {plan.buy.map((g) => (
                 <li key={g.key}>
-                  <span className="font-[550]">{g.label}</span>
+                  <span className="font-bold">{g.label}</span>
                   <span className="text-subtle"> · pour {monthName(nextSellMonth(g, month) ?? month)}</span>
                 </li>
               ))}

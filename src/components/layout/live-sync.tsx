@@ -140,16 +140,16 @@ export function LiveSync() {
     <div
       role="status"
       aria-live="polite"
-      className="vd-rise fixed inset-x-3 bottom-[calc(5.75rem+env(safe-area-inset-bottom))] z-40 flex flex-wrap items-center gap-x-3 gap-y-2 rounded-2xl border border-pin bg-surface px-4 py-3 text-sm shadow-lg md:inset-x-auto md:right-6 md:bottom-6 md:max-w-md"
+      className="vd-rise fixed inset-x-3 bottom-[calc(5.75rem+env(safe-area-inset-bottom))] z-40 flex flex-wrap items-center gap-x-3 gap-y-2 border border-pin bg-surface px-4 py-3 text-sm md:inset-x-auto md:right-6 md:bottom-6 md:max-w-md"
     >
       <span className="min-w-0 flex-1">
-        <b className="font-[550]">{notice.kind === "done" ? "À jour · " : ""}</b>
+        <b className="font-bold">{notice.kind === "done" ? "À jour · " : ""}</b>
         {notice.text}.
       </span>
       {notice.kind === "pending" && !pathname.startsWith("/importer") ? (
         <button
           type="button"
-          className="h-8 rounded-md bg-pin px-3 font-[550] text-white"
+          className="h-8 bg-pin px-3 font-bold text-white"
           onClick={() => {
             editing.current = false;
             setNotice(null);
@@ -160,7 +160,7 @@ export function LiveSync() {
         </button>
       ) : null}
       {notice.photosAdded > 0 && !pathname.startsWith("/articles") ? (
-        <Link href="/articles?statut=brouillon" className="font-[550] text-pin-ink" onClick={() => setNotice(null)}>
+        <Link href="/articles?statut=brouillon" className="font-bold text-pin-ink" onClick={() => setNotice(null)}>
           Voir les articles
         </Link>
       ) : null}

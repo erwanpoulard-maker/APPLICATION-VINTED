@@ -31,7 +31,7 @@ async function Templates() {
       {t.custom.map((m) => (
         <Card key={m.id}>
           <details>
-            <summary className="flex cursor-pointer items-center gap-3 text-[15px] font-semibold">
+            <summary className="flex cursor-pointer items-center gap-3 text-sm font-bold">
               {m.name}
               <span className="text-xs font-normal text-subtle">{m.category_key ? (resolveCategory(m.category_key)?.path ?? m.category_key) : "aucune catégorie : à choisir sur la fiche"}</span>
             </summary>

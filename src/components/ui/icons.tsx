@@ -122,3 +122,36 @@ export const IconChart = (p: IconProps) => (
 export const IconLayers = (p: IconProps) => (
   <svg {...base(p)}><path d="M12 3l9 5-9 5-9-5z" /><path d="M3 13l9 5 9-5" /></svg>
 );
+
+/** Icônes de la charte « Le revers » : traits épais, bouts carrés. */
+const TRAITS = {
+  gauche: "M15 4l-8 8 8 8",
+  droite: "M9 4l8 8-8 8",
+  loupe: "M11 4a7 7 0 100 14 7 7 0 000-14zM16.5 16.5L21 21",
+  plus: "M12 4v16M4 12h16",
+  maison: "M4 11l8-7 8 7v9H4z",
+  mur: "M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z",
+  envoi: "M3 12L21 4l-6 17-4-7z",
+  euro: "M19 6a8 8 0 100 12M3 10h11M3 14h11",
+  menu: "M4 6h16M4 12h16M4 18h16",
+  fermer: "M5 5l14 14M19 5L5 19",
+} as const;
+export type TraitName = keyof typeof TRAITS;
+
+export function Trait({ name, size = 22, className }: { name: TraitName; size?: number; className?: string }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2.4} strokeLinecap="square" aria-hidden="true" className={className}>
+      <path d={TRAITS[name]} />
+    </svg>
+  );
+}
+
+/** Le V du logo seul, sans sa tuile : il remplace la lettre dans le mot VENDIA. */
+export function LogoV({ className, fill = "#FFFFFF", fold = "#0A0A14" }: { className?: string; fill?: string; fold?: string }) {
+  return (
+    <svg viewBox="20.5 14 69.5 73" aria-hidden="true" className={className}>
+      <polygon points="35,14 50,57 65,14 90,14 59,87 41,87 20.5,38.8" fill={fill} />
+      <polygon points="35,14 20.5,38.8 47.3,35.7" fill={fold} />
+    </svg>
+  );
+}

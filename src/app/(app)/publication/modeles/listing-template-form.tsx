@@ -23,7 +23,7 @@ const EXAMPLE = itemTemplateValues({
   ],
 });
 
-const AREA = "w-full rounded-md border border-line-strong bg-surface px-3 py-2 font-mono text-[13px] leading-relaxed text-ink outline-none focus:border-pin";
+const AREA = "w-full border border-line-strong bg-surface px-3 py-2 font-mono text-sm leading-relaxed text-ink outline-none focus:border-pin";
 
 export function ListingTemplateForm({ initial }: { initial: ListingTemplate }) {
   const router = useRouter();
@@ -49,11 +49,11 @@ export function ListingTemplateForm({ initial }: { initial: ListingTemplate }) {
       <input type="hidden" name="category_key" value={category ?? ""} />
       <div className="grid gap-4 lg:grid-cols-2">
         <div className="flex flex-col gap-3">
-          <label className="flex flex-col gap-1.5 text-[13px] font-[550]">
+          <label className="flex flex-col gap-1.5 text-sm font-bold">
             Nom du modèle
             <input name="name" value={name} onChange={(e) => setName(e.target.value)} placeholder="Jean Levi’s" className={`${AREA} h-[38px] py-0 font-sans`} />
           </label>
-          <div className="flex flex-col gap-1.5 text-[13px] font-[550]">
+          <div className="flex flex-col gap-1.5 text-sm font-bold">
             <span className="flex items-center gap-2">
               Catégorie liée (facultatif)
               {category ? (
@@ -64,24 +64,24 @@ export function ListingTemplateForm({ initial }: { initial: ListingTemplate }) {
             </span>
             <CategoryPicker value={category} onChange={setCategory} id={pickerId} compact />
           </div>
-          <label className="flex flex-col gap-1.5 text-[13px] font-[550]">
+          <label className="flex flex-col gap-1.5 text-sm font-bold">
             Titre
             <input name="title_template" value={t} onChange={(e) => setT(e.target.value)} className={`${AREA} h-[38px] py-0`} />
           </label>
-          <label className="flex flex-col gap-1.5 text-[13px] font-[550]">
+          <label className="flex flex-col gap-1.5 text-sm font-bold">
             Description
             <textarea name="description_template" value={d} onChange={(e) => setD(e.target.value)} rows={14} className={AREA} />
           </label>
         </div>
         <div className="flex flex-col gap-1.5">
-          <span className="text-[13px] font-[550]">Aperçu sur un exemple</span>
-          <div className="rounded-md border border-line bg-sunken px-3 py-2 text-sm">
-            <p className="m-0 font-[550]">{renderTemplate(t, EXAMPLE)}</p>
+          <span className="text-sm font-bold">Aperçu sur un exemple</span>
+          <div className="border border-line bg-sunken px-3 py-2 text-sm">
+            <p className="m-0 font-bold">{renderTemplate(t, EXAMPLE)}</p>
             <hr className="my-2 border-line" />
             <p className="m-0 whitespace-pre-line">{renderTemplate(d, EXAMPLE)}</p>
           </div>
           <details className="mt-2 text-xs text-subtle" open={!initial.id}>
-            <summary className="cursor-pointer font-[550]">Trous disponibles</summary>
+            <summary className="cursor-pointer font-bold">Trous disponibles</summary>
             <ul className="m-0 mt-2 flex list-none flex-col gap-1 p-0">
               {TEMPLATE_FIELDS.map((f) => (
                 <li key={f.key}>
@@ -96,7 +96,7 @@ export function ListingTemplateForm({ initial }: { initial: ListingTemplate }) {
         </div>
       </div>
       {state.error ? (
-        <p role="alert" className="m-0 rounded-md border border-warn-line bg-warn-soft px-3 py-2 text-sm text-warn-ink">
+        <p role="alert" className="m-0 border border-warn-line bg-warn-soft px-3 py-2 text-sm text-warn-ink">
           {state.error}
         </p>
       ) : null}

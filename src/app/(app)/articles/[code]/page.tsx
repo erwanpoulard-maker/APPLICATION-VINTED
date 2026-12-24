@@ -93,18 +93,18 @@ async function ItemSheet({ params }: { params: PageProps<"/articles/[code]">["pa
     <>
       <section className="flex flex-wrap items-end gap-4">
         <div className="flex min-w-0 flex-[1_1_320px] flex-col gap-1.5">
-          <span className="font-mono text-[13px] text-subtle">
+          <span className="font-mono text-sm text-subtle">
             N° {item.code} · ajouté le {dateFmt.format(new Date(item.created_at))}
           </span>
           <Suspense fallback={null}>
             <ItemShop itemId={item.id} />
           </Suspense>
-          <h1 className="m-0 text-[28px] font-[650] tracking-[-0.025em]">{item.title ?? "Sans titre"}</h1>
+          <h1 className="m-0 text-[28px] font-bold">{item.title ?? "Sans titre"}</h1>
           <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
             <StatusBadge status={status} />
             <StepButtons itemId={item.id} status={item.status} priceCents={item.current_price_cents} muted={toFill.length > 0} />
             {toFill.length ? (
-              <Link href={`/articles/${item.code}/modifier`} className="text-[13px] text-subtle underline hover:text-ink">
+              <Link href={`/articles/${item.code}/modifier`} className="text-sm text-subtle underline hover:text-ink">
                 Pour publier, il manque : {toFill.join(", ")}
               </Link>
             ) : null}
@@ -170,7 +170,7 @@ async function ItemSheet({ params }: { params: PageProps<"/articles/[code]">["pa
               <CopyBlock label={`Titre · ${title.length} caractères`} text={title || "Complétez la fiche pour générer le titre."} />
               <CopyBlock label={generated ? "Description (écrite avec votre modèle)" : "Description"} text={description} multiline />
               <details className="text-sm">
-                <summary className="cursor-pointer text-xs font-[550] text-subtle">Aussi sur Leboncoin ? Le texte prêt à coller</summary>
+                <summary className="cursor-pointer text-xs font-bold text-subtle">Aussi sur Leboncoin ? Le texte prêt à coller</summary>
                 <div className="mt-2">
                   <CopyBlock
                     label="Pour Leboncoin : titre, puis description et prix"
@@ -290,7 +290,7 @@ function Row({ label, value }: { label: string; value: string | null | undefined
   return (
     <>
       <dt className="text-subtle">{label}</dt>
-      <dd className="m-0 font-[550]">{value || <span className="font-normal text-subtle">à compléter</span>}</dd>
+      <dd className="m-0 font-bold">{value || <span className="font-normal text-subtle">à compléter</span>}</dd>
     </>
   );
 }

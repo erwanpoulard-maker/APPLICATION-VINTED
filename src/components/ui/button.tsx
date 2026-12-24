@@ -4,23 +4,16 @@ import { cn } from "./cn";
 
 type Variant = "primary" | "secondary" | "ghost" | "danger";
 
+/** Le coin haut gauche se replie, comme le revers du logo ; il s'ouvre un peu plus au survol. */
 const VARIANTS: Record<Variant, string> = {
-  primary: "vd-btn-primary bg-pin text-white",
-  secondary: "border border-line-strong bg-surface text-ink hover:bg-sunken",
-  ghost: "text-ink hover:bg-sunken",
-  danger: "border border-[#f1c6c0] bg-surface text-[#a1281b] hover:bg-[#fdf0ee]",
+  primary: "rv-btn rv-k rv-revers",
+  secondary: "rv-btn rv-c2 rv-revers",
+  ghost: "rv-btn rv-nu",
+  danger: "rv-btn rv-danger rv-revers",
 };
 
-const BASE =
-  "vd-btn relative overflow-hidden inline-flex h-10 items-center md:h-[40px] justify-center gap-2 rounded-full px-4 text-sm font-semibold whitespace-nowrap " +
-  "disabled:cursor-not-allowed disabled:opacity-50";
-
-export function Button({
-  variant = "secondary",
-  className,
-  ...props
-}: ComponentProps<"button"> & { variant?: Variant }) {
-  return <button data-fx className={cn(BASE, VARIANTS[variant], className)} {...props} />;
+export function Button({ variant = "secondary", className, ...props }: ComponentProps<"button"> & { variant?: Variant }) {
+  return <button className={cn(VARIANTS[variant], className)} {...props} />;
 }
 
 export function ButtonLink({
@@ -35,7 +28,7 @@ export function ButtonLink({
   children: ReactNode;
 }) {
   return (
-    <Link data-fx href={href} className={cn(BASE, "no-underline", VARIANTS[variant], className)}>
+    <Link href={href} className={cn(VARIANTS[variant], "no-underline", className)}>
       {children}
     </Link>
   );

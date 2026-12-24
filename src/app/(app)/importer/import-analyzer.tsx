@@ -588,17 +588,17 @@ export function ImportAnalyzer({
         onDragLeave={() => setDragOver(false)}
         onDrop={onDropFiles}
         className={cn(
-          "flex flex-col items-center gap-3 rounded-xl border-2 border-dashed px-6 text-center transition-colors",
+          "flex flex-col items-center gap-3 border-2 border-dashed px-6 text-center transition-colors",
           photos.length ? "py-6" : "py-12",
           dragOver ? "border-pin bg-pin-soft" : "border-line-strong bg-surface",
         )}
       >
-        <span className="flex size-12 items-center justify-center rounded-lg bg-pin-soft text-pin-ink">
+        <span className="flex size-12 items-center justify-center bg-pin-soft text-pin-ink">
           <IconImport size={22} />
         </span>
         {/* PC : glisser-déposer. Téléphone : pellicule ou appareil photo. */}
-        <p className="m-0 hidden text-[15px] font-semibold md:block">{photos.length ? "Déposez une autre séance pour recommencer" : "Déposez un dossier ou des photos ici"}</p>
-        <p className="m-0 text-[15px] font-semibold md:hidden">
+        <p className="m-0 hidden text-sm font-bold md:block">{photos.length ? "Déposez une autre séance pour recommencer" : "Déposez un dossier ou des photos ici"}</p>
+        <p className="m-0 text-sm font-bold md:hidden">
           {photos.length ? "Une photo oubliée ? Ajoutez-la à la séance" : "Choisissez les photos de la séance dans votre pellicule"}
         </p>
         <p className="m-0 hidden text-sm text-subtle md:block">HEIC, JPEG ou PNG · plusieurs centaines de photos à la fois</p>
@@ -682,30 +682,30 @@ export function ImportAnalyzer({
             <CardTitle aside={`${plural(photos.length, "photo(s)")} · triées par date de prise de vue`}>Séance analysée</CardTitle>
             <WeightLine photos={photos} />
             {undated > 0 && undated >= photos.length / 2 ? (
-              <p role="alert" className="m-0 mb-3 rounded-md border border-warn-line bg-warn-soft px-3 py-2 text-sm text-warn-ink">
+              <p role="alert" className="m-0 mb-3 border border-warn-line bg-warn-soft px-3 py-2 text-sm text-warn-ink">
                 {plural(undated, "photo(s)")} sur {photos.length} sont arrivées sans heure de prise de vue : elles ne peuvent pas être regroupées toutes seules et restent « En
                 attente ». Sur iPhone, choisissez-les dans la pellicule (pas dans « Fichiers ») ; si ça recommence, envoyez-les depuis le PC comme avant.
               </p>
             ) : null}
             <div className="flex flex-wrap items-end gap-4">
-              <label className="flex flex-col gap-1.5 text-[13px] font-[550]">
+              <label className="flex flex-col gap-1.5 text-sm font-bold">
                 Nombre de vêtements (facultatif)
                 <input
                   inputMode="numeric"
                   value={expected}
                   onChange={(e) => setExpected(e.target.value.replace(/\D/g, ""))}
                   placeholder="ex. 5"
-                  className="h-[38px] w-40 rounded-md border border-line-strong bg-surface px-3 text-sm"
+                  className="h-[38px] w-40 border border-line-strong bg-surface px-3 text-sm"
                 />
               </label>
-              <label className="flex flex-col gap-1.5 text-[13px] font-[550]">
+              <label className="flex flex-col gap-1.5 text-sm font-bold">
                 Marque de tout le lot (facultatif)
                 <input
                   value={defaultBrand}
                   onChange={(e) => setDefaultBrand(e.target.value)}
                   placeholder="ex. Zara"
                   list="marques-lot"
-                  className="h-[38px] w-48 rounded-md border border-line-strong bg-surface px-3 text-sm"
+                  className="h-[38px] w-48 border border-line-strong bg-surface px-3 text-sm"
                 />
                 <datalist id="marques-lot">
                   {brands.map((b) => (
@@ -739,7 +739,7 @@ export function ImportAnalyzer({
               <p className="m-0 mt-2 text-xs text-warn-ink">Le navigateur refuse de garder la séance sur cet appareil : ne fermez pas l’onglet avant d’avoir envoyé.</p>
             ) : null}
             {duplicates.length > 0 ? (
-              <p className="m-0 mt-3 rounded-md border border-line bg-sunken px-3 py-2 text-sm">
+              <p className="m-0 mt-3 border border-line bg-sunken px-3 py-2 text-sm">
                 {plural(duplicates.length, "doublon(s) ignoré(s)")} : {duplicates.join(", ")}
               </p>
             ) : null}
@@ -776,7 +776,7 @@ export function ImportAnalyzer({
                   const intoIndex = t.target.kind === "group" ? grouping.groups.findIndex((x) => x.key === (t.target as { key: string }).key) : -1;
                   if (t.target.kind === "group" && intoIndex < 0) return null;
                   return (
-                    <div key={id} className="mt-2 flex flex-wrap items-center gap-2 rounded-md border border-warn-line bg-warn-soft px-3 py-1.5 text-sm">
+                    <div key={id} className="mt-2 flex flex-wrap items-center gap-2 border border-warn-line bg-warn-soft px-3 py-1.5 text-sm">
                       <span>
                         {name} : sans doute {t.target.kind === "group" ? `le vêtement ${intoIndex + 1}` : `l’article ${t.target.code}${t.target.title ? ` · ${t.target.title}` : ""}`}
                         <span className="block text-xs text-muted">{t.reason} · {Math.round(t.confidence * 100)} %</span>
@@ -825,13 +825,13 @@ export function ImportAnalyzer({
                   className={cn(review && "border-warn-line", dropTarget === g.key && "border-pin bg-pin-soft")}
                 >
                   <div className="flex flex-wrap items-baseline gap-2">
-                    <h3 className="m-0 text-[15px] font-semibold">Vêtement {gi + 1}</h3>
-                    {summary ? <span className="text-sm font-[550] text-ink">{summary}</span> : null}
+                    <h3 className="m-0 text-sm font-bold">Vêtement {gi + 1}</h3>
+                    {summary ? <span className="text-sm font-bold text-ink">{summary}</span> : null}
                     <span className="text-xs text-subtle">
                       {plural(g.photoIds.length, "photo(s)")}
                       {first && last ? ` · ${timeFmt.format(new Date(first))} → ${timeFmt.format(new Date(last))}` : ""}
                     </span>
-                    <span className={cn("ml-auto rounded-sm border px-2 py-0.5 text-xs font-[550]", review ? "tone-orange" : "tone-green")}>
+                    <span className={cn("ml-auto border px-2 py-0.5 text-xs font-bold", review ? "tone-orange" : "tone-green")}>
                       {g.source === "manuel" || g.confidence === 1
                         ? "Vérifié par vous"
                         : `${review ? "À vérifier" : "Confiance élevée"} · ${Math.round(g.confidence * 100)} %`}
@@ -851,7 +851,7 @@ export function ImportAnalyzer({
                         onChange={(v) => setTarget(g.key, v === NEW_ITEM ? null : v)}
                         awaiting={awaiting}
                         existing={existing}
-                        className="h-7 max-w-[320px] rounded-md border border-line-strong bg-surface px-1.5 text-xs"
+                        className="h-7 max-w-[320px] border border-line-strong bg-surface px-1.5 text-xs"
                       />
                       {targets[g.key] && targets[g.key] !== NEW_ITEM && !awaiting.some((a) => a.id === targets[g.key]) ? (
                         <span className="text-pin-ink">les photos s’ajouteront à cet article déjà enregistré</span>
@@ -872,7 +872,7 @@ export function ImportAnalyzer({
                     </p>
                   ) : null}
                   {twinKey && twinIndex >= 0 ? (
-                    <div className="m-0 mt-2 flex flex-wrap items-center gap-2 rounded-md border border-warn-line bg-warn-soft px-3 py-1.5 text-sm">
+                    <div className="m-0 mt-2 flex flex-wrap items-center gap-2 border border-warn-line bg-warn-soft px-3 py-1.5 text-sm">
                       <span>
                         {aiTwin ? `Sans doute le même vêtement que le vêtement ${twinIndex + 1}` : `Ressemble beaucoup au vêtement ${twinIndex + 1}`} (photos prises à un autre moment ?)
                         {aiTwin ? <span className="block text-xs text-muted">{aiTwin.reason} · {Math.round(aiTwin.confidence * 100)} %</span> : null}
@@ -883,7 +883,7 @@ export function ImportAnalyzer({
                     </div>
                   ) : null}
                   {twinItem && targets[g.key] !== twinItem.itemId ? (
-                    <div className="m-0 mt-2 flex flex-wrap items-center gap-2 rounded-md border border-warn-line bg-warn-soft px-3 py-1.5 text-sm">
+                    <div className="m-0 mt-2 flex flex-wrap items-center gap-2 border border-warn-line bg-warn-soft px-3 py-1.5 text-sm">
                       <span>
                         Sans doute déjà en stock : {twinItem.code}
                         {twinItem.title ? ` · ${twinItem.title}` : ""}
@@ -934,17 +934,17 @@ export function ImportAnalyzer({
 
           {onReady && grouping.groups.length > 0 && vision.state !== "running" ? onReady({ photos, grouping: withBrand(grouping, defaultBrand), unplaced, onTarget: setTarget }) : null}
 
-          <details className="rounded-lg border border-line bg-surface px-5 py-3 text-sm">
-            <summary className="cursor-pointer font-[550]">Détail des dates lues</summary>
+          <details className="border border-line bg-surface px-5 py-3 text-sm">
+            <summary className="cursor-pointer font-bold">Détail des dates lues</summary>
             <table className="mt-3 w-full border-collapse text-xs">
               <thead>
                 <tr className="text-left text-subtle">
-                  <th className="py-1.5 pr-3 font-[550]">Fichier</th>
-                  <th className="py-1.5 pr-3 font-[550]">Prise de vue</th>
-                  <th className="py-1.5 pr-3 font-[550]">Source de la date</th>
-                  <th className="py-1.5 pr-3 font-[550]">Appareil</th>
-                  <th className="py-1.5 pr-3 font-[550]">Original (reste sur le PC)</th>
-                  <th className="py-1.5 font-[550]">Envoyé en ligne</th>
+                  <th className="py-1.5 pr-3 font-bold">Fichier</th>
+                  <th className="py-1.5 pr-3 font-bold">Prise de vue</th>
+                  <th className="py-1.5 pr-3 font-bold">Source de la date</th>
+                  <th className="py-1.5 pr-3 font-bold">Appareil</th>
+                  <th className="py-1.5 pr-3 font-bold">Original (reste sur le PC)</th>
+                  <th className="py-1.5 font-bold">Envoyé en ligne</th>
                 </tr>
               </thead>
               <tbody>
@@ -1014,7 +1014,7 @@ export function ImportAnalyzer({
           }}
         >
           {/* eslint-disable-next-line @next/next/no-img-element -- image locale (objet Blob) */}
-          <img src={preview.url} alt={byId.get(preview.id)?.name ?? ""} className="max-h-full max-w-full rounded-md object-contain" />
+          <img src={preview.url} alt={byId.get(preview.id)?.name ?? ""} className="max-h-full max-w-full object-contain" />
         </div>
       ) : null}
     </div>
@@ -1025,20 +1025,20 @@ function VisionBanner({ status }: { status: VisionStatus }) {
   if (status.state === "idle") return null;
   if (status.state === "running") {
     return (
-      <p className="m-0 mt-3 rounded-md border border-line bg-pin-soft px-3 py-2 text-sm text-pin-ink" aria-live="polite">
+      <p className="m-0 mt-3 border border-line bg-pin-soft px-3 py-2 text-sm text-pin-ink" aria-live="polite">
         Reconnaissance des vêtements en cours… {status.done} / {status.total} photos. En attendant, voici un premier regroupement par date.
       </p>
     );
   }
   if (status.state === "done") {
     return (
-      <p className="m-0 mt-3 rounded-md border border-line bg-pin-soft px-3 py-2 text-sm text-pin-ink">
+      <p className="m-0 mt-3 border border-line bg-pin-soft px-3 py-2 text-sm text-pin-ink">
         Vêtements reconnus d’après les photos (couleur, logos, étiquettes) et leur ordre de prise de vue.
       </p>
     );
   }
   return (
-    <p className="m-0 mt-3 rounded-md border border-warn-line bg-warn-soft px-3 py-2 text-sm text-warn-ink">
+    <p className="m-0 mt-3 border border-warn-line bg-warn-soft px-3 py-2 text-sm text-warn-ink">
       {status.message} Regroupement par date seulement : vérifiez bien chaque vêtement.
     </p>
   );
@@ -1099,10 +1099,10 @@ function GroupRail({
   trashKey: string;
   onPick: (key: string) => void;
 }) {
-  const row = "flex w-full items-center gap-2 rounded-md border px-1.5 py-1 text-left text-xs transition-colors";
+  const row = "flex w-full items-center gap-2 border px-1.5 py-1 text-left text-xs transition-colors";
   return (
-    <aside className="sticky top-3 hidden max-h-[calc(100dvh-1.5rem)] flex-col gap-1 overflow-y-auto rounded-lg border border-line bg-surface p-2 lg:flex" aria-label="Déposer vers un vêtement">
-      <p className="m-0 px-1 pb-1 text-[11px] text-subtle">
+    <aside className="sticky top-3 hidden max-h-[calc(100dvh-1.5rem)] flex-col gap-1 overflow-y-auto border border-line bg-surface p-2 lg:flex" aria-label="Déposer vers un vêtement">
+      <p className="m-0 px-1 pb-1 text-xs text-subtle">
         {selectedCount ? `Cliquez un vêtement pour y mettre ${plural(selectedCount, "photo(s)")}` : "Glissez une photo ici, ou cliquez pour aller au vêtement"}
       </p>
       {groups.map((g, i) => {
@@ -1117,12 +1117,12 @@ function GroupRail({
           >
             {url ? (
               // eslint-disable-next-line @next/next/no-img-element -- image locale (objet Blob)
-              <img src={url} alt="" className="size-9 shrink-0 rounded object-cover" draggable={false} />
+              <img src={url} alt="" className="size-9 shrink-0 object-cover" draggable={false} />
             ) : (
-              <span className="size-9 shrink-0 rounded bg-placeholder" />
+              <span className="size-9 shrink-0 bg-placeholder" />
             )}
             <span className="min-w-0 flex-1">
-              <span className="block font-[550]">
+              <span className="block font-bold">
                 {i + 1}
                 {flagged.has(g.key) ? <span className="ml-1 text-warn-ink">●</span> : null}
               </span>

@@ -27,13 +27,13 @@ export interface StatsRow {
 
 const TONES: Record<Verdict["tone"], string> = {
   neutral: "border-line-strong bg-sunken text-muted",
-  good: "border-[#bfe0d1] bg-pin-soft text-pin",
-  warn: "border-[#f3d6a6] bg-[#fdf5e6] text-[#8a5a00]",
-  bad: "border-[#f1c6c0] bg-[#fdf0ee] text-[#a1281b]",
+  good: "border-ciel bg-pin-soft text-pin",
+  warn: "border-warn-line bg-warn-soft text-warn-ink",
+  bad: "border-danger bg-danger-soft text-danger",
 };
 
 export function VerdictBadge({ verdict }: { verdict: Verdict }) {
-  return <span className={cn("inline-flex items-center rounded-full border px-2 py-0.5 text-xs font-[550]", TONES[verdict.tone])}>{verdict.label}</span>;
+  return <span className={cn("inline-flex items-center border px-2 py-0.5 text-xs font-bold", TONES[verdict.tone])}>{verdict.label}</span>;
 }
 
 const FILTERS: { id: "tout" | VerdictKind; label: string }[] = [
@@ -106,7 +106,7 @@ export function StatsSheet({ rows }: { rows: StatsRow[] }) {
               type="button"
               onClick={() => setFilter(f.id)}
               className={cn(
-                "rounded-md border px-3 py-1.5 text-[13px] font-[550] transition-colors",
+                " border px-3 py-1.5 text-sm font-bold transition-colors",
                 filter === f.id ? "border-ink bg-ink text-white" : "border-line-strong bg-surface text-muted hover:bg-sunken",
               )}
             >
@@ -118,16 +118,16 @@ export function StatsSheet({ rows }: { rows: StatsRow[] }) {
 
       <ul className="m-0 flex list-none flex-col gap-2 p-0">
         {shown.map((r) => (
-          <li key={r.id} className="flex flex-col gap-2.5 rounded-lg border border-line bg-surface p-3 sm:flex-row sm:items-center sm:gap-4">
+          <li key={r.id} className="flex flex-col gap-2.5 border border-line bg-surface p-3 sm:flex-row sm:items-center sm:gap-4">
             <Link href={`/articles/${r.code}`} className="flex min-w-0 flex-1 items-center gap-3 no-underline">
               {r.thumbUrl ? (
                 // eslint-disable-next-line @next/next/no-img-element
-                <img src={r.thumbUrl} alt="" className="size-14 shrink-0 rounded-md object-cover" />
+                <img src={r.thumbUrl} alt="" className="size-14 shrink-0 object-cover" />
               ) : (
-                <span className="size-14 shrink-0 rounded-md bg-sunken" />
+                <span className="size-14 shrink-0 bg-sunken" />
               )}
               <span className="flex min-w-0 flex-col gap-0.5">
-                <span className="truncate text-sm font-[550]">{r.title ?? "Article sans titre"}</span>
+                <span className="truncate text-sm font-bold">{r.title ?? "Article sans titre"}</span>
                 <span className="font-mono text-xs text-subtle">
                   {r.code} · {formatCents(r.priceCents)}
                   {r.daysOnline != null ? ` · en ligne depuis ${r.daysOnline} j` : ""}
@@ -146,7 +146,7 @@ export function StatsSheet({ rows }: { rows: StatsRow[] }) {
             <p className="m-0 text-xs text-muted sm:max-w-[300px]">{r.verdict.advice}</p>
             <div className="flex shrink-0 items-end gap-2">
               {(["v", "f"] as const).map((k) => (
-                <label key={k} className="flex flex-col gap-1 text-[11px] font-[550] text-subtle">
+                <label key={k} className="flex flex-col gap-1 text-xs font-bold text-subtle">
                   {k === "v" ? "Vues" : "Favoris"}
                   <input
                     data-stat
@@ -155,7 +155,7 @@ export function StatsSheet({ rows }: { rows: StatsRow[] }) {
                     onChange={(e) => set(r.id, k, e.target.value)}
                     onKeyDown={next}
                     placeholder={String((k === "v" ? r.views : r.favorites) ?? "")}
-                    className="h-10 w-[76px] rounded-md border border-line-strong bg-surface px-2.5 text-right text-sm tabular-nums outline-none focus:border-pin"
+                    className="h-10 w-[76px] border border-line-strong bg-surface px-2.5 text-right text-sm tabular-nums outline-none focus:border-pin"
                   />
                 </label>
               ))}
@@ -165,11 +165,11 @@ export function StatsSheet({ rows }: { rows: StatsRow[] }) {
         ))}
       </ul>
 
-      <div className="sticky bottom-[calc(env(safe-area-inset-bottom)+84px)] z-10 flex flex-wrap items-center gap-3 rounded-lg border border-line bg-surface/95 p-3 shadow-card-hover backdrop-blur md:bottom-3">
+      <div className="sticky bottom-[calc(env(safe-area-inset-bottom)+84px)] z-10 flex flex-wrap items-center gap-3 border border-line bg-surface/95 p-3 backdrop-blur md:bottom-3">
         <Button variant="primary" onClick={save} disabled={pending || touched.length === 0}>
           {pending ? "Enregistrement…" : touched.length ? `Enregistrer ${touched.length} annonce${touched.length > 1 ? "s" : ""}` : "Enregistrer"}
         </Button>
-        {msg ? <span className={cn("text-sm", msg.ok ? "text-pin" : "text-[#a1281b]")}>{msg.text}</span> : <span className="text-xs text-subtle">Entrée passe à la case suivante.</span>}
+        {msg ? <span className={cn("text-sm", msg.ok ? "text-pin" : "text-danger")}>{msg.text}</span> : <span className="text-xs text-subtle">Entrée passe à la case suivante.</span>}
       </div>
     </div>
   );

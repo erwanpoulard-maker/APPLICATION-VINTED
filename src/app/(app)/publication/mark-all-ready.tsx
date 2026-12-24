@@ -12,7 +12,7 @@ export function MarkAllReady({ ids, others }: { ids: string[]; others: number })
   const [msg, setMsg] = useState<string | null>(null);
   if (!ids.length) return null;
   return (
-    <div className="flex flex-wrap items-center gap-3 rounded-md border border-pin/30 bg-pin-soft/50 px-3 py-2">
+    <div className="flex flex-wrap items-center gap-3 border border-pin/30 bg-pin-soft/50 px-3 py-2">
       <Button
         variant="primary"
         disabled={pending}

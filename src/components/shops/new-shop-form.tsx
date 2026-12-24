@@ -15,7 +15,7 @@ export function NewShopForm({ nextName }: { nextName: string }) {
       <Button type="submit" disabled={pending}>
         {pending ? "Création…" : `＋ Créer ${nextName} maintenant`}
       </Button>
-      {state.error ? <p className="m-0 rounded-sm border px-2 py-1 text-xs tone-orange">{state.error}</p> : null}
+      {state.error ? <p className="m-0 border px-2 py-1 text-xs tone-orange">{state.error}</p> : null}
     </form>
   );
 }

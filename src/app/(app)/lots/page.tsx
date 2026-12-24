@@ -67,7 +67,7 @@ async function Lots() {
                 </ul>
               ) : null}
               <details className="text-sm">
-                <summary className="cursor-pointer text-xs font-[550] text-subtle">Modifier le lot</summary>
+                <summary className="cursor-pointer text-xs font-bold text-subtle">Modifier le lot</summary>
                 <div className="mt-2 flex flex-col gap-3">
                   <LotForm initial={{ id: l.id, code: l.code, supplier: l.supplier, bought_at: l.bought_at, cost: formatCentsInput(l.total_cost_cents) ?? "", notes: l.notes }} />
                   <LotActions lotId={l.id} code={l.code} hasCost={l.total_cost_cents != null} />

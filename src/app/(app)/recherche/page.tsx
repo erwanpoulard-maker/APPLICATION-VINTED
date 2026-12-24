@@ -77,7 +77,7 @@ async function Results({ searchParams }: { searchParams: PageProps<"/recherche">
   return (
     <div className="flex flex-col gap-4">
       {!dbReady ? (
-        <Card className="border-[#f1d9a6] bg-[#fff8e8]">
+        <Card className="border-warn-line bg-warn-soft">
           <p className="m-0 text-sm">
             Il manque une petite mise à jour de la base : collez le fichier <strong>ajout-recherche-produits.sql</strong> dans Supabase (SQL Editor → New query → Run), puis rechargez cette page.
           </p>
@@ -99,8 +99,8 @@ async function Results({ searchParams }: { searchParams: PageProps<"/recherche">
             key={v.key}
             href={`/recherche?vue=${v.key}&tri=${sort}`}
             className={cn(
-              "rounded-full border px-3 py-1.5 text-sm no-underline transition-[background-color,box-shadow,transform] duration-300 active:scale-95",
-              v.key === view ? "border-pin bg-pin bg-[image:var(--pin-grad)] text-white shadow-[0_8px_20px_-12px_rgb(29_51_240/0.9)]" : "border-line-strong bg-surface text-ink hover:bg-sunken",
+              " border px-3 py-1.5 text-sm no-underline transition-[background-color,box-shadow,transform] duration-300 active:scale-95",
+              v.key === view ? "border-pin bg-pin bg-[image:var(--pin-grad)] text-white " : "border-line-strong bg-surface text-ink hover:bg-sunken",
             )}
           >
             {v.label} <span className="tabular-nums opacity-70">{count(v.key)}</span>
@@ -109,7 +109,7 @@ async function Results({ searchParams }: { searchParams: PageProps<"/recherche">
         <span className="ml-auto flex flex-wrap items-center gap-1 text-xs text-subtle">
           Trier :
           {SORTS.map((x) => (
-            <Link key={x.key} href={`/recherche?vue=${view}&tri=${x.key}`} className={cn("rounded-full px-2 py-1 no-underline", x.key === sort ? "bg-sunken font-semibold text-ink" : "text-subtle")}>
+            <Link key={x.key} href={`/recherche?vue=${view}&tri=${x.key}`} className={cn(" px-2 py-1 no-underline", x.key === sort ? "bg-sunken font-bold text-ink" : "text-subtle")}>
               {x.label}
             </Link>
           ))}

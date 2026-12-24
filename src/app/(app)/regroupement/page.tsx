@@ -61,7 +61,7 @@ async function Content() {
           <ul className="m-0 flex list-none flex-col gap-1.5 p-0 text-sm">
             {awaiting.map((a) => (
               <li key={a.id}>
-                <Link href={`/articles/${a.code}`} className="font-[550] text-pin-ink">
+                <Link href={`/articles/${a.code}`} className="font-bold text-pin-ink">
                   {a.code}
                 </Link>{" "}
                 · {a.title ?? "sans titre"}
