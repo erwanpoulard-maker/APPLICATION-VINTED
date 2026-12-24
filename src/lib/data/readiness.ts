@@ -1,6 +1,7 @@
 import "server-only";
 
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { DEFAULT_CONDITION } from "@/lib/domain/completion";
 import { sizesFor } from "@/lib/catalog/vinted";
 import type { Database } from "@/lib/supabase/database.types";
 import { photoCheckSentence, type PhotoCheck } from "@/lib/domain/photo-check";
@@ -50,7 +51,8 @@ export async function getReadiness(supabase: SupabaseClient<Database>, itemIds: 
         priceCents: r.current_price_cents,
         photoCount: check?.count ?? 0,
         categoryKey: key,
-        condition: r.condition,
+        // Sans état noté, c'est son état par défaut (« Très bon état ») : rien à demander.
+        condition: r.condition ?? DEFAULT_CONDITION,
         sizeLabel: r.size_label,
         needsSize: sizesFor(key).length > 1,
       });

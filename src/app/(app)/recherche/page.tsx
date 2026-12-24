@@ -45,9 +45,11 @@ export default function RecherchePage({ searchParams }: PageProps<"/recherche">)
 
 async function Results({ searchParams }: { searchParams: PageProps<"/recherche">["searchParams"] }) {
   const params = await searchParams;
-  const view: View = VIEWS.some((v) => v.key === params.vue) ? (params.vue as View) : "acheter";
   const sort: Sort = SORTS.some((x) => x.key === params.tri) ? (params.tri as Sort) : "note";
   const { rows, settings, dbReady } = await listSourcing();
+  // Sans choix de sa part, on ouvre « À acheter », ou « Tous » quand rien n'est à acheter.
+  const aAcheter = rows.some((r) => r.status !== "ecarte" && r.status !== "achete" && r.margin.verdict === "acheter");
+  const view: View = VIEWS.some((v) => v.key === params.vue) ? (params.vue as View) : aAcheter ? "acheter" : "tous";
   const pending = rows.filter((r) => !r.analyzed_at).length;
 
   const visible = rows

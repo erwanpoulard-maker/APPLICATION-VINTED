@@ -686,6 +686,11 @@ background:var(--rev,var(--color-pin));clip-path:polygon(calc(var(--f)) 0,calc(v
     .rv-tete h1 { font-size: 32px; }
     .rv-tete .rv-droite button, .rv-tete .rv-droite a { padding-inline: 9px; }
   }
+  /* Plus de quatre photos : elles montent en colonne, pour ne jamais couvrir le prix. */
+  @media (min-width: 768px) {
+    .rv-vignettes:has(button:nth-child(5)) { flex-flow: column wrap; align-content: flex-start; max-height: calc(100% - 74px); }
+    .rv-vignettes:has(button:nth-child(5)) button { width: 48px; height: 48px; }
+  }
 }
 @keyframes rv-biais {
   from { clip-path: polygon(100% 0, 100% 0, 100% 100%, 100% 100%); }

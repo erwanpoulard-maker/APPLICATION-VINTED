@@ -1,5 +1,6 @@
 import "server-only";
 
+import { DEFAULT_CONDITION } from "@/lib/domain/completion";
 import { createClient } from "@/lib/supabase/server";
 import { completionGaps, type CompletionItem, type Gaps } from "@/lib/domain/completion";
 import { resolveCategory } from "@/lib/catalog/vinted";
@@ -51,7 +52,7 @@ export async function listItemsToComplete(): Promise<CompletionRow[] | null> {
       size: r.size_label,
       presentation: r.presentation,
       description: r.description,
-      condition: r.condition,
+      condition: r.condition ?? DEFAULT_CONDITION,
       priceCents: r.current_price_cents,
       storage: r.storage_location,
       measureCount: r.item_measurements?.length ?? 0,

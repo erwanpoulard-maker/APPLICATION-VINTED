@@ -1,5 +1,6 @@
 import "server-only";
 
+import { DEFAULT_CONDITION } from "@/lib/domain/completion";
 import { MEASURE_LABELS, resolveCategory } from "@/lib/catalog/vinted";
 import { createClient } from "@/lib/supabase/server";
 import type { Json, Tables } from "@/lib/supabase/database.types";
@@ -120,7 +121,7 @@ export async function listItems(filter?: { status?: ItemStatus }): Promise<ItemL
     (data ?? []).filter((r) => CREATION_STATUSES.includes(r.status)).map((r) => r.id),
   );
   const rows = (data ?? [])
-    .map((r) => ({ ...r, status: readyStatus(r.status, readiness.get(r.id)), missing: readiness.get(r.id)?.missing ?? [] }))
+    .map((r) => ({ ...r, condition: r.condition ?? DEFAULT_CONDITION, status: readyStatus(r.status, readiness.get(r.id)), missing: readiness.get(r.id)?.missing ?? [] }))
     .filter((r) => !derived || r.status === filter!.status || (filter!.status === "brouillon" && r.status === "photos_a_valider"));
   const signed = await signPhotoPaths(
     supabase,
@@ -197,7 +198,7 @@ export async function getItemByCode(code: string) {
   ]);
 
   return {
-    item,
+    item: { ...item, condition: item.condition ?? DEFAULT_CONDITION },
     measures: (measures.data ?? [])
       .map((m) => ({
         key: m.measure_definitions?.key ?? "",

@@ -30,6 +30,7 @@ const NOMS: Record<string, string> = {
   état: "l’état",
   titre: "le titre",
   catégorie: "la catégorie",
+  "catégorie à préciser": "la catégorie exacte",
   photos: "des photos",
   "photos à compléter": "des photos",
   bac: "le bac",

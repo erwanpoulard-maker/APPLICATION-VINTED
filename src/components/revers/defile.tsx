@@ -133,7 +133,7 @@ function Scene({ pieces }: { pieces: Piece[] }) {
         const hz = H - bas - haut;
         const larg = P - (mob ? 0 : S * 0.55);
         const levi = ms.length === 2 && estLevis(p) && !mob;
-        const gh = Math.min(hz * 1.2, (mob ? larg * 0.98 : larg * 0.5) * im);
+        const gh = Math.min(hz * (p.aDetourer ? 1 : 1.2), (mob ? larg * 0.98 : larg * 0.5) * im);
         const gw = gh / im;
         let cx = S + (mob ? P / 2 : larg * 0.5);
         let cy = haut + hz * 0.5;

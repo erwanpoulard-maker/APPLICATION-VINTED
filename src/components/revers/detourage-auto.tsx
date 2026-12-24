@@ -18,14 +18,16 @@ async function vider() {
     const { detourerEtRanger, saitDetourer } = await import("@/lib/photos/detourage/detourer");
     if (!(await saitDetourer())) return;
     let faites = 0;
+    let premiere = true;
     while (file.length) {
       const p = file.shift()!;
       if (tentees.has(p.displayPath)) continue;
       tentees.add(p.displayPath);
       if (await detourerEtRanger(p)) faites++;
-      // Un rafraîchissement par petit lot, pour ne pas faire sauter la page à chaque photo.
-      if (faites && (faites >= 6 || !file.length)) {
+      // La première apparaît tout de suite ; ensuite par petits lots, pour ne pas faire sauter la page.
+      if (faites && (premiere || faites >= 3 || !file.length)) {
         faites = 0;
+        premiere = false;
         rafraichir?.();
       }
     }
