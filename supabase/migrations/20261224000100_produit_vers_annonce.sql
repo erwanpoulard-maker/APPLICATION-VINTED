@@ -10,3 +10,9 @@ alter table public.sourcing_products add column if not exists captures jsonb not
 alter table public.sourcing_products add column if not exists capture_facts jsonb;
 alter table public.sourcing_products add column if not exists item_id uuid references public.items on delete set null;
 create index if not exists sourcing_products_item on public.sourcing_products (item_id) where item_id is not null;
+
+-- Fond des photos avec Gemini : le prompt de la personne, transmis mot pour mot.
+alter table public.account_settings add column if not exists background_prompt text;
+alter table public.account_settings drop constraint if exists account_settings_background_prompt_check;
+alter table public.account_settings add constraint account_settings_background_prompt_check
+  check (background_prompt is null or length(background_prompt) <= 8000);

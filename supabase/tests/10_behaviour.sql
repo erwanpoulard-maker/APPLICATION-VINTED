@@ -235,6 +235,8 @@ reset role;
 set role authenticated;
 select set_config('request.jwt.claim.sub', '11111111-1111-1111-1111-111111111111', false);
 insert into sourcing_products (account_id, title) values (current_account_id(), 'Vers annonce');
+update account_settings set background_prompt = E'  Fond blanc,\n ombre douce ' where account_id = current_account_id();
+select pg_temp.check((select background_prompt from account_settings where account_id = current_account_id()) = E'  Fond blanc,\n ombre douce ', 'prompt Gemini gardé mot pour mot');
 select pg_temp.check((select captures = '[]'::jsonb and item_id is null from sourcing_products where title = 'Vers annonce'), 'produit neuf : ni capture ni article');
 insert into items (account_id, title) values (current_account_id(), 'Article du produit');
 update sourcing_products set item_id = (select id from items where title = 'Article du produit') where title = 'Vers annonce';

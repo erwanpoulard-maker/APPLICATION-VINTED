@@ -13,7 +13,8 @@ import { attachPhotos, detachPhoto, savePhotoOrder, trashItemPhoto, undoTrashIte
 import type { Json } from "@/lib/supabase/database.types";
 import { autoRetouch, saveRetouch } from "@/lib/photos/retouch-render";
 import { PhotoRetouch } from "./photo-retouch";
-import { retouchState } from "@/lib/photos/retouch";
+import { hasGeminiBackground, retouchState } from "@/lib/photos/retouch";
+import { GeminiBackground } from "./gemini-background";
 
 export interface ItemPhoto {
   id: string;
@@ -40,6 +41,7 @@ const timeFmt = new Intl.DateTimeFormat("fr-FR", { day: "numeric", month: "short
 /** Photos de la fiche : ordre, photo principale, retrait, ajout depuis « à trier ». */
 export function ItemPhotos({ itemId, photos, loose, retouchReady = true }: { itemId: string; photos: ItemPhoto[]; loose: LoosePhoto[]; retouchReady?: boolean }) {
   const [retouching, setRetouching] = useState<string | null>(null);
+  const [background, setBackground] = useState(false);
   const [bulk, setBulk] = useState<string | null>(null);
   const [pending, start] = useTransition();
   const [error, setError] = useState<string | null>(null);
@@ -82,7 +84,7 @@ export function ItemPhotos({ itemId, photos, loose, retouchReady = true }: { ite
               ) : null}
               {retouchState(p.retouch) === "done" ? (
                 <span title="Version retouchée : c’est elle qui part sur Vinted. L’original est gardé." className="absolute top-1.5 right-1.5 rounded-sm bg-surface/95 px-1.5 py-0.5 text-[11px] font-[550] text-ink">
-                  retouchée
+                  {hasGeminiBackground(p.retouch) ? "fond Gemini" : "retouchée"}
                 </span>
               ) : null}
               <div className="absolute inset-x-1.5 bottom-1.5 flex justify-center gap-1 opacity-0 transition-opacity group-focus-within:opacity-100 group-hover:opacity-100">
@@ -185,6 +187,11 @@ export function ItemPhotos({ itemId, photos, loose, retouchReady = true }: { ite
             ✨ {bulk ?? "Retoucher toutes les photos"}
           </Button>
         ) : null}
+        {retouchReady && photos.some((p) => p.displayPath) ? (
+          <Button variant="ghost" disabled={pending} onClick={() => setBackground(true)}>
+            Fond avec Gemini
+          </Button>
+        ) : null}
         <AddPhotosButton itemId={itemId} onDone={() => router.refresh()} />
         <ButtonLink href="/importer">
           <IconImport size={16} />
@@ -264,6 +271,14 @@ export function ItemPhotos({ itemId, photos, loose, retouchReady = true }: { ite
             );
           })()
         : null}
+
+      {background ? (
+        <GeminiBackground
+          photos={photos.filter((p) => p.displayPath && p.originalUrl)}
+          onClose={() => setBackground(false)}
+          onSaved={() => router.refresh()}
+        />
+      ) : null}
 
       {preview ? (
         <div role="dialog" aria-label="Aperçu" className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-6" onClick={() => setPreview(null)}>

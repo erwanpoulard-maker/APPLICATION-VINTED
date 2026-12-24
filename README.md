@@ -68,6 +68,10 @@ Un produit « Gardé » dans *Trouver des produits* est suivi (page *Suivi du st
 
 Sur un produit « Gardé » ou « Acheté » : 1) les captures Temu se rangent sur le produit et l’IA y lit matière, dimensions et tailles (points de contrôle, jamais utilisées dans l’annonce) ; 2) une fois l’article reçu et utilisé, la personne ajoute ses propres photos : Vendia crée l’article, écrit l’annonce d’après ces photos seulement, met la vue d’ensemble en premier et propose un prix. Règles de Vinted appliquées : photos prises par le vendeur, montrant l’article réel, pas de neuf acheté pour être revendu. Une capture (même empreinte) est refusée, une image de boutique est retirée. Rien n’est publié sans un clic. Code : `src/lib/sourcing/listing.ts`, `src/app/api/recherche/{pieces,annonce}`.
 
+### Fond des photos avec Gemini (facultatif)
+
+Sur la fiche article, « Fond avec Gemini » refait le fond d’une photo prise par la personne. Son prompt est enregistré une fois et transmis **mot pour mot** (`src/lib/photos/gemini-format.ts`) : ne rien y ajouter. Claude compare ensuite l’article avant et après ; s’il a changé, l’image ne peut pas être gardée. L’original reste toujours. Il faut `GEMINI_API_KEY` (API Google facturée à part, environ 0,03 $ par image).
+
 ## Démarrer en local
 
 Prérequis : Node.js 22 ou plus.

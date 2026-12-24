@@ -53,6 +53,7 @@ export type Database = {
           sourcing_min_profit_cents: number;
           sourcing_cost_per_sale_cents: number;
           stock_check_hours: number;
+          background_prompt: string | null;
         };
         Insert: {
           account_id: string;
@@ -73,6 +74,7 @@ export type Database = {
           sourcing_min_profit_cents?: number;
           sourcing_cost_per_sale_cents?: number;
           stock_check_hours?: number;
+          background_prompt?: string | null;
         };
         Update: {
           account_id?: string;
@@ -93,6 +95,7 @@ export type Database = {
           sourcing_min_profit_cents?: number;
           sourcing_cost_per_sale_cents?: number;
           stock_check_hours?: number;
+          background_prompt?: string | null;
         };
         Relationships: [
           {
