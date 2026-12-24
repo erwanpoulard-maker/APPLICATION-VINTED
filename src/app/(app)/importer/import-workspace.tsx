@@ -28,6 +28,7 @@ export function ImportWorkspace({
   connected: boolean;
 }) {
   const [result, setResult] = useState<CommitResult | null>(null);
+  const [images, setImages] = useState<(string | null)[]>([]);
   const [session, setSession] = useState(0);
 
   if (result) {
@@ -52,6 +53,8 @@ export function ImportWorkspace({
               type="button"
               className="rv-lien"
               onClick={() => {
+                images.forEach((u) => u && URL.revokeObjectURL(u));
+                setImages([]);
                 setResult(null);
                 setSession((s) => s + 1);
               }}
@@ -64,6 +67,8 @@ export function ImportWorkspace({
           {result.items.map((i, k) => (
             <Link key={i.itemId} href={`/articles/${i.code}`} className="rv-revers" style={{ ...teinte(champDe(Number(i.code.split("-").at(-1)) || k)), "--i": k } as React.CSSProperties}>
               <b>{i.code}</b>
+              {/* eslint-disable-next-line @next/next/no-img-element -- photo encore dans le navigateur */}
+              {images[k] ? <img src={images[k]} alt="" /> : null}
               <span>
                 {i.title ?? "Sans titre"}, {plural(i.photoCount, "photo(s)")}
               </span>
@@ -83,9 +88,10 @@ export function ImportWorkspace({
       key={session}
       onReady={(input) =>
         connected ? (
-          <CommitPanel {...input} awaiting={awaiting} existing={existing} onDone={(r) => {
+          <CommitPanel {...input} awaiting={awaiting} existing={existing} onDone={(r, premieres) => {
             // Tout est en ligne : la copie gardée sur le PC ne sert plus.
             void clearDraft();
+            setImages(premieres);
             setResult(r);
           }} />
         ) : (

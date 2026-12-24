@@ -22,11 +22,16 @@ export function Ouverture({ images }: { images: string[] }) {
     let vue = true;
     try {
       vue = !!localStorage.getItem(VUE);
-      localStorage.setItem(VUE, "1");
     } catch {}
-    if (rejouer) history.replaceState(history.state, "", "/");
     if ((vue && !rejouer) || calme()) return;
-    const f = requestAnimationFrame(() => setMontree(true));
+    // Notée comme vue seulement quand elle part vraiment : un montage annulé ne la fait pas perdre.
+    const f = requestAnimationFrame(() => {
+      try {
+        localStorage.setItem(VUE, "1");
+      } catch {}
+      if (rejouer) history.replaceState(history.state, "", "/");
+      setMontree(true);
+    });
     return () => cancelAnimationFrame(f);
   }, []);
 

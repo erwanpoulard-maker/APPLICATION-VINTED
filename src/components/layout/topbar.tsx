@@ -97,7 +97,9 @@ function Bar({ pathname, notice, shop }: { pathname: string | null; notice?: Rea
             <kbd>Ctrl K</kbd>
           </button>
           <Link href="/importer" className="rv-btn rv-k rv-revers" aria-current={current === "/importer" ? "page" : undefined}>
-            Importer des photos
+            <span>
+              Importer<span className="rv-court"> des photos</span>
+            </span>
           </Link>
           <button type="button" className="rv-loupe md:hidden!" aria-expanded={open} aria-label={open ? "Fermer le menu" : "Ouvrir le menu"} onClick={() => setOpenOn(open ? null : pathname)}>
             <Trait name={open ? "fermer" : "menu"} size={22} />

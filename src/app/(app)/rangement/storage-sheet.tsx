@@ -83,7 +83,7 @@ export function StorageSheet({ rows, known, vues = {} }: { rows: StorageRow[]; k
       <div className="rv-lot" data-on={checked.size > 0 || undefined}>
         {checked.size === 0 ? (
           <span>
-            <span className="md:hidden">Touchez le champ « Emplacement » d’un article pour le ranger, ou cochez-en plusieurs pour les ranger au même endroit d’un coup.</span>
+            <span className="md:hidden">Touchez la case « Bac » d’un article pour le ranger, ou cochez-en plusieurs pour les ranger au même endroit d’un coup.</span>
             <span className="hidden md:inline">Tapez l’emplacement dans la colonne de droite (Entrée passe à la ligne suivante), ou cochez plusieurs articles pour les ranger au même endroit d’un coup.</span>
           </span>
         ) : (

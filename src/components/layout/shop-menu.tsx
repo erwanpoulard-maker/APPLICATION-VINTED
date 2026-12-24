@@ -39,12 +39,12 @@ export function ShopMenu({ shops }: { shops: MenuShop[] }) {
       >
         <span className="flex size-5 items-center justify-center bg-pin font-mono text-xs font-bold text-white">{current.prefix}</span>
         <span className="max-w-[11rem] truncate">
-          <span className="text-subtle max-sm:hidden">Boutique : </span>
+          <span className="text-subtle max-md:hidden">Boutique : </span>
           <span className="font-bold">{current.name}</span>
         </span>
         <span aria-hidden="true" className="text-xs">▾</span>
       </summary>
-      <div className="absolute left-0 z-50 mt-1.5 flex w-72 max-w-[calc(100vw-2rem)] flex-col gap-0.5 border border-line bg-surface p-1.5">
+      <div className="absolute right-0 z-50 md:right-auto md:left-0 mt-1.5 flex w-72 max-w-[calc(100vw-2rem)] flex-col gap-0.5 border border-line bg-surface p-1.5">
         <p className="m-0 px-2.5 pt-1 pb-1.5 text-xs text-subtle">Boutique ouverte : tout Vendia ne montre qu’elle.</p>
         {shops.map((s) =>
           s.active ? (

@@ -124,7 +124,7 @@ export function LabelMerger({ items }: { items: ShipItem[] }) {
           setOver(false);
           void add(e.dataTransfer.files);
         }}
-        className="rv-poser"
+        className="rv-lacher"
         data-on={over || undefined}
       >
         <b>Déposez vos bordereaux</b>

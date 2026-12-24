@@ -104,7 +104,7 @@
   /* Gabarit : tout est posé dans une colonne large ; .rv-plein va d'un bord à l'autre. */
   .rv-corps {
     display: grid;
-    grid-template-columns: [plein-start] var(--gouttiere) [corps-start] minmax(0, 1420px) [corps-end] minmax(var(--gouttiere), 1fr) [plein-end];
+    grid-template-columns: [plein-start] var(--gouttiere) [corps-start] minmax(0, 1720px) [corps-end] minmax(var(--gouttiere), 1fr) [plein-end];
     align-content: start;
     row-gap: 30px;
     min-height: calc(100svh - var(--bar) - var(--bandeau, 0px));
@@ -147,8 +147,16 @@
     .rv-barre nav > a, .rv-barre nav > details > summary { padding: 0 12px; }
     .rv-barre nav > a::after, .rv-barre nav > details > summary::after { left: 12px; right: 12px; }
   }
-  @media (max-width: 1020px) {
-    .rv-loupe span { display: none; }
+  @media (max-width: 1100px) {
+    .rv-loupe span, .rv-barre .rv-bout details summary .text-subtle { display: none; }
+    .rv-barre .rv-bout { gap: 8px; }
+    .rv-barre .rv-btn { padding: 0 14px 0 18px; }
+  }
+  @media (max-width: 940px) {
+    .rv-court { display: none; }
+    .rv-barre .rv-logo { margin-right: 8px; }
+    .rv-barre nav > a, .rv-barre nav > details > summary { padding: 0 8px; font-size: 16px; }
+    .rv-barre nav > a::after, .rv-barre nav > details > summary::after { left: 8px; right: 8px; }
   }
   @media (max-width: 767px) {
     .rv-barre nav, .rv-barre .rv-btn { display: none; }

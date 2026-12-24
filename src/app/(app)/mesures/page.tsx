@@ -36,7 +36,7 @@ async function Sheet({ searchParams }: { searchParams: PageProps<"/mesures">["se
   const rows = everything && (all ? everything : everything.filter((r) => Object.keys(r.values).length === 0 && (r.fields.length > 0 || !r.category)));
   return (
     <div className="flex flex-col gap-5">
-      <nav aria-label="Filtre" className="flex gap-1.5">
+      <nav aria-label="Filtre" className="rv-puces">
         <Link href="/mesures" className="rv-puce" data-on={!all || undefined}>
           Sans mesures
         </Link>

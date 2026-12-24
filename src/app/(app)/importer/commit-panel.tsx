@@ -38,7 +38,8 @@ export function CommitPanel({
   grouping: GroupingState;
   unplaced: string[];
   awaiting: AwaitingItem[];
-  onDone: (result: CommitResult) => void;
+  /** `images` : la première photo de chaque vêtement, dans l'ordre des articles. */
+  onDone: (result: CommitResult, images: (string | null)[]) => void;
 }) {
   // Articles saisis avant la séance : attribués dans l'ordre, modifiable.
   const targets = useMemo(() => targetsFor(grouping.groups, awaiting), [grouping.groups, awaiting]);
@@ -75,7 +76,13 @@ export function CommitPanel({
         categoryKeyFor: (g) => guessCategoryWithTitle(g.info?.type, g.info?.title, g.info?.audience),
         onProgress: (done, total, label) => setProgress({ done, total, label }),
       });
-      onDone(result);
+      onDone(
+        result,
+        grouping.groups.map((g) => {
+          const photo = byId.get(g.photoIds[0]);
+          return photo?.versions ? URL.createObjectURL(photo.versions.display) : null;
+        }),
+      );
     } catch (e) {
       setError(
         e instanceof CommitError
