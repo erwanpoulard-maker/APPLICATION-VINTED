@@ -8,6 +8,7 @@ import { dire } from "@/components/ui/toast";
 import { Vetement } from "@/components/revers/vetement";
 import { formatCentsShort } from "@/lib/money";
 import { teinte } from "@/lib/revers/champs";
+import { serieDepassee } from "@/lib/domain/draft-series";
 import { direManque } from "@/lib/revers/etapes";
 import type { Piece } from "@/lib/revers/piece";
 import { plural } from "@/lib/text/plural";
@@ -122,7 +123,7 @@ export function DraftSeries({ items, noPhoto = 0 }: { items: SeriesItem[]; noPho
     return () => window.removeEventListener("message", onMessage);
   }, []);
 
-  const ours = series && mine && series.id === mine ? series : null;
+  const ours = series && mine && series.id === mine && !serieDepassee(series, items.map((i) => i.code)) ? series : null;
   const running = !!ours && !ours.stopped && ours.index < ours.total;
 
   const finished = !!ours && ours.index >= ours.total;
