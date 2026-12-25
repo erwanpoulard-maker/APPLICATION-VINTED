@@ -3,6 +3,7 @@ import "server-only";
 import { generateVAPIDKeys, sendNotification } from "web-push";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/lib/supabase/database.types";
+import { isPushEndpoint } from "./push-host";
 
 /**
  * Notifications sur le téléphone (Web Push, le standard des navigateurs : iPhone avec
@@ -44,7 +45,7 @@ export async function pushToDevices(supabase: Client, messages: PushMessage[], o
     supabase.from("push_subscriptions").select("id, endpoint, p256dh, auth"),
   ]);
   const keys = keysRes.data;
-  const subs = subsRes.data ?? [];
+  const subs = (subsRes.data ?? []).filter((s) => isPushEndpoint(s.endpoint));
   if (!keys || !subs.length) return { sent: 0, devices: subs.length };
   const list = messages.length > 3 ? [{ title: `${messages.length} alertes de stock`, body: messages.map((m) => m.title).slice(0, 4).join(" · ") }] : messages;
   let sent = 0;

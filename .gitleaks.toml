@@ -1,0 +1,6 @@
+[extend]
+useDefault = true
+
+# Exemple de cours recopié (« mockToken ») : aucun vrai jeton.
+[[allowlists]]
+paths = ['''^\.claude/skills/playwright-best-practices/''']
