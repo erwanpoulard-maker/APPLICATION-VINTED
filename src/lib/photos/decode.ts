@@ -29,7 +29,8 @@ async function decode(file: File): Promise<ImageBitmap> {
     return await createImageBitmap(file);
   } catch (nativeError) {
     if (!HEIC.test(file.name) && !/hei[cf]/i.test(file.type)) throw nativeError;
-    const { heicTo } = await import("heic-to");
+    // Version sans « eval » : la seule que la protection des pages (src/lib/security/headers.ts) laisse passer.
+    const { heicTo } = await import("heic-to/csp");
     return heicTo({ blob: file, type: "bitmap" });
   }
 }

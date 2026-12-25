@@ -174,7 +174,7 @@ export async function insertRawProducts(products: RawProduct[], source: "temu" |
   const seen = new Set<string>();
   const rows: Insert[] = [];
   for (const p of products) {
-    const title = typeof p.title === "string" ? p.title.replace(/\s+/g, " ").trim().slice(0, 200) : "";
+    const title = typeof p?.title === "string" ? p.title.replace(/\s+/g, " ").trim().slice(0, 200) : "";
     if (!title) continue;
     const url = typeof p.url === "string" && /^https:\/\/([a-z0-9-]+\.)*temu\.com\//i.test(p.url) ? p.url.split("?")[0].slice(0, 500) : null;
     const goods = temuGoodsId(url);
