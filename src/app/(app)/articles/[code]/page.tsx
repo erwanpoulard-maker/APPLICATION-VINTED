@@ -18,6 +18,8 @@ import { Action } from "./action";
 import { CopyAll, CopyBlock } from "./copy-block";
 import { Prix, PrixDeLaFiche } from "./prix";
 import { Scene } from "./scene";
+import { Benefice, BeneficePrevu } from "./benefice";
+import { fraisHabituels } from "@/lib/data/frais";
 import { getMinMarginCents } from "@/lib/data/pricing-settings";
 import { listingTexts } from "@/lib/text/item-text";
 import { extensionListingFor } from "@/lib/extension/item-listing";
@@ -82,12 +84,13 @@ async function ItemSheet({ params }: { params: PageProps<"/articles/[code]">["pa
   const { item, measures, prices, history, reminders, photos, defects } = data;
   const { title, description, generated, template } = listingTexts(data, templates);
   const forVinted = extensionListingFor(data, templates);
-  const [neighbours, minMargin, sizing, similar, readiness] = await Promise.all([
+  const [neighbours, minMargin, sizing, similar, readiness, frais] = await Promise.all([
     getItemNeighbours(item.item_number),
     getMinMarginCents(),
     jeanSizing(item, measures),
     getSimilarItems(item.id),
     itemReadiness(item.id, item.status),
+    fraisHabituels(),
   ]);
   const status = displayStatus(readyStatus(item.status, readiness ?? undefined), reminders.some((r) => new Date(r.due_at) <= new Date()));
   const toFill = (readiness?.missing ?? []).filter((m) => m !== "photos à compléter");
@@ -145,29 +148,43 @@ async function ItemSheet({ params }: { params: PageProps<"/articles/[code]">["pa
             </div>
           ) : null}
 
-          <section>
-            <h2>Prix</h2>
-            {item.current_price_cents ? (
-              <Prix
+          {data.sale && etape === "vendu" ? (
+            <section id="benefice" className="scroll-mt-[calc(var(--bar)+8px)]">
+              <h2>Bénéfice</h2>
+              <Benefice
+                key={`${data.sale.sale_price_cents}-${item.purchase_price_cents}-${data.sale.fees_cents}-${data.sale.shipping_cents}`}
                 itemId={item.id}
-                enVente={etape === "vente"}
-                levels={{
-                  listed: item.current_price_cents,
-                  target: item.target_price_cents ?? null,
-                  floor: item.floor_price_cents ?? null,
-                  purchase: item.purchase_price_cents,
-                  minMargin,
-                }}
+                vente={{ saleCents: data.sale.sale_price_cents, purchaseCents: item.purchase_price_cents, feesCents: data.sale.fees_cents, shippingCents: data.sale.shipping_cents }}
               />
-            ) : (
-              <p className="mt-2.5">
-                Pas encore de prix.{" "}
-                <Link href={etape === "finir" ? `/articles/finir?d=${encodeURIComponent(item.code)}` : `${modifier}#prix`} className="rv-lien">
-                  Fixer le prix
-                </Link>
-              </p>
-            )}
-          </section>
+            </section>
+          ) : (
+            <section>
+              <h2>Prix</h2>
+              {item.current_price_cents ? (
+                <>
+                  <Prix
+                    itemId={item.id}
+                    enVente={etape === "vente"}
+                    levels={{
+                      listed: item.current_price_cents,
+                      target: item.target_price_cents ?? null,
+                      floor: item.floor_price_cents ?? null,
+                      purchase: item.purchase_price_cents,
+                      minMargin,
+                    }}
+                  />
+                  <BeneficePrevu key={item.purchase_price_cents} itemId={item.id} purchaseCents={item.purchase_price_cents} feesCents={frais} />
+                </>
+              ) : (
+                <p className="mt-2.5">
+                  Pas encore de prix.{" "}
+                  <Link href={etape === "finir" ? `/articles/finir?d=${encodeURIComponent(item.code)}` : `${modifier}#prix`} className="rv-lien">
+                    Fixer le prix
+                  </Link>
+                </p>
+              )}
+            </section>
+          )}
 
           <section id="vinted" className="scroll-mt-[calc(var(--bar)+8px)]">
             <h2>Sur Vinted</h2>

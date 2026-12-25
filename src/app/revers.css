@@ -430,6 +430,32 @@ background:var(--rev,var(--color-pin));clip-path:polygon(calc(var(--f)) 0,calc(v
   .rv-ventes .rv-quand { margin-left: auto; font-weight: 500; color: var(--color-subtle); white-space: nowrap; }
   .rv-ventes .rv-quand + b { margin-left: 0; min-width: 4em; text-align: right; }
   @media (max-width: 767px) { .rv-ventes .rv-quand { display: none; } .rv-ventes li b { margin-left: auto !important; } }
+  /* Le compte : une soustraction, une ligne par montant, le reste en grand. */
+  .rv-soustraction { margin: 18px 0 0; max-width: 620px; border-top: 2px solid var(--color-ink); }
+  .rv-soustraction > div { display: flex; align-items: center; justify-content: space-between; gap: 18px; min-height: 52px; padding: 6px 0; border-bottom: 1px solid var(--color-line); }
+  .rv-soustraction dt { font-weight: 600; }
+  .rv-soustraction dt small { font-size: 14px; font-weight: 500; color: var(--color-subtle); }
+  .rv-soustraction dd { margin: 0; font-weight: 700; white-space: nowrap; }
+  .rv-soustraction .rv-reste { border-bottom: 0; padding-top: 14px; align-items: flex-end; }
+  .rv-soustraction .rv-reste dt small { display: block; }
+  .rv-soustraction .rv-reste dd { font-family: var(--font-display); font-weight: 400; font-size: clamp(40px, 5vw, 64px); line-height: .85; letter-spacing: -.05em; color: var(--color-pin); }
+  .rv-soustraction dd[data-perte], .rv-nets b[data-perte] { color: var(--color-danger) !important; }
+  .rv-montantcourt { display: inline-flex; align-items: center; gap: 5px; font-weight: 700; }
+  .rv-montantcourt .rv-nu { width: 84px; height: 40px; min-height: 0; padding: 0 8px; border: 2px solid var(--color-line); border-radius: 0; background: #fff; text-align: right; font: inherit; color: inherit; }
+  .rv-montantcourt .rv-nu:hover { border-color: var(--color-ink); }
+  .rv-montantcourt .rv-nu:focus { outline: 0; border-color: var(--color-pin); }
+  .rv-soustraction [data-manque] .rv-nu, .rv-acheter .rv-nu { background: var(--color-jaune); border-color: var(--color-ink); }
+  .rv-nets li { align-items: center; min-height: 56px; }
+  .rv-nets .rv-vendua { font-weight: 500; color: var(--color-subtle); min-width: 7.5em; text-align: right; white-space: nowrap; }
+  .rv-nets .rv-quand + .rv-vendua + b { margin-left: 0; min-width: 5em; text-align: right; }
+  .rv-nets .rv-acheter { display: inline-flex; align-items: center; gap: 8px; white-space: nowrap; }
+  .rv-ventes .rv-seuil { margin: 34px 0 0; max-width: 46em; color: var(--color-subtle); }
+  .rv-ventes .rv-seuil b { color: var(--color-ink); }
+  @media (max-width: 767px) {
+    .rv-nets li { flex-wrap: wrap; gap: 4px 14px !important; }
+    .rv-nets li > a { flex: 1 1 100%; }
+    .rv-nets .rv-vendua { min-width: 0; }
+  }
   .rv-envoi .rv-queue { margin: 0 0 24px; padding: 0; list-style: none; max-height: max(46svh, 420px); overflow-y: auto; }
   .rv-envoi .rv-queue li { padding-right: 12px; }
   .rv-envoi .rv-queue li.rv-non .rv-ligne { opacity: .45; }

@@ -49,14 +49,14 @@ describe("groupStats", () => {
   it("regroupe par marque avec bénéfice, délai et taux de vente", () => {
     const g = groupStats(
       [
-        { brand: "Levi's", category: "Jeans", saleCents: 3000, purchaseCents: 1000, listedAt: ago(20), soldAt: ago(10) },
+        { brand: "Levi's", category: "Jeans", saleCents: 3000, purchaseCents: 1000, feesCents: 30, shippingCents: 70, listedAt: ago(20), soldAt: ago(10) },
         { brand: "Levi's", category: "Jeans", saleCents: 2000, purchaseCents: null, listedAt: ago(6), soldAt: ago(2) },
         { brand: null, category: "Pulls", saleCents: 1000, purchaseCents: 500, listedAt: null, soldAt: ago(1) },
       ],
       [{ brand: "Levi's", category: "Jeans", purchaseCents: 800, listedAt: ago(3) }],
       "brand",
     );
-    expect(g[0]).toMatchObject({ name: "Levi's", sold: 2, inStock: 1, revenueCents: 5000, profitCents: 2000, unknownCost: 1, avgDaysToSell: 7, sellThrough: 67, stockCostCents: 800 });
+    expect(g[0]).toMatchObject({ name: "Levi's", sold: 2, inStock: 1, revenueCents: 5000, profitCents: 1900, unknownCost: 1, avgDaysToSell: 7, sellThrough: 67, stockCostCents: 800 });
     expect(g[1].name).toBe("Sans marque");
   });
 });

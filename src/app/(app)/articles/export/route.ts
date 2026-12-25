@@ -1,3 +1,4 @@
+import { beneficeNet } from "@/lib/domain/benefice";
 import { DEFAULT_CONDITION } from "@/lib/domain/completion";
 import { createClient } from "@/lib/supabase/server";
 import { toCsv } from "@/lib/domain/books";
@@ -13,7 +14,7 @@ export async function GET() {
   const { data, error } = await supabase
     .from("items")
     .select(
-      "code, status, title, description, size_label, color, material, condition, storage_location, current_price_cents, purchase_price_cents, purchase_date, purchase_source, notes, created_at, brands(name), categories(name), sales(sold_at, sale_price_cents)",
+      "code, status, title, description, size_label, color, material, condition, storage_location, current_price_cents, purchase_price_cents, purchase_date, purchase_source, notes, created_at, brands(name), categories(name), sales(sold_at, sale_price_cents, fees_cents, shipping_cents)",
     )
     .is("deleted_at", null)
     .order("item_number")
@@ -41,12 +42,14 @@ export async function GET() {
       day(i.created_at),
       day(sale?.sold_at),
       euros(sale?.sale_price_cents),
+      euros(sale ? sale.fees_cents + sale.shipping_cents : null),
+      euros(sale ? beneficeNet({ saleCents: sale.sale_price_cents, purchaseCents: i.purchase_price_cents, feesCents: sale.fees_cents, shippingCents: sale.shipping_cents }) : null),
       i.description,
       i.notes,
     ];
   });
   const csv = toCsv([
-    ["Numéro", "Étape", "Titre", "Marque", "Catégorie", "Taille", "Couleur", "Matière", "État", "Bac", "Prix affiché (€)", "Prix d’achat (€)", "Acheté le", "Acheté où", "Créé le", "Vendu le", "Prix de vente (€)", "Description", "Notes"],
+    ["Numéro", "Étape", "Titre", "Marque", "Catégorie", "Taille", "Couleur", "Matière", "État", "Bac", "Prix affiché (€)", "Prix d’achat (€)", "Acheté le", "Acheté où", "Créé le", "Vendu le", "Prix de vente (€)", "Frais et envoi (€)", "Bénéfice (€)", "Description", "Notes"],
     ...rows,
   ]);
   const stamp = new Date().toISOString().slice(0, 10);

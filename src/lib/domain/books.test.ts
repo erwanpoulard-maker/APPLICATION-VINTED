@@ -11,6 +11,9 @@ describe("lots fournisseur", () => {
     ]);
     expect(s).toMatchObject({ count: 4, sold: 2, inStock: 1, revenue: 6500, cost: 12000, profit: -5500, recoveredPct: 54 });
   });
+  it("retire les frais payés sur les ventes", () => {
+    expect(lotStats(1000, [{ status: "vendu", purchaseCents: null, saleCents: 1500, feesCents: 100 }])).toMatchObject({ fees: 100, profit: 400, recoveredPct: 140 });
+  });
   it("sans coût total : somme des prix d'achat", () => {
     expect(lotStats(null, [{ status: "vendu", purchaseCents: 300, saleCents: 1500 }, { status: "pret", purchaseCents: 500, saleCents: null }]).cost).toBe(800);
   });
@@ -27,13 +30,13 @@ describe("lots fournisseur", () => {
 
 describe("livre des recettes", () => {
   const sales: SaleRow[] = [
-    { soldAt: "2026-11-30T23:30:00Z", code: "A-0001", title: "Jean; Levi's", buyer: "marie_75", payment: "Vinted", amountCents: 2500, purchaseCents: 500 },
-    { soldAt: "2026-12-02T10:00:00Z", code: "A-0002", title: "Pull", buyer: null, payment: "Vinted", amountCents: 1850, purchaseCents: null },
+    { soldAt: "2026-11-30T23:30:00Z", code: "A-0001", title: "Jean; Levi's", buyer: "marie_75", payment: "Vinted", amountCents: 2500, purchaseCents: 500, feesCents: 30, shippingCents: 100 },
+    { soldAt: "2026-12-02T10:00:00Z", code: "A-0002", title: "Pull", buyer: null, payment: "Vinted", amountCents: 1850, purchaseCents: null, feesCents: 30, shippingCents: 0 },
   ];
   it("totaux par mois, dans le fuseau de Paris", () => {
     const t = totalsByMonth(sales);
     expect(t.map((m) => m.month)).toEqual(["2026-12"]);
-    expect(t[0]).toMatchObject({ count: 2, revenue: 4350, profit: 2000, missingPurchase: 1 });
+    expect(t[0]).toMatchObject({ count: 2, revenue: 4350, profit: 1870, missingPurchase: 1 });
   });
   it("seuils DAC7", () => {
     expect(dac7Progress(sales).reached).toBe(false);

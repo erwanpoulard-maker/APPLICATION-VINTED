@@ -6,6 +6,7 @@ import { cn } from "@/components/ui/cn";
 import { EmptyState, Skeleton } from "@/components/ui/empty-state";
 import { PageHeader } from "@/components/ui/page-header";
 import { listPerformance, listSalesReport } from "@/lib/data/performance";
+import { beneficeNet } from "@/lib/domain/benefice";
 import { groupStats, stockAges } from "@/lib/domain/performance";
 import { formatCents } from "@/lib/money";
 import { vuesParId } from "@/lib/revers/vues";
@@ -75,10 +76,7 @@ async function Report({
   const ages = stockAges(report.onSale, nowMs);
   const revenue = report.sold.reduce((s, r) => s + r.saleCents, 0);
   const known = report.sold.filter((r) => r.purchaseCents != null);
-  const profit = known.reduce(
-    (s, r) => s + r.saleCents - (r.purchaseCents ?? 0),
-    0,
-  );
+  const profit = known.reduce((s, r) => s + (beneficeNet(r) ?? 0), 0);
   const stockCost = report.stock.reduce(
     (s, r) => s + (r.purchaseCents ?? 0),
     0,
@@ -149,7 +147,7 @@ async function Report({
           hint={
             known.length < report.sold.length
               ? `${report.sold.length - known.length} vente(s) sans prix d’achat`
-              : "ventes moins prix d’achat"
+              : "achats et frais retirés"
           }
         />
         <Kpi

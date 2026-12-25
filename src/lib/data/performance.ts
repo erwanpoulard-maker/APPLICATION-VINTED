@@ -82,7 +82,7 @@ export async function listSalesReport(): Promise<{ sold: SoldRow[]; stock: Stock
   const [salesRes, stockRes] = await Promise.all([
     supabase
       .from("sales")
-      .select("sold_at, sale_price_cents, items(deleted_at, purchase_price_cents, brands(name), categories(name), listings(listed_at))")
+      .select("sold_at, sale_price_cents, fees_cents, shipping_cents, items(deleted_at, purchase_price_cents, brands(name), categories(name), listings(listed_at))")
       .order("sold_at", { ascending: false })
       .limit(5000),
     supabase
@@ -101,6 +101,8 @@ export async function listSalesReport(): Promise<{ sold: SoldRow[]; stock: Stock
       brand: s.items?.brands?.name ?? null,
       saleCents: s.sale_price_cents,
       purchaseCents: s.items?.purchase_price_cents ?? null,
+      feesCents: s.fees_cents,
+      shippingCents: s.shipping_cents,
       listedAt: firstListedAt(s.items?.listings),
       soldAt: s.sold_at,
     }));

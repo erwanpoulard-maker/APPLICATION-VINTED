@@ -179,13 +179,14 @@ export async function getItemByCode(code: string) {
   if (error) throw error;
   if (!item) return { item: null } as const;
 
-  const [measures, prices, history, reminders, photos, defects] = await Promise.all([
+  const [measures, prices, history, reminders, photos, defects, sale] = await Promise.all([
     supabase.from("item_measurements").select("value_cm, measure_definitions(key, label, sort_order)").eq("item_id", item.id),
     supabase.from("price_history").select("*").eq("item_id", item.id).order("effective_at", { ascending: false }),
     supabase.from("item_status_history").select("*").eq("item_id", item.id).order("changed_at", { ascending: false }).limit(20),
     supabase.from("reminders").select("*").eq("item_id", item.id).eq("status", "a_faire").order("due_at"),
     itemPhotos(supabase, item.id),
     supabase.from("item_defects").select("description").eq("item_id", item.id),
+    supabase.from("sales").select("sale_price_cents, fees_cents, shipping_cents").eq("item_id", item.id).maybeSingle(),
   ]);
   const retouchOf = (p: PhotoRow) => (retouchState(p.retouch) === "done" && p.display_path ? retouchPathsOf(p.display_path) : null);
   const mainPath = photos.rows[0]?.display_path ?? null;
@@ -209,6 +210,7 @@ export async function getItemByCode(code: string) {
       .sort((a, b) => a.order - b.order),
     defects: (defects.data ?? []).map((d) => d.description),
     prices: prices.data ?? [],
+    sale: sale.data ?? null,
     history: history.data ?? [],
     reminders: reminders.data ?? [],
     /** Le vêtement de la photo principale, détouré pour l'affichage. */
