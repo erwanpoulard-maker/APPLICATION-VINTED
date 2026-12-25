@@ -30,12 +30,32 @@ jobs:
       - { url: "http://localhost:3000/api/vision/proposer", method: POST, headers: ["Content-Type: application/json"], data: '{"itemId":"11111111-1111-1111-1111-111111111111"}' }
       - { url: "http://localhost:3000/api/photos/fond", method: POST, headers: ["Content-Type: application/json"], data: '{"photoId":"11111111-1111-1111-1111-111111111111"}' }
   - type: spider
-    parameters: { context: copie, maxDuration: 2, maxDepth: 4 }
+    parameters: { context: copie, maxDuration: 1, maxDepth: 2, maxChildren: 8 }
   - type: passiveScan-wait
     parameters: { maxDuration: 3 }
+  # Seulement les familles qui concernent Vendia (pas PHP, Java…), pour que chacune ait le temps de finir.
+  # bilan-zap.mjs échoue si l'une d'elles est coupée ou n'a pas tourné.
   - type: activeScan
-    parameters: { context: copie, maxScanDurationInMins: 20, maxRuleDurationInMins: 4, threadPerHost: 6 }
-    policyDefinition: { defaultStrength: medium, defaultThreshold: medium }
+    parameters: { context: copie, maxScanDurationInMins: 30, maxRuleDurationInMins: 5, threadPerHost: 6 }
+    policyDefinition:
+      defaultStrength: low
+      defaultThreshold: "off"
+      rules:
+        - { id: 40018, name: "Injection SQL", strength: medium, threshold: medium }
+        - { id: 40022, name: "Injection SQL PostgreSQL", strength: medium, threshold: medium }
+        - { id: 90020, name: "Injection de commande", strength: medium, threshold: medium }
+        - { id: 90019, name: "Injection de code", strength: medium, threshold: medium }
+        - { id: 90035, name: "Injection de modèle", strength: medium, threshold: medium }
+        - { id: 40012, name: "Script renvoyé (XSS)", strength: medium, threshold: medium }
+        - { id: 40016, name: "Script enregistré, préparation", strength: medium, threshold: medium }
+        - { id: 40017, name: "Script enregistré, parcours", strength: medium, threshold: medium }
+        - { id: 40014, name: "Script enregistré", strength: low, threshold: medium }
+        - { id: 6, name: "Chemins de fichiers", strength: medium, threshold: medium }
+        - { id: 20019, name: "Redirection vers un autre site", strength: medium, threshold: medium }
+        - { id: 40003, name: "Injection d'en-têtes", strength: medium, threshold: medium }
+        - { id: 90023, name: "Entité XML externe", strength: medium, threshold: medium }
+        - { id: 90034, name: "Adresses internes de l'hébergeur", strength: medium, threshold: medium }
+        - { id: 40008, name: "Paramètres trafiqués", strength: medium, threshold: medium }
   - type: report
     parameters: { template: traditional-json, reportDir: "${RAPPORT_DIR}", reportFile: zap.json }
   - type: report

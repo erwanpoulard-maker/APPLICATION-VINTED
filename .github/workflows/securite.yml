@@ -73,7 +73,5 @@ jobs:
       - run: scripts/attaques/lancer.sh
       - name: Attaques ciblées
         run: node --env-file="$ATTAQUES_DIR/env" scripts/attaques/attaques.mjs
-      # Plus long : à chaque mise en ligne et chaque semaine, pas à chaque essai.
       - name: OWASP ZAP
-        if: github.event_name != 'pull_request'
         run: scripts/attaques/zap.sh
