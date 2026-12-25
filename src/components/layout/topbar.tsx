@@ -4,28 +4,30 @@ import { Suspense, useEffect, useRef, useState, type ReactNode } from "react";
 import { usePathname } from "next/navigation";
 import Link from "next/link";
 import { LogoMark, Trait } from "@/components/ui/icons";
-import { activeNav, NAV_ITEMS } from "./nav-items";
+import { useInterne } from "@/components/acces/contexte";
+import { activeNav, navFor } from "./nav-items";
 import { SearchDialog, type SearchHandle } from "./search-dialog";
 
-const BAR = NAV_ITEMS.filter((n) => n.menu === "barre");
-const MORE = NAV_ITEMS.filter((n) => n.menu === "plus");
 type Page = { href: string; label: string };
 const pagesOf = (n: { pages: readonly Page[] }): readonly Page[] => n.pages;
 
 /** La barre du haut : le logo, les cinq rubriques, la recherche, et un seul bouton bleu. */
 export function Topbar({ notice, shop }: { notice?: ReactNode; shop?: ReactNode }) {
   return (
-    <Suspense fallback={<Bar pathname={null} notice={notice} shop={shop} />}>
+    <Suspense fallback={<Bar pathname={null} interne={false} notice={notice} shop={shop} />}>
       <CurrentBar notice={notice} shop={shop} />
     </Suspense>
   );
 }
 
 function CurrentBar(props: { notice?: ReactNode; shop?: ReactNode }) {
-  return <Bar pathname={usePathname()} {...props} />;
+  return <Bar pathname={usePathname()} interne={useInterne()} {...props} />;
 }
 
-function Bar({ pathname, notice, shop }: { pathname: string | null; notice?: ReactNode; shop?: ReactNode }) {
+function Bar({ pathname, interne, notice, shop }: { pathname: string | null; interne: boolean; notice?: ReactNode; shop?: ReactNode }) {
+  const nav = navFor(interne);
+  const bar = nav.filter((n) => n.menu === "barre");
+  const plus = nav.filter((n) => n.menu === "plus");
   const current = pathname == null ? undefined : activeNav(pathname)?.href;
   const more = useRef<HTMLDetailsElement>(null);
   const search = useRef<SearchHandle>(null);
@@ -72,15 +74,15 @@ function Bar({ pathname, notice, shop }: { pathname: string | null; notice?: Rea
           <LogoMark size={38} />
         </Link>
         <nav aria-label="Principal">
-          {BAR.map((n) => (
+          {bar.map((n) => (
             <Link key={n.href} href={n.href} aria-current={n.href === current ? "page" : undefined}>
               {n.label}
             </Link>
           ))}
-          <details ref={more} className="relative" data-la={MORE.some((n) => n.href === current) ? "" : undefined}>
+          <details ref={more} className="relative" data-la={plus.some((n) => n.href === current) ? "" : undefined}>
             <summary>Plus</summary>
             <div className="rv-menu left-0">
-              {MORE.flatMap(pagesOf).map((p) => (
+              {plus.flatMap(pagesOf).map((p) => (
                 <Link key={p.href} href={p.href}>
                   {p.label}
                 </Link>
@@ -109,7 +111,7 @@ function Bar({ pathname, notice, shop }: { pathname: string | null; notice?: Rea
 
       {open ? (
         <div className="rv-tiroir md:hidden" role="dialog" aria-modal="true" aria-label="Toutes les pages">
-          {NAV_ITEMS.filter((n) => n.pages.length > 1).map((n) => (
+          {nav.filter((n) => n.pages.length > 1).map((n) => (
             <section key={n.href}>
               <h2>{n.label}</h2>
               {pagesOf(n).map((p) => (
@@ -123,7 +125,7 @@ function Bar({ pathname, notice, shop }: { pathname: string | null; notice?: Rea
       ) : null}
 
       <nav aria-label="Navigation rapide" className="rv-dock">
-        {DOCK.map((d) => (
+        {DOCK.filter((d) => interne || d.href !== "/argent").map((d) => (
           <Link
             key={d.href}
             href={d.href}
@@ -137,7 +139,7 @@ function Bar({ pathname, notice, shop }: { pathname: string | null; notice?: Rea
         ))}
       </nav>
 
-      <SearchDialog ref={search} />
+      <SearchDialog ref={search} interne={interne} />
     </>
   );
 }

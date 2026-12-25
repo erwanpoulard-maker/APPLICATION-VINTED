@@ -7,6 +7,7 @@ import { cn } from "@/components/ui/cn";
 import { Defile } from "@/components/revers/defile";
 import { DetourageAuto } from "@/components/revers/detourage-auto";
 import { Ouverture } from "@/components/revers/ouverture";
+import { getAcces } from "@/lib/acces/acces";
 import { currentMonth, monthName, monthPlan, seasonGroupFor } from "@/lib/advice/seasons";
 import { getDashboardStats, listItems } from "@/lib/data/queries";
 import { getPublishingSummary } from "@/lib/data/publishing";
@@ -29,7 +30,7 @@ export default function HomePage() {
 }
 
 async function Home() {
-  const [rows, stats, pub] = await Promise.all([listItems(), getDashboardStats(), getPublishingSummary()]);
+  const [rows, stats, pub, { interne }] = await Promise.all([listItems(), getDashboardStats(), getPublishingSummary(), getAcces()]);
   const pieces = (rows ?? []).map(pieceDe);
   const photosToSort = stats?.photosToSort ?? 0;
 
@@ -119,9 +120,11 @@ async function Home() {
         <span>
           <b>{enVente.length}</b> {enVente.length > 1 ? "annonces" : "annonce"} en ligne
         </span>
-        <Link href="/argent" className="rv-lien">
-          Voir l’argent
-        </Link>
+        {interne ? (
+          <Link href="/argent" className="rv-lien">
+            Voir l’argent
+          </Link>
+        ) : null}
       </div>
       <Shops />
       <div className={cn("rv-rangees rv-plein", blocs.length === 1 && "rv-une", blocs.length === 3 && "rv-trois")}>{blocs}</div>

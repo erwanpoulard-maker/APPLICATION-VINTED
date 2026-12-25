@@ -1,6 +1,7 @@
 import Anthropic from "@anthropic-ai/sdk";
 import { zodOutputFormat } from "@anthropic-ai/sdk/helpers/zod";
 import { createClient } from "@/lib/supabase/server";
+import { consumeAi } from "@/lib/acces/ia";
 import { TWINS_PROMPT, TwinsOutputSchema, TwinsRequestSchema, type TwinSuggestion } from "@/lib/vision/twins";
 
 /**
@@ -28,6 +29,8 @@ export async function POST(request: Request) {
   const parsed = TwinsRequestSchema.safeParse(await request.json().catch(() => null));
   if (!parsed.success) return Response.json({ error: "Photos illisibles." }, { status: 400 });
   const { groups } = parsed.data;
+  const refus = await consumeAi(40);
+  if (refus) return Response.json({ error: refus }, { status: 403 });
 
   // Articles encore en stock, les plus récents d'abord.
   const { data: items } = await supabase

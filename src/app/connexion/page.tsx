@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { Suspense } from "react";
 import { LogoV } from "@/components/ui/icons";
 import { isSupabaseConfigured } from "@/lib/supabase/env";
@@ -28,6 +29,12 @@ export default function LoginPage({ searchParams }: { searchParams: SearchParams
         ) : (
           <p className="m-0 bg-warn-soft px-3 py-2 text-sm text-warn-ink">La base de données n’est pas encore branchée. Voir le README pour la configuration.</p>
         )}
+        <p className="m-0 mt-6 border-t-2 border-ink pt-4">
+          Pas encore de compte ?{" "}
+          <Link href="/inscription" className="rv-lien">
+            Créer un compte
+          </Link>
+        </p>
       </div>
     </main>
   );
