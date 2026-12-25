@@ -49,6 +49,18 @@ select pg_temp.check_none(
   (select string_agg(id, ', ') from storage.buckets where public),
   'aucun dossier de fichiers public');
 
+-- Pour un nouveau lien : relancer le dernier bloc de 20261225000100_liens_meme_boutique.sql dans la nouvelle migration.
+select pg_temp.check_none(
+  (select string_agg(c.conrelid::regclass || '.' || a.attname, ', ') from pg_constraint c
+     join pg_attribute a on a.attrelid = c.conrelid and a.attnum = c.conkey[1]
+    where c.contype = 'f' and c.connamespace = 'public'::regnamespace
+      and exists (select 1 from pg_attribute x where x.attrelid = c.conrelid and x.attname = 'account_id' and not x.attisdropped)
+      and exists (select 1 from pg_attribute x where x.attrelid = c.confrelid and x.attname = 'account_id' and not x.attisdropped)
+      and exists (select 1 from pg_attribute x where x.attrelid = c.confrelid and x.attname = 'id' and not x.attisdropped)
+      and not exists (select 1 from pg_trigger t where t.tgrelid = c.conrelid and t.tgname = 'meme_boutique'
+                       and pg_get_triggerdef(t.oid) like '%''' || a.attname || '''%')),
+  'aucun lien ne peut viser une autre boutique');
+
 -- Une table créée plus tard reste fermée elle aussi.
 create table public.table_oubliee (id int);
 select pg_temp.check_none(

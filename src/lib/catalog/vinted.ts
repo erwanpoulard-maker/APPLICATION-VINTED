@@ -157,7 +157,7 @@ export function matchSize(key: string | null | undefined, written: string | null
   // Lettres homme écrites « 2XL » / « 3XL ».
   const xl = /^([23])XL$/.exec(w);
   if (xl) {
-    const hit = options.find((o) => o.toUpperCase().startsWith("X".repeat(Number(xl[1])) + "L"));
+    const hit = options.find((o) => o.toUpperCase().startsWith(xl[1] === "2" ? "XXL" : "XXXL"));
     if (hit) return hit;
   }
   // Enfants : « 8 ANS », « 8A », « 128 » → « 8 ans / 128 cm ».

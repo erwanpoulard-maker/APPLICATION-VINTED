@@ -1,0 +1,42 @@
+# OWASP ZAP : attaques automatiques (injection, script, chemins de fichiers…) contre la COPIE locale de Vendia.
+# Jamais contre le vrai site. La session de la fausse personne A (voir lancer.sh) est donnée à ZAP par
+# ZAP_AUTH_HEADER=Cookie, ZAP_AUTH_HEADER_VALUE=<cookie> et ZAP_AUTH_HEADER_SITE=localhost.
+env:
+  contexts:
+    - name: copie
+      urls: ["http://localhost:3000"]
+      includePaths: ["http://localhost:3000.*"]
+      excludePaths: ["http://localhost:3000/_next/.*", "http://localhost:3000/detourage/.*", ".*\\.(png|webp|ico|woff2|zip)$"]
+  parameters:
+    failOnError: true
+    progressToStdout: true
+jobs:
+  - type: requestor
+    requests:
+      - { url: "http://localhost:3000/", responseCode: 200 }
+      - { url: "http://localhost:3000/articles?q=pull&ouvert=A-0001&statut=pret" }
+      - { url: "http://localhost:3000/articles/A-0001" }
+      - { url: "http://localhost:3000/rangement?q=pull&vue=stock" }
+      - { url: "http://localhost:3000/recettes/export?annee=2026&type=achats" }
+      - { url: "http://localhost:3000/articles/export" }
+      - { url: "http://localhost:3000/auth/callback?code=abc" }
+      - { url: "http://localhost:3000/auth/confirm?token_hash=abc&type=email" }
+      - { url: "http://localhost:3000/connexion?erreur=lien" }
+      - { url: "http://localhost:3000/api/stock/liste" }
+      - { url: "http://localhost:3000/api/stock/releve", method: POST, headers: ["Content-Type: application/json"], data: '{"results":[{"id":"11111111-1111-1111-1111-111111111111","at":1,"page":{"ok":true,"title":"x"}}]}' }
+      - { url: "http://localhost:3000/api/recherche/produits", method: POST, headers: ["Content-Type: application/json"], data: '{"source":"saisie","products":[{"title":"Pull","price":"12,50","url":"https://www.temu.com/x.html"}]}' }
+      - { url: "http://localhost:3000/api/recherche/fiche", method: POST, headers: ["Content-Type: application/json"], data: '{"id":"11111111-1111-1111-1111-111111111111"}' }
+      - { url: "http://localhost:3000/api/recherche/pieces", method: POST, headers: ["Content-Type: application/json"], data: '{"id":"11111111-1111-1111-1111-111111111111","captures":[{"path":"x","sha":"y"}]}' }
+      - { url: "http://localhost:3000/api/vision/proposer", method: POST, headers: ["Content-Type: application/json"], data: '{"itemId":"11111111-1111-1111-1111-111111111111"}' }
+      - { url: "http://localhost:3000/api/photos/fond", method: POST, headers: ["Content-Type: application/json"], data: '{"photoId":"11111111-1111-1111-1111-111111111111"}' }
+  - type: spider
+    parameters: { context: copie, maxDuration: 2, maxDepth: 4 }
+  - type: passiveScan-wait
+    parameters: { maxDuration: 3 }
+  - type: activeScan
+    parameters: { context: copie, maxScanDurationInMins: 20, maxRuleDurationInMins: 4, threadPerHost: 6 }
+    policyDefinition: { defaultStrength: medium, defaultThreshold: medium }
+  - type: report
+    parameters: { template: traditional-json, reportDir: "${RAPPORT_DIR}", reportFile: zap.json }
+  - type: report
+    parameters: { template: traditional-html, reportDir: "${RAPPORT_DIR}", reportFile: zap.html }
