@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { Fragment, useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { useRouter } from "next/navigation";
 import { Button, ButtonLink } from "@/components/ui/button";
 import { cn } from "@/components/ui/cn";
@@ -19,7 +19,7 @@ import { askExtension, readVintedDrafts, toJpegDataUrl, type VintedDraft, shopFo
 import { useExtension } from "@/components/extension/use-extension";
 import { loadVintedListing } from "./serie-actions";
 
-export interface SeriesItem extends Pick<Piece, "id" | "code" | "titre" | "taille" | "prix" | "champ" | "img" | "aDetourer"> {
+export interface SeriesItem extends Pick<Piece, "id" | "code" | "numero" | "titre" | "taille" | "prix" | "champ" | "img" | "aDetourer"> {
   /** Ce qui manque encore : l'article part quand même, Vinted gardera un brouillon incomplet. */
   missing?: string[];
 }
@@ -66,7 +66,8 @@ const savedSeriesId = () => (typeof window === "undefined" ? null : window.local
  */
 export function DraftSeries({ items, noPhoto = 0 }: { items: SeriesItem[]; noPhoto?: number }) {
   const ext = useExtension();
-  const [picked, setPicked] = useState<Set<string>>(() => new Set(items.map((i) => i.code)));
+  // Rien n'est coché d'avance : on publie ceux qu'on choisit, les autres attendent.
+  const [picked, setPicked] = useState<Set<string>>(new Set());
   const [series, setSeries] = useState<ExtSeries | null>(null);
   const [mine, setMine] = useState<string | null>(savedSeriesId);
   const pauseGardee = useSyncExternalStore(sansAbonnement, savedPause, () => PAUSE_DEFAUT);
@@ -85,14 +86,15 @@ export function DraftSeries({ items, noPhoto = 0 }: { items: SeriesItem[]; noPho
     if (sent.current === key) return;
     sent.current = key;
     const code = s.codes[s.index];
+    const nom = `« ${titleOf(code)} »`;
     setProblem(null);
     try {
-      setPreparing(`Préparation de ${code}…`);
+      setPreparing(`Préparation de ${nom}…`);
       const data = await loadVintedListing(code);
-      if (!data) throw new Error(`${code} introuvable dans Vendia`);
+      if (!data) throw new Error(`${nom} introuvable dans Vendia`);
       const photos: string[] = [];
       for (const [i, url] of data.photoUrls.entries()) {
-        setPreparing(`Préparation de ${code} : photo ${i + 1}/${data.photoUrls.length}…`);
+        setPreparing(`Préparation de ${nom} : photo ${i + 1}/${data.photoUrls.length}…`);
         photos.push(await toJpegDataUrl(url));
       }
       const answer = await askExtension<{ type: string; message?: string }>(
@@ -108,7 +110,7 @@ export function DraftSeries({ items, noPhoto = 0 }: { items: SeriesItem[]; noPho
     } finally {
       setPreparing(null);
     }
-  }, []);
+  }, [titleOf]);
 
   // L'extension prévient à chaque brouillon enregistré : on prépare le suivant.
   useEffect(() => {
@@ -191,8 +193,15 @@ export function DraftSeries({ items, noPhoto = 0 }: { items: SeriesItem[]; noPho
   const horsPc = ext.kind === "phone" || ext.kind === "browser" || ext.kind === "missing";
   const minutes = Math.max(1, Math.round((chosen.length * 12 + (chosen.length - 1) * pauseSec) / 60));
 
+  const complets = items.filter((i) => !i.missing?.length);
+  const tousCoches = complets.length > 0 && complets.every((i) => picked.has(i.code));
+  const groupes = [
+    { cle: "prets", titre: plural(complets.length, "article(s) prêt(s)"), items: complets },
+    { cle: "incomplets", titre: `${plural(items.length - complets.length, "article(s)")} à compléter : vous pouvez les envoyer quand même`, items: items.filter((i) => i.missing?.length) },
+  ].filter((g) => g.items.length);
+
   const titre = !ours
-    ? `${plural(items.length, "brouillon(s)")} à préparer`
+    ? "À publier sur Vinted"
     : finished
       ? "À vous de publier"
       : ours.stopped
@@ -218,46 +227,60 @@ export function DraftSeries({ items, noPhoto = 0 }: { items: SeriesItem[]; noPho
             ? "Les brouillons sont dans votre compte Vinted. Relisez-les et cliquez sur « Ajouter ». Ensuite, dites-le ici."
             : running
               ? "Gardez cette page ouverte et ne touchez pas à l’onglet Vinted. Rien n’est publié."
-              : "Vendia remplit, vous relisez et vous publiez. Rien ne part sans vous."}
+              : horsPc
+                ? "Vendia remplit, vous relisez et vous publiez. Rien ne part sans vous."
+                : "Cochez ceux que vous voulez publier maintenant, les autres attendent. Vendia remplit Vinted, vous relisez et vous publiez."}
         </p>
         <ol className="rv-queue">
-          {items.map((i) => {
-            const e = etat(i.code);
-            const fait = e === "En brouillon" || e === "À finir sur Vinted";
-            return (
-              <li key={i.code} className={cn(i.code === enCours && running && "rv-la", !ours && !horsPc && !picked.has(i.code) && "rv-non", montre?.code === i.code && "rv-vu")}>
-                {!ours && !horsPc ? (
-                  <input
-                    type="checkbox"
-                    aria-label={`Mettre ${i.titre} dans la série`}
-                    checked={picked.has(i.code)}
-                    onChange={(ev) =>
-                      setPicked((p) => {
-                        const n = new Set(p);
-                        if (ev.target.checked) n.add(i.code);
-                        else n.delete(i.code);
-                        return n;
-                      })
-                    }
-                  />
+          {groupes.map((g) => (
+            <Fragment key={g.cle}>
+              <li className="rv-sorte">
+                <b>{g.titre}</b>
+                {!ours && !horsPc && g.cle === "prets" && complets.length > 1 ? (
+                  <button type="button" className="rv-lien" onClick={() => setPicked((p) => new Set(tousCoches ? [...p].filter((c) => !complets.some((i) => i.code === c)) : [...p, ...complets.map((i) => i.code)]))}>
+                    {tousCoches ? "Tout décocher" : "Tout cocher"}
+                  </button>
                 ) : null}
-                <button type="button" className="rv-ligne" onClick={() => setVu(i.code)} aria-pressed={montre?.code === i.code}>
-                  <span className="rv-c rv-revers" style={{ ...teinte(i.champ), "--f": fait ? "24px" : "0px", "--rev": "var(--color-ink)" } as React.CSSProperties}>
-                    <Vetement piece={i} />
-                  </span>
-                  <span className="rv-n">
-                    {i.titre}
-                    <small>
-                      {i.missing?.length
-                        ? `Manque ${direManque(i.missing)}`
-                        : [i.taille, i.prix ? `${formatCentsShort(i.prix)} €` : null].filter(Boolean).join(", ")}
-                    </small>
-                  </span>
-                </button>
-                {e ? <span className="rv-s">{e}</span> : null}
               </li>
-            );
-          })}
+              {g.items.map((i) => {
+                const e = etat(i.code);
+                const fait = e === "En brouillon" || e === "À finir sur Vinted";
+                return (
+                  <li key={i.code} className={cn(i.code === enCours && running && "rv-la", montre?.code === i.code && "rv-vu")}>
+                    {!ours && !horsPc ? (
+                      <input
+                        type="checkbox"
+                        aria-label={`Mettre ${i.titre} dans la série`}
+                        checked={picked.has(i.code)}
+                        onChange={(ev) =>
+                          setPicked((p) => {
+                            const n = new Set(p);
+                            if (ev.target.checked) n.add(i.code);
+                            else n.delete(i.code);
+                            return n;
+                          })
+                        }
+                      />
+                    ) : null}
+                    <button type="button" className="rv-ligne" onClick={() => setVu(i.code)} aria-pressed={montre?.code === i.code}>
+                      <span className="rv-c rv-revers" style={{ ...teinte(i.champ), "--f": fait ? "24px" : "0px", "--rev": "var(--color-ink)" } as React.CSSProperties}>
+                        <Vetement piece={i} />
+                      </span>
+                      <span className="rv-n">
+                        {i.titre}
+                        <small>
+                          {i.missing?.length
+                            ? `Manque ${direManque(i.missing)}`
+                            : [i.numero && `N° ${i.numero}`, i.taille, i.prix ? `${formatCentsShort(i.prix)} €` : null].filter(Boolean).join(", ")}
+                        </small>
+                      </span>
+                    </button>
+                    {e ? <span className="rv-s">{e}</span> : null}
+                  </li>
+                );
+              })}
+            </Fragment>
+          ))}
         </ol>
         {noPhoto ? (
           <p className="mb-5!">
@@ -314,7 +337,7 @@ export function DraftSeries({ items, noPhoto = 0 }: { items: SeriesItem[]; noPho
         ) : (
           <div className="rv-suivre">
             <Button type="button" variant="primary" disabled={!chosen.length || ext.kind === "checking"} onClick={() => start(chosen.map((i) => i.code), 0)}>
-              {chosen.length === items.length ? "Lancer la série" : `Lancer la série (${chosen.length})`}
+              {chosen.length ? `Préparer ${plural(chosen.length, "brouillon(s)")}` : "Préparer les brouillons"}
             </Button>
             <label>
               Pause entre deux
@@ -333,11 +356,6 @@ export function DraftSeries({ items, noPhoto = 0 }: { items: SeriesItem[]; noPho
               </select>
             </label>
             {chosen.length > 1 ? <span>Environ {minutes} min en tout.</span> : null}
-            {items.length > 1 ? (
-              <button type="button" className="rv-lien" onClick={() => setPicked(new Set(chosen.length === items.length ? [] : items.map((i) => i.code)))}>
-                {chosen.length === items.length ? "Tout décocher" : "Tout cocher"}
-              </button>
-            ) : null}
           </div>
         )}
         {problem ? (

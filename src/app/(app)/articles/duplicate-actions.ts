@@ -1,6 +1,7 @@
 "use server";
 
 import { redirect } from "next/navigation";
+import { designer } from "@/lib/domain/numero";
 import { createClient, getCurrentAccountId } from "@/lib/supabase/server";
 
 /**
@@ -25,11 +26,11 @@ export async function duplicateItem(itemId: string): Promise<{ error?: string }>
     color: src.color,
     material: src.material,
     condition: src.condition,
-    storage_location: src.storage_location,
     purchase_price_cents: src.purchase_price_cents,
     purchase_date: src.purchase_date,
     purchase_source: src.purchase_source,
-    notes: [`Copie de ${src.code}.`, src.notes].filter(Boolean).join(" "),
+    // Son numéro n'est pas copié : c'est un autre vêtement, il aura le sien.
+    notes: [`Copie de ${designer({ numero: src.numero, titre: src.title })}.`, src.notes].filter(Boolean).join(" "),
   };
   for (const k of ["presentation", "target_price_cents", "floor_price_cents", "listing_template_id", "lot_id"] as const) {
     if (k in src) copy[k] = (src as Record<string, unknown>)[k];

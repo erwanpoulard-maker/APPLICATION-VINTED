@@ -56,8 +56,8 @@ async function Lots() {
                   {l.items.map((i) => (
                     <li key={i.id} className="flex items-center gap-3 border-b border-line py-2.5">
                       <Link href={`/articles/${i.code}`} className="flex min-w-0 flex-1 items-center gap-2 no-underline">
-                        <span className="text-xs text-subtle">{i.code}</span>
-                        <span className="truncate">{i.title}</span>
+                        {i.numero ? <span className="shrink-0 text-xs text-subtle">N° {i.numero}</span> : null}
+                        <span className="truncate">{i.title ?? "Sans titre"}</span>
                       </Link>
                       <StatusBadge status={i.status} />
                       <span className="w-16 text-right text-xs tabular-nums text-subtle">{i.saleCents != null ? formatCents(i.saleCents) : ""}</span>

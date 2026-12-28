@@ -11,12 +11,14 @@ import { MeasureDiagram, shapeFor } from "./measure-diagram";
 import { measuredSize } from "@/lib/sizing/measured";
 import type { SizeGuide } from "@/lib/sizing/jeans";
 import { Vetement } from "@/components/revers/vetement";
+import { designer } from "@/lib/domain/numero";
 import { teinte } from "@/lib/revers/champs";
 import type { Vue } from "@/lib/revers/vues";
 
 export interface MeasureRow {
   id: string;
   code: string;
+  numero: string | null;
   title: string | null;
   category: string | null;
   /** La catégorie est dans le catalogue Vinted (sinon il faut la choisir). */
@@ -123,8 +125,7 @@ export function MeasuresSheet({ rows: initialRows, guides = null, vues = {} }: {
               <span className="rv-nom">
                 <b>{r.title ?? "Sans titre"}</b>
                 <span>
-                  {r.code}
-                  {r.size ? `, taille ${r.size}` : ""}
+                  {[r.numero && `N° ${r.numero}`, r.size && `taille ${r.size}`].filter(Boolean).join(", ")}
                 </span>
               </span>
             </Link>
@@ -157,7 +158,7 @@ export function MeasuresSheet({ rows: initialRows, guides = null, vues = {} }: {
                               inputMode="decimal"
                               autoComplete="off"
                               placeholder="0"
-                              aria-label={`${f.label} de ${r.code}, en cm`}
+                              aria-label={`${f.label} de ${designer({ numero: r.numero, titre: r.title })}, en cm`}
                               value={draft[r.id]?.[f.key] ?? ""}
                               onChange={(e) => {
                                 const v = e.target.value;
@@ -278,7 +279,7 @@ function SizeFromMeasures({
             value={value}
             onChange={(e) => onChange(e.target.value)}
             placeholder={auto ? result.proposed! : "vide"}
-            aria-label={`Taille de ${row.code}`}
+            aria-label={`Taille de ${designer({ numero: row.numero, titre: row.title })}`}
             className="w-44 font-normal"
           />
         </label>

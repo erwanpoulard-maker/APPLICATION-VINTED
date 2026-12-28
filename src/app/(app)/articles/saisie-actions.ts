@@ -3,12 +3,13 @@
 import { createClient } from "@/lib/supabase/server";
 import { matchSize } from "@/lib/catalog/vinted";
 import { CONDITION_LABELS, type ItemCondition } from "@/lib/domain/status";
-import { normalizeLocation } from "@/lib/domain/item-search";
+import { NUMERO_ABSENT, normaliserNumero } from "@/lib/domain/numero";
 import { parseEurosToCents } from "@/lib/money";
+import { colonneAbsente } from "@/lib/supabase/colonnes";
 import { getReadiness, readyStatus } from "@/lib/data/readiness";
 import { etapeDe, type Etape } from "@/lib/revers/etapes";
 
-export type Champ = "taille" | "prix" | "etat" | "bac";
+export type Champ = "numero" | "taille" | "prix" | "etat";
 
 export interface Saisie {
   error?: string;
@@ -19,7 +20,7 @@ export interface Saisie {
   manque?: string[];
 }
 
-/** Enregistre une seule information d'un article, tapée directement dans le tableau ou dans « Finir ». */
+/** Enregistre une seule information d'un article, tapée là où elle est affichée : tableau, fiche, « Finir ». */
 export async function saisir(itemId: string, champ: Champ, valeur: string): Promise<Saisie> {
   const supabase = await createClient();
   if (!supabase) return { error: "Base de données non branchée." };
@@ -59,10 +60,11 @@ export async function saisir(itemId: string, champ: Champ, valeur: string): Prom
     if (error) return pasEnregistre;
     sortie.texte = brut || null;
   } else {
-    const bac = normalizeLocation(brut);
-    const { error } = await supabase.from("items").update({ storage_location: bac }).eq("id", itemId);
-    if (error) return pasEnregistre;
-    sortie.texte = bac;
+    const numero = normaliserNumero(brut);
+    const { error } = await supabase.from("items").update({ numero }).eq("id", itemId);
+    if (error) return colonneAbsente(error) ? { error: NUMERO_ABSENT } : pasEnregistre;
+    // Un numéro ne change ni l'étape ni ce qui manque pour publier.
+    return { texte: numero };
   }
 
   const [{ data: apres }, pret] = await Promise.all([supabase.from("items").select("status").eq("id", itemId).single(), getReadiness(supabase, [itemId])]);

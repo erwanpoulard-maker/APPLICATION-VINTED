@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { askExtension } from "@/lib/extension/bridge";
 import { createClient } from "@/lib/supabase/client";
+import { designer } from "@/lib/domain/numero";
 import { storeLabel } from "@/lib/labels/store";
 import { splitLabelsByShop, type ShopRef } from "@/lib/labels/shop-split";
 import { findSaleItem, markSoldFromLabel } from "@/app/(app)/bordereaux/actions";
@@ -75,7 +76,7 @@ export function LabelInbox() {
         if (r !== "ok") continue;
         await markSoldFromLabel(item.id);
         ok.push(l.id);
-        names.push(item.code);
+        names.push(designer({ numero: item.numero, titre: item.title }));
       }
       if (ok.length) await askExtension({ type: "labels-done", ids: ok }, ["labels-done"], 1500);
       setDone((d) => [...d, ...names]);

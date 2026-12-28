@@ -43,8 +43,8 @@ async function Plan() {
   const versSerie = (i: PlanItem, missing?: string[]) => {
     const p = pieces.get(i.id);
     if (!p) return [];
-    const { id, code, titre, taille, prix, champ, img, aDetourer } = p;
-    return [{ id, code, titre, taille, prix, champ, img, aDetourer, missing }];
+    const { id, code, numero, titre, taille, prix, champ, img, aDetourer } = p;
+    return [{ id, code, numero, titre, taille, prix, champ, img, aDetourer, missing }];
   };
   // Les prêtes d'abord, puis les incomplètes : elles partent quand même, Vinted garde un brouillon à finir.
   // Seule exception : sans aucune photo, Vinted n'enregistre pas l'annonce.
@@ -106,10 +106,10 @@ async function Plan() {
           <div className="rv-appel" style={teinte("jaune")}>
             <div>
               <h2>{plural(aFinir.length, "article(s)")} à finir</h2>
-              <p>Une taille, un prix ou une catégorie manque encore. Une question à la fois, c’est vite réglé.</p>
+              <p>Une taille, un prix ou une catégorie manque encore. Remplissez-les dans le tableau, quand vous voulez.</p>
             </div>
-            <ButtonLink href="/articles/finir" variant="primary" className="rv-noir">
-              Les finir
+            <ButtonLink href="/articles?etape=finir&vue=tableau" variant="primary" className="rv-noir">
+              Ouvrir le tableau
             </ButtonLink>
           </div>
         ) : null}
@@ -147,7 +147,7 @@ function Ligne({ item: i, piece }: { item: PlanItem; piece?: Piece }) {
       </span>
       <span className="rv-n">
         {i.title ?? "Sans titre"}
-        <small>{[i.code, i.priceCents ? formatCents(i.priceCents, { round: true }) : null].filter(Boolean).join(", ")}</small>
+        <small>{[piece?.numero && `N° ${piece.numero}`, i.priceCents ? formatCents(i.priceCents, { round: true }) : null].filter(Boolean).join(", ")}</small>
       </span>
     </Link>
   );

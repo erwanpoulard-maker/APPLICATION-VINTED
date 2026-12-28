@@ -2,6 +2,7 @@
 
 import { createContext, use, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
+import { ChampPrix } from "@/components/revers/champ-prix";
 import { Metre, longueurRuban } from "@/components/revers/metre";
 import { dire } from "@/components/ui/toast";
 import { adviseOffer, formatEuroShort, resolveLevels, type OfferAction, type PriceLevels } from "@/lib/domain/pricing";
@@ -26,11 +27,60 @@ export function PrixDeLaFiche({ initial, children }: { initial: number | null; c
 
 const VERDICT: Record<OfferAction, string> = { accepter: "Acceptez", contre_offre: "Répondez", refuser: "Refusez" };
 
+/** Pas encore de prix : on glisse le ruban ou on tape, et c'est tout. L'article reste où il est. */
+export function PremierPrix({ itemId }: { itemId: string }) {
+  const router = useRouter();
+  const { prix, setPrix } = usePrix();
+  const [max, setMax] = useState(40);
+  const [pending, start] = useTransition();
+  const enregistrer = () => {
+    if (prix == null) return;
+    start(async () => {
+      const s = await saisir(itemId, "prix", formatCentsShort(prix)).catch(() => ({ error: "Connexion perdue : ce n’est pas enregistré." }) as Awaited<ReturnType<typeof saisir>>);
+      if (s.error) return dire(s.error);
+      dire(s.etape === "pret" ? "Prix enregistré. Cet article est prêt, publiez-le quand vous voulez." : `Prix enregistré : ${formatEuroShort(prix)}`);
+      router.refresh();
+    });
+  };
+  return (
+    <form
+      onSubmit={(e) => {
+        e.preventDefault();
+        enregistrer();
+      }}
+    >
+      <Metre
+        valeur={prix ?? (max / 2) * 100}
+        max={max}
+        onChange={setPrix}
+      >
+        <output className="rv-num">
+          <ChampPrix
+            className="rv-premier-prix"
+            aria-label="Prix de l’article, à taper"
+            placeholder="Prix ?"
+            cents={prix}
+            onCents={(c) => {
+              setPrix(c);
+              if (c != null && c / 100 > max) setMax(longueurRuban(c));
+            }}
+          />
+        </output>
+      </Metre>
+      <div className="mt-4 flex flex-wrap items-center gap-x-5 gap-y-2">
+        <button className="rv-btn rv-k rv-revers" disabled={prix == null || pending}>
+          {pending ? "Un instant" : prix == null ? "Garder ce prix" : `Garder ${formatEuroShort(prix)}`}
+        </button>
+        <span className="text-sm text-subtle">Rien n’est mis en vente.</span>
+      </div>
+    </form>
+  );
+}
+
 /** Ruban, prix visé, plancher, et « on m'a offert X € : que faire ? ». Rien n'est envoyé à Vinted. */
 export function Prix({ itemId, levels, enVente }: { itemId: string; levels: PriceLevels; enVente: boolean }) {
   const router = useRouter();
   const { prix, setPrix } = usePrix();
-  const [ecrit, setEcrit] = useState<string | null>(null);
   const [offre, setOffre] = useState("");
   const [pending, start] = useTransition();
   const garde = levels.listed;
@@ -49,49 +99,40 @@ export function Prix({ itemId, levels, enVente }: { itemId: string; levels: Pric
       dire(`Prix enregistré : ${formatEuroShort(cents)}${enVente ? ". Changez-le aussi sur Vinted." : ""}`, annulable ? () => { setPrix(garde); enregistrer(garde, false); } : undefined);
       router.refresh();
     });
-  const lire = () => {
-    if (ecrit == null) return;
-    const c = parseEurosToCents(ecrit.replace("€", ""));
-    if (c != null && c > 0) {
-      setPrix(c);
-      if (c / 100 > max) setMax(longueurRuban(c));
-    }
-    setEcrit(null);
-  };
 
   return (
     <div className="flex flex-col">
-      <Metre valeur={valeur} max={max} zone={[r.floor, r.target]} onChange={setPrix}>
-        <output className="rv-num">
-          <input
-            className="rv-nu"
-            inputMode="decimal"
-            aria-label="Prix affiché, à taper"
-            value={ecrit ?? formatEuroShort(valeur)}
-            style={{ width: `${(ecrit ?? formatEuroShort(valeur)).length * 0.74 + 0.4}em` }}
-            onFocus={(e) => {
-              setEcrit(formatCentsShort(valeur));
-              const el = e.currentTarget;
-              requestAnimationFrame(() => el.select());
-            }}
-            onChange={(e) => setEcrit(e.target.value)}
-            onBlur={lire}
-            onKeyDown={(e) => {
-              if (e.key === "Enter") e.currentTarget.blur();
-            }}
-          />
-        </output>
-      </Metre>
-      {change ? (
-        <div className="mt-4 flex flex-wrap items-center gap-x-5 gap-y-2">
-          <button type="button" className="rv-btn rv-k rv-revers" disabled={pending} onClick={() => enregistrer(valeur)}>
-            {pending ? "Un instant" : `Garder ${formatEuroShort(valeur)}`}
-          </button>
-          <button type="button" className="rv-lien" onClick={() => setPrix(garde)}>
-            Revenir à {formatEuroShort(garde)}
-          </button>
-        </div>
-      ) : null}
+      <form
+        onSubmit={(e) => {
+          e.preventDefault();
+          if (change) enregistrer(valeur);
+        }}
+      >
+        <Metre valeur={valeur} max={max} zone={[r.floor, r.target]} onChange={setPrix}>
+          <output className="rv-num">
+            <ChampPrix
+              ajuste
+              aria-label="Prix affiché, à taper"
+              cents={valeur}
+              onCents={(c) => {
+                // Case vidée le temps de retaper : l'ancien prix reste.
+                setPrix(c ?? garde);
+                if (c != null && c / 100 > max) setMax(longueurRuban(c));
+              }}
+            />
+          </output>
+        </Metre>
+        {change ? (
+          <div className="mt-4 flex flex-wrap items-center gap-x-5 gap-y-2">
+            <button className="rv-btn rv-k rv-revers" disabled={pending}>
+              {pending ? "Un instant" : `Garder ${formatEuroShort(valeur)}`}
+            </button>
+            <button type="button" className="rv-lien" onClick={() => setPrix(garde)}>
+              Revenir à {formatEuroShort(garde)}
+            </button>
+          </div>
+        ) : null}
+      </form>
       <p className="rv-paliers rv-num m-0">
         <span>
           Vous visez <b>{formatEuroShort(r.target)}</b>

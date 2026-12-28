@@ -196,7 +196,7 @@ export function ToListing({ productId, progress, forbidden }: { productId: strin
             <div className="flex flex-wrap items-center gap-2">
               {item && photos > 0 ? (
                 <ButtonLink href={`/articles/${item.code}`} variant="primary">
-                  Voir l’annonce {item.code}
+                  Voir l’annonce
                 </ButtonLink>
               ) : null}
               {editable ? (

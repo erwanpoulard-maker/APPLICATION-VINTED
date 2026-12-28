@@ -33,10 +33,9 @@ const NOMS: Record<string, string> = {
   "catégorie à préciser": "la catégorie exacte",
   photos: "des photos",
   "photos à compléter": "des photos",
-  bac: "le bac",
 };
 
-/** « la taille, le prix et le bac » */
+/** « le titre, la taille et le prix » */
 export function direManque(missing: readonly string[]): string {
   const l = [...new Set(missing.map((m) => NOMS[m] ?? m))];
   return l.length < 2 ? (l[0] ?? "") : `${l.slice(0, -1).join(", ")} et ${l.at(-1)}`;

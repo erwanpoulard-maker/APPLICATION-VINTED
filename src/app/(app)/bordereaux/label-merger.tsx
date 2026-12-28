@@ -11,10 +11,9 @@ import { storeLabel } from "@/lib/labels/store";
 
 interface ShipItem {
   id: string;
-  code: string;
+  numero: string | null;
   title: string | null;
   size: string | null;
-  bin: string | null;
 }
 
 interface Dropped {
@@ -147,8 +146,7 @@ export function LabelMerger({ items }: { items: ShipItem[] }) {
                   <option value="">Article ?</option>
                   {items.map((it) => (
                     <option key={it.id} value={it.id}>
-                      {it.code} · {it.title ?? ""}
-                      {it.bin ? ` · bac ${it.bin}` : ""}
+                      {[it.numero && `N° ${it.numero}`, it.title ?? "Sans titre", it.size].filter(Boolean).join(", ")}
                     </option>
                   ))}
                 </select>
@@ -190,7 +188,7 @@ export function LabelMerger({ items }: { items: ShipItem[] }) {
       {thermal ? (
         <p className="m-0 text-xs text-subtle">En 10 × 15, chaque page du bordereau est réduite pour tenir sur l’étiquette. Imprimez-en un pour vérifier que le code-barres se lit bien.</p>
       ) : null}
-      {items.length === 0 ? <p className="m-0 text-xs text-subtle">Aucun article dans « Vendu à expédier » : la fiche de préparation n’aura pas les bacs.</p> : null}
+      {items.length === 0 ? <p className="m-0 text-xs text-subtle">Aucun article dans « Vendu à expédier » : la fiche de préparation n’aura pas les numéros.</p> : null}
       {report.length ? (
         <ul className="m-0 flex list-none flex-col gap-1.5 bg-pin px-5 py-4 font-semibold text-white">
           {report.map((r) => (

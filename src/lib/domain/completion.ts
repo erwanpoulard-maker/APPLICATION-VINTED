@@ -5,7 +5,7 @@ import { vintedColor } from "@/lib/catalog/attributes";
  * « Articles à compléter » : ce qui manque à chaque fiche, en deux familles.
  * - Ce que l'IA peut lire sur les photos (titre, catégorie, marque, couleur,
  *   matière, taille d'étiquette, phrase de présentation).
- * - Ce qui reste au vendeur, JAMAIS deviné : état, prix, bac, mesures.
+ * - Ce qui reste au vendeur, JAMAIS deviné : état, prix, mesures.
  */
 
 export const AI_FIELDS = ["titre", "catégorie", "marque", "couleur", "matière", "taille", "présentation"] as const;
@@ -14,7 +14,7 @@ export type ProposalField = (typeof AI_FIELDS)[number] | "état";
 /** Son choix de vendeur : tout article est en « Très bon état » sauf s'il dit autre chose. */
 export const DEFAULT_CONDITION = "tres_bon";
 export type AiField = (typeof AI_FIELDS)[number];
-export const OWN_FIELDS = ["état", "prix", "bac", "mesures"] as const;
+export const OWN_FIELDS = ["état", "prix", "mesures"] as const;
 export type OwnField = (typeof OWN_FIELDS)[number];
 
 export interface CompletionItem {
@@ -29,7 +29,6 @@ export interface CompletionItem {
   description: string | null;
   condition: string | null;
   priceCents: number | null;
-  storage: string | null;
   measureCount: number;
   photoCount: number;
 }
@@ -57,7 +56,6 @@ export function completionGaps(i: CompletionItem): Gaps {
   const own: OwnField[] = [];
   if (empty(i.condition)) own.push("état");
   if (i.priceCents == null) own.push("prix");
-  if (empty(i.storage)) own.push("bac");
   if ((cat?.measures.length ?? 0) > 0 && i.measureCount === 0) own.push("mesures");
   return { ai, own };
 }

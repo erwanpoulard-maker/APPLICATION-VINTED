@@ -12,7 +12,7 @@ export default function CompletePage() {
     <>
       <PageHeader
         title="Articles à compléter"
-        description="Ce qui manque à chaque article. Cochez ceux que l’IA doit relire : elle propose ce qu’elle voit sur les photos, vous gardez, corrigez ou refusez. Prix, bac et mesures restent à vous."
+        description="Ce qui manque à chaque article. Cochez ceux que l’IA doit relire : elle propose ce qu’elle voit sur les photos, vous gardez, corrigez ou refusez. Prix et mesures restent à vous."
       />
       <Suspense fallback={<Skeleton className="h-96" />}>
         <Board />

@@ -736,6 +736,7 @@ export type Database = {
           account_id: string;
           item_number: number;
           code: string;
+          numero: string | null;
           shoot_session_id: string | null;
           shoot_order: number | null;
           status: Database["public"]["Enums"]["item_status"];
@@ -772,6 +773,7 @@ export type Database = {
           account_id: string;
           item_number?: number;
           code?: string;
+          numero?: string | null;
           shoot_session_id?: string | null;
           shoot_order?: number | null;
           status?: Database["public"]["Enums"]["item_status"];
@@ -808,6 +810,7 @@ export type Database = {
           account_id?: string;
           item_number?: number;
           code?: string;
+          numero?: string | null;
           shoot_session_id?: string | null;
           shoot_order?: number | null;
           status?: Database["public"]["Enums"]["item_status"];

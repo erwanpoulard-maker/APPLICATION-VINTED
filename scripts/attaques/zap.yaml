@@ -16,7 +16,7 @@ jobs:
       - { url: "http://localhost:3000/", responseCode: 200 }
       - { url: "http://localhost:3000/articles?q=pull&ouvert=A-0001&statut=pret" }
       - { url: "http://localhost:3000/articles/A-0001" }
-      - { url: "http://localhost:3000/rangement?q=pull&vue=stock" }
+      - { url: "http://localhost:3000/articles?etape=finir&vue=tableau&tri=numero" }
       - { url: "http://localhost:3000/recettes/export?annee=2026&type=achats" }
       - { url: "http://localhost:3000/articles/export" }
       - { url: "http://localhost:3000/auth/callback?code=abc" }

@@ -20,7 +20,7 @@ export function listingTexts(data: ItemData, templates: { titre: string; descrip
   const titre = chosen?.title_template ?? templates.titre;
   const desc = chosen?.description_template ?? templates.description;
   const values = itemTemplateValues({
-    code: item.code,
+    numero: item.numero,
     title: item.title,
     type: item.categories?.name ?? null,
     defects,

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { matchHeader, normalizeCode, parseCm, parseMeasureSheet } from "./sheet";
+import { matchHeader, parseCm, parseMeasureSheet, trouverArticle } from "./sheet";
 
 describe("tableau de mesures", () => {
   it("reconnaît les intitulés usuels", () => {
@@ -14,11 +14,20 @@ describe("tableau de mesures", () => {
     expect(matchHeader("Remarques")).toBeNull();
   });
 
-  it("lit les numéros d'article et les centimètres", () => {
-    expect(normalizeCode("A-0012")).toBe("A-0012");
-    expect(normalizeCode("a12")).toBe("A-0012");
-    expect(normalizeCode(7)).toBe("A-0007");
-    expect(normalizeCode("pull")).toBeNull();
+  it("retrouve l'article par son numéro, sinon par son ancienne référence", () => {
+    const a = (code: string, numero: string | null) => ({ code, numero });
+    const stock = [a("A-0012", "1.1"), a("A-0013", "1.10"), a("A-0014", "2.3"), a("A-0015", null), a("A-0016", "4"), a("A-0017", "4")];
+    expect(trouverArticle("n° 1,10", stock)).toEqual({ article: stock[1] });
+    expect(trouverArticle(2.3, stock)).toEqual({ article: stock[2] });
+    expect(trouverArticle("a-0015", stock)).toEqual({ article: stock[3] });
+    // Tapé comme un nombre dans Excel, 1.10 est devenu 1.1 : on demande plutôt que de se tromper de vêtement.
+    expect(trouverArticle(1.1, stock)).toHaveProperty("erreur");
+    expect(trouverArticle("1.1", stock)).toEqual({ article: stock[0] });
+    expect(trouverArticle(4, stock)).toHaveProperty("erreur");
+    expect(trouverArticle("pull", stock)).toEqual({ erreur: "article introuvable" });
+  });
+
+  it("lit les centimètres", () => {
     expect(parseCm("52,5")).toBe(52.5);
     expect(parseCm("43 cm")).toBe(43);
     expect(parseCm(114)).toBe(114);
@@ -38,8 +47,8 @@ describe("tableau de mesures", () => {
     expect(parsed.error).toBeUndefined();
     expect(parsed.ignoredHeaders).toEqual(["Titre"]);
     expect(parsed.entries).toEqual([
-      { row: 3, code: "A-0003", values: { bas_jambe: 21, longueur: 114, tour_taille: 43 }, problems: [] },
-      { row: 5, code: "A-0004", values: { longueur: 70.5 }, problems: ["Largeur à la taille : « x » illisible"] },
+      { row: 3, article: "A-0003", values: { bas_jambe: 21, longueur: 114, tour_taille: 43 }, problems: [] },
+      { row: 5, article: "4", values: { longueur: 70.5 }, problems: ["Largeur à la taille : « x » illisible"] },
     ]);
   });
 

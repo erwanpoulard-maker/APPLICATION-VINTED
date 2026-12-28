@@ -1,5 +1,6 @@
 import "server-only";
 
+import { lesNumeros } from "@/lib/data/numeros";
 import { createClient } from "@/lib/supabase/server";
 import { lotStats, type PurchaseRow, type SaleRow } from "@/lib/domain/books";
 
@@ -18,12 +19,13 @@ export async function listLots() {
     .order("bought_at", { ascending: false, nullsFirst: false })
     .order("created_at", { ascending: false });
   if (error) return { lots: [], dbReady: false };
+  const { par } = await lesNumeros();
   const lots = (data ?? []).map((l) => {
     const items = (l.items ?? []).filter((i) => !i.deleted_at).sort((a, b) => a.code.localeCompare(b.code));
     const sale = (i: (typeof items)[number]) => (Array.isArray(i.sales) ? i.sales[0] : i.sales)?.sale_price_cents ?? null;
     return {
       ...l,
-      items: items.map((i) => ({ id: i.id, code: i.code, title: i.title, status: i.status, purchaseCents: i.purchase_price_cents, saleCents: sale(i) })),
+      items: items.map((i) => ({ id: i.id, code: i.code, numero: par.get(i.id) ?? null, title: i.title, status: i.status, purchaseCents: i.purchase_price_cents, saleCents: sale(i) })),
       stats: lotStats(l.total_cost_cents, items.map((i) => ({ status: i.status, purchaseCents: i.purchase_price_cents, saleCents: sale(i) }))),
     };
   });
@@ -62,11 +64,13 @@ export async function listSales(year: number): Promise<{ rows: SaleRow[]; itemId
     if (basic.error) throw basic.error;
     data = basic.data;
   }
+  const { par } = await lesNumeros();
   const rows = (data ?? []).filter((s) => new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Paris", year: "numeric" }).format(new Date(s.sold_at)) === String(year));
   return {
     rows: rows.map((s) => ({
       soldAt: s.sold_at,
       code: s.items?.code ?? "?",
+      numero: par.get(s.item_id) ?? null,
       title: s.items?.title ?? null,
       buyer: s.buyer_name ?? null,
       payment: s.payment_method ?? "Vinted",
@@ -112,11 +116,12 @@ export async function listItemsToShip() {
   if (!supabase) return [];
   const { data } = await supabase
     .from("items")
-    .select("id, code, title, size_label, storage_location, sales(sold_at)")
+    .select("id, title, size_label, sales(sold_at)")
     .is("deleted_at", null)
     .eq("status", "vendu")
     .limit(200);
+  const { par } = await lesNumeros();
   return (data ?? [])
-    .map((i) => ({ id: i.id, code: i.code, title: i.title, size: i.size_label, bin: i.storage_location, soldAt: (Array.isArray(i.sales) ? i.sales[0] : i.sales)?.sold_at ?? null }))
+    .map((i) => ({ id: i.id, numero: par.get(i.id) ?? null, title: i.title, size: i.size_label, soldAt: (Array.isArray(i.sales) ? i.sales[0] : i.sales)?.sold_at ?? null }))
     .sort((a, b) => (a.soldAt ?? "").localeCompare(b.soldAt ?? ""));
 }

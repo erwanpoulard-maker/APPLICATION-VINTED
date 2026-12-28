@@ -46,7 +46,7 @@ async function Content() {
       ) : (
         <Card>
           <CardTitle aside={`${plural(photos.length, "photo(s)")}`}>En attente</CardTitle>
-          <UnsortedBoard photos={photos} items={(items ?? []).map((i) => ({ id: i.id, code: i.code, title: i.title }))} />
+          <UnsortedBoard photos={photos} items={(items ?? []).map((i) => ({ id: i.id, numero: i.numero, title: i.title }))} />
         </Card>
       )}
       {trashed?.length ? (
@@ -62,7 +62,7 @@ async function Content() {
             {awaiting.map((a) => (
               <li key={a.id} className="border-b border-line py-3">
                 <Link href={`/articles/${a.code}`} className="block no-underline hover:underline">
-                  <b>{a.title ?? "Sans titre"}</b> <span className="text-sm text-subtle">{a.code}</span>
+                  <b>{a.title ?? "Sans titre"}</b> {a.numero ? <span className="text-sm text-subtle">N° {a.numero}</span> : null}
                 </Link>
               </li>
             ))}

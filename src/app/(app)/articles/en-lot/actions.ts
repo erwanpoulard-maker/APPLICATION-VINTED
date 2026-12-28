@@ -2,13 +2,14 @@
 
 import { refresh } from "next/cache";
 import { createClient, getCurrentAccountId } from "@/lib/supabase/server";
+import { lesNumeros } from "@/lib/data/numeros";
+import { designer } from "@/lib/domain/numero";
 import { bulkPrice, splitEvenly, type PriceOp } from "@/lib/domain/bulk-edit";
 import { CONDITION_LABELS, type ItemCondition } from "@/lib/domain/status";
 
 export interface BulkInput {
   ids: string[];
   price?: { op: PriceOp; value: number } | null;
-  storage?: string | null;
   condition?: ItemCondition | null;
   brand?: string | null;
   purchase?: { mode: "chacun" | "repartir"; cents: number } | null;
@@ -31,8 +32,7 @@ export async function bulkEdit(input: BulkInput): Promise<BulkResult> {
   const touched = new Set<string>();
 
   // Champs simples, identiques pour tous.
-  const fields: { storage_location?: string | null; condition?: ItemCondition; brand_id?: string | null } = {};
-  if (input.storage != null) fields.storage_location = input.storage.trim() || null;
+  const fields: { condition?: ItemCondition; brand_id?: string | null } = {};
   if (input.condition) {
     if (!(input.condition in CONDITION_LABELS)) return { error: "État inconnu." };
     fields.condition = input.condition;
@@ -67,16 +67,18 @@ export async function bulkEdit(input: BulkInput): Promise<BulkResult> {
   if (input.price && input.price.value > 0) {
     const { op, value } = input.price;
     if (op !== "fixer" && value > 80) return { error: "Pourcentage trop grand (80 % maximum)." };
-    let rows: { id: string; code: string; current_price_cents: number | null; floor_price_cents?: number | null }[] | null = null;
-    const full = await supabase.from("items").select("id, code, current_price_cents, floor_price_cents").in("id", ids);
-    if (full.error) rows = (await supabase.from("items").select("id, code, current_price_cents").in("id", ids)).data;
+    let rows: { id: string; title: string | null; current_price_cents: number | null; floor_price_cents?: number | null }[] | null = null;
+    const full = await supabase.from("items").select("id, title, current_price_cents, floor_price_cents").in("id", ids);
+    if (full.error) rows = (await supabase.from("items").select("id, title, current_price_cents").in("id", ids)).data;
     else rows = full.data;
+    const { par } = await lesNumeros();
+    const nom = (r: { id: string; title: string | null }) => designer({ numero: par.get(r.id), titre: r.title });
     const under: string[] = [];
     const noPrice: string[] = [];
     for (const r of rows ?? []) {
       const change = bulkPrice(r.current_price_cents, op, value, r.floor_price_cents ?? null);
-      if (change.skipped === "sous_plancher") under.push(r.code);
-      if (change.skipped === "sans_prix") noPrice.push(r.code);
+      if (change.skipped === "sous_plancher") under.push(nom(r));
+      if (change.skipped === "sans_prix") noPrice.push(nom(r));
       if (change.next == null) continue;
       const kind = r.current_price_cents == null ? "estimation" : change.next < r.current_price_cents ? "baisse" : "hausse";
       const { error } = await supabase.from("price_history").insert({ item_id: r.id, price_cents: change.next, kind, reason: "modification en lot" });

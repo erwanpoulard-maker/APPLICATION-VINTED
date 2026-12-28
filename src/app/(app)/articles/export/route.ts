@@ -1,4 +1,5 @@
 import { DEFAULT_CONDITION } from "@/lib/domain/completion";
+import { lesNumeros } from "@/lib/data/numeros";
 import { createClient } from "@/lib/supabase/server";
 import { toCsv } from "@/lib/domain/books";
 import { CONDITION_LABELS, STATUS_STYLES, type ItemCondition } from "@/lib/domain/status";
@@ -13,18 +14,19 @@ export async function GET() {
   const { data, error } = await supabase
     .from("items")
     .select(
-      "code, status, title, description, size_label, color, material, condition, storage_location, current_price_cents, purchase_price_cents, purchase_date, purchase_source, notes, created_at, brands(name), categories(name), sales(sold_at, sale_price_cents)",
+      "id, code, status, title, description, size_label, color, material, condition, current_price_cents, purchase_price_cents, purchase_date, purchase_source, notes, created_at, brands(name), categories(name), sales(sold_at, sale_price_cents)",
     )
     .is("deleted_at", null)
     .order("item_number")
     .limit(10000);
   if (error) return new Response("Lecture impossible, réessayez.", { status: 500 });
+  const { par } = await lesNumeros();
   const euros = (c: number | null | undefined) => (c == null ? "" : (c / 100).toFixed(2).replace(".", ","));
   const day = (iso: string | null | undefined) => (iso ? new Date(iso).toLocaleDateString("fr-FR", { timeZone: "Europe/Paris" }) : "");
   const rows = (data ?? []).map((i) => {
     const sale = Array.isArray(i.sales) ? i.sales[0] : i.sales;
     return [
-      i.code,
+      par.get(i.id) ?? "",
       STATUS_STYLES[i.status]?.label ?? i.status,
       i.title,
       i.brands?.name,
@@ -33,7 +35,6 @@ export async function GET() {
       i.color,
       i.material,
       CONDITION_LABELS[(i.condition ?? DEFAULT_CONDITION) as ItemCondition],
-      i.storage_location,
       euros(i.current_price_cents),
       euros(i.purchase_price_cents),
       i.purchase_date ? day(`${i.purchase_date}T12:00:00Z`) : "",
@@ -43,10 +44,11 @@ export async function GET() {
       euros(sale?.sale_price_cents),
       i.description,
       i.notes,
+      i.code,
     ];
   });
   const csv = toCsv([
-    ["Numéro", "Étape", "Titre", "Marque", "Catégorie", "Taille", "Couleur", "Matière", "État", "Bac", "Prix affiché (€)", "Prix d’achat (€)", "Acheté le", "Acheté où", "Créé le", "Vendu le", "Prix de vente (€)", "Description", "Notes"],
+    ["Numéro", "Étape", "Titre", "Marque", "Catégorie", "Taille", "Couleur", "Matière", "État", "Prix affiché (€)", "Prix d’achat (€)", "Acheté le", "Acheté où", "Créé le", "Vendu le", "Prix de vente (€)", "Description", "Notes", "Référence Vendia"],
     ...rows,
   ]);
   const stamp = new Date().toISOString().slice(0, 10);

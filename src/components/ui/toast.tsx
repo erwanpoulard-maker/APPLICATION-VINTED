@@ -7,7 +7,8 @@ interface Message {
   annuler?: () => void;
   cle: number;
 }
-const CANAL = "vendia:toast";
+/** Envoyé à chaque message : LiveSync y reconnaît un enregistrement fait sur cet appareil. */
+export const CANAL = "vendia:toast";
 
 /** Un mot bref en bas de l'écran, avec « Annuler » quand c'est possible. */
 export function dire(texte: string, annuler?: () => void) {

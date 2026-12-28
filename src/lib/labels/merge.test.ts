@@ -11,7 +11,7 @@ async function fakeLabel(w: number, h: number, pages = 1) {
 describe("bordereaux groupés", () => {
   it("fiche de préparation + toutes les pages, au format d'origine", async () => {
     const files = [
-      { name: "a.pdf", bytes: await fakeLabel(595, 842), item: { code: "A-0001", title: "Jean Levi’s 501 👖", size: "W33", bin: "B3" } },
+      { name: "a.pdf", bytes: await fakeLabel(595, 842), item: { numero: "1.12", title: "Jean Levi’s 501 👖", size: "W33" } },
       { name: "b.pdf", bytes: await fakeLabel(595, 842, 2), item: null },
       { name: "c.pdf", bytes: new TextEncoder().encode("pas un pdf") },
     ];

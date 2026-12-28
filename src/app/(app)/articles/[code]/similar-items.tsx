@@ -19,7 +19,7 @@ export function SimilarItems({ items }: { items: SimilarItem[] }) {
         {items.map((i) => (
           <li key={i.id} className="flex flex-wrap items-center gap-x-3 gap-y-0.5 border-b border-line py-2 text-sm last:border-0">
             <Link href={`/articles/${i.code}`} className="min-w-0 flex-1 truncate font-bold no-underline">
-              {i.title ?? i.code}
+              {i.title ?? "Sans titre"}
             </Link>
             <span className="text-xs text-subtle">
               {[i.size, RELATION[i.sizeRelation], formatCents(i.priceCents)].filter(Boolean).join(" · ")}

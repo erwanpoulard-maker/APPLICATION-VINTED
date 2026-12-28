@@ -8,9 +8,8 @@ import { Vetement } from "@/components/revers/vetement";
 import { cn } from "@/components/ui/cn";
 import { formatCents } from "@/lib/money";
 import { CHAMPS, rgb, teinte, type Champ } from "@/lib/revers/champs";
+import { derniereListe } from "../vue";
 import { usePrix } from "./prix";
-
-const DERNIERE_VUE = "vendia-articles-vue";
 
 /** Le haut de la fiche : le vêtement en très grand sur sa couleur, son prix derrière, ses photos en bas. */
 export function Scene({
@@ -37,14 +36,9 @@ export function Scene({
   const boite = useRef<HTMLDivElement>(null);
   const photo = photos.find((p) => p.id === montree);
 
-  useEffect(() => {
-    try {
-      // Retour à la liste telle qu'on l'a quittée (filtre, vitrine ou tableau).
-      const vue = sessionStorage.getItem(DERNIERE_VUE);
-      // eslint-disable-next-line react-hooks/set-state-in-effect -- lu dans le navigateur, une seule fois
-      if (vue?.startsWith("/articles")) setRetour(vue);
-    } catch {}
-  }, []);
+  // Retour à la liste telle qu'on l'a quittée (filtre, vitrine ou tableau).
+  // eslint-disable-next-line react-hooks/set-state-in-effect -- lu dans le navigateur, une seule fois
+  useEffect(() => setRetour(derniereListe()), []);
 
   const cle = img ? new URL(img, "http://x").pathname : "";
   useEffect(() => {
@@ -70,12 +64,12 @@ export function Scene({
         </Link>
         <div className="rv-autour">
           {prev ? (
-            <Link href={`/articles/${encodeURIComponent(prev)}`} aria-label={`Article précédent, ${prev}`} title={`${prev} (flèche gauche)`}>
+            <Link href={`/articles/${encodeURIComponent(prev)}`} aria-label="Article précédent" title="Article précédent (flèche gauche)">
               <Trait name="gauche" />
             </Link>
           ) : null}
           {next ? (
-            <Link href={`/articles/${encodeURIComponent(next)}`} aria-label={`Article suivant, ${next}`} title={`${next} (flèche droite)`}>
+            <Link href={`/articles/${encodeURIComponent(next)}`} aria-label="Article suivant" title="Article suivant (flèche droite)">
               <Trait name="droite" />
             </Link>
           ) : null}

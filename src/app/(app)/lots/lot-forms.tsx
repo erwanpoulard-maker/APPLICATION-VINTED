@@ -45,7 +45,7 @@ export function AddItemsForm({ lotId }: { lotId: string }) {
   return (
     <form action={action} className="flex flex-wrap items-center gap-2 text-sm">
       <input type="hidden" name="lot_id" value={lotId} />
-      <input name="numbers" placeholder="A-0010 à A-0040, A-0045" aria-label="Numéros des articles" className="w-64" />
+      <input name="numbers" placeholder="1.1 à 1.15, 2.3" aria-label="Numéros des articles" className="w-64" />
       <Button type="submit" disabled={pending}>
         {pending ? "…" : "Ajouter au lot"}
       </Button>

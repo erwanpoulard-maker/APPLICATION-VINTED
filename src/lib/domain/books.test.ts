@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { achatsCsv, dac7Progress, lotStats, parseItemNumbers, recettesCsv, splitCost, toCsv, totalsByMonth, type SaleRow } from "./books";
+import { achatsCsv, dac7Progress, lotStats, recettesCsv, splitCost, toCsv, totalsByMonth, type SaleRow } from "./books";
 
 describe("lots fournisseur", () => {
   it("rentabilité avec le coût total du lot", () => {
@@ -17,11 +17,6 @@ describe("lots fournisseur", () => {
   it("répartit au centime près", () => {
     expect(splitCost(1000, 3)).toEqual([334, 333, 333]);
     expect(splitCost(1000, 0)).toEqual([]);
-  });
-  it("lit les numéros tapés à la main", () => {
-    expect(parseItemNumbers("A-0010 à A-0012, A-0020")).toEqual([10, 11, 12, 20]);
-    expect(parseItemNumbers("15-13 7 7")).toEqual([7, 13, 14, 15]);
-    expect(parseItemNumbers("n'importe quoi")).toEqual([]);
   });
 });
 

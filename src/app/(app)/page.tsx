@@ -1,6 +1,7 @@
 import { Suspense, type ReactNode } from "react";
 import Link from "next/link";
 import { Bienvenue } from "@/components/home/bienvenue";
+import { DerniereSeance } from "@/components/home/derniere-seance";
 import { ShopsOverview } from "@/components/home/shops-overview";
 import { ButtonLink } from "@/components/ui/button";
 import { cn } from "@/components/ui/cn";
@@ -10,6 +11,7 @@ import { Ouverture } from "@/components/revers/ouverture";
 import { currentMonth, monthName, monthPlan, seasonGroupFor } from "@/lib/advice/seasons";
 import { getDashboardStats, listItems } from "@/lib/data/queries";
 import { getPublishingSummary } from "@/lib/data/publishing";
+import { jourCourant, parJour } from "@/lib/revers/jours";
 import { pieceDe, type Piece } from "@/lib/revers/piece";
 import { teinte, type Champ } from "@/lib/revers/champs";
 import { formatCents } from "@/lib/money";
@@ -21,7 +23,7 @@ export default function HomePage() {
   return (
     <>
       <h1 className="sr-only">Accueil</h1>
-      <Suspense fallback={<div className="rv-defile rv-plein bg-placeholder!" aria-hidden="true" />}>
+      <Suspense fallback={<div className="rv-accueil rv-plein bg-placeholder" aria-hidden="true"><div className="rv-defile bg-placeholder!" /></div>}>
         <Home />
       </Suspense>
     </>
@@ -42,6 +44,8 @@ async function Home() {
       </>
     );
 
+  // La dernière séance d'abord : c'est sur elle qu'on travaille.
+  const jours = parJour(pieces.filter((p) => p.etape !== "vendu"));
   const enVente = pieces.filter((p) => p.etape === "vente");
   // Un article proposé par le cycle de vie ET par le rappel ne compte qu'une fois.
   const aRevoir = new Set([...pub.lifecycleItemIds, ...(stats?.dueReminderItemIds ?? [])]);
@@ -54,7 +58,7 @@ async function Home() {
   const { g: vedette, miens: deSaison } = parFamille.reduce((a, b) => (b.miens.length > a.miens.length ? b : a));
   const autres = parFamille.filter((f) => f.g !== vedette).map((f) => f.g.label.toLowerCase());
   const revoir = pieces.filter((p) => aRevoir.has(p.id));
-  const aPublier = pub.toPublishToday;
+  const prets = pieces.filter((p) => p.etape === "pret");
 
   const blocs: ReactNode[] = [];
   if (photosToSort)
@@ -79,11 +83,11 @@ async function Home() {
         </ButtonLink>
       </Bloc>,
     );
-  else if (aPublier)
+  else if (prets.length)
     blocs.push(
-      <Bloc key="publier" champ="jaune" titre={`${plural(aPublier, "annonce(s)")} à publier aujourd’hui`} texte={`Vers ${pub.time.replace(":", " h ").replace(/ 00$/, "")}, d’après votre planning.`} deco={pieces.filter((p) => p.etape === "pret").slice(0, 1)}>
+      <Bloc key="publier" champ="jaune" titre={`${plural(prets.length, "article(s) prêt(s)")}`} texte="Vous les publiez quand vous voulez. Vendia remplit Vinted, vous relisez et vous validez." deco={prets.slice(0, 1)}>
         <ButtonLink href="/publication" variant="primary" className="rv-noir">
-          Voir la série
+          Choisir lesquels publier
         </ButtonLink>
       </Bloc>,
     );
@@ -108,7 +112,10 @@ async function Home() {
   return (
     <>
       <Ouverture images={pieces.filter((p) => !p.aDetourer && p.img && /jean|pantalon/i.test(`${p.categorie} ${p.titre}`)).map((p) => p.img!)} />
-      <Defile pieces={pieces.filter((p) => p.etape !== "vendu")} />
+      <div className="rv-accueil rv-plein">
+        <Defile pieces={jours.flatMap((j) => j.pieces)} />
+        <DerniereSeance {...jours[0]} aujourdhui={jourCourant()} />
+      </div>
       <div className="rv-suite rv-plein">
         <span>
           <b>{formatCents(enVente.reduce((s, p) => s + (p.prix ?? 0), 0), { round: true })}</b> en vitrine

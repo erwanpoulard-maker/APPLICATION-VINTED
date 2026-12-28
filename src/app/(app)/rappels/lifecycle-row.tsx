@@ -12,6 +12,7 @@ import { lifecycleAct } from "../publication/actions";
 export interface LifecycleRowData {
   itemId: string;
   code: string;
+  numero: string | null;
   title: string | null;
   priceCents: number | null;
   listingId: string;
@@ -43,10 +44,10 @@ export function LifecycleRow({ r, vue }: { r: LifecycleRowData; vue?: Vue }) {
       <Vignette vue={vue} secours={r.thumbUrl} />
       <div className="flex min-w-[200px] flex-1 flex-col">
         <Link href={`/articles/${r.code}`} className="font-bold no-underline hover:underline">
-          {r.title ?? r.code}
+          {r.title ?? "Sans titre"}
         </Link>
         <span className="text-xs text-subtle">
-          {r.code} · en vente depuis {r.age} jours · {formatCents(r.priceCents)}
+          {r.numero ? `N° ${r.numero} · ` : ""}en vente depuis {r.age} jours · {formatCents(r.priceCents)}
         </span>
         <span className="mt-1 max-w-[42em] text-sm">
           {r.action === "republier"

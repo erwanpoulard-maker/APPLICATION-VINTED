@@ -1,5 +1,5 @@
 /*
- * Mouvement de « Le revers » : peu d'effets, tous à l'angle du V du logo (pente .425).
+ * Mouvement de « Le revers » : peu d'effets, et jamais entre la personne et ce qu'elle veut faire.
  * Tout est décoratif et se coupe si l'appareil demande moins d'animations.
  */
 @keyframes rv-entre {
@@ -32,7 +32,7 @@
   animation: rv-attente 1.4s ease-in-out infinite;
 }
 
-/* Changement de page : la nouvelle arrive en biais, à l'angle du logo. Les menus ne bougent pas. */
+/* Changement de page : un fondu très court. Les menus ne bougent pas. */
 ::view-transition {
   pointer-events: none;
 }
@@ -44,11 +44,11 @@
   animation: none;
 }
 ::view-transition-new(.rv-arrive) {
-  animation: rv-biais 0.52s cubic-bezier(0.7, 0, 0.15, 1) both;
+  animation: rv-fondu 0.14s ease-out both;
 }
 ::view-transition-group(.rv-sort),
 ::view-transition-group(.rv-arrive) {
-  animation-duration: 0.52s;
+  animation-duration: 0.14s;
 }
 .rv-barre {
   view-transition-name: barre;
@@ -69,12 +69,9 @@
 ::view-transition-new(dock) {
   animation: none;
 }
-@keyframes rv-biais {
+@keyframes rv-fondu {
   from {
-    clip-path: polygon(calc(100% + 85vh) 0, calc(100% + 86vh) 0, calc(100% + 86vh) 100%, 100% 100%, 100% 200vh);
-  }
-  to {
-    clip-path: polygon(0 0, calc(100% + 86vh) 0, calc(100% + 86vh) 100%, -85vh 100%, -85vh 200vh);
+    opacity: 0;
   }
 }
 

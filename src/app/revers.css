@@ -170,29 +170,14 @@ background:var(--rev,var(--color-pin));clip-path:polygon(calc(var(--f)) 0,calc(v
 .rv-choix button small{display:block;font-size:14px;font-weight:500;margin-top:2px}
 .rv-choix button:hover,.rv-choix button:focus-visible{background:var(--color-ink);color:#fff}
 .rv-choix button:active{transform:scale(.96)}
-.rv-choix.rv-bacs button{min-height:74px;padding:7px 10px}
-.rv-choix.rv-bacs button img{position:absolute;right:6px;bottom:6px;width:46px;height:46px;object-fit:contain}
-.rv-choix.rv-bacs button.rv-pris:not(:hover,:focus-visible){background:rgba(255,255,255,.42)}
-.rv-choix.rv-bacs button.rv-libre{outline:4px solid var(--color-ink);outline-offset:-4px}
 .rv-poser .rv-metre{margin-top:30px;padding-top:0}
 .rv-poser .rv-metre output{position:static;transform:none;display:block;font-size:min(13vw,25svh);line-height:.82;letter-spacing:-.06em;margin-bottom:18px}
 .rv-poser .rv-metre .rv-ruban{background:#fff;height:70px}
 .rv-poser .rv-metre input[type=range]{height:70px}
 .rv-poser .rv-bas{position:absolute;left:0;right:0;top:0;display:flex;align-items:center;gap:14px;padding:14px max(16px,1.6vw);z-index:4}
-.rv-file{display:flex;gap:4px}
-.rv-file i{width:26px;height:32px;display:block;background:var(--c1);position:relative;--f:0px;opacity:.95}
-.rv-file i.rv-la{width:60px}
-.rv-file i.rv-ok{--f:13px;--rev:var(--color-ink)}
 .rv-poser .rv-bas .rv-fin{margin-left:auto;display:flex;gap:22px;font-size:16px}
 .rv-saisir{display:flex;gap:10px;margin-top:22px;align-items:center;flex-wrap:wrap}
 .rv-saisir input{height:48px;border:0;background:#fff;color:var(--color-ink);padding:0 14px;font-weight:600;width:190px;border-radius:0}
-.rv-fini{display:grid;place-content:center;justify-items:start;height:calc(100svh - var(--bar) - var(--bandeau,0px));min-height:470px;padding:0 6vw;background:var(--color-pin);color:#fff;position:relative;overflow:hidden}
-.rv-fini.rv-pile{place-content:center start}
-.rv-fini.rv-pile img{position:absolute;width:23%;right:calc(-3% + var(--a)*13.5%);top:calc(2% + var(--b)*26% + var(--a)*4%);filter:drop-shadow(14px 22px 0 rgba(5,5,20,.2))}
-.rv-fini.rv-pile p{max-width:21em}
-.rv-fini h1{font-family:var(--font-display);font-weight:400;font-size:clamp(48px,9vw,140px);line-height:.84;letter-spacing:-.05em;position:relative;z-index:2}
-.rv-fini p{font-size:20px;margin:18px 0 26px;max-width:30em;position:relative;z-index:2}
-.rv-fini .rv-btns{display:flex;gap:22px;align-items:center;position:relative;z-index:2;flex-wrap:wrap}
 /* Importer */
 .rv-table{position:relative;height:calc(100svh - var(--bar));min-height:480px;overflow:hidden;background:var(--color-sunken)}
 .rv-table .rv-cap{position:absolute;z-index:40;left:max(32px,2.6vw);bottom:34px;right:max(32px,2.6vw);display:flex;align-items:flex-end;gap:24px;pointer-events:none}
@@ -327,14 +312,9 @@ background:var(--rev,var(--color-pin));clip-path:polygon(calc(var(--f)) 0,calc(v
 .rv-poser .rv-aide{font-size:16px;margin-top:10px}
 .rv-choix{grid-template-columns:repeat(3,minmax(0,1fr));margin-top:16px}
 .rv-choix button{min-height:58px;font-size:17px}
-.rv-choix.rv-bacs button img{width:36px;height:36px}
 .rv-poser .rv-metre{margin-top:16px}
 .rv-poser .rv-metre output{font-size:24vw;margin-bottom:12px}
-.rv-file i{width:20px;height:26px}
 .rv-poser .rv-bas .rv-fin{gap:14px;font-size:15px}
-.rv-fini{height:calc(100svh - var(--bar) - var(--dock))}
-.rv-fini.rv-pile{place-content:end start;padding-bottom:34px}
-.rv-fini.rv-pile img{width:52%;right:calc(-8% + var(--a)*27%);top:calc(-3% + var(--b)*15% + var(--a)*3%)}
 .rv-table{height:calc(100svh - var(--bar) - var(--dock))}
 .rv-table .rv-cap{flex-direction:column;align-items:flex-start;gap:14px;bottom:18px;left:18px;right:18px}
 .rv-table .rv-depot{inset:8px}
@@ -398,7 +378,6 @@ background:var(--rev,var(--color-pin));clip-path:polygon(calc(var(--f)) 0,calc(v
     .rv-action .rv-lien.ml-auto { margin-left: 0; }
   }
   .rv-pan-couleur { align-self: stretch; background: var(--c); }
-  .rv-poser { animation: rv-biais .5s cubic-bezier(.7,0,.15,1); }
   .rv-poser .rv-g img.rv-entiere { inset: 9% auto auto 50%; translate: -50% 0; width: auto; max-width: 84%; border: 10px solid #fff; }
   .rv-poser .rv-g .rv-sansphoto { inset: 22% 18% 32%; }
   .rv-poser .rv-qui a { text-decoration: none; }
@@ -409,13 +388,11 @@ background:var(--rev,var(--color-pin));clip-path:polygon(calc(var(--f)) 0,calc(v
   .rv-poser .rv-metre output .rv-nu { width: 100%; text-align: left; font: inherit; letter-spacing: inherit; height: .84em; }
   .rv-poser .rv-metre output .rv-nu:focus { box-shadow: none; }
   .rv-poser .rv-saisir input { color: var(--color-ink); }
-  .rv-fini.rv-pile img.rv-entiere { width: 15%; border: 8px solid #fff; }
   @media (max-width: 767px) {
     .rv-choix.rv-deux { grid-template-columns: minmax(0, 1fr); }
     .rv-poser .rv-metre output .rv-nu { font-size: 24vw !important; }
     .rv-poser .rv-saisir input { flex: 1; min-width: 0; }
     .rv-poser .rv-saisir .rv-btn:only-child { width: 100%; }
-    .rv-fini.rv-pile img.rv-entiere { width: 34%; }
   }
   .rv-sous dd.rv-note { font-size: 14px; font-weight: 500; letter-spacing: 0; color: var(--color-subtle); max-width: 15em; }
   .rv-valeur a { container-type: size; text-decoration: none; }
@@ -691,8 +668,4 @@ background:var(--rev,var(--color-pin));clip-path:polygon(calc(var(--f)) 0,calc(v
     .rv-vignettes:has(button:nth-child(5)) { flex-flow: column wrap; align-content: flex-start; max-height: calc(100% - 74px); }
     .rv-vignettes:has(button:nth-child(5)) button { width: 48px; height: 48px; }
   }
-}
-@keyframes rv-biais {
-  from { clip-path: polygon(100% 0, 100% 0, 100% 100%, 100% 100%); }
-  to { clip-path: polygon(-45% 0, 100% 0, 100% 100%, 0 100%); }
 }
