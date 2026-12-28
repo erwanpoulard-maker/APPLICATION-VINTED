@@ -1,167 +1,55 @@
 "use client";
 
-import { Fragment, useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { Fragment, useEffect, useState, useSyncExternalStore } from "react";
 import { useRouter } from "next/navigation";
 import { Button, ButtonLink } from "@/components/ui/button";
 import { cn } from "@/components/ui/cn";
 import { dire } from "@/components/ui/toast";
-import { Vetement } from "@/components/revers/vetement";
+import { useEnvoi } from "@/components/extension/envoi-vinted";
+import { useExtension } from "@/components/extension/use-extension";
+import { Vignette } from "@/components/revers/photo";
 import { formatCentsShort } from "@/lib/money";
-import { teinte } from "@/lib/revers/champs";
 import { serieDepassee } from "@/lib/domain/draft-series";
+import { readVintedDrafts, type VintedDraft } from "@/lib/extension/bridge";
+import { direPause, garderPause, lirePause, PAUSE_DEFAUT, PAUSES } from "@/lib/extension/serie";
 import { direManque } from "@/lib/revers/etapes";
 import type { Piece } from "@/lib/revers/piece";
 import { plural } from "@/lib/text/plural";
 import { moveItem } from "../articles/status-actions";
 import { Brouillon } from "./brouillon";
-import { VINTED_SELL_URL } from "@/lib/extension/listing";
-import { askExtension, readVintedDrafts, toJpegDataUrl, type VintedDraft, shopForExtension } from "@/lib/extension/bridge";
-import { useExtension } from "@/components/extension/use-extension";
-import { loadVintedListing } from "./serie-actions";
 
-export interface SeriesItem extends Pick<Piece, "id" | "code" | "numero" | "titre" | "taille" | "prix" | "champ" | "img" | "aDetourer"> {
+export interface SeriesItem extends Pick<Piece, "id" | "code" | "numero" | "titre" | "taille" | "prix" | "img" | "mini"> {
   /** Ce qui manque encore : l'article part quand même, Vinted gardera un brouillon incomplet. */
   missing?: string[];
 }
 
-/** Ce que l'extension garde de la série (voir pli-bridge.js). */
-interface ExtSeries {
-  id: string;
-  codes: string[];
-  total: number;
-  index: number;
-  stopped: boolean;
-  pauseSec?: number;
-}
-
-const STORE = "pli-serie-brouillons";
-const PAUSE_STORE = "pli-serie-pause";
-/** Pause fixe entre deux brouillons : choisie ici, affichée en compte à rebours dans Vinted. */
-const PAUSES: [number, string][] = [
-  [0, "aucune pause"],
-  [30, "30 secondes"],
-  [60, "1 minute"],
-  [90, "1 minute 30"],
-  [120, "2 minutes"],
-  [180, "3 minutes"],
-  [300, "5 minutes"],
-];
-const PAUSE_DEFAUT = 90;
-const savedPause = () => {
-  // Rien de choisi (null) n'est pas « aucune pause » (0).
-  const brut = window.localStorage.getItem(PAUSE_STORE);
-  const v = brut === null ? NaN : Number(brut);
-  return PAUSES.some(([s]) => s === v) ? v : PAUSE_DEFAUT;
-};
 const sansAbonnement = () => () => {};
-const pauseLabel = (sec: number) => PAUSES.find(([s]) => s === sec)?.[1] ?? `${sec} s`;
-const newSeriesId = () => Math.random().toString(36).slice(2, 10);
-// Lu seulement côté navigateur ; au premier rendu « series » est encore vide, donc rien ne diffère du serveur.
-const savedSeriesId = () => (typeof window === "undefined" ? null : window.localStorage.getItem(STORE));
 
 /**
- * Série de brouillons : vous choisissez les articles, Vendia les passe à l'extension UN PAR UN.
- * Pour chaque article, Vinted se remplit et c'est VOUS qui cliquez « Sauvegarder le brouillon » ;
- * l'article suivant s'ouvre alors tout seul. Aucun clic automatique sur un bouton de Vinted.
+ * À publier : on coche les articles, Vendia les passe à l'extension un par un, et Vinted se remplit.
+ * Ce sont des brouillons : la personne les relit et clique elle-même sur « Ajouter ».
  */
-export function DraftSeries({ items, noPhoto = 0 }: { items: SeriesItem[]; noPhoto?: number }) {
+export function DraftSeries({ items, noPhoto = 0, coches = [] }: { items: SeriesItem[]; noPhoto?: number; coches?: string[] }) {
   const ext = useExtension();
-  // Rien n'est coché d'avance : on publie ceux qu'on choisit, les autres attendent.
-  const [picked, setPicked] = useState<Set<string>>(new Set());
-  const [series, setSeries] = useState<ExtSeries | null>(null);
-  const [mine, setMine] = useState<string | null>(savedSeriesId);
-  const pauseGardee = useSyncExternalStore(sansAbonnement, savedPause, () => PAUSE_DEFAUT);
+  const envoi = useEnvoi();
+  // Rien n'est coché d'avance, sauf ce qu'on a choisi dans le tableau des articles.
+  const [picked, setPicked] = useState<Set<string>>(() => new Set(coches));
+  const pauseGardee = useSyncExternalStore(sansAbonnement, lirePause, () => PAUSE_DEFAUT);
   const [pauseChoisie, setPauseSec] = useState<number | null>(null);
   const pauseSec = pauseChoisie ?? pauseGardee;
-  const [preparing, setPreparing] = useState<string | null>(null);
-  const [problem, setProblem] = useState<string | null>(null);
-  const sent = useRef<string | null>(null);
+  const [probleme, setProbleme] = useState<string | null>(null);
   const [summary, setSummary] = useState<Record<string, VintedDraft> | null>(null);
 
-  const titleOf = useCallback((code: string) => items.find((i) => i.code === code)?.titre ?? code, [items]);
-
-  /** Prépare l'article n° index de la série et le passe à l'extension. */
-  const sendItem = useCallback(async (s: ExtSeries) => {
-    const key = `${s.id}:${s.index}`;
-    if (sent.current === key) return;
-    sent.current = key;
-    const code = s.codes[s.index];
-    const nom = `« ${titleOf(code)} »`;
-    setProblem(null);
-    try {
-      setPreparing(`Préparation de ${nom}…`);
-      const data = await loadVintedListing(code);
-      if (!data) throw new Error(`${nom} introuvable dans Vendia`);
-      const photos: string[] = [];
-      for (const [i, url] of data.photoUrls.entries()) {
-        setPreparing(`Préparation de ${nom} : photo ${i + 1}/${data.photoUrls.length}…`);
-        photos.push(await toJpegDataUrl(url));
-      }
-      const answer = await askExtension<{ type: string; message?: string }>(
-        // Brouillon enregistré tout seul, même incomplet, puis article suivant : la série ne s'arrête pas.
-        { type: "listing", autoFill: true, draft: true, series: { id: s.id, index: s.index, total: s.total }, listing: { ...data.listing, photos }, shop: await shopForExtension() },
-        ["stored", "error"],
-        5000,
-      );
-      if (!answer || answer.type === "error") throw new Error(answer?.message ?? "l’extension n’a pas répondu");
-    } catch (e) {
-      sent.current = null;
-      setProblem(e instanceof Error ? e.message : "erreur inconnue");
-    } finally {
-      setPreparing(null);
-    }
-  }, [titleOf]);
-
-  // L'extension prévient à chaque brouillon enregistré : on prépare le suivant.
-  useEffect(() => {
-    const onMessage = (event: MessageEvent) => {
-      if (event.source !== window || event.data?.source !== "pli-extension" || event.data.type !== "series") return;
-      const s = event.data.series as ExtSeries | null;
-      setSeries(s);
-    };
-    window.addEventListener("message", onMessage);
-    // Au chargement : une série en cours ou arrêtée sur ce PC ?
-    askExtension<{ type: string; series: ExtSeries | null }>({ type: "series-get" }, ["series"], 1500).then((r) => r && setSeries(r.series));
-    return () => window.removeEventListener("message", onMessage);
-  }, []);
-
-  const ours = series && mine && series.id === mine && !serieDepassee(series, items.map((i) => i.code)) ? series : null;
-  const running = !!ours && !ours.stopped && ours.index < ours.total;
-
-  const finished = !!ours && ours.index >= ours.total;
+  const titleOf = (code: string) => items.find((i) => i.code === code)?.titre ?? envoi.nomDe(code) ?? code;
+  // Une série dont tous les articles sont déjà en vente ou vendus ne compte plus.
+  const ours = envoi.serie && !serieDepassee(envoi.serie, items.map((i) => i.code)) ? envoi.serie : null;
+  const running = !!ours && envoi.enCours;
+  const finished = !!ours && envoi.finie;
   useEffect(() => {
     if (finished && ours) void readVintedDrafts(ours.codes).then(setSummary);
   }, [finished, ours]);
 
-  useEffect(() => {
-    if (ours && running && sent.current !== null && sent.current !== `${ours.id}:${ours.index}`) void sendItem(ours);
-  }, [ours, running, sendItem]);
-
-  /** Lance (ou relance) la série. L'onglet Vinted s'ouvre pendant le clic, sinon Chrome le bloque. */
-  async function start(codes: string[], index: number, id?: string) {
-    const tab = window.open(VINTED_SELL_URL, "_blank");
-    const seriesId = id ?? newSeriesId();
-    window.localStorage.setItem(STORE, seriesId);
-    setMine(seriesId);
-    const r = await askExtension<{ type: string; series: ExtSeries | null }>(
-      { type: "series-start", series: { id: seriesId, codes, index, pauseSec } },
-      ["series"],
-      3000,
-    );
-    if (!r?.series) {
-      tab?.close();
-      setProblem("l’extension n’a pas répondu : rechargez cette page, puis réessayez");
-      return;
-    }
-    setSeries(r.series);
-    sent.current = null;
-    await sendItem(r.series);
-  }
-
-  async function stop() {
-    const r = await askExtension<{ type: string; series: ExtSeries | null }>({ type: "series-stop" }, ["series"], 2000);
-    if (r) setSeries(r.series);
-  }
+  const start = (codes: string[], index: number, id?: string) => void envoi.lancer(codes.map((code) => ({ code, titre: titleOf(code) })), index, id);
 
   /** Il a publié ses brouillons sur Vinted : on note tout en vente ici, avec un retour en arrière. */
   const router = useRouter();
@@ -171,7 +59,7 @@ export function DraftSeries({ items, noPhoto = 0 }: { items: SeriesItem[]; noPho
     setNotant(true);
     const erreurs = (await Promise.all(ids.map((id) => moveItem(id, "publie")))).filter((r) => r.error).length;
     setNotant(false);
-    if (erreurs) return setProblem(`${plural(erreurs, "article(s)")} non notés en vente, réessayez`);
+    if (erreurs) return setProbleme(`${plural(erreurs, "article(s)")} non notés en vente, réessayez`);
     oublier();
     router.refresh();
     dire(`${plural(ids.length, "article(s)")} en vente`, async () => {
@@ -180,10 +68,10 @@ export function DraftSeries({ items, noPhoto = 0 }: { items: SeriesItem[]; noPho
     });
   }
   function oublier() {
-    window.localStorage.removeItem(STORE);
-    setMine(null);
+    envoi.oublier();
     setSummary(null);
-    sent.current = null;
+    setProbleme(null);
+    setPicked(new Set());
   }
 
   const [vu, setVu] = useState<string | null>(null);
@@ -226,7 +114,7 @@ export function DraftSeries({ items, noPhoto = 0 }: { items: SeriesItem[]; noPho
           {finished
             ? "Les brouillons sont dans votre compte Vinted. Relisez-les et cliquez sur « Ajouter ». Ensuite, dites-le ici."
             : running
-              ? "Gardez cette page ouverte et ne touchez pas à l’onglet Vinted. Rien n’est publié."
+              ? "Gardez Vendia ouvert et ne touchez pas à l’onglet Vinted. Vous pouvez changer de page ici. Rien n’est publié."
               : horsPc
                 ? "Vendia remplit, vous relisez et vous publiez. Rien ne part sans vous."
                 : "Cochez ceux que vous voulez publier maintenant, les autres attendent. Vendia remplit Vinted, vous relisez et vous publiez."}
@@ -263,9 +151,7 @@ export function DraftSeries({ items, noPhoto = 0 }: { items: SeriesItem[]; noPho
                       />
                     ) : null}
                     <button type="button" className="rv-ligne" onClick={() => setVu(i.code)} aria-pressed={montre?.code === i.code}>
-                      <span className="rv-c rv-revers" style={{ ...teinte(i.champ), "--f": fait ? "24px" : "0px", "--rev": "var(--color-ink)" } as React.CSSProperties}>
-                        <Vetement piece={i} />
-                      </span>
+                      <Vignette src={i.mini} className={cn("rv-revers", fait && "rv-fait")} />
                       <span className="rv-n">
                         {i.titre}
                         <small>
@@ -325,10 +211,10 @@ export function DraftSeries({ items, noPhoto = 0 }: { items: SeriesItem[]; noPho
               <i style={{ transform: `scaleX(${ours.index / ours.total})` }} />
             </div>
             <div className="rv-suivre">
-              <Button type="button" onClick={stop}>
+              <Button type="button" onClick={() => void envoi.arreter()}>
                 Arrêter la série
               </Button>
-              <span aria-live="polite">{preparing ?? (ours.pauseSec ? `Une pause de ${pauseLabel(ours.pauseSec)} entre deux, le compte à rebours est dans Vinted.` : "Le suivant s’ouvre tout seul.")}</span>
+              <span aria-live="polite">{envoi.preparation ?? (ours.pauseSec ? `Une pause de ${direPause(ours.pauseSec)} entre deux, le compte à rebours est dans Vinted.` : "Le suivant s’ouvre tout seul.")}</span>
               <button type="button" className="rv-lien" onClick={() => start(ours.codes, ours.index, ours.id)}>
                 Rien ne bouge ? Rouvrir Vinted
               </button>
@@ -345,7 +231,7 @@ export function DraftSeries({ items, noPhoto = 0 }: { items: SeriesItem[]; noPho
                 value={pauseSec}
                 onChange={(e) => {
                   setPauseSec(Number(e.target.value));
-                  window.localStorage.setItem(PAUSE_STORE, e.target.value);
+                  garderPause(Number(e.target.value));
                 }}
               >
                 {PAUSES.map(([sec, label]) => (
@@ -358,9 +244,9 @@ export function DraftSeries({ items, noPhoto = 0 }: { items: SeriesItem[]; noPho
             {chosen.length > 1 ? <span>Environ {minutes} min en tout.</span> : null}
           </div>
         )}
-        {problem ? (
+        {(probleme ?? envoi.panne) ? (
           <p role="alert" className="mt-4! font-bold text-danger">
-            Problème : {problem}.
+            Problème : {probleme ?? envoi.panne}.
           </p>
         ) : null}
       </div>

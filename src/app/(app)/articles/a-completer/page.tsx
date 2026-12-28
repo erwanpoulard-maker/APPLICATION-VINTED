@@ -2,7 +2,6 @@ import { Suspense } from "react";
 import { EmptyState, Skeleton } from "@/components/ui/empty-state";
 import { PageHeader } from "@/components/ui/page-header";
 import { listItemsToComplete } from "@/lib/data/completion";
-import { vuesParId } from "@/lib/revers/vues";
 import { CompletionBoard } from "./completion-board";
 
 export const metadata = { title: "Articles à compléter" };
@@ -22,8 +21,8 @@ export default function CompletePage() {
 }
 
 async function Board() {
-  const [rows, vues] = await Promise.all([listItemsToComplete(), vuesParId()]);
+  const rows = await listItemsToComplete();
   if (rows === null) return <EmptyState title="Base de données non branchée" />;
   if (!rows.length) return <EmptyState title="Aucun article en stock" />;
-  return <CompletionBoard rows={rows} vues={vues} />;
+  return <CompletionBoard rows={rows} />;
 }

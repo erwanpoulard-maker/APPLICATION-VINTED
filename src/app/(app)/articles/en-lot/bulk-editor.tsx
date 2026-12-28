@@ -9,8 +9,7 @@ import { formatCents, parseEurosToCents } from "@/lib/money";
 import { STOCK_VIEWS } from "@/lib/domain/stages";
 import { CONDITION_LABELS, type ItemCondition, type ItemStatus } from "@/lib/domain/status";
 import type { PriceOp } from "@/lib/domain/bulk-edit";
-import { Vignette } from "@/components/revers/vignette";
-import type { Vue } from "@/lib/revers/vues";
+import { Vignette } from "@/components/revers/photo";
 import { useSupprimer } from "../supprimer";
 import { bulkEdit, type BulkInput } from "./actions";
 
@@ -28,10 +27,10 @@ export interface BulkItem {
 
 const STAGES = STOCK_VIEWS.filter((v) => v.id === "tout" || v.id === "creation" || v.id === "vente");
 
-export function BulkEditor({ items, brands, vues = {} }: { items: BulkItem[]; brands: string[]; vues?: Record<string, Vue> }) {
+export function BulkEditor({ items, brands, choisis = [] }: { items: BulkItem[]; brands: string[]; choisis?: string[] }) {
   const [stage, setStage] = useState<string>("tout");
   const [q, setQ] = useState("");
-  const [picked, setPicked] = useState<Set<string>>(new Set());
+  const [picked, setPicked] = useState<Set<string>>(() => new Set(choisis));
   const [priceOp, setPriceOp] = useState<PriceOp>("baisser");
   const [priceVal, setPriceVal] = useState("");
   const [condition, setCondition] = useState<"" | ItemCondition>("");
@@ -207,7 +206,7 @@ export function BulkEditor({ items, brands, vues = {} }: { items: BulkItem[]; br
             <li key={i.id} className={cn("border-b border-line last:border-0", picked.has(i.id) && "bg-pin-soft")}>
               <label className="flex cursor-pointer items-center gap-4 py-2.5 pr-3">
                 <input type="checkbox" checked={picked.has(i.id)} onChange={() => toggle(i.id)} className="size-5 shrink-0" />
-                <Vignette vue={vues[i.id]} secours={i.thumbUrl} />
+                <Vignette src={i.thumbUrl} />
                 <span className="flex min-w-0 flex-1 flex-col">
                   <span className="line-clamp-2 leading-tight font-bold">{i.title ?? "Article sans titre"}</span>
                   <span className="truncate text-xs text-subtle">

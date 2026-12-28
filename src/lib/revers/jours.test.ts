@@ -1,10 +1,18 @@
 import { describe, expect, it } from "vitest";
-import { direJour, jourDe, parJour } from "./jours";
+import { direJour, jourDe, minuitA, parJour } from "./jours";
 
 describe("jours d'ajout", () => {
   it("compte les jours à l'heure de Paris", () => {
     expect(jourDe("2026-12-27T23:30:00Z")).toBe("2026-12-28");
     expect(jourDe("2026-07-14T21:59:00Z")).toBe("2026-07-14");
+  });
+
+  it("trouve minuit à Paris, l'été comme l'hiver", () => {
+    expect(minuitA("2026-12-28")).toBe("2026-12-27T23:00:00.000Z");
+    expect(minuitA("2026-07-14")).toBe("2026-07-13T22:00:00.000Z");
+    // Les deux jours où l'heure change.
+    expect(minuitA("2026-03-29")).toBe("2026-03-28T23:00:00.000Z");
+    expect(minuitA("2026-10-25")).toBe("2026-10-24T22:00:00.000Z");
   });
 
   it("parle comme on parle", () => {

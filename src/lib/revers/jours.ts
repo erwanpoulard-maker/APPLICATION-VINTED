@@ -24,6 +24,11 @@ export function direJour(jour: string, aujourdhui: string): string {
   return texte.charAt(0).toUpperCase() + texte.slice(1);
 }
 
+const HEURE = new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/Paris", hour: "2-digit", hourCycle: "h23" });
+
+/** Minuit à Paris ce jour-là, en heure universelle : pour compter « aujourd'hui » ou « ce mois-ci » dans la base. */
+export const minuitA = (jour: string): string => new Date(minuit(jour) - Number(HEURE.format(minuit(jour))) * 3_600_000).toISOString();
+
 type Datee = Pick<Piece, "jour" | "n">;
 
 /** Du jour le plus récent au plus ancien ; dans une journée, l'ordre des photos. */

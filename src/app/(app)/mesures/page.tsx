@@ -3,7 +3,6 @@ import Link from "next/link";
 import { EmptyState, Skeleton } from "@/components/ui/empty-state";
 import { IconRuler } from "@/components/ui/icons";
 import { PageHeader } from "@/components/ui/page-header";
-import { vuesParId } from "@/lib/revers/vues";
 import { listItemsForMeasures } from "@/lib/data/queries";
 import { createClient } from "@/lib/supabase/server";
 import { loadSizeGuides } from "@/lib/sizing/for-item";
@@ -28,11 +27,7 @@ export default function MeasuresPage({ searchParams }: PageProps<"/mesures">) {
 
 async function Sheet({ searchParams }: { searchParams: PageProps<"/mesures">["searchParams"] }) {
   const all = (await searchParams).tous === "1";
-  const [everything, guides, vues] = await Promise.all([
-    listItemsForMeasures(false),
-    createClient().then((c) => (c ? loadSizeGuides(c) : null)),
-    vuesParId(),
-  ]);
+  const [everything, guides] = await Promise.all([listItemsForMeasures(false), createClient().then((c) => (c ? loadSizeGuides(c) : null))]);
   const rows = everything && (all ? everything : everything.filter((r) => Object.keys(r.values).length === 0 && (r.fields.length > 0 || !r.category)));
   return (
     <div className="flex flex-col gap-5">
@@ -51,7 +46,7 @@ async function Sheet({ searchParams }: { searchParams: PageProps<"/mesures">["se
           Aucun article en stock n’attend de mesures.
         </EmptyState>
       ) : (
-        <MeasuresSheet rows={rows} guides={guides} vues={vues} />
+        <MeasuresSheet rows={rows} guides={guides} />
       )}
       {everything?.length ? <MeasuresImport items={everything} /> : null}
     </div>

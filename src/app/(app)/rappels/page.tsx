@@ -9,7 +9,6 @@ import { formatCents } from "@/lib/money";
 import { getLifecycleToDo } from "@/lib/data/publishing";
 import { lesNumeros } from "@/lib/data/numeros";
 import { ruleLabel } from "@/lib/domain/lifecycle";
-import { vuesParId } from "@/lib/revers/vues";
 import { LifecycleRow } from "./lifecycle-row";
 import { LifecycleRulesForm } from "./lifecycle-rules-form";
 import { ReminderButtons } from "./reminder-buttons";
@@ -92,7 +91,7 @@ async function ReminderList() {
 
 /** Cycle de vie : Vendia propose une baisse ou une republication, vous la faites sur Vinted, puis vous cliquez. */
 async function Lifecycle() {
-  const [data, vues, { par }] = await Promise.all([getLifecycleToDo(), vuesParId(), lesNumeros()]);
+  const [data, { par }] = await Promise.all([getLifecycleToDo(), lesNumeros()]);
   if (!data) return null;
   return (
     <Card>
@@ -104,7 +103,6 @@ async function Lifecycle() {
           {data.rows.map((r) => (
             <LifecycleRow
               key={`${r.listingId}:${r.proposal.rule.day}`}
-              vue={vues[r.itemId]}
               r={{
                 itemId: r.itemId,
                 code: r.code,

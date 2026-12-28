@@ -2,8 +2,10 @@ import { Suspense } from "react";
 import { Topbar } from "@/components/layout/topbar";
 import { SetupNotice } from "@/components/layout/setup-notice";
 import { isSupabaseConfigured } from "@/lib/supabase/env";
+import { EnvoiVinted } from "@/components/extension/envoi-vinted";
 import { ExtensionBanner } from "@/components/extension/extension-banner";
 import { LabelInbox } from "@/components/extension/label-inbox";
+import { SerieBandeau } from "@/components/extension/serie-bandeau";
 import { VintedAccountWatch } from "@/components/extension/vinted-account-watch";
 import { LiveSync } from "@/components/layout/live-sync";
 import { SectionTabs } from "@/components/layout/section-tabs";
@@ -14,7 +16,7 @@ import { StockBanner } from "@/components/stock/stock-banner";
 
 export default function AppLayout({ children }: LayoutProps<"/">) {
   return (
-    <>
+    <EnvoiVinted>
       <Topbar
         notice={isSupabaseConfigured ? null : <SetupNotice />}
         shop={
@@ -27,6 +29,9 @@ export default function AppLayout({ children }: LayoutProps<"/">) {
       />
       <main>
         <div className="rv-bandeaux">
+          <Suspense fallback={null}>
+            <SerieBandeau />
+          </Suspense>
           {isSupabaseConfigured ? (
             <Suspense fallback={null}>
               <ShopBanner />
@@ -52,6 +57,6 @@ export default function AppLayout({ children }: LayoutProps<"/">) {
           <LiveSync />
         </Suspense>
       ) : null}
-    </>
+    </EnvoiVinted>
   );
 }

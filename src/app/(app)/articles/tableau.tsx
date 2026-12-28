@@ -1,20 +1,18 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { CaseNumero, caseVoisine } from "@/components/revers/numero";
+import { Case, COUPE, useRelire } from "@/components/revers/case";
+import { CaseNumero } from "@/components/revers/numero";
+import { Vignette } from "@/components/revers/photo";
 import { Vendu } from "@/components/revers/vendu";
-import { cn } from "@/components/ui/cn";
 import { Trait } from "@/components/ui/icons";
 import { dire } from "@/components/ui/toast";
 import { cleNumero, comparerNumeros, numerosEnDouble, proposerNumero } from "@/lib/domain/numero";
-import { STATUS_STYLES } from "@/lib/domain/status";
-import { formatCents } from "@/lib/money";
-import { teinte } from "@/lib/revers/champs";
-import { direManque, ETAPES } from "@/lib/revers/etapes";
+import { direManque } from "@/lib/revers/etapes";
 import { direJour, parJour } from "@/lib/revers/jours";
-import type { Piece } from "@/lib/revers/piece";
+import { etiquette, type Piece } from "@/lib/revers/piece";
 import { resteAilleurs } from "@/lib/revers/questions";
 import { plural } from "@/lib/text/plural";
 import { saisir } from "./saisie-actions";
@@ -22,21 +20,6 @@ import { moveItem } from "./status-actions";
 import { useSupprimer } from "./supprimer";
 
 export type Tri = "jour" | "numero";
-
-export const etiquette = (p: Piece) => (p.etape === "vente" && p.statut !== "publie" ? STATUS_STYLES[p.statut].label : p.statut === "expedie" ? "Expédié" : ETAPES.find((e) => e.cle === p.etape)!.un);
-export const euros = (c: number | null) => (c == null ? "" : formatCents(c, { round: true }));
-const COUPE = { error: "Connexion perdue : ce n’est pas enregistré." };
-
-/** Relit la page quand la saisie s'est calmée : quinze numéros d'affilée ne la rechargent pas quinze fois. */
-function useRelire(relire?: () => void) {
-  const router = useRouter();
-  const attente = useRef<ReturnType<typeof setTimeout>>(undefined);
-  useEffect(() => () => clearTimeout(attente.current), []);
-  return () => {
-    clearTimeout(attente.current);
-    attente.current = setTimeout(relire ?? (() => router.refresh()), 700);
-  };
-}
 
 type Tape = { valeur: string | null; avant: string | null };
 
@@ -83,6 +66,9 @@ export function Tableau({
   toutes = pieces,
   aujourdhui,
   tri = "jour",
+  brouillons,
+  coches,
+  cocher,
   relire,
 }: {
   pieces: Piece[];
@@ -90,6 +76,11 @@ export function Tableau({
   toutes?: Piece[];
   aujourdhui: string;
   tri?: Tri;
+  /** Codes des articles déjà en brouillon sur Vinted. */
+  brouillons?: ReadonlySet<string>;
+  /** Les articles cochés (par identifiant), et comment en changer un. Sans eux, pas de cases à cocher. */
+  coches?: ReadonlySet<string>;
+  cocher?: (p: Piece, oui: boolean) => void;
   /** Par défaut, la page se relit après une saisie. */
   relire?: () => void;
 }) {
@@ -109,6 +100,7 @@ export function Tableau({
       <table>
         <thead>
           <tr>
+            {cocher ? <th className="rv-coche" aria-label="Choisir" /> : null}
             <th aria-label="Photo" />
             <th>N°</th>
             <th>Article</th>
@@ -122,7 +114,7 @@ export function Tableau({
           <tbody key={g.jour ?? "tous"}>
             {g.jour ? (
               <tr className="rv-jour">
-                <th colSpan={7} scope="rowgroup">
+                <th colSpan={cocher ? 8 : 7} scope="rowgroup">
                   {direJour(g.jour, aujourdhui)} <span>{plural(g.pieces.length, "article(s)")}</span>
                 </th>
               </tr>
@@ -130,7 +122,16 @@ export function Tableau({
             {g.pieces.map((p) => {
               const numero = numeros.actuels.get(p.id) ?? null;
               return (
-                <Ligne key={p.id} p={p} onVendu={setVend} onSupprimer={enCours ? undefined : () => supprimer([{ id: p.id, enVente: p.etape === "vente" }], relire)} apres={apres}>
+                <Ligne
+                  key={p.id}
+                  p={p}
+                  brouillon={!!brouillons?.has(p.code)}
+                  coche={!!coches?.has(p.id)}
+                  onCoche={cocher ? (oui) => cocher(p, oui) : undefined}
+                  onVendu={setVend}
+                  onSupprimer={enCours ? undefined : () => supprimer([{ id: p.id, enVente: p.etape === "vente" }], relire)}
+                  apres={apres}
+                >
                   <CaseNumero
                     valeur={numero}
                     nom={p.titre}
@@ -149,28 +150,56 @@ export function Tableau({
   );
 }
 
-function Ligne({ p, children, onVendu, onSupprimer, apres }: { p: Piece; children: React.ReactNode; onVendu: (p: Piece) => void; onSupprimer?: () => void; apres: () => void }) {
+function Ligne({
+  p,
+  children,
+  brouillon,
+  coche,
+  onCoche,
+  onVendu,
+  onSupprimer,
+  apres,
+}: {
+  p: Piece;
+  /** La case du numéro. */
+  children: React.ReactNode;
+  brouillon: boolean;
+  coche: boolean;
+  onCoche?: (oui: boolean) => void;
+  onVendu: (p: Piece) => void;
+  onSupprimer?: () => void;
+  apres: () => void;
+}) {
   const router = useRouter();
   const fiche = `/articles/${encodeURIComponent(p.code)}`;
   const ailleurs = p.etape === "finir" ? resteAilleurs(p) : [];
-  const expedier = async () => {
-    const r = await moveItem(p.id, "expedie").catch(() => COUPE);
+  // L'extension a enregistré son brouillon sur Vinted : il reste à le publier là-bas, puis à le dire ici.
+  const enBrouillon = brouillon && (p.etape === "finir" || p.etape === "pret");
+  const passer = async (vers: "expedie" | "publie", retour: "vendu" | "pret", mot: string) => {
+    const r = await moveItem(p.id, vers).catch(() => COUPE);
     if (r.error) return dire(r.error);
-    dire("Noté : expédié.", () => void moveItem(p.id, "vendu").then(apres));
+    dire(mot, () => void moveItem(p.id, retour).then(apres));
     apres();
   };
   return (
     <tr
+      data-coche={coche || undefined}
       onDoubleClick={(e) => {
         if (!(e.target as Element).closest("input,a,button")) router.push(`${fiche}/modifier?retour=/articles`);
       }}
     >
+      {onCoche ? (
+        <td className="rv-coche">
+          {p.etape === "vendu" ? null : (
+            <label>
+              <input type="checkbox" checked={coche} onChange={(e) => onCoche(e.target.checked)} aria-label={`Choisir ${p.titre}`} />
+            </label>
+          )}
+        </td>
+      ) : null}
       <td className="rv-v">
-        <Link href={fiche} style={teinte(p.champ)} tabIndex={-1} aria-hidden="true">
-          {p.mini ? (
-            // eslint-disable-next-line @next/next/no-img-element -- lien signé temporaire vers le stockage privé
-            <img src={p.mini} alt="" loading="lazy" className={cn(p.aDetourer && "rv-pleinphoto")} />
-          ) : null}
+        <Link href={fiche} tabIndex={-1} aria-hidden="true">
+          <Vignette src={p.mini} />
         </Link>
       </td>
       <td className="rv-no">{children}</td>
@@ -186,20 +215,24 @@ function Ligne({ p, children, onVendu, onSupprimer, apres }: { p: Piece; childre
           </small>
         ) : null}
       </td>
-      <Case p={p} champ="taille" valeur={p.taille ?? ""} nom="Taille" classe="rv-tl" apres={apres} />
-      <Case p={p} champ="prix" valeur={euros(p.prix)} nom="Prix" classe="rv-pr" apres={apres} />
-      <td className="rv-st" style={teinte(p.champ)}>
+      <Case p={p} champ="taille" classe="rv-tl" apres={apres} />
+      <Case p={p} champ="prix" classe="rv-pr" apres={apres} />
+      <td className="rv-st">
         <span>
-          <i className={p.etape === "finir" ? "" : "rv-coin"} data-st={p.etape} aria-hidden="true" />
-          {p.statut === "vendu" ? "À expédier" : etiquette(p)}
+          <i className="rv-coin" data-st={p.etape} aria-hidden="true" />
+          {p.statut === "vendu" ? "À expédier" : enBrouillon ? "En brouillon" : etiquette(p)}
         </span>
         {p.etape === "vente" ? (
           <button type="button" className="rv-petit" onClick={() => onVendu(p)}>
             C’est vendu
           </button>
         ) : p.statut === "vendu" ? (
-          <button type="button" className="rv-petit" onClick={() => void expedier()}>
+          <button type="button" className="rv-petit" onClick={() => void passer("expedie", "vendu", "Noté : expédié.")}>
             Colis déposé
+          </button>
+        ) : enBrouillon ? (
+          <button type="button" className="rv-petit" title="Vous avez publié ce brouillon sur Vinted" onClick={() => void passer("publie", "pret", "Noté : en vente.")}>
+            C’est en ligne
           </button>
         ) : null}
       </td>
@@ -211,65 +244,5 @@ function Ligne({ p, children, onVendu, onSupprimer, apres }: { p: Piece; childre
         )}
       </td>
     </tr>
-  );
-}
-
-/** Une case du tableau : on clique, on tape, Entrée passe à la ligne suivante, c'est enregistré. */
-function Case({ p, champ, valeur, nom, classe, apres }: { p: Piece; champ: "taille" | "prix"; valeur: string; nom: string; classe: string; apres: () => void }) {
-  const [texte, setTexte] = useState(valeur);
-  const [connue, setConnue] = useState(valeur);
-  // Ce que la base a gardé en dernier : on n'enregistre pas deux fois la même chose.
-  const [garde, setGarde] = useState(valeur);
-  // La base a changé (autre appareil, annulation) : la case suit, sauf pendant qu'on y écrit.
-  if (valeur !== connue) {
-    setConnue(valeur);
-    setGarde(valeur);
-    setTexte(valeur);
-  }
-
-  const garder = async (nouveau: string, precedent: string) => {
-    const r = await saisir(p.id, champ, nouveau).catch(() => COUPE as Awaited<ReturnType<typeof saisir>>);
-    if (r.error) {
-      setTexte(precedent);
-      return dire(r.error);
-    }
-    const retenu = champ === "prix" ? euros(r.prix ?? null) : (r.texte ?? "");
-    setTexte(retenu);
-    setGarde(retenu);
-    dire(
-      r.etape === "pret" && p.etape === "finir" ? "Enregistré. Cet article est prêt, publiez-le quand vous voulez." : "Enregistré",
-      precedent || champ !== "prix" ? () => void garder(precedent, retenu) : undefined,
-    );
-    apres();
-  };
-
-  return (
-    <td className={classe}>
-      <input
-        className={cn("rv-case rv-nu rv-num", !texte && p.etape !== "vendu" && "rv-vide")}
-        data-k={champ}
-        value={texte}
-        placeholder={p.etape === "vendu" ? "" : `${nom} ?`}
-        aria-label={`${nom} de ${p.titre}`}
-        autoComplete="off"
-        enterKeyHint="next"
-        inputMode={champ === "prix" ? "decimal" : undefined}
-        onFocus={(e) => e.target.select()}
-        onChange={(e) => setTexte(e.target.value)}
-        onBlur={() => {
-          if (texte.trim() !== garde.trim()) void garder(texte, garde);
-        }}
-        onKeyDown={(e) => {
-          const el = e.currentTarget;
-          if (e.key === "Escape") {
-            setTexte(garde);
-            requestAnimationFrame(() => el.blur());
-          }
-          if (!["Enter", "ArrowDown", "ArrowUp"].includes(e.key)) return;
-          e.preventDefault();
-          caseVoisine(el, e.key === "ArrowUp" ? -1 : 1);
-        }}
-      />
-    </td>
   );
 }
