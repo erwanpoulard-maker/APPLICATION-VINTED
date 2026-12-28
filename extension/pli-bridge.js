@@ -16,6 +16,7 @@
     if (area === "local" && changes.pliSeries) reply({ type: "series", series: changes.pliSeries.newValue || null });
     if (area === "local" && changes.pliLabels) reply({ type: "labels-changed" });
     if (area === "local" && changes.pliVintedSeen) reply({ type: "seen-changed" });
+    if (area === "local" && changes.pliCloset) reply({ type: "closet-changed" });
     // Suivi du stock : un relevé vient d'arriver dans Vendia, la page peut se mettre à jour.
     if (area === "local" && changes.pliStock) {
       const before = changes.pliStock.oldValue || {};
@@ -115,6 +116,31 @@
       chrome.storage.local.get("pliVintedSeen").then(({ pliVintedSeen = {} }) => {
         for (const id of data.memberIds) if (pliVintedSeen[id]) pliVintedSeen[id] = { ...pliVintedSeen[id], synced: true };
         chrome.storage.local.set({ pliVintedSeen }).then(() => reply({ type: "seen-done", requestId: data.requestId }));
+      });
+      return;
+    }
+    // Vues et favoris lus sur votre dressing Vinted : Vendia les range, puis les efface d'ici.
+    if (data.type === "closet-get") {
+      chrome.storage.local.get("pliCloset").then(({ pliCloset = {} }) =>
+        reply({
+          type: "closet",
+          requestId: data.requestId,
+          closets: Object.entries(pliCloset).map(([memberId, c]) => ({ memberId, login: c.login || "", at: c.at || 0, items: Object.values(c.items || {}) })),
+        }),
+      );
+      return;
+    }
+    if (data.type === "closet-done" && typeof data.memberId === "string") {
+      const upTo = Number(data.at) || 0;
+      // Annonces qui attendent encore votre réponse dans Vendia (« Marquer en vente »).
+      const keep = new Set(Array.isArray(data.keep) ? data.keep.map(String) : []);
+      chrome.storage.local.get("pliCloset").then(({ pliCloset = {} }) => {
+        const c = pliCloset[data.memberId];
+        // Ce qui a été lu depuis la demande reste, pour le prochain passage.
+        const left = c ? Object.fromEntries(Object.entries(c.items || {}).filter(([id, i]) => i.at > upTo || keep.has(id))) : {};
+        if (Object.keys(left).length) pliCloset[data.memberId] = { ...c, items: left };
+        else delete pliCloset[data.memberId];
+        chrome.storage.local.set({ pliCloset }).then(() => reply({ type: "closet-done", requestId: data.requestId }));
       });
       return;
     }

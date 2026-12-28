@@ -3,6 +3,7 @@ import { Topbar } from "@/components/layout/topbar";
 import { SetupNotice } from "@/components/layout/setup-notice";
 import { isSupabaseConfigured } from "@/lib/supabase/env";
 import { ExtensionBanner } from "@/components/extension/extension-banner";
+import { ClosetInbox } from "@/components/extension/closet-inbox";
 import { LabelInbox } from "@/components/extension/label-inbox";
 import { VintedAccountWatch } from "@/components/extension/vinted-account-watch";
 import { LiveSync } from "@/components/layout/live-sync";
@@ -42,6 +43,7 @@ export default function AppLayout({ children }: LayoutProps<"/">) {
           </Suspense>
           <VintedAccountWatch />
           <LabelInbox />
+          <ClosetInbox />
         </div>
         <SectionTabs />
         {children}

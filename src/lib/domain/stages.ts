@@ -2,7 +2,7 @@ import type { ItemStatus } from "./status";
 
 /**
  * Les quatre parties du stock, telles que l'utilisateur les nomme.
- * L'application ne lit pas Vinted : un article passe d'une partie à l'autre
+ * Vendia n'agit pas sur Vinted : un article passe d'une partie à l'autre
  * quand on clique le bouton de l'étape suivante.
  */
 export type StockView = "tout" | "creation" | "vente" | "a_expedier";

@@ -8,7 +8,7 @@ import { signPhotoPaths } from "./queries";
 
 /**
  * Lectures pour la page Performance : annonces en vente avec leurs vues et
- * favoris (recopiés à la main depuis Vinted), et bilan des ventes.
+ * favoris (lus par l'extension sur son dressing Vinted, ou tapés à la main), et bilan des ventes.
  */
 
 const ON_SALE = STOCK_VIEWS.find((v) => v.id === "vente")!.statuses as ItemStatus[];
