@@ -2,7 +2,7 @@ import { PDFDocument, StandardFonts, degrees, rgb, type PDFFont } from "pdf-lib"
 
 /**
  * Bordereaux groupés, entièrement dans le navigateur (aucun fichier envoyé) :
- * une fiche de préparation (article, bac, bordereau) puis tous les
+ * une fiche de préparation (numéro, article, bordereau) puis tous les
  * bordereaux à la suite, au format d'origine ou réduits en 10 × 15 cm pour
  * une imprimante thermique.
  */
@@ -10,7 +10,7 @@ import { PDFDocument, StandardFonts, degrees, rgb, type PDFFont } from "pdf-lib"
 export interface LabelFile {
   name: string;
   bytes: ArrayBuffer | Uint8Array;
-  item?: { code: string; title: string | null; size: string | null; bin: string | null } | null;
+  item?: { numero: string | null; title: string | null; size: string | null } | null;
 }
 
 const MM = 72 / 25.4;
@@ -75,9 +75,9 @@ export async function mergeLabels(
       }
       const it = file.item;
       page.drawRectangle({ x: 40, y: y - 3, width: 12, height: 12, borderColor: rgb(0.2, 0.2, 0.2), borderWidth: 1 });
-      page.drawText(safeText(bold, `${i + 1}. ${it?.code ?? "?"}`), { x: 60, y, size: 11, font: bold });
-      page.drawText(fit(font, [it?.title ?? "Article non précisé", it?.size].filter(Boolean).join(" · "), 11, 250), { x: 130, y, size: 11, font });
-      page.drawText(fit(bold, `Bac : ${it?.bin ?? "-"}`, 11, 80), { x: 390, y, size: 11, font: bold });
+      // Le numéro écrit sur le vêtement d'abord : c'est lui qu'on cherche en préparant le colis.
+      page.drawText(fit(bold, it?.numero ? `N° ${it.numero}` : "-", 11, 86), { x: 60, y, size: 11, font: bold });
+      page.drawText(fit(font, [it?.title ?? "Article non précisé", it?.size].filter(Boolean).join(" · "), 11, 312), { x: 152, y, size: 11, font });
       page.drawText(fit(font, `bordereau ${i + 1}`, 9, 90), { x: 480, y, size: 9, font, color: rgb(0.35, 0.38, 0.36) });
       y -= 26;
     }

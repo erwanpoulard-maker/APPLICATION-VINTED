@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { describeGarment, lookalikes, mergeInto, moveMany, newGroupFrom, parseGroupNumber, trashMany, mergeWithPrevious, movePhoto, restorePhoto, setMain, shiftPhoto, splitAt, trashPhoto, type GroupingState } from "./group-edit";
+import { describeGarment, lookalikes, mergeInto, moveMany, newGroupFrom, parseGroupNumber, trashMany, mergeWithPrevious, movePhoto, numeroter, restorePhoto, setMain, shiftPhoto, splitAt, trashPhoto, type GroupingState } from "./group-edit";
 
 const state = (): GroupingState => ({
   groups: [
@@ -30,6 +30,15 @@ describe("corrections des groupes", () => {
 
   it("fusionne deux groupes", () => {
     expect(ids(mergeWithPrevious(state(), "b"))).toEqual([["1", "2", "3", "4", "5"]]);
+  });
+
+  it("garde le numéro tapé quand on sépare ou qu'on réunit", () => {
+    const s = numeroter(state(), "a", "1.1");
+    expect(s.groups.map((g) => g.numero)).toEqual(["1.1", undefined]);
+    expect(splitAt(s, "2").groups.map((g) => g.numero)).toEqual(["1.1", undefined, undefined]);
+    expect(mergeWithPrevious(s, "b").groups[0].numero).toBe("1.1");
+    expect(mergeInto(numeroter(state(), "b", "1.2"), "b", "a").groups[0].numero).toBe("1.2");
+    expect(numeroter(s, "a", null).groups[0].numero).toBeNull();
   });
 
   it("met à la corbeille puis restaure au bon endroit", () => {

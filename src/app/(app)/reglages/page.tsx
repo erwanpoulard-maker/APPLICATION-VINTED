@@ -40,14 +40,8 @@ async function SettingsContent() {
       </Card>
 
       <Card>
-        <CardTitle aside="numérotation et rappels">Articles</CardTitle>
-        <div className="flex flex-col gap-4">
-          <p className="m-0 text-sm">
-            <span className="text-subtle">Numéro des articles : </span>
-            <span className="font-bold">{s ? `${s.item_code_prefix}-0001, prochain n° ${s.next_item_number}` : "A-0001"}</span>
-          </p>
-          <ReminderForm initial={s?.reminder_default_days ?? 21} />
-        </div>
+        <CardTitle aside="quand Vendia vous rappelle une annonce">Rappels</CardTitle>
+        <ReminderForm initial={s?.reminder_default_days ?? 21} />
       </Card>
 
       <Card>

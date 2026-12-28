@@ -49,30 +49,13 @@ export function splitCost(totalCents: number, n: number): number[] {
   return Array.from({ length: n }, (_, i) => base + (i < rest ? 1 : 0));
 }
 
-/**
- * Numéros d'articles tapés à la main : « A-0010 à A-0015, A-0020 »,
- * « 10-15 20 », « 10 à 12 ». Renvoie les numéros (entiers), sans doublon.
- */
-export function parseItemNumbers(input: string): number[] {
-  const out = new Set<number>();
-  const text = input.replace(/[A-Za-z]+-?(?=\d)/g, "").replace(/\s+(?:à|a|au)\s+/gi, "-");
-  for (const part of text.split(/[\s,;]+/)) {
-    const m = /^(\d{1,6})(?:-(\d{1,6}))?$/.exec(part.trim());
-    if (!m) continue;
-    const a = Number(m[1]);
-    const b = m[2] ? Number(m[2]) : a;
-    const [lo, hi] = a <= b ? [a, b] : [b, a];
-    if (hi - lo > 2000) continue;
-    for (let n = lo; n <= hi; n++) out.add(n);
-  }
-  return [...out].sort((x, y) => x - y);
-}
-
 // ---------- Livre des recettes ----------
 
 export interface SaleRow {
   soldAt: string;
+  /** Référence permanente de l'article, celle du livre des recettes exporté. */
   code: string;
+  numero?: string | null;
   title: string | null;
   buyer: string | null;
   payment: string;

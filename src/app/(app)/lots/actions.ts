@@ -2,7 +2,9 @@
 
 import { refresh } from "next/cache";
 import { createClient, getCurrentAccountId } from "@/lib/supabase/server";
-import { parseItemNumbers, splitCost } from "@/lib/domain/books";
+import { lesNumeros } from "@/lib/data/numeros";
+import { splitCost } from "@/lib/domain/books";
+import { cleNumero, listeNumeros } from "@/lib/domain/numero";
 import { parseEurosToCents } from "@/lib/money";
 
 const NOT_READY = "La base doit d’abord être mise à jour : passez le fichier ajout-argent.sql dans Supabase (voir le message de la mise à jour).";
@@ -41,18 +43,26 @@ export async function saveLot(_prev: FormState, formData: FormData): Promise<For
   return { saved: true };
 }
 
-/** Rattache des articles au lot d'après leurs numéros (« A-0010 à A-0040 »). */
+/** Rattache des articles au lot d'après leurs numéros (« 1.1 à 1.15 »). Un article vendu a rendu le sien : celui en stock l'emporte. */
 export async function addItemsToLot(_prev: FormState, formData: FormData): Promise<FormState> {
   const c = await ctx();
   if (!c) return { error: "Base de données non branchée." };
   const lotId = String(formData.get("lot_id") ?? "");
-  const numbers = parseItemNumbers(String(formData.get("numbers") ?? ""));
-  if (!numbers.length) return { error: "Tapez des numéros, par exemple « A-0010 à A-0040 » ou « 10-40 »." };
-  const { data, error } = await c.supabase.from("items").update({ lot_id: lotId }).in("item_number", numbers).is("deleted_at", null).select("id");
+  const numeros = listeNumeros(String(formData.get("numbers") ?? ""));
+  if (!numeros.length) return { error: "Tapez des numéros, par exemple « 1.1 à 1.15, 2.3 »." };
+  const { articles } = await lesNumeros();
+  const par = new Map<string, string>();
+  for (const a of [...articles].sort((x, y) => Number(y.vendu) - Number(x.vendu))) {
+    par.set(cleNumero(a.code), a.id);
+    if (a.numero) par.set(cleNumero(a.numero), a.id);
+  }
+  const ids = [...new Set(numeros.flatMap((n) => par.get(cleNumero(n)) ?? []))];
+  if (!ids.length) return { error: "Aucun article ne porte ces numéros." };
+  const { data, error } = await c.supabase.from("items").update({ lot_id: lotId }).in("id", ids).is("deleted_at", null).select("id");
   if (error) return { error: NOT_READY };
   refresh();
   const found = data?.length ?? 0;
-  return { saved: true, info: `${found} article(s) rattaché(s)${found < numbers.length ? ` ; ${numbers.length - found} numéro(s) introuvable(s)` : ""}.` };
+  return { saved: true, info: `${found} article(s) rattaché(s)${found < numeros.length ? ` ; ${numeros.length - found} numéro(s) introuvable(s)` : ""}.` };
 }
 
 export async function removeItemFromLot(itemId: string): Promise<{ error?: string }> {

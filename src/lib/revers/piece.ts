@@ -2,18 +2,24 @@ import type { ItemListRow } from "@/lib/data/queries";
 import { displayStatus, type DisplayStatus, type ItemCondition } from "@/lib/domain/status";
 import { champDe, type Champ } from "./champs";
 import { etapeDe, type Etape } from "./etapes";
+import { jourDe } from "./jours";
 
 /** Un article tel que les grandes scènes le montrent : son image, sa couleur, son étape. */
 export interface Piece {
   id: string;
+  /** Rang de création, qui ne change jamais. */
   n: number;
+  /** Identifiant technique (« A-0012 ») : pour les adresses, pas pour l'écran. */
   code: string;
+  /** Le numéro écrit par la personne sur le vêtement (« 1.15 »), s'il y en a un. */
+  numero: string | null;
+  /** Jour où l'article est entré dans Vendia (« 2026-12-28 »). */
+  jour: string;
   titre: string;
   marque: string | null;
   categorie: string | null;
   categorieKey: string | null;
   taille: string | null;
-  bac: string | null;
   prix: number | null;
   achat: number | null;
   condition: ItemCondition | null;
@@ -33,12 +39,13 @@ export function pieceDe(r: ItemListRow): Piece {
     id: r.id,
     n: r.item_number,
     code: r.code,
+    numero: r.numero,
+    jour: jourDe(r.created_at),
     titre: r.title?.trim() || "Sans titre",
     marque: r.brand,
     categorie: r.category,
     categorieKey: r.categoryKey,
     taille: r.size_label,
-    bac: r.storage_location,
     prix: r.current_price_cents,
     achat: r.purchase_price_cents,
     condition: r.condition,
@@ -51,6 +58,3 @@ export function pieceDe(r: ItemListRow): Piece {
     aDetourer: !r.cutUrl && r.displayPath && r.photoUrl ? { displayPath: r.displayPath, url: r.photoUrl } : null,
   };
 }
-
-/** « Bac A12 » et « bac a12 » s'affichent « A12 » : le mot « bac » est déjà écrit à côté. */
-export const nomBac = (bac: string | null): string | null => (bac ? bac.replace(/^bac\s+(?=\S)/i, "") : null);

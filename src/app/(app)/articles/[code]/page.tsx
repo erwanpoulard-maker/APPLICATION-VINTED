@@ -13,18 +13,21 @@ import { cn } from "@/components/ui/cn";
 import { DetourageAuto } from "@/components/revers/detourage-auto";
 import { champDe, teinte } from "@/lib/revers/champs";
 import { ETAPES, etapeDe } from "@/lib/revers/etapes";
-import { nomBac } from "@/lib/revers/piece";
 import { Action } from "./action";
 import { CopyAll, CopyBlock } from "./copy-block";
-import { Prix, PrixDeLaFiche } from "./prix";
+import { NumeroDeLaFiche } from "./numero";
+import { PremierPrix, Prix, PrixDeLaFiche } from "./prix";
 import { Scene } from "./scene";
+import { dejaPorte, lesNumeros } from "@/lib/data/numeros";
 import { getMinMarginCents } from "@/lib/data/pricing-settings";
+import { proposerNumero } from "@/lib/domain/numero";
 import { listingTexts } from "@/lib/text/item-text";
 import { extensionListingFor } from "@/lib/extension/item-listing";
 import { SendToVinted } from "./send-to-vinted";
 import { ItemShop } from "./item-shop";
 import { LabelLink } from "./label-link";
 import { DuplicateButton } from "./duplicate-button";
+import { SupprimerArticle } from "../supprimer";
 import { MainPhotoOffer } from "../main-photo-offer";
 import { createClient } from "@/lib/supabase/server";
 import { jeanAudience, loadSizeGuides, sizingForItem } from "@/lib/sizing/for-item";
@@ -82,12 +85,13 @@ async function ItemSheet({ params }: { params: PageProps<"/articles/[code]">["pa
   const { item, measures, prices, history, reminders, photos, defects } = data;
   const { title, description, generated, template } = listingTexts(data, templates);
   const forVinted = extensionListingFor(data, templates);
-  const [neighbours, minMargin, sizing, similar, readiness] = await Promise.all([
+  const [neighbours, minMargin, sizing, similar, readiness, numeros] = await Promise.all([
     getItemNeighbours(item.item_number),
     getMinMarginCents(),
     jeanSizing(item, measures),
     getSimilarItems(item.id),
     itemReadiness(item.id, item.status),
+    lesNumeros(),
   ]);
   const status = displayStatus(readyStatus(item.status, readiness ?? undefined), reminders.some((r) => new Date(r.due_at) <= new Date()));
   const toFill = (readiness?.missing ?? []).filter((m) => m !== "photos à compléter");
@@ -102,7 +106,7 @@ async function ItemSheet({ params }: { params: PageProps<"/articles/[code]">["pa
   const toVerify = CREATION_STATUSES.includes(item.status) && item.notes?.startsWith("À vérifier :") ? item.notes.split("\n").slice(1).filter(Boolean) : [];
   const etape = etapeDe(readyStatus(item.status, readiness ?? undefined));
   const modifier = `/articles/${item.code}/modifier`;
-  const bac = nomBac(item.storage_location);
+  const deja = etape === "vendu" ? null : dejaPorte(numeros, item.numero, item.id);
 
   return (
     <PrixDeLaFiche initial={item.current_price_cents}>
@@ -122,8 +126,15 @@ async function ItemSheet({ params }: { params: PageProps<"/articles/[code]">["pa
             <span className={cn("rv-etat rv-revers", etape !== "finir" && "rv-plie")} style={teinte(piece.champ)}>
               {etape === "vente" ? STATUS_STYLES[status].label : status === "expedie" ? "Expédié" : ETAPES.find((e) => e.cle === etape)!.un}
             </span>
-            <span className="rv-num">{item.code}</span>
-            {bac ? <span>Bac {bac}</span> : null}
+            {numeros.pret ? (
+              <NumeroDeLaFiche
+                itemId={item.id}
+                titre={item.title ?? "cet article"}
+                numero={item.numero}
+                idee={proposerNumero(numeros.articles, item.id)}
+                deja={deja && { code: deja.code, titre: deja.titre }}
+              />
+            ) : null}
             <Suspense fallback={null}>
               <ItemShop itemId={item.id} />
             </Suspense>
@@ -145,7 +156,7 @@ async function ItemSheet({ params }: { params: PageProps<"/articles/[code]">["pa
             </div>
           ) : null}
 
-          <section>
+          <section id="prix" className="scroll-mt-[calc(var(--bar)+8px)]">
             <h2>Prix</h2>
             {item.current_price_cents ? (
               <Prix
@@ -160,12 +171,7 @@ async function ItemSheet({ params }: { params: PageProps<"/articles/[code]">["pa
                 }}
               />
             ) : (
-              <p className="mt-2.5">
-                Pas encore de prix.{" "}
-                <Link href={etape === "finir" ? `/articles/finir?d=${encodeURIComponent(item.code)}` : `${modifier}#prix`} className="rv-lien">
-                  Fixer le prix
-                </Link>
-              </p>
+              <PremierPrix itemId={item.id} />
             )}
           </section>
 
@@ -228,7 +234,6 @@ async function ItemSheet({ params }: { params: PageProps<"/articles/[code]">["pa
               <Info nom="Taille" valeur={item.size_label} lien={modifier} />
               <Info nom="État" valeur={item.condition ? CONDITION_LABELS[item.condition] : null} lien={modifier} />
               <Info nom="Couleur" valeur={splitColors(item.color).join(", ") || null} lien={modifier} />
-              <Info nom="Bac" valeur={bac} lien={modifier} />
               <Info nom="Acheté" valeur={item.purchase_price_cents != null ? formatCents(item.purchase_price_cents) : null} sinon="non noté" lien={modifier} />
               <Info nom="Matière" valeur={item.material} sinon="non notée" lien={modifier} grand />
               <Info nom="Catégorie" valeur={resolveCategory(item.categories?.key)?.path ?? item.categories?.vinted_path ?? item.categories?.name} lien={modifier} grand />
@@ -280,8 +285,9 @@ async function ItemSheet({ params }: { params: PageProps<"/articles/[code]">["pa
                 </li>
               ))}
             </ul>
-            <div className="mt-4">
-              <DuplicateButton itemId={item.id} code={item.code} />
+            <div className="mt-4 flex flex-wrap items-center gap-x-6 gap-y-3">
+              <DuplicateButton itemId={item.id} />
+              {etape === "vendu" ? null : <SupprimerArticle itemId={item.id} enVente={etape === "vente"} />}
             </div>
           </section>
 

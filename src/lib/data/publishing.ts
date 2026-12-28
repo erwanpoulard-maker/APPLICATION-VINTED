@@ -227,15 +227,10 @@ export async function getSimilarItems(itemId: string) {
   return findSimilar(target, all);
 }
 
-/** Pour le tableau de bord : combien à publier aujourd'hui, combien d'étapes de cycle de vie. */
+/** Pour l'accueil : les annonces en ligne depuis un moment, à réexaminer. */
 export async function getPublishingSummary() {
-  const [plan, cycle] = await Promise.all([getPublishPlan().catch(() => null), getLifecycleToDo().catch(() => null)]);
-  const today = plan?.plan.days.find((d) => d.isToday);
+  const cycle = await getLifecycleToDo().catch(() => null);
   return {
-    toPublishToday: today?.items.length ?? 0,
-    /** Annonces prêtes (titre, prix, catégorie, photo), quel que soit le statut. */
-    ready: plan?.readyCount ?? 0,
-    time: plan?.settings.publish.time ?? "17:00",
     lifecycle: cycle?.rows.length ?? 0,
     lifecycleItemIds: (cycle?.rows ?? []).map((r) => r.itemId),
   };

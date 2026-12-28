@@ -40,14 +40,14 @@ export function ImportWorkspace({
           <div>
             <h1 className="rv-titre">{crees ? plural(crees, crees > 1 ? "articles créés" : "article créé") : plural(rejoints, rejoints > 1 ? "articles complétés" : "article complété")}</h1>
             <p>
-              {crees && rejoints ? `Et ${plural(rejoints, "article(s)")} déjà là ${rejoints > 1 ? "ont" : "a"} reçu ses photos. ` : ""}Il reste la taille, le prix et le bac. Une question à la fois, ici ou sur votre
-              autre appareil.
+              {crees && rejoints ? `Et ${plural(rejoints, "article(s)")} déjà là ${rejoints > 1 ? "ont reçu leurs" : "a reçu ses"} photos. ` : ""}Rien n’est publié. Le numéro, la taille et le prix se tapent dans
+              le tableau, quand vous voulez.
             </p>
             {result.unsorted ? <p>{plural(result.unsorted, "photo(s)")} sans vêtement {result.unsorted > 1 ? "attendent" : "attend"} dans « Photos à trier ».</p> : null}
           </div>
           <div className="flex flex-wrap items-center gap-x-6 gap-y-3">
-            <ButtonLink href="/articles/finir" variant="primary" className="rv-b">
-              Les finir
+            <ButtonLink href="/articles?vue=tableau" variant="primary" className="rv-b">
+              Remplir le tableau
             </ButtonLink>
             <button
               type="button"
@@ -66,7 +66,6 @@ export function ImportWorkspace({
         <div className="rv-nes">
           {result.items.map((i, k) => (
             <Link key={i.itemId} href={`/articles/${i.code}`} className="rv-revers" style={{ ...teinte(champDe(Number(i.code.split("-").at(-1)) || k)), "--i": k } as React.CSSProperties}>
-              <b>{i.code}</b>
               {/* eslint-disable-next-line @next/next/no-img-element -- photo encore dans le navigateur */}
               {images[k] ? <img src={images[k]} alt="" /> : null}
               <span>

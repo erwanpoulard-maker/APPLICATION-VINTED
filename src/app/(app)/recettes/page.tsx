@@ -121,9 +121,11 @@ async function Books({ searchParams }: { searchParams: PageProps<"/recettes">["s
                       <tr key={`${r.code}-${r.soldAt}`} className="flex flex-wrap items-center gap-x-2.5 gap-y-1 border-t border-line py-2.5 md:table-row md:py-0">
                         <td className="order-1 tabular-nums md:py-3">{dateFmt.format(new Date(r.soldAt))}</td>
                         <td className="order-2 text-xs md:py-3">
-                          <Link href={`/articles/${r.code}`}>{r.code}</Link>
+                          {r.numero ?? ""}
                         </td>
-                        <td className="order-4 w-full truncate md:w-auto md:max-w-[260px] md:py-3">{r.title}</td>
+                        <td className="order-4 w-full truncate md:w-auto md:max-w-[260px] md:py-3">
+                          <Link href={`/articles/${r.code}`}>{r.title ?? "Sans titre"}</Link>
+                        </td>
                         <td className="order-5 md:py-3">
                           <BuyerCell code={r.code} buyer={r.buyer} payment={r.payment} editable={!!sales?.withBuyer} />
                         </td>

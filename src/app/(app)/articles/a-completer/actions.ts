@@ -9,7 +9,7 @@ import { AI_FIELDS, DEFAULT_CONDITION, type ProposalField } from "@/lib/domain/c
 /**
  * Enregistre les propositions de l'IA que le vendeur a gardées pour un article.
  * Seuls les champs que l'IA a le droit de remplir passent, plus son état par
- * défaut (« Très bon état ») ; prix, bac et mesures ne sont jamais touchés ici.
+ * défaut (« Très bon état ») ; prix et mesures ne sont jamais touchés ici.
  */
 export async function applyCompletion(itemId: string, values: Partial<Record<ProposalField, string>>): Promise<{ error?: string; saved?: number }> {
   const supabase = await createClient();

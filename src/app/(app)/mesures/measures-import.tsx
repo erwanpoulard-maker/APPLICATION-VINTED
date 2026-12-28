@@ -6,7 +6,8 @@ import { Button } from "@/components/ui/button";
 import { Card, CardTitle } from "@/components/ui/card";
 import { cn } from "@/components/ui/cn";
 import { MEASURE_LABELS, type MeasureKey } from "@/lib/catalog/vinted";
-import { parseMeasureSheet, type ParsedSheet } from "@/lib/measures/sheet";
+import { cleNumero } from "@/lib/domain/numero";
+import { parseMeasureSheet, trouverArticle, type ParsedSheet } from "@/lib/measures/sheet";
 import type { Row } from "write-excel-file/browser";
 import { saveMeasures } from "./actions";
 import type { MeasureRow } from "./measures-sheet";
@@ -22,7 +23,10 @@ export function MeasuresImport({ items }: { items: MeasureRow[] }) {
   const [parsed, setParsed] = useState<(ParsedSheet & { fileName: string }) | null>(null);
   const [status, setStatus] = useState<Record<number, Status>>({});
   const [busy, setBusy] = useState(false);
-  const byCode = new Map(items.map((i) => [i.code, i]));
+  const lignes = (parsed?.entries ?? []).map((e) => {
+    const r = trouverArticle(e.article, items);
+    return { ...e, ...("article" in r ? { item: r.article, erreur: null } : { item: null, erreur: r.erreur }) };
+  });
 
   const downloadTemplate = async () => {
     const writeExcelFile = (await import("write-excel-file/browser")).default;
@@ -36,7 +40,8 @@ export function MeasuresImport({ items }: { items: MeasureRow[] }) {
       backgroundColor: "#E4E8FF",
     }));
     const rows: Row[] = list.map((i): Row => [
-      { value: i.code },
+      // En texte : le numéro 1.10 doit rester 1.10. Sans numéro (ou porté deux fois), la référence de Vendia.
+      { value: i.numero && list.filter((x) => x.numero && cleNumero(x.numero) === cleNumero(i.numero!)).length === 1 ? i.numero : i.code, type: String },
       { value: i.title ?? "" },
       ...keys.map((k) => (i.fields.some((f) => f.key === k) ? null : { value: "—", backgroundColor: "#EEEEEE", color: "#999999" })),
     ]);
@@ -63,12 +68,12 @@ export function MeasuresImport({ items }: { items: MeasureRow[] }) {
     }
   };
 
-  const ready = (parsed?.entries ?? []).filter((e) => byCode.has(e.code) && e.problems.length === 0 && Object.keys(e.values).length > 0);
+  const ready = lignes.filter((e) => e.item && e.problems.length === 0 && Object.keys(e.values).length > 0);
 
   const saveAll = async () => {
     setBusy(true);
     for (const e of ready) {
-      const item = byCode.get(e.code)!;
+      const item = e.item!;
       const values = Object.fromEntries(Object.entries(e.values).map(([k, v]) => [k, String(v)]));
       const r = await saveMeasures(item.id, values);
       setStatus((s) => ({ ...s, [e.row]: r.error ? { error: r.error } : r.size ? { size: r.size } : "enregistre" }));
@@ -113,14 +118,14 @@ export function MeasuresImport({ items }: { items: MeasureRow[] }) {
             <div className="max-h-[420px] overflow-auto border-t-2 border-ink">
               <table className="w-full border-collapse text-sm">
                 <tbody>
-                  {parsed.entries.map((e) => {
-                    const item = byCode.get(e.code);
+                  {lignes.map((e) => {
+                    const item = e.item;
                     const st = status[e.row];
                     const unused = item ? Object.keys(e.values).filter((k) => !item.fields.some((f) => f.key === k)) : [];
                     return (
                       <tr key={e.row} className="border-b border-line last:border-0">
-                        <td className="px-3 py-1.5 font-mono text-xs">{e.code}</td>
-                        <td className="px-3 py-1.5">{item?.title ?? <span className="text-warn-ink">article introuvable</span>}</td>
+                        <td className="px-3 py-1.5 font-bold">{String(e.article)}</td>
+                        <td className="px-3 py-1.5">{item?.title ?? <span className="text-warn-ink">{e.erreur}</span>}</td>
                         <td className="px-3 py-1.5 text-xs text-muted">
                           {Object.entries(e.values)
                             .map(([k, v]) => `${MEASURE_LABELS[k as MeasureKey]} ${String(v).replace(".", ",")} cm`)

@@ -3,7 +3,7 @@ import { commitSession, uploadWithRetry, type CommitPhoto } from "./commit";
 import type { EditableGroup } from "./group-edit";
 
 /** Faux Supabase en mémoire : juste ce que commitSession utilise. */
-function fakeSupabase() {
+function fakeSupabase({ sansNumero = false } = {}) {
   const tables: Record<string, Record<string, unknown>[]> = {
     account_members: [{ account_id: "acc" }],
     photo_imports: [],
@@ -23,6 +23,8 @@ function fakeSupabase() {
     const filters: ((r: Record<string, unknown>) => boolean)[] = [];
     let single = false;
     const run = () => {
+      if (sansNumero && table === "items" && op !== "select" && "numero" in payload)
+        return { data: null, error: { code: "PGRST204", message: "Could not find the 'numero' column of 'items' in the schema cache" } };
       if (op === "insert" || op === "upsert") {
         const list = Array.isArray(payload) ? payload : [payload];
         const out = list.map((p) => {
@@ -125,6 +127,29 @@ describe("commitSession", () => {
     expect(tables.items).toHaveLength(2);
     expect(tables.photos).toHaveLength(3);
     expect(r.items.every((i) => !i.created)).toBe(true);
+  });
+
+  it("garde le numéro écrit par la personne, et laisse les autres sans numéro", async () => {
+    const { client, tables } = fakeSupabase();
+    const i = input();
+    i.targets[0].group.numero = "1.1";
+    const r = await commitSession(client, i);
+    expect(tables.items.map((x) => x.numero)).toEqual(["1.1", undefined]);
+    expect(r.items.map((x) => x.numero)).toEqual(["1.1", null]);
+    // Relancée avec le deuxième numéro tapé entre-temps : pas de doublon, le numéro arrive.
+    i.targets[1].group.numero = "1.2";
+    await commitSession(client, i);
+    expect(tables.items.map((x) => x.numero)).toEqual(["1.1", "1.2"]);
+  });
+
+  it("crée l'article même si la base n'a pas encore la case du numéro", async () => {
+    const { client, tables } = fakeSupabase({ sansNumero: true });
+    const i = input();
+    i.targets[0].group.numero = "1.1";
+    const r = await commitSession(client, i);
+    expect(r.items).toHaveLength(2);
+    expect(tables.items).toHaveLength(2);
+    expect(tables.photos.every((p) => p.item_id)).toBe(true);
   });
 
   it("rattache à un article saisi avant la séance au lieu d'en créer un", async () => {

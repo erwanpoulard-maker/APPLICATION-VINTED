@@ -24,7 +24,7 @@ export async function fillReplies(data: ItemData, similarText: string | null): P
   const condition = item.condition ? CONDITION_LABELS[item.condition] : null;
   const values = {
     ...itemTemplateValues({
-      code: item.code,
+      numero: item.numero,
       title: item.title,
       type: item.categories?.name ?? null,
       brand: item.brands?.name,

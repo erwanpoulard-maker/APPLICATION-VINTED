@@ -32,13 +32,12 @@ async function Editor() {
       vues={vues}
       items={active.map((i) => ({
         id: i.id,
-        code: i.code,
+        numero: i.numero,
         title: i.title,
         status: i.status,
         brand: i.brand,
         category: i.category,
         size: i.size_label,
-        storage: i.storage_location,
         priceCents: i.current_price_cents,
         thumbUrl: i.thumbUrl,
       }))}

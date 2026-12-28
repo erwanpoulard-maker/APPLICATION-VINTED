@@ -72,7 +72,7 @@ export function StatsSheet({ rows, vues = {} }: { rows: StatsRow[]; vues?: Recor
       const views = parseCount(d.v);
       const favorites = parseCount(d.f);
       if (views === undefined || favorites === undefined) {
-        setMsg({ ok: false, text: `${row.code} : tape seulement des chiffres.` });
+        setMsg({ ok: false, text: `${row.title ?? "Sans titre"} : tapez seulement des chiffres.` });
         return;
       }
       entries.push({ itemId: id, listingId: row.listingId, views: views ?? row.views, favorites: favorites ?? row.favorites });
@@ -123,7 +123,7 @@ export function StatsSheet({ rows, vues = {} }: { rows: StatsRow[]; vues?: Recor
               <span className="flex min-w-0 flex-col gap-0.5">
                 <span className="truncate font-bold">{r.title ?? "Article sans titre"}</span>
                 <span className="text-xs text-subtle">
-                  {r.code} · {formatCents(r.priceCents)}
+                  {formatCents(r.priceCents)}
                   {r.daysOnline != null ? ` · en ligne depuis ${r.daysOnline} j` : ""}
                 </span>
                 <span className="flex flex-wrap items-center gap-2 pt-0.5">

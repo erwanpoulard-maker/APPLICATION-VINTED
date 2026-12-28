@@ -243,3 +243,38 @@ update sourcing_products set item_id = (select id from items where title = 'Arti
 reset role;
 delete from items where title = 'Article du produit';
 select pg_temp.check((select count(*) from sourcing_products where title = 'Vers annonce' and item_id is null) = 1, 'article supprimé : le produit reste');
+
+-- Le numéro écrit par la personne : libre, court, à elle seule ; les étiquettes notées dans « Bac » le deviennent.
+set role authenticated;
+insert into items (account_id, title, numero) values (current_account_id(), 'Numéroté 1', '1.15'), (current_account_id(), 'Numéroté 2', '1.15');
+select pg_temp.check((select count(*) from items where numero = '1.15') = 2, 'deux articles peuvent porter le même numéro');
+do $$ begin
+  update items set numero = ' 1.16' where title = 'Numéroté 1';
+  raise exception 'numéro mal écrit accepté';
+exception when check_violation then raise notice 'ok : espaces autour du numéro refusés';
+end $$;
+do $$ begin
+  update items set numero = repeat('9', 21) where title = 'Numéroté 1';
+  raise exception 'numéro trop long accepté';
+exception when check_violation then raise notice 'ok : numéro trop long refusé';
+end $$;
+insert into items (account_id, title, storage_location, numero) values
+  (current_account_id(), 'Étiquette A1', 'A1', null),
+  (current_account_id(), 'Étiquette A2', ' Bac  a2 ', null),
+  (current_account_id(), 'Bac partagé 1', 'C3', null),
+  (current_account_id(), 'Bac partagé 2', 'c 3', null),
+  (current_account_id(), 'Déjà numéroté', 'A4', '7'),
+  (current_account_id(), 'Étiquette prise', '1.15', null),
+  (current_account_id(), 'Sans étiquette', '  ', null);
+insert into items (account_id, title, storage_location, deleted_at) values (current_account_id(), 'Supprimé', 'A5', now());
+reset role;
+\ir ../migrations/20261228000100_numero_article.sql
+\ir ../migrations/20261228000100_numero_article.sql
+select pg_temp.check((select array_agg(coalesce(numero, '-') order by item_number) from items where title in ('Étiquette A1', 'Étiquette A2', 'Bac partagé 1', 'Bac partagé 2', 'Déjà numéroté', 'Étiquette prise', 'Sans étiquette', 'Supprimé'))
+  = array['A1', 'a2', '-', '-', '7', '-', '-', '-'], 'une étiquette notée dans « Bac » devient le numéro, un bac partagé ou un numéro déjà pris non');
+select pg_temp.check((select count(*) from items where storage_location is not null) = 8, 'les anciens bacs restent dans la base');
+set role authenticated;
+select set_config('request.jwt.claim.sub', '22222222-2222-2222-2222-222222222222', false);
+update items set numero = 'volé' where true;
+reset role;
+select pg_temp.check((select count(*) from items where numero = 'volé' and title like 'Numéroté%') = 0, 'B ne change pas les numéros de A');

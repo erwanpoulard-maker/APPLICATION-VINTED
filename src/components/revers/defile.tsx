@@ -8,6 +8,7 @@ import { cn } from "@/components/ui/cn";
 import { CHAMPS, rgb, teinte } from "@/lib/revers/champs";
 import { direManque, ETAPES, type Etape } from "@/lib/revers/etapes";
 import type { Piece } from "@/lib/revers/piece";
+import { aRepondre } from "@/lib/revers/questions";
 import { formatCents } from "@/lib/money";
 import { borne, calme, mix, telephone } from "@/lib/ui/mouvement";
 import { Tissu, type Etoffe } from "./tissu";
@@ -15,6 +16,8 @@ import { Tissu, type Etoffe } from "./tissu";
 /** Pente du V du logo : tous les biais de Vendia la suivent. */
 const PENTE = 0.425;
 const MONTREES: Etape[] = ["finir", "pret", "vente"];
+/** « Derniers » : les articles ajoutés en dernier, toutes étapes mêlées. */
+const DERNIERS = 12;
 
 const estLevis = (p: Piece) => /^levi/i.test(p.marque ?? "");
 /** Le mot derrière le vêtement. Chez Levi's, le jean plié prend la place du V. */
@@ -27,15 +30,16 @@ function motsDe(p: Piece): string[] {
 }
 
 function action(p: Piece): { href: string; label: string } {
-  if (p.etape === "finir") return { href: `/articles/finir?d=${encodeURIComponent(p.code)}`, label: "Finir cet article" };
-  if (p.etape === "pret") return { href: "/publication", label: "Préparer sur Vinted" };
-  return { href: `/articles/${encodeURIComponent(p.code)}`, label: "Ouvrir la fiche" };
+  const fiche = `/articles/${encodeURIComponent(p.code)}`;
+  // Une photo ou un titre qui manque se règle sur la fiche ; une taille ou un prix, en une question.
+  if (p.etape === "finir" && aRepondre(p.manque).length) return { href: `/articles/finir?d=${encodeURIComponent(p.code)}`, label: "Compléter cet article" };
+  return { href: fiche, label: "Ouvrir la fiche" };
 }
 function phrase(p: Piece): string {
-  const bac = p.bac ? `, bac ${p.bac.replace(/^bac\s+/i, "")}` : "";
-  if (p.etape === "finir") return p.manque.length ? `Il manque ${direManque(p.manque)}.` : "À relire.";
-  if (p.etape === "pret") return `Tout est rempli. ${formatCents(p.prix, { round: true })}${bac}.`;
-  return `En vente à ${formatCents(p.prix, { round: true })}${bac}.`;
+  const numero = p.numero ? `N° ${p.numero}. ` : "";
+  if (p.etape === "finir") return numero + (p.manque.length ? `Il manque ${direManque(p.manque)}.` : "À relire.");
+  if (p.etape === "pret") return `${numero}Prêt, à ${formatCents(p.prix, { round: true })}.`;
+  return `${numero}En vente à ${formatCents(p.prix, { round: true })}.`;
 }
 
 interface Pose {
@@ -45,15 +49,17 @@ interface Pose {
   h: number;
 }
 
-/** L'accueil : vos vêtements défilent en très grand, un aplat de couleur chacun. */
+/** L'accueil : vos vêtements défilent en très grand, un aplat de couleur chacun. `pieces` : les derniers ajoutés d'abord. */
 export function Defile({ pieces }: { pieces: Piece[] }) {
-  const par = (e: Etape) => pieces.filter((p) => p.etape === e);
-  const premiere = MONTREES.find((e) => par(e).length) ?? "finir";
-  const [voulue, setEtape] = useState<Etape>(premiere);
-  const etape = par(voulue).length ? voulue : premiere;
+  const par = (e: Etape | "derniers") => (e === "derniers" ? pieces.slice(0, DERNIERS) : pieces.filter((p) => p.etape === e));
+  const [voulue, setEtape] = useState<Etape | "derniers">("derniers");
+  const etape = par(voulue).length ? voulue : "derniers";
   return (
-    <section className="rv-defile rv-plein" aria-roledescription="défilé" aria-label="Vos articles">
+    <section className="rv-defile" aria-roledescription="défilé" aria-label="Vos articles">
       <div className="rv-etapes" role="group" aria-label="Étape">
+        <button type="button" aria-pressed={etape === "derniers"} onClick={() => setEtape("derniers")}>
+          Derniers
+        </button>
         {MONTREES.map((e) => (
           <button key={e} type="button" aria-pressed={e === etape} disabled={!par(e).length} onClick={() => setEtape(e)}>
             {ETAPES.find((x) => x.cle === e)!.tous} <b>{par(e).length}</b>
@@ -70,8 +76,6 @@ function Scene({ pieces }: { pieces: Piece[] }) {
   const fond = useRef<HTMLDivElement>(null);
   const compte = useRef<HTMLSpanElement>(null);
   const bouger = useRef<(d: number) => void>(() => {});
-  // On commence sur un jean Levi's quand il y en a un : c'est lui qui montre l'idée.
-  const depart = Math.max(0, pieces.findIndex((p) => estLevis(p) && p.champ !== "klein"));
   const memoire = useRef<string | null>(null);
   const liste = useRef(pieces);
   useEffect(() => {
@@ -100,7 +104,7 @@ function Scene({ pieces }: { pieces: Piece[] }) {
     const poses: Pose[] = [];
     let W = 0, H = 0, P = 0, S = 0;
     const reprise = L.findIndex((p) => p.code === memoire.current);
-    const debut = reprise >= 0 ? reprise : depart;
+    const debut = Math.max(0, reprise);
     let pos = debut, cible = debut, vit = 0, raf = 0, fin = 0, temps = 0, der = 0, appui = 0, bouge = 0, roue = 0;
     let prise: { x: number; p: number; t: number; lx: number } | null = null;
     let souris: { x: number; y: number } | null = null;
@@ -360,7 +364,7 @@ function Scene({ pieces }: { pieces: Piece[] }) {
     };
     // `cle` relance la scène quand les vêtements changent, pas à chaque nouveau lien signé.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [cle, depart, router]);
+  }, [cle, router]);
   useEffect(() => monter(), [monter]);
 
   return (
@@ -369,7 +373,7 @@ function Scene({ pieces }: { pieces: Piece[] }) {
         {pieces.map((p, i) => {
           const a = action(p);
           return (
-            <article key={p.code} className="rv-affiche" style={{ ...teinte(p.champ), background: "var(--c)", color: "var(--ct)", visibility: i === depart ? "visible" : "hidden" }}>
+            <article key={p.code} className="rv-affiche" style={{ ...teinte(p.champ), background: "var(--c)", color: "var(--ct)", visibility: i ? "hidden" : "visible" }}>
               {motsDe(p).map((m, k) => (
                 <span key={k} className="rv-mot" aria-hidden="true">
                   {m}
@@ -398,7 +402,7 @@ function Scene({ pieces }: { pieces: Piece[] }) {
             <Trait name="gauche" />
           </button>
           <span ref={compte} className="rv-num">
-            {depart + 1} sur {pieces.length}
+            1 sur {pieces.length}
           </span>
           <button type="button" aria-label="Article suivant" onClick={() => bouger.current(1)}>
             <Trait name="droite" />

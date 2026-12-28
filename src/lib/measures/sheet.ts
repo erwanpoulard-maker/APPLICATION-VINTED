@@ -1,8 +1,9 @@
 import type { MeasureKey } from "@/lib/catalog/vinted";
+import { cleNumero, normaliserNumero } from "@/lib/domain/numero";
 
 /**
  * Lecture d'un tableau de mesures (Excel) : une ligne par article, une colonne
- * « Article » (A-0012, A12 ou 12) puis une colonne par mesure, en cm.
+ * « Article » (le numéro écrit sur le vêtement) puis une colonne par mesure, en cm.
  * Les intitulés sont reconnus avec souplesse (« Largeur aisselles »,
  * « Longueur totale », « Largeur cheville »…).
  */
@@ -41,12 +42,21 @@ export function matchHeader(text: string): "article" | MeasureKey | null {
   return null;
 }
 
-/** « A-0012 », « a12 », « 12 », « A 12 » → « A-0012 ». */
-export function normalizeCode(value: unknown, prefix = "A"): string | null {
-  if (value == null) return null;
-  const m = String(value).trim().toUpperCase().match(/^([A-Z]{1,3})?[\s-]*0*(\d{1,6})$/);
-  if (!m) return null;
-  return `${m[1] ?? prefix}-${m[2].padStart(4, "0")}`;
+/**
+ * Retrouve l'article d'une ligne : par son numéro (« 1.10 »), sinon par la référence des
+ * anciens fichiers (« A-0012 »). Excel réduit le nombre 1,10 à 1,1 : si les deux numéros
+ * existent, on ne devine pas.
+ */
+export function trouverArticle<T extends { code: string; numero: string | null }>(brut: string | number, articles: readonly T[]): { article: T } | { erreur: string } {
+  const cle = cleNumero(normaliserNumero(String(brut)) ?? "");
+  const par = (n: string) => articles.filter((a) => a.numero && cleNumero(a.numero) === n);
+  const trouves = par(cle);
+  const proche = typeof brut === "number" && cle.includes(".") ? par(`${cle}0`) : [];
+  if (trouves.length && proche.length) return { erreur: `${cle} ou ${cle}0 ? Mettez la colonne « Article » au format Texte` };
+  const tous = [...trouves, ...proche];
+  if (tous.length > 1) return { erreur: `deux articles portent le numéro ${cle}` };
+  const article = tous[0] ?? articles.find((a) => cleNumero(a.code) === cle);
+  return article ? { article } : { erreur: "article introuvable" };
 }
 
 /** « 52 », « 52,5 », « 52.5 cm » → 52,5 ; vide → null ; illisible → NaN. */
@@ -62,7 +72,8 @@ export function parseCm(value: unknown): number | null {
 export interface SheetEntry {
   /** Numéro de ligne dans le fichier (1 = première ligne). */
   row: number;
-  code: string;
+  /** La case « Article » telle qu'elle est écrite. */
+  article: string | number;
   values: Partial<Record<MeasureKey, number>>;
   /** Cellules illisibles, à corriger dans le fichier. */
   problems: string[];
@@ -107,9 +118,7 @@ export function parseMeasureSheet(rows: unknown[][]): ParsedSheet {
     const row = rows[r];
     const raw = row[articleCol];
     if (raw == null || String(raw).trim() === "") continue;
-    const code = normalizeCode(raw);
     const problems: string[] = [];
-    if (!code) problems.push(`numéro d’article illisible : « ${String(raw)} »`);
     const values: SheetEntry["values"] = {};
     for (const c of columns) {
       const v = parseCm(row[c.index]);
@@ -117,7 +126,7 @@ export function parseMeasureSheet(rows: unknown[][]): ParsedSheet {
       if (Number.isNaN(v)) problems.push(`${c.header} : « ${String(row[c.index])} » illisible`);
       else values[c.key] = v;
     }
-    entries.push({ row: r + 1, code: code ?? String(raw), values, problems });
+    entries.push({ row: r + 1, article: typeof raw === "number" ? raw : String(raw).trim(), values, problems });
   }
   return { columns, ignoredHeaders: ignored, entries };
 }

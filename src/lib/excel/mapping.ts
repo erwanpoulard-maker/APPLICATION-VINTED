@@ -23,7 +23,6 @@ export type ItemField =
   | "color"
   | "material"
   | "condition"
-  | "storage_location"
   | "purchase_price_cents"
   | "purchase_date"
   | "purchase_source"
@@ -72,7 +71,6 @@ const SYNONYMS: { field: ItemField; transform: Transform; words: string[] }[] = 
   { field: "color", transform: "text", words: ["couleur", "couleurs", "color", "colour", "coloris"] },
   { field: "material", transform: "text", words: ["matiere", "matieres", "composition", "tissu", "material"] },
   { field: "condition", transform: "text", words: ["etat", "condition", "etat article", "usure"] },
-  { field: "storage_location", transform: "text", words: ["emplacement", "rangement", "bac", "stockage", "localisation", "etagere", "carton"] },
   { field: "purchase_price_cents", transform: "euros_to_cents", words: ["prix achat", "prix d achat", "achat", "cout", "cout achat", "pa", "prix de revient"] },
   { field: "purchase_date", transform: "date", words: ["date achat", "date d achat", "achete le", "date"] },
   { field: "purchase_source", transform: "text", words: ["source", "provenance", "fournisseur", "lieu achat", "origine"] },

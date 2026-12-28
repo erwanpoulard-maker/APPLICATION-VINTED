@@ -2,7 +2,8 @@
 
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { activeAccountId } from "@/lib/supabase/active-account";
-import type { Database } from "@/lib/supabase/database.types";
+import { colonneAbsente } from "@/lib/supabase/colonnes";
+import type { Database, TablesInsert } from "@/lib/supabase/database.types";
 import { photoExtension, type PhotoVersions } from "./decode";
 import type { ResolvedDate, RawExifDates } from "./exif-date";
 import type { EditableGroup, GroupingState } from "./group-edit";
@@ -43,6 +44,7 @@ export interface CommitTarget {
 export interface CommittedItem {
   itemId: string;
   code: string;
+  numero: string | null;
   title: string | null;
   photoCount: number;
   created: boolean;
@@ -137,7 +139,7 @@ export async function commitSession(
       thumb_bytes: p.versions.thumb.size,
     };
     let { error } = await supabase.from("photos").insert(viewColumn ? { ...row, view: viewOf.get(sha) ?? null } : row);
-    if (error && viewColumn && isMissingColumn(error)) {
+    if (error && viewColumn && colonneAbsente(error)) {
       viewColumn = false;
       ({ error } = await supabase.from("photos").insert(row));
     }
@@ -179,33 +181,36 @@ export async function commitSession(
       const categoryId = categoryKey ? await ensureCategory(supabase, accountId, categoryKey) : null;
       const title = info?.title?.trim() || garmentTitle(info) || `Vêtement du ${new Date().toLocaleDateString("fr-FR")}`;
       const sizeLabel = matchSize(categoryKey, info?.size);
-      const { data: item, error } = await supabase
-        .from("items")
-        .insert({
-          account_id: accountId,
-          status: "brouillon",
-          // Son choix de vendeur : « Très bon état » par défaut, il le change article par article.
-          condition: "tres_bon",
-          title,
-          // La description reste automatique : elle reprendra les mesures saisies plus tard.
-          presentation: info?.details ?? null,
-          brand_id: brandId,
-          category_id: categoryId,
-          // « M » lu sur l'étiquette → « M / 38 / 10 » comme sur Vinted.
-          size_label: sizeLabel,
-          color: info?.color ? splitColors(info.color).join(", ") || info.color : null,
-          material: info?.material ?? null,
-          notes: info?.distinctive ? `Repéré sur les photos : ${info.distinctive}` : null,
-        })
-        .select("id")
-        .single();
+      const fiche: TablesInsert<"items"> = {
+        account_id: accountId,
+        status: "brouillon",
+        // Son choix de vendeur : « Très bon état » par défaut, il le change article par article.
+        condition: "tres_bon",
+        title,
+        // La description reste automatique : elle reprendra les mesures saisies plus tard.
+        presentation: info?.details ?? null,
+        brand_id: brandId,
+        category_id: categoryId,
+        // « M » lu sur l'étiquette → « M / 38 / 10 » comme sur Vinted.
+        size_label: sizeLabel,
+        color: info?.color ? splitColors(info.color).join(", ") || info.color : null,
+        material: info?.material ?? null,
+        notes: info?.distinctive ? `Repéré sur les photos : ${info.distinctive}` : null,
+      };
+      const creer = (values: TablesInsert<"items">) => supabase.from("items").insert(values).select("id").single();
+      let { data: item, error } = await creer(group.numero ? { ...fiche, numero: group.numero } : fiche);
+      // Base sans la case « numero » : l'article est créé quand même, son numéro se tapera plus tard.
+      if (group.numero && colonneAbsente(error)) ({ data: item, error } = await creer(fiche));
       if (error || !item) throw new CommitError(`${label} : l’article n’a pas pu être créé.`);
       itemId = item.id;
       created = true;
       if (info?.defects.length) {
-        await supabase.from("item_defects").insert(info.defects.map((description) => ({ item_id: item.id, description })));
+        await supabase.from("item_defects").insert(info.defects.map((description) => ({ item_id: itemId!, description })));
       }
     }
+
+    // Séance relancée : l'article existe déjà, il prend le numéro tapé entre-temps.
+    if (!created && !target.itemId && group.numero) await supabase.from("items").update({ numero: group.numero }).eq("id", itemId);
 
     // Article déjà enregistré avec des photos : les nouvelles s'ajoutent à la
     // fin, sa photo principale ne change pas.
@@ -218,7 +223,7 @@ export async function commitSession(
       const patch = { item_id: itemId, state: "attribuee" as const, sort_order: offset + i };
       const sha = group.photoIds[i];
       let { error } = await supabase.from("photos").update(viewColumn && viewOf.has(sha) ? { ...patch, view: viewOf.get(sha)! } : patch).eq("id", photoId);
-      if (error && viewColumn && isMissingColumn(error)) {
+      if (error && viewColumn && colonneAbsente(error)) {
         viewColumn = false;
         ({ error } = await supabase.from("photos").update(patch).eq("id", photoId));
       }
@@ -231,7 +236,7 @@ export async function commitSession(
       .select("id, code, title")
       .single();
     for (const sha of group.photoIds) existing.set(sha, { id: existing.get(sha)!.id, item_id: itemId });
-    items.push({ itemId, code: item?.code ?? "", title: item?.title ?? null, photoCount: photoIds.length, created });
+    items.push({ itemId, code: item?.code ?? "", numero: target.itemId ? null : (group.numero ?? null), title: item?.title ?? null, photoCount: photoIds.length, created });
   }
 
   for (const sha of input.unplaced) {
@@ -241,10 +246,6 @@ export async function commitSession(
 
   await supabase.from("photo_imports").update({ status: "termine", processed_count: done, finished_at: new Date().toISOString() }).eq("id", imp.id);
   return { items, unsorted: input.unplaced.length };
-}
-
-function isMissingColumn(error: { code?: string; message?: string }): boolean {
-  return error.code === "PGRST204" || error.code === "42703" || /column/i.test(error.message ?? "");
 }
 
 async function batchKeyOf(ids: string[]): Promise<string> {

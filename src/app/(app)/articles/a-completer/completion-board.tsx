@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/components/ui/cn";
+import { designer } from "@/lib/domain/numero";
 import { suggestionsFor, type ProposalField, type Suggestion } from "@/lib/domain/completion";
 import type { CompletionRow } from "@/lib/data/completion";
 import { Vignette } from "@/components/revers/vignette";
@@ -115,7 +116,7 @@ export function CompletionBoard({ rows, vues = {} }: { rows: CompletionRow[]; vu
         targets.slice(i).forEach((t) => setPhase(t.id, null));
         break;
       }
-      setProgress({ done: i, total: targets.length, current: r.code });
+      setProgress({ done: i, total: targets.length, current: r.title ?? "Sans titre" });
       setPhase(r.id, { kind: "lecture" });
       const res = await readPhotos(r.id);
       if (!res.proposal) {
@@ -298,7 +299,7 @@ function Row({
           disabled={!ask || disabled}
           onChange={onToggle}
           title={why ?? undefined}
-          aria-label={`Faire relire ${r.code} par l’IA`}
+          aria-label={`Faire relire ${designer({ numero: r.numero, titre: r.title })} par l’IA`}
           className="mt-5 size-5 shrink-0"
         />
         <Vignette vue={vue} secours={r.thumbUrl} />
@@ -307,7 +308,7 @@ function Row({
             <Link href={`/articles/${r.code}/modifier`} className="font-bold no-underline hover:underline">
               {r.title ?? "Sans titre"}
             </Link>
-            <span className="text-xs text-subtle">{r.code}</span>
+            {r.numero ? <span className="text-xs text-subtle">N° {r.numero}</span> : null}
           </span>
           {r.category ? <span className="truncate text-xs text-subtle">{r.category}</span> : null}
           <span className="flex flex-wrap gap-x-5 gap-y-0.5 text-sm">

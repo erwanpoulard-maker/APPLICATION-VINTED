@@ -20,6 +20,8 @@ export interface EditableGroup {
    * rephotographié). undefined = choix par défaut, null = nouvel article.
    */
   targetItemId?: string | null;
+  /** Le numéro que la personne a écrit sur ce vêtement (« 1.15 »), tapé pendant l'import. */
+  numero?: string | null;
 }
 
 export interface GroupingState {
@@ -93,6 +95,7 @@ export function mergeWithPrevious(state: GroupingState, key: string): GroupingSt
     ...prev,
     photoIds: [...prev.photoIds, ...cur.photoIds],
     info: prev.info ?? cur.info,
+    numero: prev.numero ?? cur.numero,
     views: { ...cur.views, ...prev.views },
   });
   const groups = [...state.groups];
@@ -135,6 +138,11 @@ export function setMain(state: GroupingState, photoId: string): GroupingState {
   };
 }
 
+/** Note le numéro écrit sur un vêtement (null = pas de numéro). Les photos ne bougent pas. */
+export function numeroter(state: GroupingState, key: string, numero: string | null): GroupingState {
+  return { ...state, groups: state.groups.map((g) => (g.key === key ? { ...g, numero } : g)) };
+}
+
 /** Résumé lisible d'un vêtement reconnu : « T-shirt noir · Bisbee · taille M ». */
 export function describeGarment(info: GarmentInfo | undefined): string | null {
   if (!info) return null;
@@ -151,7 +159,7 @@ export function mergeInto(state: GroupingState, fromKey: string, intoKey: string
   const from = state.groups.find((g) => g.key === fromKey);
   const into = state.groups.find((g) => g.key === intoKey);
   if (!from || !into || from === into) return state;
-  const merged = touched({ ...into, photoIds: [...into.photoIds, ...from.photoIds], info: into.info ?? from.info, views: { ...from.views, ...into.views } });
+  const merged = touched({ ...into, photoIds: [...into.photoIds, ...from.photoIds], info: into.info ?? from.info, numero: into.numero ?? from.numero, views: { ...from.views, ...into.views } });
   return { ...state, groups: state.groups.filter((g) => g.key !== fromKey).map((g) => (g.key === intoKey ? merged : g)) };
 }
 

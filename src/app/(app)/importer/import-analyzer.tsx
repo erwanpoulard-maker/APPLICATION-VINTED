@@ -48,7 +48,7 @@ import { clearDraft, loadDraft, saveDraft, type ImportDraft } from "@/lib/photos
 import { TableSeance, couleurDuRang, type Decor, type PhaseSeance } from "./table-seance";
 import { PhotoTile } from "./photo-tile";
 import { SelectionBar } from "./selection-bar";
-import { NEW_ITEM, TargetSelect, targetsFor, type ItemChoice } from "./target-select";
+import { direArticle, NEW_ITEM, TargetSelect, targetsFor, type ItemChoice } from "./target-select";
 import { checkPhotos, photoCheckSentence } from "@/lib/domain/photo-check";
 import { guessCategoryWithTitle } from "@/lib/catalog/vinted";
 
@@ -446,6 +446,8 @@ export function ImportAnalyzer({
   const unplaced = chronological.filter((id) => !placed.has(id) && !grouping.trash.includes(id));
   const similar = useMemo(() => lookalikes(grouping.groups), [grouping.groups]);
   const targets = useMemo(() => targetsFor(grouping.groups, awaiting), [grouping.groups, awaiting]);
+  /** L'article en stock que l'IA a reconnu, dit avec son numéro. */
+  const nommer = (t: { itemId: string; title: string | null }) => direArticle(existing.find((e) => e.id === t.itemId) ?? t);
   const setTarget = useCallback(
     (groupKey: string, itemId: string | null) =>
       setGrouping((s) => ({ ...s, groups: s.groups.map((g) => (g.key === groupKey ? { ...g, targetItemId: itemId } : g)) })),
@@ -829,7 +831,7 @@ export function ImportAnalyzer({
                   return (
                     <div key={id} className="mt-2 flex flex-wrap items-center gap-2 bg-jaune px-4 py-2.5">
                       <span>
-                        {name} : sans doute {t.target.kind === "group" ? `le vêtement ${intoIndex + 1}` : `l’article ${t.target.code}${t.target.title ? ` · ${t.target.title}` : ""}`}
+                        {name} : sans doute {t.target.kind === "group" ? `le vêtement ${intoIndex + 1}` : `l’article ${nommer(t.target)}`}
                         <span className="block text-sm">{t.reason} · {Math.round(t.confidence * 100)} %</span>
                       </span>
                       {t.target.kind === "group" ? (
@@ -847,7 +849,7 @@ export function ImportAnalyzer({
                             });
                           }}
                         >
-                          L’ajouter à {t.target.code}
+                          L’ajouter à cet article
                         </Button>
                       )}
                     </div>
@@ -940,12 +942,11 @@ export function ImportAnalyzer({
                   {twinItem && targets[g.key] !== twinItem.itemId ? (
                     <div className="m-0 mt-2 flex flex-wrap items-center gap-2 bg-jaune px-4 py-2.5">
                       <span>
-                        Sans doute déjà en stock : {twinItem.code}
-                        {twinItem.title ? ` · ${twinItem.title}` : ""}
+                        Sans doute déjà en stock : {nommer(twinItem)}
                         <span className="block text-sm">{aiTwin!.reason} · {Math.round(aiTwin!.confidence * 100)} %</span>
                       </span>
                       <Button className="rv-b" onClick={() => setTarget(g.key, twinItem.itemId)}>
-                        Ajouter ses photos à {twinItem.code}
+                        Ajouter ses photos à cet article
                       </Button>
                     </div>
                   ) : null}
