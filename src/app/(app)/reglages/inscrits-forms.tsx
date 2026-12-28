@@ -2,7 +2,7 @@
 
 import { useActionState, useState } from "react";
 import { Button } from "@/components/ui/button";
-import { creerLien, reglerEssai, type EssaiState, type LienState } from "./inscrits-actions";
+import { changerAcces, creerLien, reglerEssai, type ChangerState, type EssaiState, type LienState } from "./inscrits-actions";
 
 const LABEL = "flex flex-col gap-1.5 text-sm font-bold";
 
@@ -78,6 +78,20 @@ export function EssaiForm({ days, max }: { days: number; max: number }) {
       </div>
       <p className="m-0 text-xs text-subtle">À 0, plus personne ne peut commencer un essai ; vos liens à 100 % marchent toujours.</p>
       {state.error ? <p className="m-0 border px-2 py-1 text-xs tone-orange">{state.error}</p> : null}
+    </form>
+  );
+}
+
+export function Changer({ user, status, label }: { user: string; status: "offert" | "coupe"; label: string }) {
+  const [state, action, pending] = useActionState<ChangerState, FormData>(changerAcces, {});
+  return (
+    <form action={action}>
+      <input type="hidden" name="user" value={user} />
+      <input type="hidden" name="status" value={status} />
+      <button type="submit" className="rv-lien text-sm" disabled={pending}>
+        {pending ? "Un instant…" : label}
+      </button>
+      {state.error ? <p className="m-0 mt-1 text-xs text-danger">{state.error}</p> : null}
     </form>
   );
 }

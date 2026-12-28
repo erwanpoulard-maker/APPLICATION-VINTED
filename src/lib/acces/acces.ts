@@ -3,13 +3,13 @@ import "server-only";
 import { cache } from "react";
 import { createClient } from "@/lib/supabase/server";
 
-export type Statut = "proprietaire" | "essai" | "offert" | "paye" | "coupe";
+export type Statut = "proprietaire" | "essai" | "offert" | "paye" | "fini" | "coupe";
 
 export interface Acces {
   statut: Statut | null;
   /** Outils internes (Trouver, Argent…) : seulement le propriétaire de Vendia. */
   interne: boolean;
-  /** Essai fini ou accès coupé : la base refuse déjà toute écriture. */
+  /** Essai ou abonnement fini, ou accès coupé : la base refuse déjà toute écriture. */
   ferme: boolean;
   finEssai: string | null;
   remise: number | null;
@@ -31,7 +31,7 @@ export const getAcces = cache(async (): Promise<Acces> => {
   return {
     statut,
     interne: statut === "proprietaire",
-    ferme: statut === "coupe" || (statut === "essai" && Date.parse(data.trial_ends_at ?? "") <= Date.now()),
+    ferme: statut === "coupe" || statut === "fini" || (statut === "essai" && Date.parse(data.trial_ends_at ?? "") <= Date.now()),
     finEssai: statut === "essai" ? data.trial_ends_at : null,
     remise: data.discount_percent,
   };

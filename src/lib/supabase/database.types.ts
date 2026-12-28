@@ -9,16 +9,40 @@ export type Database = {
           id: boolean;
           trial_days: number;
           max_trials: number;
+          price_cents: number;
+          seller_name: string;
+          seller_address: string;
+          seller_siren: string;
+          seller_email: string;
+          seller_phone: string;
+          seller_vat: string;
+          seller_mediator: string;
         };
         Insert: {
           id?: boolean;
           trial_days?: number;
           max_trials?: number;
+          price_cents?: number;
+          seller_name?: string;
+          seller_address?: string;
+          seller_siren?: string;
+          seller_email?: string;
+          seller_phone?: string;
+          seller_vat?: string;
+          seller_mediator?: string;
         };
         Update: {
           id?: boolean;
           trial_days?: number;
           max_trials?: number;
+          price_cents?: number;
+          seller_name?: string;
+          seller_address?: string;
+          seller_siren?: string;
+          seller_email?: string;
+          seller_phone?: string;
+          seller_vat?: string;
+          seller_mediator?: string;
         };
         Relationships: [];
       };
@@ -1882,6 +1906,13 @@ export type Database = {
             referencedRelation: "accounts";
             referencedColumns: ["id"];
           },
+          {
+            foreignKeyName: "sourcing_products_item_id_fkey";
+            columns: ["item_id"];
+            isOneToOne: false;
+            referencedRelation: "items";
+            referencedColumns: ["id"];
+          },
         ];
       };
       stock_alerts: {
@@ -2060,6 +2091,14 @@ export type Database = {
           ai_used: number;
           ai_month: string;
           created_at: string;
+          stripe_customer_id: string | null;
+          stripe_subscription_id: string | null;
+          subscription_status: string | null;
+          period_end: string | null;
+          cancel_at: string | null;
+          subscribed_at: string | null;
+          withdrawn_at: string | null;
+          synced_at: string | null;
         };
         Insert: {
           user_id: string;
@@ -2070,6 +2109,14 @@ export type Database = {
           ai_used?: number;
           ai_month?: string;
           created_at?: string;
+          stripe_customer_id?: string | null;
+          stripe_subscription_id?: string | null;
+          subscription_status?: string | null;
+          period_end?: string | null;
+          cancel_at?: string | null;
+          subscribed_at?: string | null;
+          withdrawn_at?: string | null;
+          synced_at?: string | null;
         };
         Update: {
           user_id?: string;
@@ -2080,6 +2127,14 @@ export type Database = {
           ai_used?: number;
           ai_month?: string;
           created_at?: string;
+          stripe_customer_id?: string | null;
+          stripe_subscription_id?: string | null;
+          subscription_status?: string | null;
+          period_end?: string | null;
+          cancel_at?: string | null;
+          subscribed_at?: string | null;
+          withdrawn_at?: string | null;
+          synced_at?: string | null;
         };
         Relationships: [
           {
@@ -2112,6 +2167,12 @@ export type Database = {
       owner_stop_link: { Args: { p_code: string }; Returns: undefined };
       owner_set_access: { Args: { p_user: string; p_status: string }; Returns: undefined };
       owner_config: { Args: { p_trial_days?: number | null; p_max_trials?: number | null }; Returns: { trial_days: number; max_trials: number }[] };
+      subscription_offer: { Args: Record<PropertyKey, never>; Returns: { price_cents: number; trial_days: number; seller_name: string; seller_address: string; seller_siren: string; seller_email: string; seller_phone: string; seller_vat: string; seller_mediator: string }[] };
+      subscription_customer: { Args: { p_user: string; p_customer: string }; Returns: undefined };
+      subscription_sync: { Args: { p_customer: string; p_subscription: string | null; p_status: string | null; p_period_end: string | null; p_cancel_at: string | null; p_started_at: string | null; p_read_at: string }; Returns: undefined };
+      subscription_withdraw: { Args: { p_user: string }; Returns: undefined };
+      owner_subscribers: { Args: Record<PropertyKey, never>; Returns: { user_id: string; stripe_customer_id: string; subscription_status: string | null; period_end: string | null; cancel_at: string | null; withdrawn_at: string | null }[] };
+      owner_set_offer: { Args: { p_price_cents: number; p_name: string; p_address: string; p_siren: string; p_email: string; p_phone: string; p_vat: string; p_mediator: string }; Returns: undefined };
       stock_watchlist: { Args: Record<PropertyKey, never>; Returns: { id: string; title: string; temu_url: string | null; temu_goods_id: string | null; stock_choice: Json; stock_state: string; stock_checked_at: string | null; check_hours: number }[] };
       stock_targets: { Args: { p_ids: string[] }; Returns: { id: string; title: string; stock_choice: Json; stock_state: string; stock_left: number | null; stock_price_cents: number | null; stock_checked_at: string | null; stock_watch: boolean }[] };
       stock_record: { Args: { p_id: string; p_checked_at: string; p_prev_state: string; p_state: string | null; p_left: number | null; p_price_cents: number | null; p_snapshot: Json | null; p_problem: string | null; p_alerts: Json | null; p_goods_id?: string | null }; Returns: Database["public"]["Tables"]["stock_alerts"]["Row"][] };

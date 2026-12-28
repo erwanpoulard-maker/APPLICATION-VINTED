@@ -75,6 +75,13 @@ async function Contenu({ searchParams }: { searchParams: PageProps<"/inscription
       ) : null}
       <InscriptionForm remise={info.percent ? code : null} bouton={offert ? "Créer mon compte" : "Commencer l’essai"} />
       {connexion}
+      {offert ? null : (
+        <p className="m-0 mt-2 text-sm">
+          <Link href="/abonnement" className="rv-lien">
+            Voir le prix après l’essai
+          </Link>
+        </p>
+      )}
     </>
   );
 }

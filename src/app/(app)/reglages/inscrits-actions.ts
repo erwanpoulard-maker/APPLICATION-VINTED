@@ -1,6 +1,7 @@
 "use server";
 
 import { refresh } from "next/cache";
+import { arreterMaintenant, paiementBranche } from "@/lib/abonnement/stripe";
 import { createClient } from "@/lib/supabase/server";
 
 // Chaque fonction owner_… vérifie dans la base que la personne est bien le propriétaire de Vendia.
@@ -30,10 +31,32 @@ export async function arreterLien(formData: FormData): Promise<void> {
   refresh();
 }
 
-export async function changerAcces(formData: FormData): Promise<void> {
+export interface ChangerState {
+  error?: string;
+}
+
+export async function changerAcces(_prev: ChangerState, formData: FormData): Promise<ChangerState> {
+  const user = String(formData.get("user") ?? "");
   const supabase = await createClient();
-  await supabase?.rpc("owner_set_access", { p_user: String(formData.get("user") ?? ""), p_status: String(formData.get("status") ?? "") });
+  if (!supabase) return {};
+  // Offrir ou couper l'accès d'un abonné arrête d'abord ses paiements. Sinon il paierait pour rien.
+  // Réservé au propriétaire : pour les autres, cette lecture est refusée par la base. PGRST202 : pas encore d'abonnements.
+  const { data, error } = await supabase.rpc("owner_subscribers");
+  if (error && error.code !== "PGRST202") return { error: "Non enregistré, réessayez." };
+  const abonne = data?.find((a) => a.user_id === user);
+  if (abonne) {
+    if (!paiementBranche()) return { error: "Stripe n’est pas relié : impossible d’arrêter ses paiements." };
+    try {
+      await arreterMaintenant(abonne.stripe_customer_id);
+    } catch (e) {
+      console.error("arrêt abonnement:", e);
+      return { error: "Stripe n’a pas arrêté ses paiements, rien n’a changé. Réessayez." };
+    }
+  }
+  const r = await supabase.rpc("owner_set_access", { p_user: user, p_status: String(formData.get("status") ?? "") });
+  if (r.error) return { error: "Non enregistré, réessayez." };
   refresh();
+  return {};
 }
 
 export interface EssaiState {

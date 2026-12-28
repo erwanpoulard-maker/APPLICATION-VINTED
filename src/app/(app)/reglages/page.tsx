@@ -10,6 +10,7 @@ import { ReminderForm } from "./reminder-form";
 import { PasswordForm } from "./password-form";
 import { MonCompte } from "@/components/acces/mon-compte";
 import { Inscrits } from "./inscrits";
+import { OffreReglages } from "./offre";
 import { formatCentsInput } from "@/lib/money";
 
 export const metadata = { title: "Réglages" };
@@ -81,6 +82,7 @@ async function SettingsContent() {
       </Card>
 
       <MonCompte />
+      <OffreReglages />
       <Inscrits />
 
       <Card id="excel">

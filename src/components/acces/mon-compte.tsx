@@ -1,4 +1,5 @@
 import { Button } from "@/components/ui/button";
+import Link from "next/link";
 import { Card, CardTitle } from "@/components/ui/card";
 import { getAcces } from "@/lib/acces/acces";
 import { createClient } from "@/lib/supabase/server";
@@ -24,8 +25,15 @@ export async function MonCompte() {
             </span>
           ) : acces.statut === "offert" ? (
             <span className="text-muted">Accès offert.</span>
+          ) : acces.statut === "paye" ? (
+            <span className="text-muted">Abonné.</span>
           ) : null}
         </p>
+        {acces.finEssai || acces.statut === "paye" ? (
+          <Link href="/abonnement" className="rv-lien text-sm">
+            {acces.statut === "paye" ? "Gérer ou résilier mon abonnement" : "Voir l’abonnement"}
+          </Link>
+        ) : null}
         {acces.finEssai ? <RemiseForm /> : null}
         <form action={seDeconnecter}>
           <Button type="submit">Se déconnecter</Button>
