@@ -5,8 +5,12 @@ import type { EditableGroup } from "@/lib/photos/group-edit";
 export interface ItemChoice {
   id: string;
   code: string;
+  numero?: string | null;
   title: string | null;
 }
+
+/** « N° A12, Jean Levi's 501 » : de quoi reconnaître l'article dans une liste. */
+export const direArticle = (a: Pick<ItemChoice, "numero" | "title">): string => [a.numero && `N° ${a.numero}`, a.title ?? "sans titre"].filter(Boolean).join(", ");
 
 export const NEW_ITEM = "__nouveau__";
 
@@ -62,7 +66,7 @@ export function TargetSelect({
         <optgroup label="Saisis avant la séance (sans photo)">
           {awaiting.map((a) => (
             <option key={a.id} value={a.id}>
-              {a.code} · {a.title ?? "sans titre"}
+              {direArticle(a)}
             </option>
           ))}
         </optgroup>
@@ -73,7 +77,7 @@ export function TargetSelect({
             .filter((e) => !awaitingIds.has(e.id))
             .map((e) => (
               <option key={e.id} value={e.id}>
-                {e.code} · {e.title ?? "sans titre"}
+                {direArticle(e)}
               </option>
             ))}
         </optgroup>

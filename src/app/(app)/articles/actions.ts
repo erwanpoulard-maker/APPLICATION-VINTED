@@ -95,9 +95,10 @@ export async function saveItem(_prev: FormState, formData: FormData): Promise<Fo
     description: formData.get("description_is_auto") === "1" ? null : text("description"),
   };
   const priceLevels = { target_price_cents: target, floor_price_cents: floor };
-  const numero = normaliserNumero(text("numero"));
+  // Fiche affichée sans la case « N° » : le numéro déjà noté n'est pas touché.
+  const numero = formData.has("numero") ? { numero: normaliserNumero(text("numero")) } : {};
   // Base pas encore mise à jour (numéro, trois prix) : on enregistre tout ce qu'elle sait garder.
-  const essais: Fiche[] = [{ ...fields, ...priceLevels, numero }, { ...fields, ...priceLevels }, fields];
+  const essais: Fiche[] = [{ ...fields, ...priceLevels, ...numero }, { ...fields, ...priceLevels }, fields];
 
   let id = itemId;
   let code: string;

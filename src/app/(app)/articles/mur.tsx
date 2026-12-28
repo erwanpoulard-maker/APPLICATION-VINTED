@@ -51,7 +51,7 @@ export function Mur({ pieces, etape, vue: vueInitiale, tri: triInitial, aujourdh
             </button>
           ))}
         </div>
-        <div className="rv-droite flex flex-wrap gap-x-6 gap-y-1">
+        <div className="rv-droite flex justify-between gap-x-1.5 gap-y-1 max-md:w-full md:flex-wrap md:gap-x-6">
           {vue === "tableau" ? (
             <div className="rv-filtres" role="group" aria-label="Ranger">
               <button type="button" aria-pressed={tri === "jour"} onClick={() => setTri("jour")}>

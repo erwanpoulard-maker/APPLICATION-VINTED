@@ -23,7 +23,7 @@ async function Workspace() {
   const [awaiting, brands, items] = await Promise.all([listItemsAwaitingPhotos(), listBrands(), listItems()]);
   // Articles encore en stock : on peut leur ajouter une photo oubliée.
   const inStock = new Set(["brouillon", "photos_a_valider", "pret", "publie", "reserve", "en_pause"]);
-  const existing = (items ?? []).filter((i) => inStock.has(i.status)).map(({ id, code, title }) => ({ id, code, title }));
+  const existing = (items ?? []).filter((i) => inStock.has(i.status)).map(({ id, code, numero, title }) => ({ id, code, numero, title }));
   const decor = (items ?? []).flatMap((i) => (i.cutUrl ?? i.photoUrl ? [{ src: (i.cutUrl ?? i.photoUrl)!, entiere: !i.cutUrl }] : [])).slice(-7);
   return <ImportWorkspace decor={decor} awaiting={awaiting} existing={existing} brands={brands} connected={isSupabaseConfigured} />;
 }
