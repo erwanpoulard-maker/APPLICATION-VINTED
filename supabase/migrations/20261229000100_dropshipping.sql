@@ -141,7 +141,7 @@ drop function if exists public.stock_targets(uuid[]);
 create function public.stock_targets(p_ids uuid[])
 returns table (
   id uuid, title text, stock_choice jsonb, stock_state text, stock_left int,
-  stock_price_cents int, stock_checked_at timestamptz, stock_watch boolean, on_sale int
+  stock_price_cents int, stock_checked_at timestamptz, stock_watch boolean, on_sale int, taille text
 )
 language sql
 stable
@@ -149,7 +149,11 @@ security definer
 set search_path = ''
 as $$
   select p.id, p.title, p.stock_choice, p.stock_state, p.stock_left, p.stock_price_cents, p.stock_checked_at, p.stock_watch,
-         (select count(*)::int from public.items i where i.sourcing_id = p.id and i.deleted_at is null and i.status in ('publie', 'reserve'))
+         (select count(*)::int from public.items i where i.sourcing_id = p.id and i.deleted_at is null and i.status in ('publie', 'reserve')),
+         -- La taille écrite sur votre annonce, sinon sur votre dernier article : c'est elle qu'il faut surveiller.
+         (select i.size_label from public.items i
+          where i.sourcing_id = p.id and i.deleted_at is null and i.size_label is not null
+          order by (i.status in ('publie', 'reserve')) desc, i.created_at desc limit 1)
   from public.sourcing_products p
   join public.account_members m on m.account_id = p.account_id and m.user_id = auth.uid() and m.role in ('owner', 'editor')
   where p.id = any(p_ids)

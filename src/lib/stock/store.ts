@@ -4,7 +4,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { createClient, getCurrentAccountId } from "@/lib/supabase/server";
 import type { Database, Json } from "@/lib/supabase/database.types";
 import { temuGoodsId } from "@/lib/sourcing/margin";
-import { PUSHED, alertsFor, cleanChoice, evaluate, type AlertKind, type StockState } from "./evaluate";
+import { PUSHED, alertsFor, choixDeLAnnonce, cleanChoice, evaluate, plusPressee, type AlertKind, type StockState } from "./evaluate";
 import { isStockLink } from "./link";
 import { snapshotOf, type StockResult } from "./page";
 
@@ -74,7 +74,13 @@ export async function recordResults(supabase: Client, results: StockResult[]): P
       });
       continue;
     }
-    const choice = cleanChoice(t.stock_choice);
+    let choice = cleanChoice(t.stock_choice);
+    // Rien de choisi : la taille écrite sur l'annonce, dès que Temu l'affiche.
+    const auto = Object.keys(choice).length ? null : choixDeLAnnonce(r.page, t.taille);
+    if (auto && !(await supabase.from("sourcing_products").update({ stock_choice: auto }).eq("id", t.id)).error) {
+      choice = auto;
+      t.stock_choice = auto;
+    }
     const next = evaluate(r.page, choice);
     // Un produit qu'on ne suit plus est encore rangé (la page a été lue), mais sans alerte.
     const drafts = t.stock_watch ? alertsFor({ state: t.stock_state, priceCents: t.stock_price_cents }, next, { title: t.title, choice, onSale: t.on_sale ?? 0 }) : [];
@@ -124,27 +130,29 @@ export type StockProductRecord = Pick<
 /** Page « Suivi du stock » : produits de la boutique ouverte, alertes de toutes vos boutiques, réglage. */
 export async function stockPage(): Promise<
   | { ready: false }
-  | { ready: true; accountId: string; products: StockProductRecord[]; alerts: StockAlertRow[]; hours: number }
+  | { ready: true; accountId: string; products: StockProductRecord[]; enVente: string[]; alerts: StockAlertRow[]; hours: number }
   | null
 > {
   const supabase = await createClient();
   const accountId = await getCurrentAccountId();
   if (!supabase || !accountId) return null;
-  const [products, alerts, settings] = await Promise.all([
+  const [products, articles, alerts, settings] = await Promise.all([
     supabase
       .from("sourcing_products")
       .select("id, title, image_url, temu_url, status, temu_price_cents, stock_watch, stock_choice, stock_state, stock_left, stock_price_cents, stock_snapshot, stock_checked_at, stock_since, stock_problem, stock_problem_at")
       .or("stock_watch.eq.true,status.in.(garde,achete)")
       .order("created_at", { ascending: false })
       .limit(300),
+    supabase.from("items").select("sourcing_id").not("sourcing_id", "is", null).in("status", ["publie", "reserve"]).is("deleted_at", null),
     supabase.from("stock_alerts").select("*").order("created_at", { ascending: false }).limit(40),
     supabase.from("account_settings").select("stock_check_hours").eq("account_id", accountId).maybeSingle(),
   ]);
   if (products.error || alerts.error) return { ready: false };
-  return { ready: true, accountId, products: products.data ?? [], alerts: alerts.data ?? [], hours: settings.data?.stock_check_hours ?? 1 };
+  const enVente = (articles.data ?? []).flatMap((i) => (i.sourcing_id ? [i.sourcing_id] : []));
+  return { ready: true, accountId, products: products.data ?? [], enVente, alerts: alerts.data ?? [], hours: settings.data?.stock_check_hours ?? 1 };
 }
 
-/** Bandeau sur toutes les pages : alertes pas encore vues (toutes boutiques). */
+/** Bandeau sur toutes les pages : alertes pas encore vues (toutes boutiques), et la plus pressée. */
 export async function unseenSummary(): Promise<{ count: number; latest: Pick<StockAlertRow, "title" | "body" | "kind" | "product_id"> | null }> {
   const supabase = await createClient();
   if (!supabase) return { count: 0, latest: null };
@@ -154,7 +162,7 @@ export async function unseenSummary(): Promise<{ count: number; latest: Pick<Sto
     .is("seen_at", null)
     .in("kind", URGENT)
     .order("created_at", { ascending: false })
-    .limit(1);
+    .limit(50);
   if (error) return { count: 0, latest: null };
-  return { count: count ?? 0, latest: data?.[0] ?? null };
+  return { count: count ?? 0, latest: plusPressee(data ?? []) };
 }

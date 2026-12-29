@@ -2039,7 +2039,7 @@ export type Database = {
       create_shop_for_vinted: { Args: { p_member_id: string; p_login: string }; Returns: { id: string; name: string; created: boolean }[] };
       money_by_shop: { Args: { p_from?: string | null; p_to?: string | null }; Returns: { id: string; name: string; active: boolean; ventes: number; encaisse: number; benefice: number; sans_prix_achat: number; stock: number; stock_cout: number }[] };
       stock_watchlist: { Args: Record<PropertyKey, never>; Returns: { id: string; title: string; temu_url: string | null; temu_goods_id: string | null; stock_choice: Json; stock_state: string; stock_checked_at: string | null; check_hours: number }[] };
-      stock_targets: { Args: { p_ids: string[] }; Returns: { id: string; title: string; stock_choice: Json; stock_state: string; stock_left: number | null; stock_price_cents: number | null; stock_checked_at: string | null; stock_watch: boolean; on_sale: number }[] };
+      stock_targets: { Args: { p_ids: string[] }; Returns: { id: string; title: string; stock_choice: Json; stock_state: string; stock_left: number | null; stock_price_cents: number | null; stock_checked_at: string | null; stock_watch: boolean; on_sale: number; taille: string | null }[] };
       horloge_envois: { Args: { p_jeton: string }; Returns: Json };
       stock_record: { Args: { p_id: string; p_checked_at: string; p_prev_state: string; p_state: string | null; p_left: number | null; p_price_cents: number | null; p_snapshot: Json | null; p_problem: string | null; p_alerts: Json | null; p_goods_id?: string | null }; Returns: Database["public"]["Tables"]["stock_alerts"]["Row"][] };
     };

@@ -286,9 +286,10 @@ update stock_alerts set seen_at = now();
 update sourcing_products set stock_watch = false;
 insert into sourcing_products (account_id, title, temu_url, temu_goods_id, stock_watch, units_in_hand)
   values (current_account_id(), 'Manteau long', 'https://www.temu.com/fr/manteau-g-601099333333333.html', '601099333333333', true, 2);
-insert into items (account_id, title, sourcing_id) values (current_account_id(), 'Manteau noir M', (select id from sourcing_products where title = 'Manteau long'));
+insert into items (account_id, title, sourcing_id, size_label) values (current_account_id(), 'Manteau noir M', (select id from sourcing_products where title = 'Manteau long'), 'M / 38 / 10');
 update items set status = 'publie' where title = 'Manteau noir M';
 select pg_temp.check((select on_sale from stock_targets(array(select id from sourcing_products where title = 'Manteau long'))) = 1, 'une annonce en ligne pour cet objet');
+select pg_temp.check((select taille from stock_targets(array(select id from sourcing_products where title = 'Manteau long'))) = 'M / 38 / 10', 'la taille de l''annonce est celle à surveiller');
 update items set status = 'vendu' where title = 'Manteau noir M';
 select pg_temp.check((select units_in_hand = 1 and reorder_since is not null from sourcing_products where title = 'Manteau long'), 'vendu : un exemplaire de moins, à recommander');
 select pg_temp.check((select body like '%Il vous en reste 1.%' from stock_alerts where kind = 'a_recommander'), 'l''alerte dit ce qu''il reste');

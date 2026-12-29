@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { alertsFor, cleanChoice, evaluate, lienAlerte, optionsOf, sameValue, variantMatches, type ReadPage, type Variant } from "./evaluate";
+import { alertsFor, choixDeLAnnonce, cleanChoice, evaluate, lienAlerte, optionsOf, sameValue, variantMatches, plusPressee, rythme, veilleDe, type ReadPage, type Variant } from "./evaluate";
 
 const v = (specs: Record<string, string>, available: boolean, left: number | null = null, priceCents: number | null = 849): Variant => ({ specs, available, left, priceCents });
 const page = (variants: Variant[], extra: Partial<ReadPage> = {}): ReadPage => ({ ok: true, removed: false, available: variants.length ? variants.some((x) => x.available) : true, goodsId: "601099512345678", title: "Pull", priceCents: 849, variants, ...extra });
@@ -28,6 +28,20 @@ describe("taille voulue", () => {
     expect(cleanChoice({ Taille: " M ", Couleur: "", x: 3 })).toEqual({ Taille: "M" });
     expect(cleanChoice(["M"])).toEqual({});
     expect(cleanChoice(null)).toEqual({});
+  });
+});
+
+describe("choixDeLAnnonce", () => {
+  it("retrouve sur Temu la taille écrite sur l'annonce", () => {
+    expect(choixDeLAnnonce(pull, "M / 38 / 10")).toEqual({ Taille: "M" });
+    expect(choixDeLAnnonce(page([v({ Taille: "36" }, true), v({ Taille: "38" }, true)]), "M / 38 / 10")).toEqual({ Taille: "38" });
+    expect(choixDeLAnnonce(page([v({ Size: "M(EU 38)" }, true), v({ Size: "L(EU 40)" }, true)]), "L / 40 / 12")).toEqual({ Size: "L(EU 40)" });
+  });
+  it("ne devine rien quand la taille n'y est pas", () => {
+    expect(choixDeLAnnonce(pull, "XL / 42 / 14")).toBeNull();
+    expect(choixDeLAnnonce(pull, null)).toBeNull();
+    // Le troisième nombre est la taille anglaise : il ne doit pas désigner une autre taille française.
+    expect(choixDeLAnnonce(page([v({ Taille: "10" }, true)]), "M / 38 / 10")).toBeNull();
   });
 });
 
@@ -114,5 +128,41 @@ describe("optionsOf", () => {
       { value: "L", available: false, left: 0 },
     ]);
     expect(o[0].values.find((x) => x.value === "Beige")).toEqual({ value: "Beige", available: false, left: 0 });
+  });
+});
+
+describe("plusPressee", () => {
+  it("une annonce à retirer passe avant une vente à recommander, même plus récente", () => {
+    const [vente, retrait, retour] = [{ kind: "a_recommander" }, { kind: "a_retirer" }, { kind: "retour" }];
+    expect(plusPressee([vente, retour, retrait])).toBe(retrait);
+    expect(plusPressee([retour, vente])).toBe(vente);
+    expect(plusPressee([])).toBeNull();
+  });
+});
+
+describe("veilleDe", () => {
+  const now = Date.parse("2026-12-29T12:00:00Z");
+  const il = (h: number) => new Date(now - h * 3600e3).toISOString();
+  const o = (vu: number | null, rate: number | null = null, probleme: string | null = null) => ({ stock_checked_at: vu == null ? null : il(vu), stock_problem_at: rate == null ? null : il(rate), stock_problem: probleme });
+  const etat = (...objets: ReturnType<typeof o>[]) => veilleDe(objets, 1, now).etat;
+  it("tourne tant qu'une page a été lue il y a peu", () => {
+    expect(etat(o(30), o(0.5))).toBe("marche");
+    expect(etat(o(2.9))).toBe("marche");
+    expect(veilleDe([o(30), o(0.5)], 1, now).vu).toBe(il(0.5));
+  });
+  it("dit pourquoi elle ne tourne plus", () => {
+    expect(etat(o(5), o(4))).toBe("arretee");
+    expect(etat(o(1, 0.5, "verification"))).toBe("verification");
+    expect(etat(o(1, 0.5, "connexion"), o(2))).toBe("connexion");
+    expect(etat(o(0.2, 0.5, "verification"))).toBe("marche");
+    expect(etat(o(6, 0.5, "illisible"))).toBe("illisible");
+    expect(etat(o(6, 5, "illisible"))).toBe("arretee");
+  });
+  it("rien à surveiller, ou pas encore commencé", () => {
+    expect(etat()).toBe("vide");
+    expect(etat(o(null))).toBe("attente");
+  });
+  it("annonce le vrai rythme", () => {
+    expect([rythme(1, 7), rythme(1, 10), rythme(1, 23), rythme(6, 23)]).toEqual([1, 1, 3, 6]);
   });
 });

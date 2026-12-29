@@ -42,10 +42,12 @@
     go.addEventListener("click", onGo);
     stop.addEventListener("click", onStop);
 
+    // Les guillemets et la ponctuation haute ne partent jamais seuls à la ligne.
+    const joined = (t) => t.replace(/« /g, "«\u00a0").replace(/ ([»?!:;])/g, "\u00a0$1");
     const tell = (head, body) => {
       if (document.body && !host.isConnected) document.body.appendChild(host);
-      title.textContent = head;
-      line.textContent = body;
+      title.textContent = joined(head);
+      line.textContent = joined(body);
     };
     return {
       /** part : avancement de 0 à 1. */

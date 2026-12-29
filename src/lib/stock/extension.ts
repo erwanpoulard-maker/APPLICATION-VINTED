@@ -28,6 +28,8 @@ export interface ExtensionStockStatus {
   lastRunAt: number | null;
   lastOkAt: number | null;
   pausedUntil: number | null;
+  /** Deux fois moins vite jusque-là : Temu a demandé une vérification il y a peu. */
+  slowUntil?: number | null;
   status: string;
   statusDetail: string;
   checksToday: number;
@@ -85,13 +87,3 @@ export function useStockChanged(onChange: () => void) {
     };
   }, []);
 }
-
-const ago = (t: number | null, now: number) => {
-  if (!t) return "jamais";
-  const min = Math.round((now - t) / 60e3);
-  if (min < 1) return "à l’instant";
-  if (min < 60) return `il y a ${min} min`;
-  const h = Math.round(min / 60);
-  return h < 48 ? `il y a ${h} h` : `il y a ${Math.round(h / 24)} jours`;
-};
-export { ago as agoFrom };

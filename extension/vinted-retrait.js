@@ -39,9 +39,11 @@
     if (list[0]) list[0].scrollIntoView({ block: "center" });
   }
 
+  let started = false;
   async function run() {
     const { [KEY]: want } = await chrome.storage.local.get(KEY);
-    if (!want || Date.now() - want.at > FRESH_MS) return;
+    if (started || !want || Date.now() - want.at > FRESH_MS) return;
+    started = true;
     let timer = 0;
     const end = () => {
       clearInterval(timer);
@@ -84,4 +86,8 @@
     timer = setInterval(look, 1000);
   }
   run();
+  // Vendia ouvre Vinted et note l'annonce au même moment : la note peut arriver juste après cette page.
+  chrome.storage.onChanged.addListener((changes, area) => {
+    if (area === "local" && changes[KEY] && changes[KEY].newValue && performance.now() < 10_000) run();
+  });
 })();

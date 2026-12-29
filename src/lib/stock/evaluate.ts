@@ -83,6 +83,22 @@ export function variantMatches(specs: Record<string, string>, choice: Choice): b
   return true;
 }
 
+/**
+ * La taille de votre annonce (« M / 38 / 10 », « W32 - 42FR ») retrouvée parmi celles de la page Temu.
+ * C'est elle qui est surveillée quand vous n'avez rien choisi.
+ */
+export function choixDeLAnnonce(page: ReadPage, taille: string | null | undefined): Choice | null {
+  const ecrites = String(taille ?? "").split(/\/| - /).map((x) => x.trim()).filter(Boolean).slice(0, 2);
+  const options = optionsOf(page.variants);
+  for (const t of ecrites) {
+    for (const o of options) {
+      const v = o.values.find((x) => sameValue(x.value, t));
+      if (v) return { [o.name]: v.value };
+    }
+  }
+  return null;
+}
+
 export function choiceLabel(choice: Choice): string | null {
   const values = Object.values(choice).filter(Boolean);
   return values.length ? values.join(" · ") : null;
@@ -170,6 +186,11 @@ export function alertsFor(
 /** Alertes qui partent aussi sur le téléphone (le prix reste dans Vendia). */
 export const PUSHED: ReadonlySet<AlertKind> = new Set(["taille_epuisee", "epuise", "retire", "stock_faible", "retour", "a_recommander", "a_retirer", "surveillance"]);
 
+/** Du plus pressé au moins pressé : une annonce à retirer passe avant une bonne nouvelle, même plus récente. */
+const PRESSE: AlertKind[] = ["a_retirer", "retire", "epuise", "taille_epuisee", "surveillance", "stock_faible", "a_recommander", "retour", "prix"];
+export const plusPressee = <A extends { kind: string }>(alertes: A[]): A | null =>
+  alertes.reduce<A | null>((m, a) => (!m || PRESSE.indexOf(a.kind as AlertKind) < PRESSE.indexOf(m.kind as AlertKind) ? a : m), null);
+
 /** La page ouverte quand on touche l'alerte : celle de l'objet quand il y a quelque chose à y faire. */
 export function lienAlerte(kind: string, productId: string | null): string {
   if (!productId) return "/recherche/stock";
@@ -195,6 +216,31 @@ export const PROBLEM_LABEL: Record<Problem, string> = {
   illisible: "La page Temu n’a pas pu être lue : la prochaine vérification réessaiera.",
   reseau: "Temu ne répondait pas : la prochaine vérification réessaiera.",
 };
+
+/** Où en est la surveillance, d'après les dernières lectures arrivées dans Vendia. Même règle que « private.surveiller() » dans la base. */
+export type Veille = "vide" | "attente" | "marche" | "connexion" | "verification" | "illisible" | "arretee";
+export interface Lecture {
+  stock_checked_at: string | null;
+  stock_problem: string | null;
+  stock_problem_at: string | null;
+}
+const HEURE = 3600e3;
+/** L'extension lit au plus dix pages Temu par heure : au-delà de dix objets, chacun attend un peu plus son tour. */
+const PAR_HEURE = 10;
+export const rythme = (heures: number, objets: number): number => Math.max(heures, Math.ceil(objets / PAR_HEURE));
+
+export function veilleDe(objets: Lecture[], heures: number, now: number): { etat: Veille; vu: string | null } {
+  if (!objets.length) return { etat: "vide", vu: null };
+  const plusRecent = (c: "stock_checked_at" | "stock_problem_at") => objets.reduce<Lecture | null>((m, o) => (o[c] && (!m || o[c]! > m[c]!) ? o : m), null);
+  const vu = plusRecent("stock_checked_at")?.stock_checked_at ?? null;
+  const rate = plusRecent("stock_problem_at");
+  const [tVu, tRate] = [vu ? Date.parse(vu) : 0, rate ? Date.parse(rate.stock_problem_at!) : 0];
+  if (!tVu && !tRate) return { etat: "attente", vu };
+  if (tRate > tVu && (rate!.stock_problem === "connexion" || rate!.stock_problem === "verification")) return { etat: rate!.stock_problem, vu };
+  const limite = now - (heures + 2) * HEURE;
+  if (tVu >= limite) return { etat: "marche", vu };
+  return { etat: tRate >= limite ? "illisible" : "arretee", vu };
+}
 
 /** Les caractéristiques proposées (Taille : S, M, L…) avec, pour chaque valeur, sa disponibilité. */
 export function optionsOf(variants: Variant[]): { name: string; values: { value: string; available: boolean; left: number | null }[] }[] {

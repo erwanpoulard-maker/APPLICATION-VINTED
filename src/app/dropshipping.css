@@ -80,6 +80,29 @@
   .ds-commande input { width: 168px; }
   .ds-commande input[type="number"] { width: 84px; }
 
+  /* Suivi du stock : où en est la surveillance, puis chaque objet. */
+  .ds-veille { display: grid; gap: 14px; padding: 22px 24px; background: var(--color-sunken); }
+  .ds-veille h2 { margin: 0; font-size: 22px; font-weight: 700; line-height: 1.2; letter-spacing: -.02em; }
+  .ds-veille p { margin: 0; max-width: 46em; line-height: 1.45; }
+  .ds-veille:is([data-etat="connexion"], [data-etat="verification"]) { background: var(--color-jaune); }
+  .ds-veille:is([data-etat="arretee"], [data-etat="illisible"]) { background: var(--color-danger-soft); }
+  .ds-veille:not([data-etat="marche"], [data-etat="attente"], [data-etat="vide"]) .ds-note { color: var(--color-ink); }
+  .ds-alertes { margin: 0; padding: 0; list-style: none; display: grid; }
+  .ds-alertes li { position: relative; padding: 12px 0 12px 26px; border-top: 1px solid var(--color-line); line-height: 1.4; }
+  .ds-alertes li::before { content: ""; position: absolute; left: 0; top: 18px; width: 11px; height: 11px; background: var(--color-line-strong); }
+  .ds-alertes li[data-ton="presse"]::before { background: var(--color-danger); }
+  .ds-alertes li[data-ton="attend"]::before { background: var(--color-jaune); }
+  .ds-alertes li[data-ton="bien"]::before { background: var(--color-pin); }
+  .ds-alertes li:not([data-nouveau]) { color: var(--color-subtle); }
+  .ds-alertes li:not([data-nouveau]) b { font-weight: 600; }
+  .ds-alertes p { margin: 0; max-width: 52em; }
+  .ds-alertes small { font-size: 14px; color: var(--color-subtle); }
+  .ds-choix { display: grid; gap: 10px; }
+  .ds-choix .rv-puces > span { min-width: 4.4em; font-weight: 600; }
+  .ds-choix .rv-puce[data-epuise] { text-decoration: line-through; color: var(--color-subtle); }
+  .ds-choix .rv-puce[data-on][data-epuise] { color: #fff; }
+  details[open] > .ds-choix { margin-top: 12px; }
+
   /* La page d'un objet. */
   .ds-fiche { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); gap: 28px max(36px, 4vw); align-items: start; }
   .ds-images { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 16px; }
