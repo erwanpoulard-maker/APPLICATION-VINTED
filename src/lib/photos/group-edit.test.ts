@@ -1,5 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { describeGarment, lookalikes, mergeInto, moveMany, newGroupFrom, parseGroupNumber, trashMany, mergeWithPrevious, movePhoto, numeroter, restorePhoto, setMain, shiftPhoto, splitAt, trashPhoto, type GroupingState } from "./group-edit";
+import {
+  decrire, describeGarment, mergeInto, mergeWithPrevious, moveMany, movePhoto, newGroupFrom, numeroter, principaleDabord, restorePhoto,
+  reprendreNumeros, reunirDoublons, setMain, splitAt, toutReunir, trashMany, trashPhoto, valider, viser, type EditableGroup, type GroupingState,
+} from "./group-edit";
+import type { GarmentInfo } from "@/lib/vision/types";
 
 const state = (): GroupingState => ({
   groups: [
@@ -11,10 +15,16 @@ const state = (): GroupingState => ({
 const ids = (s: GroupingState) => s.groups.map((g) => g.photoIds);
 
 describe("corrections des groupes", () => {
-  it("déplace une photo vers le groupe suivant, en première position", () => {
-    const s = shiftPhoto(state(), "3", 1);
+  it("déplace une photo devant une autre", () => {
+    const s = movePhoto(state(), "3", "b", "4");
     expect(ids(s)).toEqual([["1", "2"], ["3", "4", "5"]]);
-    expect(s.groups.every((g) => g.confidence === 1)).toBe(true);
+    expect(s.groups.every((g) => g.touche && g.confidence === 1 && g.relire)).toBe(true);
+  });
+
+  it("changer l'ordre des photos ne fait rien relire", () => {
+    const s = movePhoto(state(), "3", "a", "1");
+    expect(ids(s)[0]).toEqual(["3", "1", "2"]);
+    expect(s.groups[0].relire).toBeUndefined();
   });
 
   it("supprime un groupe devenu vide", () => {
@@ -61,22 +71,92 @@ describe("corrections des groupes", () => {
   });
 });
 
+const info = (plus: Partial<GarmentInfo>): GarmentInfo => ({ type: "vêtement", audience: null, color: null, brand: null, size: null, material: null, distinctive: null, defects: [], ...plus });
+
+describe("la description suit les photos", () => {
+  const g = (key: string, photoIds: string[], plus: Partial<EditableGroup> = {}): EditableGroup => ({ key, photoIds, confidence: 0.8, source: "vision", notes: [], ...plus });
+  const pull = info({ type: "pull", color: "marine" });
+  const etiquette = info({ brand: "Tommy Hilfiger", size: "S" });
+
+  it("l'étiquette glissée dans le pull lui apporte sa marque et sa taille", () => {
+    const s: GroupingState = { groups: [g("a", ["1", "2"], { info: pull }), g("b", ["3"], { info: etiquette, views: { "3": "etiquette_marque" } })], trash: [] };
+    for (const suite of [movePhoto(s, "3", "a"), mergeInto(s, "b", "a"), mergeWithPrevious(s, "b"), toutReunir(s)]) {
+      expect(ids(suite)).toEqual([["1", "2", "3"]]);
+      expect(suite.groups[0].info).toMatchObject({ type: "pull", color: "marine", brand: "Tommy Hilfiger", size: "S" });
+      expect(suite.groups[0].views).toEqual({ "3": "etiquette_marque" });
+      expect(suite.groups[0].relire).toBe(false);
+    }
+  });
+
+  it("un vêtement séparé en deux est relu des deux côtés", () => {
+    const s = splitAt({ groups: [g("a", ["1", "2", "3"], { info: pull, views: { "3": "dos" } })], trash: [] }, "3");
+    expect(s.groups.map((x) => x.relire)).toEqual([true, true]);
+    expect(s.groups[1].views).toEqual({ "3": "dos" });
+    expect(s.groups[1].info).toBeUndefined();
+    const lu = decrire(s, s.groups[1].key, ["3"], { info: info({ type: "jean" }) });
+    expect(lu.groups[1]).toMatchObject({ relire: false, info: { type: "jean" } });
+    // Les photos ont encore bougé pendant la lecture : la réponse ne vaut plus rien.
+    expect(decrire(s, s.groups[0].key, ["1", "2", "9"], { info: info({ type: "jean" }) }).groups[0]).toMatchObject({ relire: true, info: { type: "pull" } });
+    // L'IA n'a pas répondu : on garde l'ancienne description, et on n'insiste pas.
+    expect(decrire(s, s.groups[0].key, ["2", "1"]).groups[0]).toMatchObject({ relire: false, info: { type: "pull" } });
+  });
+
+  it("deux groupes rangés dans le même article n'en font qu'un", () => {
+    const s: GroupingState = { groups: [g("a", ["1"]), g("b", ["2"])], trash: [] };
+    const un = viser(s, "a", "article");
+    expect(un.groups[0].targetItemId).toBe("article");
+    expect(viser(un, "b", "article").groups).toMatchObject([{ photoIds: ["1", "2"], targetItemId: "article" }]);
+    expect(viser(un, "a", null).groups[0].targetItemId).toBeNull();
+  });
+
+  it("la photo principale est le vêtement entier, pas l'étiquette", () => {
+    expect(principaleDabord({ photoIds: ["1", "2", "3"], views: { "1": "etiquette_marque", "2": "ensemble", "3": "dos" } }).photoIds).toEqual(["2", "1", "3"]);
+    expect(principaleDabord({ photoIds: ["1", "2"], views: { "1": "ensemble", "2": "ensemble" } }).photoIds).toEqual(["1", "2"]);
+    expect(principaleDabord({ photoIds: ["1", "2"], views: { "1": "detail" } }).photoIds).toEqual(["1", "2"]);
+  });
+});
+
+describe("deuxième lecture", () => {
+  const g = (key: string, photoIds: string[], plus: Partial<EditableGroup> = {}): EditableGroup => ({ key, photoIds, confidence: 0.8, source: "vision", notes: [], ...plus });
+  const s = (plus: Partial<EditableGroup> = {}, versPlus: Partial<EditableGroup> = {}): GroupingState => ({ groups: [g("a", ["1", "2"], versPlus), g("b", ["3"], plus), g("c", ["4", "5"])], trash: [] });
+  const vers = (de: string, confidence: number) => [{ de, vers: "a", confidence }];
+
+  it("range la photo seule d'office, et demande de vérifier", () => {
+    const r = reunirDoublons(s(), vers("b", 0.75));
+    expect(ids(r.state)).toEqual([["1", "2", "3"], ["4", "5"]]);
+    expect(r.state.groups[0].confidence).toBeLessThan(0.7);
+    expect(r.faits).toHaveLength(1);
+  });
+
+  it("deux vêtements complets : seulement si l'IA est presque certaine", () => {
+    expect(reunirDoublons(s(), vers("c", 0.85)).faits).toEqual([]);
+    expect(ids(reunirDoublons(s(), vers("c", 0.95)).state)).toEqual([["1", "2", "4", "5"], ["3"]]);
+  });
+
+  it("ne touche ni à ce qui est rangé à la main, ni à ce qui porte déjà un numéro", () => {
+    expect(reunirDoublons(s({ numero: "A21" }), vers("b", 0.99)).faits).toEqual([]);
+    expect(reunirDoublons(valider(s(), "b"), vers("b", 0.99)).faits).toEqual([]);
+    expect(reunirDoublons(s({}, { touche: true }), vers("b", 0.99)).faits).toEqual([]);
+    // Un numéro déjà tapé sur le vêtement complet n'empêche pas d'y ajouter la photo oubliée.
+    expect(reunirDoublons(s({}, { numero: "A21" }), vers("b", 0.99)).state.groups[0].numero).toBe("A21");
+  });
+});
+
+describe("ranger de nouveau", () => {
+  const g = (key: string, photoIds: string[], numero?: string): EditableGroup => ({ key, photoIds, confidence: 0.9, source: "vision", notes: [], numero });
+
+  it("chaque numéro déjà tapé suit la photo principale de son vêtement", () => {
+    const avant = [g("a", ["1", "2"], "1.1"), g("b", ["3", "4"]), g("c", ["5"], "1.3")];
+    expect(reprendreNumeros(avant, [g("x", ["5", "4"]), g("y", ["2", "3"]), g("z", ["1"])]).map((x) => x.numero)).toEqual(["1.3", undefined, "1.1"]);
+  });
+
+  it("deux vêtements numérotés réunis gardent le premier numéro", () => {
+    expect(reprendreNumeros([g("a", ["1"], "1.1"), g("b", ["2"], "1.2")], [g("x", ["1", "2"])]).map((x) => x.numero)).toEqual(["1.1"]);
+  });
+});
+
 describe("vêtements photographiés dans le désordre", () => {
-  const info = (type: string, color: string, brand: string | null = null, size: string | null = null) => ({
-    type, color, brand, size, audience: null, material: null, distinctive: null, defects: [],
-  });
-  const g = (key: string, i?: ReturnType<typeof info>) => ({ key, photoIds: [`${key}1`, `${key}2`], confidence: 0.9, source: "vision" as const, info: i, notes: [] });
-
-  it("repère un groupe éloigné qui ressemble (même type, même couleur)", () => {
-    const groups = [g("a", info("jean", "bleu brut", "Levi's")), g("b", info("pull", "gris")), g("c", info("Jean", "bleu", "levi's"))];
-    expect(lookalikes(groups).get("c")).toBe("a");
-    expect(lookalikes(groups).has("b")).toBe(false);
-  });
-
-  it("ne propose rien si la marque ou la taille diffèrent", () => {
-    expect(lookalikes([g("a", info("jean", "bleu", "Levi's")), g("b", info("pull", "gris")), g("c", info("jean", "bleu", "Lee"))]).size).toBe(0);
-    expect(lookalikes([g("a", info("jean", "bleu", null, "W32")), g("b"), g("c", info("jean", "bleu", null, "W34"))]).size).toBe(0);
-  });
+  const g = (key: string) => ({ key, photoIds: [`${key}1`, `${key}2`], confidence: 0.9, source: "vision" as const, notes: [] });
 
   it("fusionne deux groupes non voisins", () => {
     const state: GroupingState = { groups: [g("a"), g("b"), g("c")], trash: [] };
@@ -104,11 +184,5 @@ describe("plusieurs photos à la fois", () => {
   it("fait un nouveau vêtement juste après celui d'origine", () => {
     const next = newGroupFrom(state, ["2", "3"]);
     expect(next.groups.map((x) => x.photoIds)).toEqual([["1"], ["2", "3"], ["4", "5"], ["6"]]);
-  });
-
-  it("comprend « vêtement 11 »", () => {
-    expect(parseGroupNumber("vêtement 11", 12)).toBe(10);
-    expect(parseGroupNumber("3", 2)).toBeNull();
-    expect(parseGroupNumber("abc", 5)).toBeNull();
   });
 });

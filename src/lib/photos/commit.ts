@@ -6,7 +6,7 @@ import { colonneAbsente } from "@/lib/supabase/colonnes";
 import type { Database, TablesInsert } from "@/lib/supabase/database.types";
 import { photoExtension, type PhotoVersions } from "./decode";
 import type { ResolvedDate, RawExifDates } from "./exif-date";
-import type { EditableGroup, GroupingState } from "./group-edit";
+import type { EditableGroup } from "./group-edit";
 import { garmentTitle } from "@/lib/vision/garment-text";
 import { ensureCategory } from "@/lib/catalog/ensure";
 import { matchSize } from "@/lib/catalog/vinted";
@@ -19,7 +19,8 @@ import { splitColors } from "@/lib/catalog/attributes";
  * vêtement, pour pouvoir reprendre après une coupure sans doublon :
  * - une photo déjà envoyée (même empreinte SHA-256) est réutilisée ;
  * - un vêtement dont toutes les photos sont déjà rattachées au même article
- *   n'en recrée pas un second.
+ *   n'en recrée pas un second ;
+ * - une photo d'un article d'avant cette séance n'en bouge pas sans qu'on l'ait demandé.
  * Les photos à la corbeille ne sont pas envoyées : elles restent sur le PC.
  */
 
@@ -47,13 +48,12 @@ export interface CommittedItem {
   numero: string | null;
   title: string | null;
   photoCount: number;
+  /** Né de cette séance, même si une coupure a arrêté le premier envoi. Faux : un article d'avant a reçu ces photos. */
   created: boolean;
 }
 
 export interface CommitResult {
   items: CommittedItem[];
-  /** Photos envoyées mais sans article (sans date, non placées) : à trier plus tard. */
-  unsorted: number;
 }
 
 export class CommitError extends Error {}
@@ -63,9 +63,6 @@ export async function commitSession(
   input: {
     photos: Map<string, CommitPhoto>;
     targets: CommitTarget[];
-    grouping: GroupingState;
-    /** Photos sans groupe ni corbeille : envoyées « à trier ». */
-    unplaced: string[];
     /** Clé du catalogue Vinted probable pour ce vêtement (ex. f.vet.maillots.une_piece). */
     categoryKeyFor: (group: EditableGroup) => string | null;
     onProgress?: (done: number, total: number, label: string) => void;
@@ -74,9 +71,9 @@ export async function commitSession(
   },
 ): Promise<CommitResult> {
   const accountId = await activeAccountId(supabase);
-  if (!accountId) throw new CommitError("Compte introuvable : reconnectez-vous.");
+  if (!accountId) throw new CommitError("Compte introuvable : reconnectez-vous.");
 
-  const allIds = [...input.targets.flatMap((t) => t.group.photoIds), ...input.unplaced];
+  const allIds = input.targets.flatMap((t) => t.group.photoIds);
   const batchKey = await batchKeyOf(allIds);
   const { data: imp, error: impError } = await supabase
     .from("photo_imports")
@@ -86,14 +83,21 @@ export async function commitSession(
   if (impError || !imp) throw new CommitError("Impossible de démarrer l’envoi. Vérifiez votre connexion.");
 
   // Photos déjà en ligne (reprise ou ré-import) : on ne les renvoie pas.
-  const existing = new Map<string, { id: string; item_id: string | null }>();
+  const existing = new Map<string, { id: string; item_id: string | null; avant?: boolean }>();
   for (let i = 0; i < allIds.length; i += 100) {
     const { data } = await supabase
       .from("photos")
-      .select("id, item_id, original_sha256")
+      .select("id, item_id, original_sha256, import_id")
       .in("original_sha256", allIds.slice(i, i + 100));
-    for (const row of data ?? []) existing.set(row.original_sha256, { id: row.id, item_id: row.item_id });
+    for (const row of data ?? []) existing.set(row.original_sha256, { id: row.id, item_id: row.item_id, avant: row.import_id !== imp.id });
   }
+  // Un article supprimé ne retient pas ses photos : ré-importées, elles refont un article.
+  const lies = [...new Set([...existing.values()].flatMap((p) => p.item_id ?? []))];
+  const { data: supprimes } = lies.length ? await supabase.from("items").select("id").in("id", lies).not("deleted_at", "is", null) : { data: [] };
+  const articleDe = (sha: string) => {
+    const id = existing.get(sha)?.item_id ?? null;
+    return supprimes?.some((s) => s.id === id) ? null : id;
+  };
 
   let done = 0;
   const total = allIds.length;
@@ -116,7 +120,7 @@ export async function commitSession(
       [thumbPath, p.versions.thumb],
     ] as const) {
       const error = await uploadWithRetry(supabase, path, blob);
-      if (error) throw new CommitError(`Envoi de ${p.name} coupé (${error}). Vérifiez le réseau puis relancez : les photos déjà envoyées ne repartent pas.`);
+      if (error) throw new CommitError(`L’envoi s’est arrêté à la photo ${p.name}. Vérifiez votre connexion, puis appuyez de nouveau sur le bouton : celles déjà envoyées ne repartent pas.`, { cause: error });
     }
     const row: PhotoInsert = {
       id: photoId,
@@ -154,17 +158,20 @@ export async function commitSession(
   for (const [n, target] of input.targets.entries()) {
     const { group } = target;
     const label = `Vêtement ${n + 1} sur ${input.targets.length}`;
-    const photoIds: string[] = [];
     for (const sha of group.photoIds) {
-      photoIds.push(await ensurePhoto(sha));
+      await ensurePhoto(sha);
       input.onProgress?.(++done, total, label);
     }
 
-    // Reprise : toutes les photos déjà sur le même article → rien à recréer.
-    const previous = new Set(group.photoIds.map((sha) => existing.get(sha)?.item_id ?? null));
-    const alreadyOn = previous.size === 1 ? [...previous][0] : null;
+    // Reprise : toutes les photos déjà sur le même article → rien à recréer. Même chose
+    // si une partie vient d'un article d'avant : les nouvelles rejoignent celui qui en a le plus.
+    const dAvant = (sha: string) => (existing.get(sha)?.avant ? articleDe(sha) : null);
+    const previous = new Set(group.photoIds.map(articleDe));
+    const avant = group.photoIds.flatMap((sha) => dAvant(sha) ?? []);
+    const combien = (id: string) => avant.filter((x) => x === id).length;
+    const alreadyOn = previous.size === 1 ? [...previous][0] : (avant.sort((a, b) => combien(b) - combien(a))[0] ?? null);
     let itemId = target.itemId ?? alreadyOn;
-    let created = false;
+    const existait = itemId !== null;
 
     if (!itemId) {
       const info = group.info;
@@ -203,14 +210,18 @@ export async function commitSession(
       if (group.numero && colonneAbsente(error)) ({ data: item, error } = await creer(fiche));
       if (error || !item) throw new CommitError(`${label} : l’article n’a pas pu être créé.`);
       itemId = item.id;
-      created = true;
       if (info?.defects.length) {
         await supabase.from("item_defects").insert(info.defects.map((description) => ({ item_id: itemId!, description })));
       }
     }
 
     // Séance relancée : l'article existe déjà, il prend le numéro tapé entre-temps.
-    if (!created && !target.itemId && group.numero) await supabase.from("items").update({ numero: group.numero }).eq("id", itemId);
+    if (existait && !target.itemId && group.numero) await supabase.from("items").update({ numero: group.numero }).eq("id", itemId);
+
+    const siennes = target.itemId ? group.photoIds : group.photoIds.filter((sha) => [null, itemId].includes(dAvant(sha)));
+    const photoIds = siennes.map((sha) => existing.get(sha)!.id);
+    const quittes = new Set(siennes.flatMap((sha) => existing.get(sha)!.item_id ?? []));
+    quittes.delete(itemId);
 
     // Article déjà enregistré avec des photos : les nouvelles s'ajoutent à la
     // fin, sa photo principale ne change pas.
@@ -221,7 +232,7 @@ export async function commitSession(
     // Rattachement dans l'ordre choisi ; la première photo est la principale.
     for (const [i, photoId] of photoIds.entries()) {
       const patch = { item_id: itemId, state: "attribuee" as const, sort_order: offset + i };
-      const sha = group.photoIds[i];
+      const sha = siennes[i];
       let { error } = await supabase.from("photos").update(viewColumn && viewOf.has(sha) ? { ...patch, view: viewOf.get(sha)! } : patch).eq("id", photoId);
       if (error && viewColumn && colonneAbsente(error)) {
         viewColumn = false;
@@ -235,17 +246,17 @@ export async function commitSession(
       .eq("id", itemId)
       .select("id, code, title")
       .single();
-    for (const sha of group.photoIds) existing.set(sha, { id: existing.get(sha)!.id, item_id: itemId });
-    items.push({ itemId, code: item?.code ?? "", numero: target.itemId ? null : (group.numero ?? null), title: item?.title ?? null, photoCount: photoIds.length, created });
-  }
-
-  for (const sha of input.unplaced) {
-    await ensurePhoto(sha);
-    input.onProgress?.(++done, total, "Photos à trier");
+    for (const sha of siennes) existing.set(sha, { id: existing.get(sha)!.id, item_id: itemId });
+    // L'article que ces photos quittent n'en montre plus aucune : sa photo principale devient la première qui lui reste.
+    for (const quitte of quittes) {
+      const { data: reste } = await supabase.from("photos").select("id").eq("item_id", quitte).neq("state", "corbeille").order("sort_order").limit(1);
+      await supabase.from("items").update({ main_photo_id: reste?.[0]?.id ?? null }).eq("id", quitte).in("main_photo_id", photoIds);
+    }
+    items.push({ itemId, code: item?.code ?? "", numero: target.itemId ? null : (group.numero ?? null), title: item?.title ?? null, photoCount: photoIds.length, created: !target.itemId && !avant.length });
   }
 
   await supabase.from("photo_imports").update({ status: "termine", processed_count: done, finished_at: new Date().toISOString() }).eq("id", imp.id);
-  return { items, unsorted: input.unplaced.length };
+  return { items };
 }
 
 async function batchKeyOf(ids: string[]): Promise<string> {
