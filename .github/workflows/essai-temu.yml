@@ -1,56 +1,51 @@
 # Essai ponctuel : Temu répond-il à un serveur qui se présente tel quel ?
-# Trois pages publiques, une fois, sans déguisement. À supprimer après lecture du résultat.
+# Quelques pages publiques, une fois, sans déguisement. À supprimer après lecture du résultat.
 name: Essai Temu
 on:
   push:
     branches: [claude/project-thread-vqfwom]
     paths: [".github/workflows/essai-temu.yml"]
-permissions: {}
+permissions:
+  contents: read
 jobs:
   essai:
     runs-on: ubuntu-latest
     timeout-minutes: 6
     steps:
+      - uses: actions/checkout@v4
       - name: Pages publiques
         run: |
-          cat > essai.mjs <<'JS'
-          import { execFileSync } from "node:child_process";
+          cat > /tmp/essai.mjs <<'JS'
+          import { readFileSync } from "node:fs";
+          import { runInNewContext } from "node:vm";
+          const charger = (f, nom) => { const c = { URL, document: { createElement: () => ({}) }, location: { href: "https://www.temu.com/fr", hostname: "www.temu.com" } }; c.self = c; c.window = c; try { runInNewContext(readFileSync(`extension/${f}`, "utf8"), c); } catch (e) { console.log(f, String(e).slice(0, 120)); } return c[nom]; };
+          const P = charger("temu-parse.js", "VendiaTemuParse");
           const pause = (s) => new Promise((r) => setTimeout(r, s * 1000));
-          const resume = (nom, url, html, code) => {
-            const titre = (html.match(/<title[^>]*>([^<]*)/i) || [])[1] || "";
-            const ids = [...new Set([...html.matchAll(/-g-(\d{12,})\.html/g)].map((m) => m[1]))];
-            console.log(JSON.stringify({
-              nom, code, adresse: url.slice(0, 160), octets: html.length, titre: titre.slice(0, 90),
-              rawData: /window\.rawData\s*=/.test(html), objets: ids.length,
-              verification: /bgn_verification|captcha|slider|verify you|vérification/i.test(html), connexion: /login\.html/i.test(url) || /login\.html/i.test(html.slice(0, 4000)),
-            }));
-            return ids;
-          };
-          const lire = async (nom, url) => {
-            const r = await fetch(url, { headers: { "user-agent": "Vendia/1.0 (suivi de stock)", "accept-language": "fr-FR,fr" }, redirect: "follow" });
-            const html = await r.text();
-            const ids = resume(nom, r.url, html, r.status);
-            return { html, ids };
-          };
-          const robots = await fetch("https://www.temu.com/robots.txt", { headers: { "user-agent": "Vendia/1.0 (suivi de stock)" } });
-          console.log("robots.txt", robots.status);
-          console.log((await robots.text()).split("\n").slice(0, 90).join("\n"));
+          const UA = { "user-agent": "Vendia/1.0 (suivi de stock)", "accept-language": "fr-FR,fr" };
+          const robots = (await (await fetch("https://www.temu.com/robots.txt", { headers: UA })).text()).split(/\r?\n/);
+          console.log("robots.txt :", robots.length, "lignes. Agents :", robots.filter((l) => /user-agent/i.test(l)).map((l) => l.split(":")[1].trim()).join(", "));
+          const i = robots.findIndex((l) => /user-agent:\s*\*/i.test(l));
+          console.log("Pour tous (*) :\n" + (i < 0 ? "aucune règle" : robots.slice(i, i + 70).join("\n")));
+          await pause(4);
+          const r = await fetch("https://www.temu.com/fr/search_result.html?search_key=manteau%20femme", { headers: UA });
+          const html = await r.text();
+          const raw = P.rawDataFrom(html);
+          const store = raw?.store || {};
+          console.log("recherche", r.status, r.url.slice(0, 120), "clés :", Object.keys(store).slice(0, 60).join(", "));
+          const ids = [...new Set([...html.matchAll(/"goods_?[iI]d"\s*:\s*"?(\d{12,})/g)].map((m) => m[1]))];
+          const liens = [...new Set([...html.matchAll(/[\w%-]*-g-\d{12,}\.html/g)].map((m) => m[0]))];
+          console.log("objets trouvés :", ids.length, "liens :", liens.length, liens[0] || "");
+          console.log("erreur :", JSON.stringify(store.error || raw?.error || null)?.slice(0, 300));
           await pause(5);
-          const recherche = "https://www.temu.com/fr/search_result.html?search_key=manteau%20femme";
-          const a = await lire("recherche, simple lecture", recherche);
-          await pause(5);
-          const produit = `https://www.temu.com/goods.html?goods_id=${a.ids[0] || "609335514075680"}`;
-          const b = await lire("produit, simple lecture", produit);
-          console.log("début de la page produit :", b.html.replace(/\s+/g, " ").slice(0, 400));
-          await pause(5);
-          for (const [nom, url] of [["recherche, vrai navigateur", recherche], ["produit, vrai navigateur", produit]]) {
-            try {
-              const html = execFileSync("google-chrome", ["--headless=new", "--no-sandbox", "--lang=fr-FR", "--virtual-time-budget=15000", "--dump-dom", url], { encoding: "utf8", maxBuffer: 64e6, timeout: 70000, stdio: ["ignore", "pipe", "ignore"] });
-              const vraie = (html.match(/<link[^>]+rel="canonical"[^>]+href="([^"]+)/i) || html.match(/property="og:url"[^>]+content="([^"]+)/i) || [])[1] || url;
-              resume(nom, vraie, html, "-");
-              console.log("  texte :", html.replace(/<script[\s\S]*?<\/script>|<style[\s\S]*?<\/style>|<[^>]+>/g, " ").replace(/\s+/g, " ").trim().slice(0, 400));
-            } catch (e) { console.log(nom, "échec", String(e).slice(0, 200)); }
-            await pause(6);
+          const id = ids[0] || "609335514075680";
+          for (const url of [`https://www.temu.com/fr/${liens[0] || `-g-${id}.html`}`, `https://www.temu.com/fr/goods.html?goods_id=${id}`]) {
+            const p = await fetch(url, { headers: UA });
+            const h = await p.text();
+            const page = P.fromHtml(h, p.url);
+            console.log("produit", p.status, p.url.slice(0, 160), h.length, (h.match(/<title[^>]*>([^<]*)/i) || [])[1], JSON.stringify(page).slice(0, 500));
+            console.log("  variables :", [...new Set([...h.matchAll(/window\.([A-Za-z_$][\w$]*)\s*=/g)].map((m) => m[1]))].slice(0, 40).join(", "));
+            console.log("  données structurées :", [...h.matchAll(/<script[^>]+ld\+json[^>]*>([\s\S]*?)<\/script>/g)].map((m) => m[1].slice(0, 400)).join(" | ") || "aucune");
+            await pause(5);
           }
           JS
-          node essai.mjs
+          node /tmp/essai.mjs
