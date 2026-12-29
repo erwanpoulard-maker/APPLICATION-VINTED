@@ -1,4 +1,5 @@
 import { askGemini, compareArticle, GeminiError } from "@/lib/photos/gemini";
+import { VUES_PREUVE } from "@/lib/photos/gemini-format";
 import { createClient, getCurrentAccountId } from "@/lib/supabase/server";
 
 /**
@@ -6,9 +7,6 @@ import { createClient, getCurrentAccountId } from "@/lib/supabase/server";
  * Rien n'est enregistré ici : la personne voit l'avant et l'après, puis choisit.
  */
 export const maxDuration = 120;
-
-/** Photos qui prouvent quelque chose (étiquette, défaut…) : l'original reste. */
-const KEEP = new Set(["etiquette_marque", "etiquette_taille", "etiquette_composition", "defaut", "mesure"]);
 
 export async function POST(request: Request) {
   const supabase = await createClient();
@@ -28,7 +26,7 @@ export async function POST(request: Request) {
   const prompt = settings?.background_prompt;
   if (!prompt?.trim()) return fail("Écrivez et enregistrez d’abord votre prompt.");
   if (!photo?.display_path || !photo.item_id) return fail("Photo introuvable.");
-  if (KEEP.has(photo.view ?? "")) return fail("Étiquette, défaut ou mesure : cette photo sert de preuve, gardez l’originale.");
+  if (VUES_PREUVE.has(photo.view ?? "")) return fail("Étiquette, défaut ou mesure : cette photo sert de preuve, gardez l’originale.");
 
   const { data: file } = await supabase.storage.from("photos").download(photo.display_path);
   if (!file) return fail("Photo introuvable, rechargez la page.");

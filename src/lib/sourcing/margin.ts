@@ -1,27 +1,20 @@
 /**
- * Recherche de produits : le calcul. Acheter sur Temu, s'en servir, puis
- * revendre d'occasion sur Vinted. Tout est en centimes.
+ * Dropshipping : les chiffres de base. Acheter sur Temu, avoir l'objet en main, puis le revendre
+ * d'occasion sur Vinted. Tout est en centimes.
  *
- * Sur Vinted, un particulier ne paie pas de frais de vente : l'acheteur paie la
- * protection et le port. Il reste au vendeur le prix affiché, moins l'emballage.
- * Les prix vus sur une page Vinted sont des prix DEMANDÉS : une vente se fait
- * en général un peu en dessous (offres), d'où la décote ci-dessous.
+ * Sur Vinted, un particulier ne paie pas de frais de vente : l'acheteur paie la protection et le port.
+ * Il reste au vendeur le prix de vente, moins l'emballage. Les prix vus sur une page Vinted sont des prix
+ * DEMANDÉS : une vente se fait en général un peu en dessous (offres), voir reglages.ts.
  */
 
-export const OFFER_DISCOUNT = 0.85;
-
-export interface MarginInput {
-  temuPriceCents: number | null;
-  /** Prix de revente estimé par l'IA (occasion, bon état). */
-  resaleCents: number | null;
-  /** Prix relevés sur une page de recherche Vinted (prix demandés). */
-  vintedPricesCents?: number[];
-  demand?: number | null;
-  riskLevel?: "ok" | "attention" | "interdit";
-  /** Qualité sur 10 (matières et finitions) : un produit fragile se revend mal après usage. */
-  quality?: number | null;
-  shippingSize?: "petit" | "moyen" | "grand" | null;
-}
+/**
+ * Douane d'un objet expédié hors de l'Union européenne, ajoutée par Temu à la commande : 3 € de droit de douane
+ * (1er juillet 2026) et 2 € de traitement (1er novembre 2026) par catégorie d'article, plus 20 % de TVA dessus.
+ * Une seule fois pour plusieurs exemplaires identiques. Rien pour un objet déjà dans l'Union (« entrepôt local »).
+ * Source : douane.gouv.fr, « Petits colis : ce qui change pour vos achats en ligne ».
+ */
+export const IMPORT_FEE_CENTS = 600;
+export const SOURCE_DOUANE = "https://www.douane.gouv.fr/petits-colis-ce-qui-change-pour-vos-achats-en-ligne";
 
 export interface MarginSettings {
   minProfitCents: number;
@@ -29,19 +22,6 @@ export interface MarginSettings {
 }
 
 export const DEFAULT_MARGIN_SETTINGS: MarginSettings = { minProfitCents: 500, costPerSaleCents: 30 };
-
-export type Verdict = "acheter" | "tester" | "eviter";
-
-export interface MarginResult {
-  /** Prix de vente retenu : relevé Vinted s'il y en a assez, sinon l'estimation. */
-  saleCents: number | null;
-  saleSource: "vinted" | "estimation" | null;
-  profitCents: number | null;
-  /** Combien de fois la mise : 1,0 = on double son argent. */
-  roi: number | null;
-  score: number;
-  verdict: Verdict;
-}
 
 /** Médiane, sans les 10 % les plus bas et les plus hauts (annonces à 1 € ou délirantes). */
 export function typicalPrice(prices: number[]): number | null {
@@ -56,61 +36,6 @@ export function typicalPrice(prices: number[]): number | null {
 /** Il faut au moins 5 annonces pour se fier au relevé plutôt qu'à l'estimation. */
 export const MIN_VINTED_SAMPLE = 5;
 
-export function computeMargin(input: MarginInput, settings: MarginSettings = DEFAULT_MARGIN_SETTINGS): MarginResult {
-  const typical = input.vintedPricesCents && input.vintedPricesCents.length >= MIN_VINTED_SAMPLE ? typicalPrice(input.vintedPricesCents) : null;
-  const saleCents = typical != null ? Math.round(typical * OFFER_DISCOUNT) : input.resaleCents;
-  const saleSource = typical != null ? "vinted" : input.resaleCents != null ? "estimation" : null;
-  const cost = input.temuPriceCents;
-  if (saleCents == null || cost == null) return { saleCents, saleSource, profitCents: null, roi: null, score: 0, verdict: input.riskLevel === "interdit" ? "eviter" : "tester" };
-
-  const profitCents = saleCents - cost - settings.costPerSaleCents;
-  const roi = cost > 0 ? profitCents / cost : null;
-  const risk = input.riskLevel ?? "ok";
-  const score = scoreOf({ profitCents, roi, saleCents, demand: input.demand ?? null, quality: input.quality ?? null, shippingSize: input.shippingSize ?? null, risk });
-  let verdict: Verdict;
-  if (risk === "interdit" || profitCents <= 0) verdict = "eviter";
-  else if (
-    profitCents >= settings.minProfitCents &&
-    (roi == null || roi >= 0.5) &&
-    (input.demand ?? 3) >= 3 &&
-    (input.quality ?? 5) >= 3 &&
-    risk !== "attention"
-  )
-    verdict = "acheter";
-  else verdict = "tester";
-  return { saleCents, saleSource, profitCents, roi, score, verdict };
-}
-
-/**
- * Note sur 100, d'après ce qui fait un bon achat-revente :
- *   bénéfice en euros (35 pts, plafonné à 20 €), rentabilité de la mise (15 pts, plafonnée à x3),
- *   demande (20 pts), qualité qui tient à l'usage (15 pts),
- *   prix de vente dans la zone où Vinted vend le plus vite, 15 à 30 € (10 pts),
- *   petit colis, moins cher et plus simple à envoyer (5 pts).
- * Un produit « attention » perd un tiers, un produit interdit ou à perte vaut 0.
- */
-export function scoreOf(p: {
-  profitCents: number;
-  roi: number | null;
-  saleCents?: number | null;
-  demand: number | null;
-  quality?: number | null;
-  shippingSize?: "petit" | "moyen" | "grand" | null;
-  risk: "ok" | "attention" | "interdit";
-}): number {
-  if (p.risk === "interdit" || p.profitCents <= 0) return 0;
-  const clamp = (v: number, lo: number, hi: number) => Math.min(Math.max(v, lo), hi);
-  const profitPts = Math.min(p.profitCents / 2000, 1) * 35;
-  const roiPts = p.roi == null ? 7 : clamp(p.roi / 3, 0, 1) * 15;
-  const demandPts = ((clamp(p.demand ?? 3, 1, 5) - 1) / 4) * 20;
-  const qualityPts = ((clamp(p.quality ?? 5, 1, 10) - 1) / 9) * 15;
-  const sale = p.saleCents ?? null;
-  const bandPts = sale == null ? 5 : sale >= 1500 && sale <= 3000 ? 10 : sale >= 800 && sale <= 6000 ? 6 : 3;
-  const shipPts = p.shippingSize === "petit" ? 5 : p.shippingSize === "grand" ? 0 : 3;
-  const raw = profitPts + roiPts + demandPts + qualityPts + bandPts + shipPts;
-  return Math.round(p.risk === "attention" ? raw * (2 / 3) : raw);
-}
-
 /**
  * Marques qu'on ne trouve pas en vrai sur Temu : un titre qui les cite est
  * presque toujours une copie, interdite sur Vinted (et vendre une copie est un délit).
@@ -122,6 +47,10 @@ const BRANDS = [
   "yves saint laurent", "ysl", "celine", "givenchy", "off-white", "supreme", "stussy", "corteiz", "trapstar", "essentials fear of god",
   "apple", "airpods", "iphone", "samsung", "dyson", "stanley", "owala", "labubu", "pop mart", "pokémon", "pokemon", "disney",
   "lego", "rolex", "cartier", "pandora", "swarovski", "ray-ban", "rayban", "oakley", "michael kors", "longchamp", "ugg", "crocs",
+  "zara", "jacquemus", "sézane", "sezane", "canada goose", "arc'teryx", "arcteryx", "patagonia", "timberland", "birkenstock",
+  "lululemon", "skims", "loro piana", "max mara", "miu miu", "bottega veneta", "loewe", "armani", "goyard", "vivienne westwood",
+  "chrome hearts", "ed hardy", "von dutch", "c.p. company", "cp company", "palm angels", "amiri", "salomon", "hoka", "under armour",
+  "dr. martens", "doc martens", "barbour", "fred perry",
 ];
 
 export function brandRisk(title: string): string | null {

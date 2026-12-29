@@ -1,6 +1,7 @@
 // Vendia · calendrier du suivi du stock (quel produit vérifier, et quand).
-// Chaque produit est revérifié après l'intervalle choisi dans Vendia (6 h par défaut), avancé d'un
-// petit décalage propre au produit pour que les vérifications ne tombent pas toutes en même temps.
+// Chaque objet est revérifié après l'intervalle choisi dans Vendia (1 h par défaut), avancé d'un
+// petit décalage propre à l'objet pour que les vérifications ne tombent pas toutes en même temps.
+// Une page à la fois, avec un nombre maximum par heure : au-delà, chacun attend son tour.
 (function (root) {
   "use strict";
   const HOUR = 3600e3;
@@ -11,7 +12,7 @@
     return Math.abs(h);
   }
 
-  const everyMs = (p) => Math.min(48, Math.max(1, Number(p && p.hours) || 6)) * HOUR;
+  const everyMs = (p) => Math.min(48, Math.max(1, Number(p && p.hours) || 1)) * HOUR;
 
   /** Dernière vérification connue : celle rangée dans Vendia ou celle faite ici, la plus récente. */
   function lastCheck(p, local) {
@@ -47,10 +48,23 @@
     return now - everyMs(p) + delayMs + (hash(String(p.id)) % Math.round(everyMs(p) * 0.1));
   }
 
+  /**
+   * Peut-on lire une page Temu maintenant ? s.reads : les lectures automatiques de la dernière heure.
+   * s.slowUntil : après une vérification demandée par Temu, deux fois moins vite.
+   */
+  function mayRead(s, limits, now) {
+    const slower = s.slowUntil > now ? 2 : 1;
+    const recent = (s.reads || []).filter((t) => now - t < HOUR);
+    return now - (s.lastTemuAt || 0) >= limits.spacingMs * slower && recent.length < limits.hourlyCap / slower;
+  }
+
+  /** Pas relu depuis deux intervalles (ou jamais) : assez en retard pour ouvrir un onglet même si vous êtes sur le PC. */
+  const late = (p, now) => now - (p.checkedAt ? Date.parse(p.checkedAt) || 0 : 0) > 2 * everyMs(p);
+
   function dayKey(now) {
     const d = new Date(now);
     return `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`;
   }
 
-  root.VendiaStockPlan = { HOUR, everyMs, lastCheck, dueAt, nextDue, retryMark, dayKey };
+  root.VendiaStockPlan = { HOUR, everyMs, lastCheck, dueAt, nextDue, retryMark, mayRead, late, dayKey };
 })(typeof self !== "undefined" ? self : this);

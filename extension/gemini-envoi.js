@@ -1,0 +1,159 @@
+// Vendia · l'onglet Gemini ouvert par « Envoyer à Gemini » (dans Vendia), sur VOTRE compte Gemini.
+// Pose la photo de l'objet et votre prompt dans une nouvelle discussion, l'envoie, attend l'image créée
+// et la range dans Vendia. Dans tous vos autres onglets Gemini, ce script ne fait rien et ne lit rien.
+// Si Gemini demande une connexion ou une vérification, il s'arrête : c'est vous qui la faites.
+(() => {
+  if (window.__vendiaEnvoi) return;
+  window.__vendiaEnvoi = true;
+
+  const ask = (m) => chrome.runtime.sendMessage(m).catch(() => null);
+  const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+  let stopped = false;
+
+  /** Attend qu'une chose apparaisse dans la page, au plus `ms`. */
+  async function until(test, ms) {
+    for (const end = Date.now() + ms; !stopped && Date.now() < end; await wait(400)) {
+      const hit = test();
+      if (hit) return hit;
+    }
+    return null;
+  }
+
+  // --- La page Gemini (relevée le 29 décembre 2026) ---
+  const newChat = () => /^(\/u\/\d+)?\/app\/?$/.test(location.pathname);
+  const composer = () => document.querySelector('rich-textarea [contenteditable="true"][role="textbox"], rich-textarea .ql-editor[contenteditable="true"]');
+  const preview = () => document.querySelector("uploader-file-preview img") && !document.querySelector('uploader-file-preview [role="progressbar"]');
+  const sendButton = () =>
+    [...document.querySelectorAll("button")].find((b) => /^(envoyer un message|send message)$/i.test(b.getAttribute("aria-label") || "") && !b.disabled && b.getAttribute("aria-disabled") !== "true");
+  const question = () => document.querySelector("user-query");
+  const signedOut = () => !!document.querySelector('a[href*="ServiceLogin"]');
+  const answered = () => document.querySelector("model-response message-actions button");
+  const picture = () => [...document.querySelectorAll("model-response img")].find((i) => i.complete && Math.min(i.naturalWidth, i.naturalHeight) >= 256);
+
+  const TELL = {
+    connexion: ["Connectez-vous à Gemini", "Connectez-vous dans cet onglet, puis cliquez sur « Réessayer »."],
+    illisible: ["Vendia ne reconnaît pas cette page", "Si Gemini vous demande quelque chose, faites-le, puis cliquez sur « Réessayer »."],
+    photo: ["La photo n’est pas passée", "Gemini n’a pas pris la photo. Réessayez."],
+    prompt: ["Votre prompt n’est pas passé", "Gemini ne l’a pas pris. Réessayez."],
+    sans_image: ["Gemini a répondu sans image", "Lisez sa réponse ici. Votre prompt doit lui demander de créer une image."],
+    lent: ["Gemini met trop de temps", "Réessayez, ou revenez plus tard."],
+    vendia: ["Vendia ne répond pas", "Vérifiez que vous êtes connecté à Vendia, puis réessayez."],
+  };
+
+  const canvasOf = (source, w, h) => {
+    const c = document.createElement("canvas");
+    c.width = w;
+    c.height = h;
+    c.getContext("2d").drawImage(source, 0, 0, w, h);
+    return c;
+  };
+
+  /** La vraie photo de l'objet, en JPEG, comme si vous l'aviez copiée. */
+  async function photoFile(dataUrl) {
+    const bytes = Uint8Array.from(atob(dataUrl.split(",")[1]), (c) => c.charCodeAt(0));
+    const bitmap = await createImageBitmap(new Blob([bytes]));
+    const blob = await new Promise((r) => canvasOf(bitmap, bitmap.width, bitmap.height).toBlob(r, "image/jpeg", 0.92));
+    return new File([blob], "objet.jpg", { type: "image/jpeg" });
+  }
+
+  /** Colle dans la zone de texte, comme avec Ctrl+V. */
+  function paste(box, data) {
+    box.focus();
+    box.dispatchEvent(new ClipboardEvent("paste", { clipboardData: data, bubbles: true, cancelable: true }));
+  }
+
+  const letters = (t) => t.replace(/\s+/g, "");
+  const written = (prompt) => !!composer() && letters(composer().innerText) === letters(prompt);
+
+  /** Pose le prompt et vérifie qu'il est bien là, entier : juste après la photo, Gemini efface parfois le premier essai. */
+  async function write(prompt) {
+    for (let k = 0; k < 6 && !stopped; k++) {
+      const box = composer();
+      if (box && letters(box.innerText)) {
+        box.focus();
+        document.execCommand("selectAll");
+        document.execCommand("delete");
+        await wait(200);
+      }
+      const words = new DataTransfer();
+      words.setData("text/plain", prompt);
+      if (box) paste(box, words);
+      await wait(1000);
+      if (written(prompt)) return true;
+    }
+    return false;
+  }
+
+  async function run() {
+    const hello = await ask({ type: "gemini-hello" });
+    if (!hello || !hello.active) return;
+    const { i, objets } = hello.envoi;
+    const panel = self.VendiaPanneau.create(
+      () => {
+        stopped = true;
+        ask({ type: "gemini-stop" });
+        panel.remove();
+      },
+      () => ask({ type: "gemini-reprendre" }),
+    );
+    const head = `« ${objets[i].nom} »`;
+    const count = objets.length > 1 ? `Objet ${i + 1} sur ${objets.length}. ` : "";
+    const show = (line, step) => panel.show(head, count + line, (i + step) / objets.length);
+    const trouble = async (raison) => {
+      if (stopped) return null;
+      const r = await ask({ type: "gemini-probleme", i, raison });
+      if (r && r.envoi && r.envoi.etat === "en_cours") return r.envoi;
+      const [title, line] = TELL[raison];
+      panel.pause(title, line, "Réessayer");
+      return null;
+    };
+
+    show("Vendia ouvre une nouvelle discussion…", 0.05);
+    if (!hello.photo) return trouble("vendia");
+    // Toujours une discussion neuve : rien n'est ajouté à vos discussions existantes.
+    const box = newChat() && (await until(composer, 25_000));
+    if (!box) return trouble(signedOut() ? "connexion" : "illisible");
+    await wait(600);
+
+    show("La photo se pose…", 0.15);
+    const image = new DataTransfer();
+    image.items.add(await photoFile(hello.photo));
+    paste(box, image);
+    if (!(await until(preview, 20_000))) return trouble(signedOut() ? "connexion" : "photo");
+    if (!(await write(hello.prompt))) return trouble("prompt");
+
+    show("Votre prompt part avec la photo…", 0.3);
+    // Jamais l'un sans l'autre : la photo et le prompt entier sont là, ou rien ne part.
+    const button = await until(() => preview() && written(hello.prompt) && sendButton(), 20_000);
+    if (button) button.click();
+    // Le clic n'a rien fait : vous pouvez appuyer sur « Envoyer » vous-même, Vendia attend la réponse.
+    if (!(await until(question, 8_000))) {
+      show("Appuyez sur Envoyer dans Gemini.", 0.3);
+      if (!(await until(question, 120_000))) return trouble("illisible");
+    }
+
+    show("Gemini crée l’image, en général en moins d’une minute.", 0.5);
+    let envoi = null;
+    if (await until(() => picture() || answered(), 240_000)) {
+      // La réponse est là : l'image peut arriver un instant après le texte.
+      const created = await until(picture, 6_000);
+      if (created) {
+        await wait(1200);
+        const shot = picture() || created;
+        const r = await ask({ type: "gemini-image", i, image: canvasOf(shot, shot.naturalWidth, shot.naturalHeight).toDataURL("image/jpeg", 0.92) });
+        envoi = r && r.range ? r.envoi : await trouble("vendia");
+      } else envoi = await trouble("sans_image");
+    } else envoi = await trouble("lent");
+    if (!envoi) return;
+
+    const last = i + 1 >= objets.length;
+    for (let s = last ? 3 : hello.pauseSec; s > 0 && !stopped; s--) {
+      const etat = envoi.objets[i].etat;
+      const bilan = etat === "fait" ? "Image rangée dans Vendia." : etat === "refusee" ? "L’article a changé sur cette image : Vendia garde votre photo." : "Pas d’image cette fois.";
+      show(`${bilan} ${last ? "Retour" : "Suite"} dans ${s} s.`, 1);
+      await wait(1000);
+    }
+    if (!stopped) await ask({ type: "gemini-suivant", i });
+  }
+  run();
+})();

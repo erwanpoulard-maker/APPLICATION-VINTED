@@ -60,13 +60,20 @@ supabase/
   tests/              vérification des migrations sur un PostgreSQL ordinaire
 ```
 
-## Suivi du stock Temu
+## Dropshipping
 
-Un produit « Gardé » dans *Trouver des produits* est suivi (page *Suivi du stock*). Temu n’a pas d’API : c’est l’extension, dans le Chrome de la personne, qui relit la page produit toutes les quelques heures (6 h par défaut, au plus une page toutes les 8 minutes et 40 par jour) et lit `window.rawData` (variantes, `isOnsale`, `stockQuantity`). Vendia compare avec le relevé précédent (`src/lib/stock/evaluate.ts`, même règle dans `extension/temu-parse.js`) et crée une alerte seulement quand l’état change : taille épuisée, produit épuisé ou retiré, presque épuisé, retour en stock, prix ±20 %. Les alertes s’affichent dans Vendia, sur le PC (notification de l’extension) et sur le téléphone (Web Push ; clés VAPID créées au premier usage, rangées dans `push_keys`). Si Temu demande une vérification ou une connexion, le suivi se met en pause et prévient : jamais de contournement.
+L’onglet *Dropshipping* (`src/app/(app)/recherche/`) va de l’objet vu sur Temu à la recommande après la vente. Cinq pages : *Objets à mettre en vente*, *Prompt Gemini*, *Mise en vente*, *Suivi du stock*, *Paramétrage*.
 
-## Du produit Temu à l’annonce
+- **Chercher.** L’extension ouvre Temu devant la personne, passe ses recherches l’une après l’autre et note les objets affichés, avec leur photo (`extension/chasse.js`, `temu-chasse.js`, `temu-scan.js`). Un modèle rapide met de côté ce qui n’a rien à voir. *Recherche approfondie* ajoute une équipe d’agents avec recherche web : le chasseur, puis sourceur, analyste prix, contrôleur et contre-expert (`src/lib/sourcing/agents.ts`). Ils rapportent des faits avec leur page ; les calculs et le verdict sont faits par `src/lib/sourcing/equipe.ts`, jamais par l’IA.
+- **Gemini.** Un seul prompt, celui de la personne, envoyé mot pour mot avec la vraie photo dans son propre Gemini, sans API (`extension/envoi.js`, `gemini-envoi.js`). L’image faite à partir d’une photo Temu est un **aperçu** : elle ne peut pas entrer dans une annonce (empreintes refusées).
+- **Mettre en vente.** L’annonce est écrite d’après les photos prises par la personne, de l’objet reçu et utilisé ([règles de Vinted](https://www.vinted.fr/help/48)). Gemini peut refaire le fond de ces photos-là ; Claude compare avant et après, et l’image est refusée si l’objet a changé. L’envoi vers Vinted passe par le remplissage habituel, et rien n’est publié sans un clic.
+- **Prix et stock.** Prix d’achat = prix Temu + port + douane, puis le vrai total payé. Une vente enlève un exemplaire et demande de recommander (déclencheur `dropshipping_vente`).
 
-Sur un produit « Gardé » ou « Acheté » : 1) les captures Temu se rangent sur le produit et l’IA y lit matière, dimensions et tailles (points de contrôle, jamais utilisées dans l’annonce) ; 2) une fois l’article reçu et utilisé, la personne ajoute ses propres photos : Vendia crée l’article, écrit l’annonce d’après ces photos seulement, met la vue d’ensemble en premier et propose un prix. Règles de Vinted appliquées : photos prises par le vendeur, montrant l’article réel, pas de neuf acheté pour être revendu. Une capture (même empreinte) est refusée, une image de boutique est retirée. Rien n’est publié sans un clic. Code : `src/lib/sourcing/listing.ts`, `src/app/api/recherche/{pieces,annonce}`.
+### Surveillance de Temu
+
+Temu n’a pas d’API et rend une page vide aux serveurs : c’est l’extension, dans le Chrome de la personne, qui relit la page de chaque objet pris et lit `window.rawData` (variantes, `isOnsale`, `stockQuantity`). Chaque objet une fois par heure par défaut, une page à la fois, au plus une toutes les 3 minutes (`extension/stock-plan.js`), même fenêtre de Chrome fermée. Vendia compare avec le relevé précédent (`src/lib/stock/evaluate.ts`, même règle dans `extension/temu-parse.js`) et crée une alerte seulement quand l’état change, pour la taille écrite sur l’annonce. Alertes dans Vendia, sur le PC et sur le téléphone (Web Push ; clés VAPID dans `push_keys`).
+
+Toutes les 5 minutes, l’horloge de la base (`private.surveiller()`, pg_cron) prévient si la surveillance s’est arrêtée et rappelle une annonce restée en ligne alors que Temu n’a plus l’objet. *Retirer de Vinted* ouvre l’annonce et l’entoure : c’est la personne qui la supprime. Si Temu demande une vérification ou une connexion, tout s’arrête et la personne est prévenue : jamais de contournement.
 
 ### Fond des photos avec Gemini (facultatif)
 

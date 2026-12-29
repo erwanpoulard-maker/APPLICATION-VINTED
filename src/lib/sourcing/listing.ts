@@ -21,16 +21,30 @@ export interface ProductFacts {
 }
 
 export const MAX_CAPTURES = 8;
+/** Images rendues par votre Gemini à partir de la photo Temu, gardées par objet. */
+export const MAX_GEMINI = 4;
 
 /** États possibles : seulement l'occasion (Vinted interdit de revendre du neuf acheté pour ça). */
 export const USED_CONDITIONS = ["tres_bon", "bon", "satisfaisant"] as const;
 export type UsedCondition = (typeof USED_CONDITIONS)[number];
 export const isUsedCondition = (v: unknown): v is UsedCondition => (USED_CONDITIONS as readonly unknown[]).includes(v);
 
-export function readCaptures(raw: unknown): Capture[] {
-  if (!Array.isArray(raw)) return [];
-  return raw.filter((c): c is Capture => !!c && typeof c.path === "string" && typeof c.sha === "string").slice(0, MAX_CAPTURES);
-}
+const images = (raw: unknown, gemini: boolean): Capture[] =>
+  (Array.isArray(raw) ? raw : [])
+    .filter((c) => !!c && typeof c.path === "string" && typeof c.sha === "string" && (c.gemini === true) === gemini)
+    .map((c) => ({ path: c.path, sha: c.sha }));
+
+/** Vos captures d'écran de la page Temu. */
+export const readCaptures = (raw: unknown): Capture[] => images(raw, false).slice(0, MAX_CAPTURES);
+
+/** Les images de votre Gemini faites depuis la photo Temu, la plus récente d'abord. Un aperçu : elles ne partent jamais sur Vinted. */
+export const readGemini = (raw: unknown): Capture[] => images(raw, true).slice(0, MAX_GEMINI);
+
+/** Les deux listes, telles qu'elles sont rangées ensemble sur l'objet (colonne « captures »). */
+export const writeImages = (captures: Capture[], gemini: Capture[]) => [
+  ...captures.slice(0, MAX_CAPTURES).map(({ path, sha }) => ({ path, sha })),
+  ...gemini.slice(0, MAX_GEMINI).map(({ path, sha }) => ({ path, sha, gemini: true })),
+];
 
 export function readFacts(raw: unknown): ProductFacts | null {
   if (!raw || typeof raw !== "object" || Array.isArray(raw)) return null;
@@ -44,11 +58,6 @@ export function readFacts(raw: unknown): ProductFacts | null {
     features: Array.isArray(r.features) ? r.features.map(text).filter((v): v is string => !!v).slice(0, 5) : [],
   };
   return facts.material || facts.dimensions || facts.sizes || facts.color || facts.features.length ? facts : null;
-}
-
-/** Prix affiché, à l'euro : 15 % au-dessus du prix de vente attendu, pour garder de la place aux offres. */
-export function askingPriceCents(saleCents: number | null): number | null {
-  return saleCents != null && saleCents > 0 ? Math.max(100, Math.round(saleCents / 0.85 / 100) * 100) : null;
 }
 
 const words = (v: string) => v.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").match(/[a-z]{4,}|\d+/g) ?? [];

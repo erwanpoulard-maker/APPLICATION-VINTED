@@ -9,7 +9,7 @@ import { stripFiller } from "@/lib/text/filler";
 import { handle } from "../_auth";
 
 /**
- * Écrit l'annonce d'un article venu de « Trouver des produits », d'après les
+ * Écrit l'annonce d'un article venu de « Dropshipping », d'après les
  * photos prises par la personne. Ne remplit que les champs encore vides : une
  * correction faite à la main n'est jamais écrasée. Rien n'est publié.
  */
