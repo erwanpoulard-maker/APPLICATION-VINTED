@@ -173,7 +173,7 @@ insert into sourcing_products (account_id, title, temu_url, temu_goods_id, stock
   values (current_account_id(), 'Pull col roulé', 'https://www.temu.com/fr/pull-g-601099111111111.html', '601099111111111', true, '{"Taille": "M"}');
 insert into sourcing_products (account_id, title, stock_watch) values (current_account_id(), 'Sans lien Temu', true);
 select pg_temp.check((select count(*) from stock_watchlist()) = 1, 'surveillance : seulement les produits avec un lien Temu');
-select pg_temp.check((select check_hours from stock_watchlist()) = 6, 'vérification toutes les 6 h par défaut');
+select pg_temp.check((select check_hours from stock_watchlist()) = 1, 'vérification toutes les heures par défaut');
 select set_active_account((select id from accounts where name = 'Maman'));
 select pg_temp.check((select count(*) from sourcing_products) = 0, 'la boutique de Maman ne voit pas le produit');
 select pg_temp.check((select count(*) from stock_watchlist()) = 1, 'la surveillance continue dans une autre boutique');
@@ -278,3 +278,96 @@ select set_config('request.jwt.claim.sub', '22222222-2222-2222-2222-222222222222
 update items set numero = 'volé' where true;
 reset role;
 select pg_temp.check((select count(*) from items where numero = 'volé' and title like 'Numéroté%') = 0, 'B ne change pas les numéros de A');
+
+-- Dropshipping : une vente baisse le stock et demande de recommander ; annulée, tout revient ; l'horloge prévient.
+set role authenticated;
+select set_config('request.jwt.claim.sub', '11111111-1111-1111-1111-111111111111', false);
+update stock_alerts set seen_at = now();
+update sourcing_products set stock_watch = false;
+insert into sourcing_products (account_id, title, temu_url, temu_goods_id, stock_watch, units_in_hand)
+  values (current_account_id(), 'Manteau long', 'https://www.temu.com/fr/manteau-g-601099333333333.html', '601099333333333', true, 2);
+insert into items (account_id, title, sourcing_id) values (current_account_id(), 'Manteau noir M', (select id from sourcing_products where title = 'Manteau long'));
+update items set status = 'publie' where title = 'Manteau noir M';
+select pg_temp.check((select on_sale from stock_targets(array(select id from sourcing_products where title = 'Manteau long'))) = 1, 'une annonce en ligne pour cet objet');
+update items set status = 'vendu' where title = 'Manteau noir M';
+select pg_temp.check((select units_in_hand = 1 and reorder_since is not null from sourcing_products where title = 'Manteau long'), 'vendu : un exemplaire de moins, à recommander');
+select pg_temp.check((select body like '%Il vous en reste 1.%' from stock_alerts where kind = 'a_recommander'), 'l''alerte dit ce qu''il reste');
+update items set status = 'expedie' where title = 'Manteau noir M';
+select pg_temp.check((select units_in_hand from sourcing_products where title = 'Manteau long') = 1 and (select count(*) from stock_alerts where kind = 'a_recommander') = 1, 'expédié après la vente : rien ne compte deux fois');
+update items set status = 'publie' where title = 'Manteau noir M';
+select pg_temp.check((select units_in_hand = 2 and reorder_since is null from sourcing_products where title = 'Manteau long') and not exists (select 1 from stock_alerts where kind = 'a_recommander'), 'vente annulée : tout revient');
+do $$ begin
+  update sourcing_products set units_in_hand = -1 where title = 'Manteau long';
+  raise exception 'stock négatif accepté';
+exception when check_violation then raise notice 'ok : stock négatif refusé';
+end $$;
+reset role;
+select id as manteau from sourcing_products where title = 'Manteau long' \gset
+set role authenticated;
+select set_config('request.jwt.claim.sub', '22222222-2222-2222-2222-222222222222', false);
+insert into items (account_id, title) values (current_account_id(), 'Article de B');
+select set_config('test.manteau', :'manteau', false);
+do $$ begin
+  update items set sourcing_id = current_setting('test.manteau')::uuid where title = 'Article de B';
+  raise exception 'lien vers l''objet d''une autre boutique accepté';
+exception when insufficient_privilege then raise notice 'ok : lien vers l''objet d''une autre boutique refusé';
+end $$;
+reset role;
+
+-- L'heure du test ne doit rien changer : le compte est mis dans un fuseau où il est midi, puis 3 h du matin.
+create function pg_temp.il_est(h int) returns void language sql as $$
+  update public.account_settings set timezone = 'Etc/GMT' || case when h >= u then '-' || (h - u) else '+' || (u - h) end
+    from (select case when extract(hour from now() at time zone 'UTC')::int - h > 12 then extract(hour from now() at time zone 'UTC')::int - 24
+                      when h - extract(hour from now() at time zone 'UTC')::int > 14 then extract(hour from now() at time zone 'UTC')::int + 24
+                      else extract(hour from now() at time zone 'UTC')::int end as u) x;
+$$;
+create schema net;
+create table net.appels (url text, headers jsonb);
+create function net.http_post(url text, body jsonb default '{}', params jsonb default '{}', headers jsonb default '{}', timeout_milliseconds int default 5000) returns bigint
+  language sql as $$ insert into net.appels values (url, headers) returning 1::bigint $$;
+
+update sourcing_products set stock_state = 'en_stock', stock_checked_at = now() - interval '10 minutes' where title = 'Manteau long';
+select pg_temp.il_est(12);
+select pg_temp.check(private.surveiller() = 0 and not exists (select 1 from net.appels), 'surveillance à jour : aucune alerte, aucun appel');
+update sourcing_products set stock_checked_at = now() - interval '4 hours' where title = 'Manteau long';
+select pg_temp.il_est(3);
+select pg_temp.check(private.surveiller() = 0, 'arrêt pendant la nuit : l''alerte attend le matin');
+select pg_temp.il_est(12);
+select pg_temp.check(private.surveiller() = 1, 'PC éteint depuis 4 h : prévenu');
+select pg_temp.check((select title from stock_alerts where kind = 'surveillance') = 'La surveillance Temu est arrêtée' and (select body like '%Votre objet n’est plus vérifié.%' from stock_alerts where kind = 'surveillance'), 'l''alerte dit ce qui ne va pas');
+select pg_temp.check(private.surveiller() = 0, 'une seule alerte par arrêt');
+select pg_temp.check((select headers ->> 'x-vendia-jeton' from net.appels limit 1) = (select jeton from private.horloge) and (select length(jeton) from private.horloge) = 64, 'Vendia est appelé avec le jeton');
+update sourcing_products set stock_checked_at = now(), stock_problem = null where title = 'Manteau long';
+update sourcing_products set stock_problem = 'verification', stock_problem_at = now() + interval '1 second' where title = 'Manteau long';
+select private.surveiller() as n \gset
+select pg_temp.check(:n = 1 and exists (select 1 from stock_alerts where title = 'Temu demande une vérification'), 'vérification demandée par Temu : prévenu tout de suite');
+update account_settings set dropshipping = '{"alerteArret": false}';
+update sourcing_products set stock_problem_at = now() + interval '1 hour' where title = 'Manteau long';
+select pg_temp.check(private.surveiller() = 0, 'alerte d''arrêt coupée dans les réglages');
+update account_settings set dropshipping = '{}';
+update sourcing_products set stock_problem = null, stock_problem_at = null, stock_checked_at = now(), stock_state = 'epuise', stock_since = now() - interval '4 hours' where title = 'Manteau long';
+select private.surveiller() as n \gset
+select pg_temp.check(:n = 1 and (select count(*) from stock_alerts where kind = 'a_retirer' and item_id is not null) = 1, 'épuisé sur Temu et toujours en vente : rappel');
+select pg_temp.check(private.surveiller() = 0, 'pas deux rappels le même jour');
+delete from stock_alerts where kind = 'a_retirer';
+update sourcing_products set keep_online_at = now() where title = 'Manteau long';
+select pg_temp.check(private.surveiller() = 0, 'vous laissez l''annonce en ligne : pas de rappel');
+update sourcing_products set keep_online_at = null where title = 'Manteau long';
+update items set status = 'retire' where title = 'Manteau noir M';
+select pg_temp.check(private.surveiller() = 0, 'annonce retirée : pas de rappel');
+
+-- L'envoi : rien sans le bon jeton, et chaque alerte part une seule fois.
+select jeton from private.horloge \gset
+set role anon;
+select pg_temp.check(horloge_envois(null) is null and horloge_envois('x') is null, 'sans le jeton de l''horloge : rien');
+select pg_temp.check(jsonb_array_length(horloge_envois(:'jeton')) = 1, 'avec le jeton : les alertes à envoyer');
+select pg_temp.check(horloge_envois(:'jeton') = '[]'::jsonb, 'une alerte ne part jamais deux fois');
+do $$ begin
+  perform * from private.horloge;
+  raise exception 'jeton lisible';
+exception when insufficient_privilege then raise notice 'ok : le jeton ne se lit pas';
+end $$;
+reset role;
+drop schema net cascade;
+\ir ../migrations/20261229000100_dropshipping.sql
+select pg_temp.check((select count(*) from private.horloge) = 1 and (select jeton from private.horloge) = :'jeton', 'fichier relancé : le jeton ne change pas');

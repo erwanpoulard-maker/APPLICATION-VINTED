@@ -41,7 +41,7 @@ const fonctions = Object.keys(plan.paths).filter((p) => p.startsWith("/rpc/"));
 if (tables.length < 30 || fonctions.length < 5) throw new Error("La copie n'est pas complète, les essais ne prouveraient rien");
 
 titre(`Base, sans compte : ${tables.length} tables, ${fonctions.length} fonctions`);
-const PUBLIQUES = ["/rpc/signup_info", "/rpc/subscription_offer"]; // page d'inscription et prix affiché
+const PUBLIQUES = ["/rpc/signup_info", "/rpc/subscription_offer", "/rpc/horloge_envois"]; // page d'inscription, prix affiché, et l'horloge, qui ne répond qu'à son jeton (essai plus bas)
 const lues = [];
 for (const t of tables) if ((await base(`/${t}?limit=1`)).code < 400) lues.push(t);
 verifier(!lues.length, "lire n'importe quelle table", lues.join(", "));
@@ -56,6 +56,11 @@ for (const f of appelees) {
   if (![401, 403].includes(r.code)) vraies.push(`${f} (${r.code})`);
 }
 verifier(!vraies.length, "appeler n'importe quelle fonction", vraies.join(", "));
+if (fonctions.includes("/rpc/horloge_envois")) {
+  const reponses = [];
+  for (const p_jeton of ["x", "", "0".repeat(64), "' or '1'='1"]) reponses.push((await base("/rpc/horloge_envois", { methode: "POST", corps: { p_jeton } })).texte);
+  verifier(reponses.every((t) => t === "null" || t === ""), "deviner le jeton de l'horloge", reponses.join(" ").slice(0, 200));
+}
 
 titre("Base, avec un faux jeton");
 for (const [nom, token] of [
