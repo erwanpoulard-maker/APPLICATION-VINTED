@@ -20,9 +20,9 @@ import { PISTES, RAYONS } from "./vetements";
 
 const RESEARCH_MODEL = process.env.SOURCING_RESEARCH_MODEL || "claude-opus-5-5";
 const FAST_MODEL = process.env.SOURCING_FAST_MODEL || "claude-haiku-5-5";
-/** Une page de Vendia vit 5 minutes au plus : la recherche s'arrête avant, la mise en fiche a le temps de finir. */
-const RESEARCH_MS = 225_000;
-const STRUCTURE_MS = 60_000;
+/** Une page de Vendia vit 5 minutes au plus : la recherche s'arrête avant, la mise en fiche (nouvel essai compris) a le temps de finir. */
+const RESEARCH_MS = 230_000;
+const STRUCTURE_MS = 55_000;
 
 export class SourcingError extends Error {}
 
@@ -34,11 +34,12 @@ function client() {
 
 function friendly(error: unknown): never {
   if (error instanceof SourcingError) throw error;
-  if (error instanceof Anthropic.APIConnectionTimeoutError) throw new SourcingError("L’IA a mis trop de temps à répondre, réessayez.");
+  if (error instanceof Anthropic.APIConnectionTimeoutError || error instanceof Anthropic.APIUserAbortError) throw new SourcingError("L’IA a mis trop de temps à répondre, réessayez.");
+  console.error("dropshipping, IA:", error instanceof Error ? error.message.slice(0, 500) : error);
   if (error instanceof Anthropic.AuthenticationError) throw new SourcingError("La clé de l’IA est refusée : vérifiez-la dans Vercel.");
   if (error instanceof Anthropic.RateLimitError) throw new SourcingError("L’IA est saturée pour l’instant, réessayez dans une minute.");
+  if (error instanceof Anthropic.APIError && /credit balance/i.test(error.message)) throw new SourcingError("Votre compte IA (Anthropic) n’a plus de crédit : rechargez-le, puis réessayez.");
   if (error instanceof Anthropic.APIError) throw new SourcingError(`L’IA a répondu une erreur (${error.status ?? "?"}), réessayez.`);
-  console.error("dropshipping:", error);
   throw new SourcingError("L’IA n’a pas rendu une réponse utilisable, réessayez.");
 }
 
@@ -58,14 +59,18 @@ interface Lecture {
 /** Recherche web, puis note en texte. Les pauses de l'outil sont reprises jusqu'à 3 fois. */
 async function research(system: string, prompt: string, maxSearches: number, photo: Photo | null = null): Promise<Lecture> {
   const anthropic = client();
-  const messages: Anthropic.Beta.BetaMessageParam[] = [{ role: "user", content: [...(photo ? [image(photo)] : []), { type: "text", text: prompt }] }];
+  const messages: Anthropic.Beta.BetaMessageParam[] = [{ role: "user", content: [...(photo ? [image(photo)] : []), { type: "text", text: `${prompt}\nTu as ${maxSearches} recherches au plus : groupe ce que tu cherches.` }] }];
+  // À une reprise, l'IA veut exactement les mêmes outils, et le conteneur où elle avait commencé.
+  const tools: Anthropic.Beta.BetaToolUnion[] = [{ type: "web_search_20260318", name: "web_search", max_uses: maxSearches, user_location: { type: "approximate", country: "FR", timezone: "Europe/Paris" } }];
+  let container: string | undefined;
   const vus = new Set<string>();
   const end = Date.now() + RESEARCH_MS;
   let note = "";
   let iaCents = 0;
-  let searches = 0;
+  let enPause = true;
   try {
-    for (let round = 0; round < 4; round++) {
+    for (let round = 0; round < 4 && enPause; round++) {
+      const reste = Math.max(1000, end - Date.now());
       const response = await anthropic.beta.messages.create(
         {
           model: RESEARCH_MODEL,
@@ -74,13 +79,14 @@ async function research(system: string, prompt: string, maxSearches: number, pho
           fallbacks: "default",
           output_config: { effort: "medium" },
           system,
-          tools: [{ type: "web_search_20260318", name: "web_search", max_uses: Math.max(1, maxSearches - searches), user_location: { type: "approximate", country: "FR", timezone: "Europe/Paris" } }],
+          tools,
           messages,
+          ...(container ? { container } : {}),
         },
-        { timeout: Math.max(1000, end - Date.now()), maxRetries: 0 },
+        { timeout: reste, maxRetries: 2, signal: AbortSignal.timeout(reste) },
       );
       iaCents += coutIaCents(response.model, response.usage);
-      searches += response.usage.server_tool_use?.web_search_requests ?? 0;
+      container = response.container?.id ?? container;
       if (response.stop_reason === "refusal") throw new SourcingError("L’IA a refusé cette recherche. Essayez avec d’autres mots.");
       for (const block of response.content) {
         if (block.type === "text") {
@@ -90,12 +96,13 @@ async function research(system: string, prompt: string, maxSearches: number, pho
           for (const r of block.content) vus.add(r.url);
         }
       }
-      if (response.stop_reason !== "pause_turn") break;
-      messages.push({ role: "assistant", content: response.content });
+      enPause = response.stop_reason === "pause_turn";
+      if (enPause) messages.push({ role: "assistant", content: response.content });
     }
   } catch (error) {
     friendly(error);
   }
+  if (enPause) throw new SourcingError("Cette recherche est trop large. Essayez avec des mots plus précis.");
   if (!note.trim()) throw new SourcingError("La recherche n’a rien rapporté, réessayez.");
   return { note, vus: [...vus], iaCents };
 }
@@ -105,7 +112,7 @@ async function structure<T extends z.ZodType>(schema: T, system: string, content
   try {
     const response = await client().messages.parse(
       { model: FAST_MODEL, max_tokens: 16000, output_config: { effort: "low", format: zodOutputFormat(schema) }, system, messages: [{ role: "user", content }] },
-      { timeout: STRUCTURE_MS, maxRetries: 1 },
+      { timeout: STRUCTURE_MS, maxRetries: 1, signal: AbortSignal.timeout(STRUCTURE_MS) },
     );
     if (response.stop_reason === "refusal") throw new SourcingError("L’IA a refusé ce contenu.");
     if (!response.parsed_output) throw new SourcingError("La réponse de l’IA était illisible, réessayez.");
