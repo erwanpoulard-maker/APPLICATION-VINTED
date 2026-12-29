@@ -17,8 +17,8 @@ export function securityHeaders(supabaseUrl: string | undefined, dev = false): {
   }
   const csp = [
     "default-src 'self'",
-    // wasm : détourage des photos ; blob : lecture des photos iPhone (HEIC) hors de la page.
-    `script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' blob:${dev ? " 'unsafe-eval'" : ""}`,
+    // blob : lecture des photos iPhone (HEIC) hors de la page.
+    `script-src 'self' 'unsafe-inline' blob:${dev ? " 'unsafe-eval'" : ""}`,
     "worker-src 'self' blob:",
     "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
     "font-src 'self' data: https://fonts.gstatic.com",

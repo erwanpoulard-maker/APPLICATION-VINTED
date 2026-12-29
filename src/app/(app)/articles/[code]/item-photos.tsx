@@ -4,7 +4,6 @@ import { AddPhotosButton } from "../add-photos-button";
 import { plural } from "@/lib/text/plural";
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { garderEntiere, oublierDecoupe } from "@/lib/photos/detourage/detourer";
 import { rotateStoredPhoto } from "@/lib/photos/rotate-stored";
 import { createClient } from "@/lib/supabase/client";
 import { Button } from "@/components/ui/button";
@@ -40,7 +39,7 @@ export interface LoosePhoto {
 const timeFmt = new Intl.DateTimeFormat("fr-FR", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", timeZone: "Europe/Paris" });
 
 /** Photos de la fiche : on touche une photo, ses actions s'affichent dessous en toutes lettres. Ordre, photo principale, retrait, ajout depuis « à trier ». */
-export function ItemPhotos({ itemId, photos, loose, retouchReady = true, cut = false }: { itemId: string; photos: ItemPhoto[]; loose: LoosePhoto[]; retouchReady?: boolean; cut?: boolean }) {
+export function ItemPhotos({ itemId, photos, loose, retouchReady = true }: { itemId: string; photos: ItemPhoto[]; loose: LoosePhoto[]; retouchReady?: boolean }) {
   const [retouching, setRetouching] = useState<string | null>(null);
   const [background, setBackground] = useState(false);
   const [bulk, setBulk] = useState<string | null>(null);
@@ -82,29 +81,6 @@ export function ItemPhotos({ itemId, photos, loose, retouchReady = true, cut = f
     { label: "Tourner à gauche", run: () => tourner(p, 270) },
     { label: "Tourner à droite", run: () => tourner(p, 90) },
     ...(retouchReady && p.displayPath ? [{ label: "Retoucher", title: "Lumière, couleur, cadrage", run: () => setRetouching(p.id) }] : []),
-    ...(i === 0 && cut && p.displayPath && p.originalUrl
-      ? [
-          {
-            label: "Ne pas détourer",
-            title: "Montrer la photo entière dans Vendia. Vinted reçoit toujours vos vraies photos.",
-            run: () =>
-              act(async () => {
-                const ok = await garderEntiere({ displayPath: p.displayPath!, url: p.originalUrl! });
-                if (ok) router.refresh();
-                return ok ? {} : { error: "Non enregistré, réessayez." };
-              }),
-          },
-          {
-            label: "Refaire le détourage",
-            run: () =>
-              act(async () => {
-                await oublierDecoupe(p.displayPath!);
-                router.refresh();
-                return {};
-              }),
-          },
-        ]
-      : []),
     { label: "Retirer de l’article", title: "Elle retourne dans les photos à trier", run: () => act(() => detachPhoto(itemId, p.id)) },
     {
       label: "Jeter",

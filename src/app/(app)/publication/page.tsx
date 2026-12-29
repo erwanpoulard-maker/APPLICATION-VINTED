@@ -3,8 +3,7 @@ import Link from "next/link";
 import { ButtonLink } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
 import { DraftBadge } from "@/components/extension/draft-badge";
-import { DetourageAuto } from "@/components/revers/detourage-auto";
-import { Vetement } from "@/components/revers/vetement";
+import { Vignette } from "@/components/revers/photo";
 import { getPublishPlan, type PlanItem } from "@/lib/data/publishing";
 import { listItems } from "@/lib/data/queries";
 import { WEEKDAYS } from "@/lib/domain/publish-plan";
@@ -12,6 +11,7 @@ import { formatCents } from "@/lib/money";
 import { teinte } from "@/lib/revers/champs";
 import { pieceDe, type Piece } from "@/lib/revers/piece";
 import { plural } from "@/lib/text/plural";
+import { lireCodes } from "../articles/vue";
 import { PhotoCheckNote } from "../articles/photo-check-note";
 import { StepButtons } from "../articles/step-buttons";
 import { MainPhotoOffer } from "../articles/main-photo-offer";
@@ -27,24 +27,24 @@ const majuscule = (m: string) => m.replace(/^./, (c) => c.toUpperCase());
 /** « photos à compléter » est un conseil, pas un blocage : il a sa propre ligne. */
 const bloque = (m: string[]) => m.filter((x) => x !== "photos à compléter");
 
-export default function PublicationPage() {
+export default function PublicationPage({ searchParams }: PageProps<"/publication">) {
   return (
-    <Suspense fallback={<div className="rv-envoi rv-plein bg-placeholder!" aria-hidden="true" />}>
-      <Plan />
+    <Suspense fallback={<div className="rv-envoi rv-plein" aria-hidden="true" />}>
+      <Plan searchParams={searchParams} />
     </Suspense>
   );
 }
 
-async function Plan() {
-  const [data, rows] = await Promise.all([getPublishPlan(), listItems()]);
+async function Plan({ searchParams }: { searchParams: PageProps<"/publication">["searchParams"] }) {
+  const [data, rows, q] = await Promise.all([getPublishPlan(), listItems(), searchParams]);
   if (!data) return <EmptyState title="Base de données non branchée" />;
   const { settings, plan, notReady, publishedToday, readyCount } = data;
   const pieces = new Map((rows ?? []).map((r) => [r.id, pieceDe(r)]));
   const versSerie = (i: PlanItem, missing?: string[]) => {
     const p = pieces.get(i.id);
     if (!p) return [];
-    const { id, code, numero, titre, taille, prix, champ, img, aDetourer } = p;
-    return [{ id, code, numero, titre, taille, prix, champ, img, aDetourer, missing }];
+    const { id, code, numero, titre, taille, prix, img, mini } = p;
+    return [{ id, code, numero, titre, taille, prix, img, mini, missing }];
   };
   // Les prêtes d'abord, puis les incomplètes : elles partent quand même, Vinted garde un brouillon à finir.
   // Seule exception : sans aucune photo, Vinted n'enregistre pas l'annonce.
@@ -60,7 +60,7 @@ async function Plan() {
   return (
     <>
       {serie.length ? (
-        <DraftSeries items={serie} noPhoto={noPhoto} />
+        <DraftSeries items={serie} noPhoto={noPhoto} coches={lireCodes(q.d)} />
       ) : (
         <div className="rv-plein">
           <EmptyState title="Rien à envoyer" action={<ButtonLink href="/importer" variant="primary">Importer des photos</ButtonLink>}>
@@ -134,7 +134,6 @@ async function Plan() {
           </div>
         ) : null}
       </section>
-      <DetourageAuto photos={serie.map((p) => p.aDetourer)} />
     </>
   );
 }
@@ -142,9 +141,7 @@ async function Plan() {
 function Ligne({ item: i, piece }: { item: PlanItem; piece?: Piece }) {
   return (
     <Link href={`/articles/${i.code}`} className="rv-ligne">
-      <span className="rv-c" style={teinte(piece?.champ ?? "ciel")}>
-        <Vetement piece={piece ?? { img: i.thumbUrl, aDetourer: null }} />
-      </span>
+      <Vignette src={piece?.mini ?? i.thumbUrl} />
       <span className="rv-n">
         {i.title ?? "Sans titre"}
         <small>{[piece?.numero && `N° ${piece.numero}`, i.priceCents ? formatCents(i.priceCents, { round: true }) : null].filter(Boolean).join(", ")}</small>

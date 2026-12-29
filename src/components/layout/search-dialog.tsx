@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { NAV_ITEMS } from "./nav-items";
 import { cleNumero, comparerNumeros, normaliserNumero } from "@/lib/domain/numero";
-import { teinte } from "@/lib/revers/champs";
+import { Vignette } from "@/components/revers/photo";
 import { chargerRecherche, type Trouvable } from "./search-actions";
 
 export interface SearchHandle {
@@ -103,13 +103,8 @@ export function SearchDialog({ ref }: { ref: Ref<SearchHandle> }) {
         {articles.map((a, i) => (
           <li key={a.code}>
             <Link href={hrefs[i]} onClick={fermer} className={i === ici ? "rv-la" : undefined}>
-              <i style={teinte(a.champ)}>
-                {a.mini ? (
-                  // eslint-disable-next-line @next/next/no-img-element -- lien signé temporaire
-                  <img src={a.mini} alt="" />
-                ) : null}
-              </i>
-              {a.titre}
+              <Vignette src={a.mini} />
+              <span>{a.titre}</span>
               <small>{a.detail}</small>
             </Link>
           </li>

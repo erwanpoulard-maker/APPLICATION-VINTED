@@ -6,7 +6,7 @@ env:
     - name: copie
       urls: ["http://localhost:3000"]
       includePaths: ["http://localhost:3000.*"]
-      excludePaths: ["http://localhost:3000/_next/.*", "http://localhost:3000/detourage/.*", ".*\\.(png|webp|ico|woff2|zip)$"]
+      excludePaths: ["http://localhost:3000/_next/.*", ".*\\.(png|webp|ico|woff2|zip)$"]
   parameters:
     failOnError: true
     progressToStdout: true

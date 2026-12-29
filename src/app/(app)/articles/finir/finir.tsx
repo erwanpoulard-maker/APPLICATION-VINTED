@@ -5,15 +5,13 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ChampPrix } from "@/components/revers/champ-prix";
 import { Metre } from "@/components/revers/metre";
-import { Vetement } from "@/components/revers/vetement";
+import { Photo } from "@/components/revers/photo";
 import { Trait } from "@/components/ui/icons";
-import { cn } from "@/components/ui/cn";
 import { dire } from "@/components/ui/toast";
 import { normaliserNumero } from "@/lib/domain/numero";
 import { formatEuroShort } from "@/lib/domain/pricing";
 import { CONDITION_LABELS, type ItemCondition } from "@/lib/domain/status";
 import { formatCentsShort, parseEurosToCents } from "@/lib/money";
-import { teinte } from "@/lib/revers/champs";
 import { direManque } from "@/lib/revers/etapes";
 import type { Piece } from "@/lib/revers/piece";
 import { prixHabituel, resteAilleurs, taillesProposees, type Question } from "@/lib/revers/questions";
@@ -70,7 +68,7 @@ export function Finir({ piece, tous, questions: aPoser, idee }: { piece: Piece; 
   };
 
   return (
-    <div className="rv-poser" style={teinte(p.champ)} data-champ={p.champ}>
+    <div className="rv-poser">
       <div className="rv-bas">
         <Link className="rv-fermer" href={fiche}>
           <Trait name="fermer" size={18} />
@@ -88,7 +86,7 @@ export function Finir({ piece, tous, questions: aPoser, idee }: { piece: Piece; 
         </div>
       </div>
       <div className="rv-g">
-        <Vetement piece={p} />
+        <Photo src={p.img} />
         <p className="rv-qui">
           <Link href={fiche}>{p.titre}</Link>
           <small>{[p.numero && `N° ${p.numero}`, p.condition ? CONDITION_LABELS[p.condition] : null, p.taille].filter(Boolean).join(", ")}</small>
@@ -117,7 +115,7 @@ export function Finir({ piece, tous, questions: aPoser, idee }: { piece: Piece; 
 type Reponse = { p: Piece; ok: (valeur: string) => void };
 
 /** Écrire une réponse qui n'est pas dans les boutons. */
-function Autre({ nom, p, ok }: Reponse & { nom: string }) {
+function Autre({ nom, ok }: { nom: string; ok: Reponse["ok"] }) {
   const [v, setV] = useState("");
   return (
     <form
@@ -128,7 +126,7 @@ function Autre({ nom, p, ok }: Reponse & { nom: string }) {
       }}
     >
       <input className="rv-nu" value={v} onChange={(e) => setV(e.target.value)} placeholder={nom} aria-label={nom} autoComplete="off" />
-      {v.trim() ? <button className={cn("rv-btn rv-revers", p.champ === "klein" && "rv-b")}>Valider</button> : null}
+      {v.trim() ? <button className="rv-btn rv-revers">Valider</button> : null}
     </form>
   );
 }
@@ -152,7 +150,7 @@ function Taille({ p, ok }: Reponse) {
           })}
         </div>
       ) : null}
-      <Autre nom="Autre taille" p={p} ok={ok} />
+      <Autre nom="Autre taille" ok={ok} />
     </>
   );
 }
@@ -196,7 +194,7 @@ function PrixDe({ p, tous, ok }: Reponse & { tous: Piece[] }) {
         </output>
       </Metre>
       <div className="rv-saisir">
-        <button className={cn("rv-btn rv-revers", p.champ === "klein" && "rv-b")} disabled={v == null}>
+        <button className="rv-btn rv-revers" disabled={v == null}>
           Garder ce prix
         </button>
       </div>
@@ -220,7 +218,7 @@ function NumeroDe({ p, idee, ok }: Reponse & { idee: string | null }) {
       <p className="rv-aide">Celui que vous avez écrit dessus.{idee ? " Vendia propose le suivant, corrigez-le si besoin." : ""}</p>
       <div className="rv-saisir rv-grand-numero">
         <input ref={champ} className="rv-nu rv-num" value={v} onChange={(e) => setV(e.target.value)} placeholder="1.1" aria-label="Numéro de l’article" autoComplete="off" autoFocus maxLength={24} enterKeyHint="done" />
-        <button className={cn("rv-btn rv-revers", p.champ === "klein" && "rv-b")} disabled={!normaliserNumero(v)}>
+        <button className="rv-btn rv-revers" disabled={!normaliserNumero(v)}>
           Garder ce numéro
         </button>
       </div>

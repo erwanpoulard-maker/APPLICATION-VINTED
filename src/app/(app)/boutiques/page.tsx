@@ -17,7 +17,7 @@ export default function ShopsPage() {
     <>
       <PageHeader
         title="Boutiques"
-        description="Une boutique par compte Vinted. Chacune a ses articles et ses bordereaux ; l’argent, lui, s’additionne dans votre bénéfice."
+        description="Une boutique par compte Vinted. Chacune a ses articles ; l’argent, lui, s’additionne dans votre bénéfice."
       />
       <Suspense fallback={<Skeleton className="h-72" />}>
         <ShopsContent />
@@ -50,9 +50,6 @@ async function ShopsContent() {
                 {s.name}
                 {s.active ? <small>ouverte en ce moment</small> : null}
               </h2>
-              <p className="m-0">
-                Articles numérotés <b>{s.prefix}-0001</b>, <b>{s.prefix}-0002</b>…
-              </p>
               <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
                 {s.vintedMemberId ? (
                   <>

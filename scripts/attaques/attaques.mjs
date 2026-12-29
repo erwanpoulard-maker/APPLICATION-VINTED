@@ -144,7 +144,7 @@ for (const p of ["/articles.html", "/reglages/x.png", "//articles", "/connexion/
   const t = await (await site(p)).text();
   verifier(!t.includes(articleA.title), `détourner l'adresse ${p}`);
 }
-for (const p of ["/../.env", "/.env", "/.env.local", "/.git/config", "/package.json", "/_next/static/../../.env", "/detourage/..%2f..%2f.env", "/detourage/%2e%2e/%2e%2e/package.json"]) {
+for (const p of ["/../.env", "/.env", "/.env.local", "/.git/config", "/package.json", "/_next/static/../../.env", "/icons/..%2f..%2f.env", "/icons/%2e%2e/%2e%2e/package.json"]) {
   const r = await site(p);
   verifier(r.status !== 200 || !/JWT|SUPABASE|repositoryformat|"dependencies"/.test(await r.text()), `lire un fichier du serveur ${p}`);
 }

@@ -2,6 +2,7 @@ import { Suspense } from "react";
 import { ButtonLink } from "@/components/ui/button";
 import { EmptyState, Skeleton } from "@/components/ui/empty-state";
 import { PageHeader } from "@/components/ui/page-header";
+import { Vignette } from "@/components/revers/photo";
 import { listSupprimes } from "@/lib/data/supprimes";
 import { direJour, jourCourant, jourDe } from "@/lib/revers/jours";
 import { Reprendre } from "./reprendre";
@@ -33,10 +34,7 @@ async function Liste() {
     <ul className="rv-planlist max-w-[980px]">
       {articles.map((a) => (
         <li key={a.id}>
-          <span className="rv-vignette rv-pleine">
-            {/* eslint-disable-next-line @next/next/no-img-element -- lien signé temporaire */}
-            {a.mini ? <img src={a.mini} alt="" loading="lazy" /> : null}
-          </span>
+          <Vignette src={a.mini} />
           <span className="rv-n flex-1">
             {a.titre}
             <small>Supprimé {direJour(jourDe(a.quand), aujourdhui).toLowerCase()}</small>

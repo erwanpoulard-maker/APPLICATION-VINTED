@@ -3,7 +3,6 @@
 import { listItems } from "@/lib/data/queries";
 import { direNumero } from "@/lib/domain/numero";
 import { pieceDe } from "@/lib/revers/piece";
-import type { Champ } from "@/lib/revers/champs";
 
 export interface Trouvable {
   code: string;
@@ -11,7 +10,6 @@ export interface Trouvable {
   titre: string;
   detail: string;
   mini: string | null;
-  champ: Champ;
   /** Tout ce qui se cherche, en une ligne. */
   mots: string;
 }
@@ -27,7 +25,6 @@ export async function chargerRecherche(): Promise<Trouvable[]> {
       titre: p.titre,
       detail: direNumero(p.numero),
       mini: p.mini,
-      champ: p.champ,
       mots: [p.numero && `n° ${p.numero}`, p.titre, p.marque, p.taille, p.categorie, r.color].filter(Boolean).join(" "),
     };
   });

@@ -1,57 +1,12 @@
 /**
- * L'argent : rentabilité des lots fournisseur, livre des recettes, registre
- * des achats. Montants en centimes. Information seulement : ne remplace pas
- * un comptable.
+ * L'argent : livre des recettes et registre des achats. Montants en centimes.
+ * Information seulement : ne remplace pas un comptable.
  */
-
-// ---------- Lots fournisseur ----------
-
-export interface LotItem {
-  status: string;
-  purchaseCents: number | null;
-  saleCents: number | null;
-}
-
-export interface LotStats {
-  count: number;
-  sold: number;
-  inStock: number;
-  revenue: number;
-  /** Coût retenu : le prix total du lot s'il est saisi, sinon la somme des prix d'achat. */
-  cost: number;
-  profit: number;
-  /** Part du coût déjà rentrée (100 % = lot remboursé). */
-  recoveredPct: number | null;
-}
-
-const SOLD = new Set(["vendu", "expedie", "termine"]);
-
-export function lotStats(totalCostCents: number | null, items: LotItem[]): LotStats {
-  const sold = items.filter((i) => SOLD.has(i.status));
-  const revenue = sold.reduce((s, i) => s + (i.saleCents ?? 0), 0);
-  const cost = totalCostCents ?? items.reduce((s, i) => s + (i.purchaseCents ?? 0), 0);
-  return {
-    count: items.length,
-    sold: sold.length,
-    inStock: items.filter((i) => !SOLD.has(i.status) && i.status !== "retire").length,
-    revenue,
-    cost,
-    profit: revenue - cost,
-    recoveredPct: cost > 0 ? Math.round((revenue / cost) * 100) : null,
-  };
-}
-
-/** Répartit un coût total en parts égales, au centime près (le reste va aux premières). */
-export function splitCost(totalCents: number, n: number): number[] {
-  if (n <= 0) return [];
-  const base = Math.floor(totalCents / n);
-  const rest = totalCents - base * n;
-  return Array.from({ length: n }, (_, i) => base + (i < rest ? 1 : 0));
-}
 
 // ---------- Livre des recettes ----------
 
 export interface SaleRow {
+  itemId?: string;
   soldAt: string;
   /** Référence permanente de l'article, celle du livre des recettes exporté. */
   code: string;
@@ -127,13 +82,14 @@ export function toCsv(rows: (string | number | null | undefined)[][]): string {
 export function recettesCsv(sales: SaleRow[]): string {
   const sorted = [...sales].sort((a, b) => a.soldAt.localeCompare(b.soldAt));
   return toCsv([
-    ["Date", "Référence", "Nature de la vente", "Client", "Mode de règlement", "Montant (€)"],
-    ...sorted.map((s) => [dayKey(s.soldAt).split("-").reverse().join("/"), s.code, s.title ?? "", s.buyer ?? "", s.payment, euros(s.amountCents)]),
+    ["Date", "N°", "Référence", "Nature de la vente", "Client", "Mode de règlement", "Montant (€)"],
+    ...sorted.map((s) => [dayKey(s.soldAt).split("-").reverse().join("/"), s.numero, s.code, s.title ?? "", s.buyer ?? "", s.payment, euros(s.amountCents)]),
   ]);
 }
 
 export interface PurchaseRow {
   date: string | null;
+  numero?: string | null;
   reference: string;
   label: string;
   supplier: string | null;
@@ -143,7 +99,7 @@ export interface PurchaseRow {
 export function achatsCsv(rows: PurchaseRow[]): string {
   const sorted = [...rows].sort((a, b) => (a.date ?? "").localeCompare(b.date ?? ""));
   return toCsv([
-    ["Date", "Référence", "Nature de l'achat", "Fournisseur", "Montant (€)"],
-    ...sorted.map((r) => [r.date ? r.date.split("-").reverse().join("/") : "", r.reference, r.label, r.supplier ?? "", euros(r.amountCents)]),
+    ["Date", "N°", "Référence", "Nature de l'achat", "Fournisseur", "Montant (€)"],
+    ...sorted.map((r) => [r.date ? r.date.split("-").reverse().join("/") : "", r.numero, r.reference, r.label, r.supplier ?? "", euros(r.amountCents)]),
   ]);
 }

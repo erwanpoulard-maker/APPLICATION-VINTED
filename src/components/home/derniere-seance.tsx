@@ -1,53 +1,47 @@
 import Link from "next/link";
 import { ButtonLink } from "@/components/ui/button";
-import { cn } from "@/components/ui/cn";
-import { teinte } from "@/lib/revers/champs";
 import { direManque } from "@/lib/revers/etapes";
 import { direJour } from "@/lib/revers/jours";
-import type { Piece } from "@/lib/revers/piece";
-import { formatCents } from "@/lib/money";
+import { etiquette, euros, type Piece } from "@/lib/revers/piece";
 import { plural } from "@/lib/text/plural";
+import { Rubrique } from "./rubrique";
 
-const MONTRES = 4;
-const incomplet = (p: Piece) => p.etape === "finir" || !p.numero;
+const MONTRES = 7;
 
-/** Les articles du dernier jour d'import, ce qui leur manque, et la porte vers le tableau pour le remplir. */
+/** Les articles du dernier jour d'import : ce qui manque à chacun, et la porte vers le tableau pour le remplir. */
 export function DerniereSeance({ jour, pieces, aujourdhui }: { jour: string; pieces: Piece[]; aujourdhui: string }) {
-  const manque = pieces.filter(incomplet);
-  // Ceux qui attendent encore quelque chose d'abord ; le reste suit dans l'ordre des photos.
-  const montres = [...manque, ...pieces.filter((p) => !incomplet(p))].slice(0, MONTRES);
-  const reste = pieces.length - montres.length;
+  const incomplet = (p: Piece) => p.etape === "finir" || !p.numero;
+  const manque = pieces.filter(incomplet).length;
+  // Ce qui reste à remplir passe devant, sans changer l'ordre des photos.
+  const liste = [...pieces.filter(incomplet), ...pieces.filter((p) => !incomplet(p))].slice(0, MONTRES);
   return (
-    <section className="rv-derniere" aria-labelledby="derniere-seance">
-      <p>Dernière séance</p>
-      <h2 id="derniere-seance">{direJour(jour, aujourdhui)}</h2>
-      <p>
-        {plural(pieces.length, "article(s)")}, {manque.length ? `${manque.length} à compléter quand vous voulez` : "tout est rempli"}
-      </p>
-      <ul>
-        {montres.map((p) => (
+    <Rubrique titre="Dernière séance" note={`${direJour(jour, aujourdhui)}, ${plural(pieces.length, "article(s)")}`}>
+      <ul className="rv-lignes">
+        {liste.map((p) => (
           <li key={p.id}>
-            <Link href={`/articles/${encodeURIComponent(p.code)}`} className="rv-ligne">
-              <span className={cn("rv-vignette", p.aDetourer && "rv-pleine")} style={teinte(p.champ)}>
-                {/* eslint-disable-next-line @next/next/no-img-element -- lien signé temporaire */}
-                {p.mini ? <img src={p.mini} alt="" loading="lazy" /> : null}
-              </span>
-              <span className="rv-n">
-                {p.titre}
-                <small>
-                  {[p.numero && `N° ${p.numero}`, p.manque.length ? `manque ${direManque(p.manque)}` : p.numero ? formatCents(p.prix, { round: true }) : "sans numéro"].filter(Boolean).join(", ")}
-                </small>
-              </span>
+            <Link href={`/articles/${encodeURIComponent(p.code)}`}>
+              <b className="rv-num">{p.numero ?? "–"}</b>
+              <span>{p.titre}</span>
+              {p.etape === "finir" ? (
+                <em>{p.manque.length ? `Manque ${direManque(p.manque)}` : "À relire"}</em>
+              ) : !p.numero ? (
+                <em>Sans numéro</em>
+              ) : (
+                <small>{[etiquette(p), euros(p.prix)].filter(Boolean).join(", ")}</small>
+              )}
             </Link>
           </li>
         ))}
       </ul>
       <div className="rv-suivre">
         <ButtonLink href="/articles" variant="primary">
-          {manque.length ? "Remplir le tableau" : "Voir les articles"}
+          {manque ? "Remplir le tableau" : "Voir le tableau"}
         </ButtonLink>
-        {reste > 0 ? <span>et {plural(reste, "autre(s)")}</span> : null}
+        <span className="text-subtle">
+          {manque ? `${plural(manque, "article(s)")} à compléter, quand vous voulez` : "Tout est rempli"}
+          {pieces.length > liste.length ? `, ${plural(pieces.length - liste.length, "autre(s)")} dans le tableau` : ""}
+        </span>
       </div>
-    </section>
+    </Rubrique>
   );
 }

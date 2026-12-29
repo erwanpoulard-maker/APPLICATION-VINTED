@@ -24,6 +24,7 @@
     padding: 0 16px;
     font-weight: 700;
     font-size: 17px;
+    white-space: nowrap;
     text-decoration: none;
     list-style: none;
     user-select: none;
@@ -66,35 +67,40 @@
     position: absolute;
     top: 100%;
     z-index: 40;
-    min-width: 240px;
+    min-width: 250px;
     padding: 10px 0;
     background: var(--color-ink);
     color: #fff;
   }
-  .rv-menu a { display: flex; align-items: center; min-height: 46px; padding: 0 22px; font-weight: 700; text-decoration: none; }
-  .rv-menu a:hover,
-  .rv-menu a:focus-visible { background: var(--color-pin); outline-offset: -4px; outline-color: #fff; }
+  .rv-menu :is(a, button) { display: flex; align-items: center; width: 100%; min-height: 46px; padding: 0 22px; font-weight: 700; text-align: left; text-decoration: none; white-space: nowrap; }
+  .rv-menu :is(a, button):is(:hover, :focus-visible) { background: var(--color-pin); outline-offset: -4px; outline-color: #fff; }
+  .rv-menu [role="group"] + [role="group"] { margin-top: 10px; padding-top: 10px; border-top: 1px solid #33333f; }
+  .rv-menu [role="group"] > p { margin: 0; padding: 6px 22px 4px; font-size: 15px; color: #c9c9d6; }
 
-  /* Onglets d'une rubrique */
+  /* Onglets d'une rubrique : une rangée de mots, celui de la page ouverte est souligné. */
   .rv-onglets {
     display: flex;
-    gap: 2px;
+    gap: 30px;
     overflow-x: auto;
     scrollbar-width: none;
-    padding: 14px calc(var(--gouttiere) - 14px) 0;
+    padding: 0 var(--gouttiere);
+    background: var(--color-sunken);
   }
   .rv-onglets a {
     flex: none;
     display: flex;
     align-items: center;
-    min-height: 44px;
-    padding: 0 14px;
-    font-weight: 700;
+    min-height: 48px;
+    padding-top: 3px;
+    border-bottom: 3px solid transparent;
+    color: var(--color-subtle);
+    font-size: 16px;
+    font-weight: 600;
     text-decoration: none;
     white-space: nowrap;
   }
-  .rv-onglets a:hover { background: var(--color-sunken); }
-  .rv-onglets a[aria-current] { background: var(--color-ink); color: #fff; }
+  .rv-onglets a:hover { color: var(--color-ink); }
+  .rv-onglets a[aria-current] { border-bottom-color: var(--color-pin); color: var(--color-ink); font-weight: 700; }
 
   /* Bandeaux au-dessus de la page */
   main:has(> .rv-bandeaux > *) { --bandeau: 62px; }
@@ -141,22 +147,28 @@
   }
   .rv-toast button { border-bottom: 2px solid; font-weight: 700; }
 
-  @media (max-width: 1180px) {
+  @media (max-width: 1350px) {
     .rv-loupe kbd { display: none; }
     .rv-loupe { min-width: 0; }
     .rv-barre nav > a, .rv-barre nav > details > summary { padding: 0 12px; }
     .rv-barre nav > a::after, .rv-barre nav > details > summary::after { left: 12px; right: 12px; }
   }
-  @media (max-width: 1100px) {
+  @media (max-width: 1230px) {
     .rv-loupe span, .rv-barre .rv-bout details summary .text-subtle { display: none; }
     .rv-barre .rv-bout { gap: 8px; }
     .rv-barre .rv-btn { padding: 0 14px 0 18px; }
   }
-  @media (max-width: 940px) {
+  @media (max-width: 1070px) {
     .rv-court { display: none; }
     .rv-barre .rv-logo { margin-right: 8px; }
     .rv-barre nav > a, .rv-barre nav > details > summary { padding: 0 8px; font-size: 16px; }
     .rv-barre nav > a::after, .rv-barre nav > details > summary::after { left: 8px; right: 8px; }
+  }
+  /* Tablette debout : la boutique se réduit à sa lettre, pour que le menu tienne sur une ligne. */
+  @media (min-width: 768px) and (max-width: 880px) {
+    .rv-barre .rv-bout details summary .truncate { display: none; }
+    .rv-barre nav > a, .rv-barre nav > details > summary { padding: 0 7px; font-size: 15px; }
+    .rv-barre nav > a::after, .rv-barre nav > details > summary::after { left: 7px; right: 7px; }
   }
   @media (max-width: 767px) {
     .rv-barre nav, .rv-barre .rv-btn { display: none; }
@@ -192,14 +204,13 @@
       inset: var(--bar) 0 var(--dock);
       z-index: 29;
       overflow-y: auto;
-      background: var(--color-ink);
-      color: #fff;
-      padding: 18px 16px 40px;
-      animation: rv-tiroir 0.4s var(--ease-revers);
+      background: #fff;
+      padding: 4px 16px 40px;
+      animation: rv-tiroir 0.3s var(--ease-revers);
     }
-    .rv-tiroir h2 { font-family: var(--font-display); font-weight: 400; font-size: 26px; letter-spacing: -0.03em; margin: 18px 0 4px; }
-    .rv-tiroir a { display: flex; align-items: center; min-height: 46px; font-size: 18px; font-weight: 600; text-decoration: none; border-bottom: 1px solid #33333f; }
-    .rv-tiroir a[aria-current] { color: var(--color-jaune); }
+    .rv-tiroir h2 { margin: 26px 0 0; padding-bottom: 8px; border-bottom: 2px solid var(--color-ink); font-size: 20px; font-weight: 700; letter-spacing: -0.01em; }
+    .rv-tiroir a { display: flex; align-items: center; min-height: 50px; font-size: 17px; font-weight: 600; text-decoration: none; border-bottom: 1px solid var(--color-line); }
+    .rv-tiroir a[aria-current] { color: var(--color-pin); font-weight: 700; }
   }
 }
 
@@ -213,7 +224,7 @@
   .rv-btn.rv-nu:hover { background: var(--color-sunken); }
   .rv-btn.rv-danger { background: var(--color-danger-soft); color: #8f1c04; --rev: var(--color-danger); }
   .rv-btn:disabled { background: #d3d3dc; color: #3a3a46; cursor: default; --f: 0px; }
-  .rv-titre { font-family: var(--font-display); font-weight: 400; font-size: clamp(36px, 4.6vw, 66px); line-height: .9; letter-spacing: -.035em; margin: 0; text-wrap: balance; }
+  .rv-titre { font-family: var(--font-display); font-weight: 400; font-size: clamp(30px, 3.1vw, 46px); line-height: 1; letter-spacing: -.035em; margin: 0; text-wrap: balance; }
   .rv-etat { --f: 0px; padding-left: 12px; }
   .rv-etat.rv-plie { --f: 8px; padding-left: 18px; }
 }
@@ -229,13 +240,4 @@
     .rv-porte h1 { padding: 8vh 0 7vw 5vw; font-size: 20vw; }
     .rv-porte-papier { padding: 28px 20px calc(36px + env(safe-area-inset-bottom, 0px)); }
   }
-}
-
-/* Ouverture : VENDIA, où le V est un vêtement plié. */
-@layer components {
-  .rv-ouverture { position: fixed; inset: 0; z-index: 80; background: var(--color-pin); color: #fff; overflow: hidden; cursor: pointer; }
-  .rv-ouverture .rv-m { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); display: flex; align-items: flex-end; font-family: var(--font-display); font-size: 19.5vw; line-height: .78; letter-spacing: -.045em; white-space: nowrap; }
-  .rv-ouverture .rv-v { position: relative; width: .86em; height: .78em; flex: none; }
-  .rv-ouverture .rv-v img { position: absolute; right: -.1em; bottom: -.12em; width: 1.12em; height: 1.04em; max-width: none; object-fit: contain; object-position: right bottom; }
-  .rv-ouverture .rv-v svg { position: absolute; right: .02em; bottom: .02em; height: .75em; }
 }

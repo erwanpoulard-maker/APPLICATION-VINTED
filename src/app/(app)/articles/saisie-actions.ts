@@ -9,7 +9,7 @@ import { colonneAbsente } from "@/lib/supabase/colonnes";
 import { getReadiness, readyStatus } from "@/lib/data/readiness";
 import { etapeDe, type Etape } from "@/lib/revers/etapes";
 
-export type Champ = "numero" | "taille" | "prix" | "etat";
+export type Champ = "numero" | "taille" | "prix" | "achat" | "etat";
 
 export interface Saisie {
   error?: string;
@@ -46,6 +46,12 @@ export async function saisir(itemId: string, champ: Champ, valeur: string): Prom
         await supabase.from("items").update({ target_price_cents: vise, floor_price_cents: plancher }).eq("id", itemId);
     }
     sortie.prix = cents;
+  } else if (champ === "achat") {
+    const cents = brut ? parseEurosToCents(brut.replace(/€/g, "")) : null;
+    if (brut && (cents == null || cents > 10_000_00)) return { error: "Tapez le prix payé, par exemple 3 ou 4,50." };
+    const { error } = await supabase.from("items").update({ purchase_price_cents: cents }).eq("id", itemId);
+    // Le prix d'achat ne change ni l'étape ni ce qui manque pour publier.
+    return error ? pasEnregistre : { prix: cents };
   } else if (champ === "taille") {
     const taille = brut ? (matchSize(item.categories?.key, brut) ?? brut.slice(0, 60)) : null;
     const { error } = await supabase.from("items").update({ size_label: taille }).eq("id", itemId);

@@ -155,6 +155,32 @@ export function monthPlan(month: number): MonthPlan {
   };
 }
 
+/** « d’avril à juillet », « de septembre à octobre et de mars à mai » */
+const depuis = (months: number[]) =>
+  formatMonths(months)
+    .split(" et ")
+    .map((p) => (/^[aeiouyéèê]/i.test(p) ? `d’${p}` : `de ${p}`))
+    .join(" et ");
+
+/**
+ * Une idée d'achat pour aujourd'hui : ce qui coûte peu maintenant et se vendra bien à sa saison.
+ * Quand le mois en propose plusieurs, elles tournent d'un jour à l'autre.
+ */
+export function astuceDuJour(jour: string): { titre: string; texte: string } {
+  const [, mois, date] = jour.split("-").map(Number);
+  const { buy, publish } = monthPlan(mois);
+  const nom = (g: SeasonGroup) => (g.key === "fetes" ? "tenues de fête et des cadeaux" : g.label.charAt(0).toLowerCase() + g.label.slice(1));
+  if (!buy.length) {
+    const g = publish[date % publish.length];
+    return { titre: `En ${monthName(mois)}, publiez vos ${nom(g).replace(" et des ", " et vos ")}`, texte: `C’est le moment où ça se vend le mieux : ${g.examples}.` };
+  }
+  const g = buy[date % buy.length];
+  return {
+    titre: `En ${monthName(mois)}, cherchez des ${nom(g)}`,
+    texte: g.sell.includes(mois) ? `Ça se vend déjà bien, et jusqu’à la fin de la saison : ${g.examples}.` : `C’est hors saison, donc moins cher. Ça se vend ensuite ${depuis(g.sell)} : ${g.examples}.`,
+  };
+}
+
 /** Groupe de saison d'un article, d'après sa catégorie puis son titre. */
 export function seasonGroupFor(text: { category?: string | null; title?: string | null }): SeasonGroup | null {
   // Du plus précis au plus général : « … > Manteaux et vestes > Vestes en jean » est une veste mi-saison.

@@ -4,11 +4,12 @@ import { Suspense, useEffect, useRef, useState, type ReactNode } from "react";
 import { usePathname } from "next/navigation";
 import Link from "next/link";
 import { LogoMark, Trait } from "@/components/ui/icons";
+import { Menu } from "@/components/ui/menu";
 import { activeNav, NAV_ITEMS } from "./nav-items";
 import { SearchDialog, type SearchHandle } from "./search-dialog";
 
 const BAR = NAV_ITEMS.filter((n) => n.menu === "barre");
-const MORE = NAV_ITEMS.filter((n) => n.menu === "plus");
+const AIDE = NAV_ITEMS.filter((n) => n.menu === "aide");
 type Page = { href: string; label: string };
 const pagesOf = (n: { pages: readonly Page[] }): readonly Page[] => n.pages;
 
@@ -27,15 +28,11 @@ function CurrentBar(props: { notice?: ReactNode; shop?: ReactNode }) {
 
 function Bar({ pathname, notice, shop }: { pathname: string | null; notice?: ReactNode; shop?: ReactNode }) {
   const current = pathname == null ? undefined : activeNav(pathname)?.href;
-  const more = useRef<HTMLDetailsElement>(null);
   const search = useRef<SearchHandle>(null);
   // Le menu du téléphone retient la page où il a été ouvert : changer de page le referme tout seul.
   const [openOn, setOpenOn] = useState<string | null>(null);
   const open = openOn !== null && openOn === pathname;
 
-  useEffect(() => {
-    if (more.current) more.current.open = false;
-  }, [pathname]);
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
@@ -43,18 +40,10 @@ function Bar({ pathname, notice, shop }: { pathname: string | null; notice?: Rea
         search.current?.open();
       } else if (e.key === "Escape") {
         setOpenOn(null);
-        if (more.current) more.current.open = false;
       }
     };
-    const onClick = (e: MouseEvent) => {
-      if (more.current?.open && !e.composedPath().includes(more.current)) more.current.open = false;
-    };
     window.addEventListener("keydown", onKey);
-    document.addEventListener("click", onClick);
-    return () => {
-      window.removeEventListener("keydown", onKey);
-      document.removeEventListener("click", onClick);
-    };
+    return () => window.removeEventListener("keydown", onKey);
   }, []);
   useEffect(() => {
     if (!open) return;
@@ -77,16 +66,18 @@ function Bar({ pathname, notice, shop }: { pathname: string | null; notice?: Rea
               {n.label}
             </Link>
           ))}
-          <details ref={more} className="relative" data-la={MORE.some((n) => n.href === current) ? "" : undefined}>
-            <summary>Plus</summary>
-            <div className="rv-menu left-0">
-              {MORE.flatMap(pagesOf).map((p) => (
-                <Link key={p.href} href={p.href}>
-                  {p.label}
-                </Link>
-              ))}
-            </div>
-          </details>
+          <Menu nom="Conseils et aide" ici={AIDE.some((n) => n.href === current)}>
+            {AIDE.map((n) => (
+              <div key={n.href} role="group" aria-label={n.label}>
+                <p>{n.label}</p>
+                {pagesOf(n).map((p) => (
+                  <Link key={p.href} href={p.href}>
+                    {p.label}
+                  </Link>
+                ))}
+              </div>
+            ))}
+          </Menu>
         </nav>
         <div className="rv-bout">
           {notice}
