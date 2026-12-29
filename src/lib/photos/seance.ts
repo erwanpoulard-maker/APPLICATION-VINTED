@@ -54,10 +54,10 @@ export const titreDe = (g: Pick<EditableGroup, "info">): string | null => g.info
 /** Ce qu'il faut demander à la personne, seulement quand Vendia hésite. */
 export function question(g: EditableGroup): string | null {
   if (g.touche || g.confidence >= CONFIDENCE_REVIEW_THRESHOLD) return null;
-  if (g.photoIds.length === 1) return "Une seule photo. Elle va peut-être avec un autre vêtement ?";
-  if (g.notes.includes(SANS_HEURE)) return "Ces photos n’ont pas d’heure de prise de vue. C’est un seul vêtement ?";
-  if (g.notes.includes(A_VERIFIER)) return "Vendia a réuni des photos qui se ressemblent. C’est bien le même vêtement ?";
-  return g.source === "date" ? "Rangées par heure seulement. C’est bien le même vêtement ?" : "Vendia hésite. C’est bien le même vêtement sur toutes les photos ?";
+  if (g.photoIds.length === 1) return "Une seule photo. Elle va peut-être avec un autre vêtement ?";
+  if (g.notes.includes(SANS_HEURE)) return "Ces photos n’ont pas d’heure de prise de vue. C’est un seul vêtement ?";
+  if (g.notes.includes(A_VERIFIER)) return "Vendia a réuni des photos qui se ressemblent. C’est bien le même vêtement ?";
+  return g.source === "date" ? "Rangées par heure seulement. C’est bien le même vêtement ?" : "Vendia hésite. C’est bien le même vêtement sur toutes les photos ?";
 }
 
 /** La photo qui manque pour vendre (le vêtement en entier, le défaut de près), tant qu'on l'a sous la main. */

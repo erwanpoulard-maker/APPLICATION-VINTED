@@ -96,6 +96,7 @@ function Cliche({ id, nom, principale, atelier: a }: { id: string; nom: string; 
       className="rv-cliche"
       data-photo={id}
       data-choisie={choisie || undefined}
+      data-tenue={a.glissee === id || (choisie && a.glissee && a.choisies.has(a.glissee)) || undefined}
       data-avant={a.visee?.avant === id || undefined}
       draggable
       onDragStart={(e) => {

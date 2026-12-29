@@ -29,7 +29,7 @@ import { Options, useRetouche } from "./options";
 import { Resultat } from "./resultat";
 import { useEnregistrer, type Enregistre } from "./use-enregistrer";
 import { useSeance, type Seance } from "./use-seance";
-import { nommer, Vetement } from "./vetement";
+import { direArticle, etiquette, nommer, Vetement } from "./vetement";
 import { Visionneuse, type Geste } from "./visionneuse";
 
 const AUCUNE: ReadonlySet<string> = new Set();
@@ -253,6 +253,8 @@ function EnSeance({
 
   const nouveaux = libres.length;
   const total = s.etape?.nom === "preparation" ? s.etape.total : s.photos.length - trash.length;
+  // Des photos de décor, ou toutes floues : tout est dans les photos écartées.
+  const rien = !groups.length && !s.etape;
   const bilan = `${plural(groups.length, "vêtement(s)")}, ${plural(ordre.length, "photo(s)")}`;
   const bouton = !nouveaux ? "Ajouter les photos" : nouveaux < groups.length ? "Tout enregistrer" : nouveaux > 1 ? `Enregistrer les ${nouveaux} articles` : "Enregistrer l’article";
 
@@ -260,10 +262,11 @@ function EnSeance({
     <>
       <header className="rv-tete">
         <div>
-          <h1>{groups.length ? plural(groups.length, "vêtement(s)") : plural(total, "photo(s)")}</h1>
+          <h1>{groups.length ? plural(groups.length, "vêtement(s)") : rien ? "Aucun vêtement" : plural(total, "photo(s)")}</h1>
+          {rien ? <p>Vendia n’en a vu sur aucune photo. Si elle se trompe, touchez une photo pour la remettre.</p> : null}
           {groups.length ? (
             <p>
-              {plural(ordre.length, "photo(s)")}<span className="max-md:hidden">, un cadre par vêtement</span>. Une photo mal placée{" "}?{" "}
+              {plural(ordre.length, "photo(s)")}<span className="max-md:hidden">, un cadre par vêtement</span>. Une photo mal placée{" "}?{" "}
               <span className="max-md:hidden">Glissez-la dans le bon cadre.</span>
               <span className="md:hidden">Cochez-la.</span>
             </p>
@@ -291,10 +294,14 @@ function EnSeance({
                   )
                 }
               >
-                {aGarder.length > 1 ? "Garder les numéros proposés" : "Garder le numéro proposé"}{" "}: {direSuite(aGarder)}
+                <span>
+                  Garder <span className="max-md:hidden">{aGarder.length > 1 ? "les numéros proposés" : "le numéro proposé"}{" "}: </span>
+                  {direSuite(aGarder)}
+                </span>
               </Button>
             ) : null}
             <MalRange s={s} />
+            {s.compare ? <p role="status" className="max-md:hidden">Vendia vérifie qu’aucun vêtement n’est coupé en deux.</p> : null}
           </div>
         ) : null}
         {enAttente.length && libres.length && !s.etape && !sansEux ? (
@@ -345,7 +352,7 @@ function EnSeance({
         {trash.length ? (
           <section className="rv-ecartees">
             <h2>{plural(trash.length, "photo(s) écartée(s)")}</h2>
-            <p>Elles ne seront pas enregistrées. Touchez-en une pour la remettre.</p>
+            <p>{trash.length > 1 ? "Elles ne seront pas enregistrées. Touchez-en une pour la remettre." : "Elle ne sera pas enregistrée. Touchez-la pour la remettre."}</p>
             <ul>
               {trash.map((id) => (
                 <li key={id}>
@@ -366,12 +373,12 @@ function EnSeance({
         {enMain.length && !envoi ? (
           <BarreRanger
             nombre={enMain.length}
+            glisse={glissee !== null}
             destinations={groups
               .filter((g) => !enMain.every((id) => g.photoIds.includes(id)))
               .map((g) => {
-                const n = nom(g);
-                const titre = g.targetItemId ? articles.get(g.targetItemId)?.titre : g.info?.title;
-                return { cle: g.key, nom: n, detail: titre && !n.includes(titre) ? titre : null, url: photos.get(g.photoIds[0])?.url };
+                const { numero, titre } = etiquette(g, articles);
+                return { cle: g.key, nom: numero ? `N° ${numero}` : titre, detail: numero ? titre : null, url: photos.get(g.photoIds[0])?.url };
               })}
             atelier={atelier}
             mettre={(vers) => ranger(enMain, { vers })}
@@ -381,7 +388,7 @@ function EnSeance({
           <BarreGarder bilan={bilan} bouton={bouton} envoi={envoi} erreur={erreur} bloque={s.etape !== null} garder={enregistrer} />
         )}
       </div>
-      {grande && photos.has(grande) ? <EnGrand id={grande} s={s} ordre={ordre} nom={nom} aller={setGrande} cocher={(id) => setCoches(new Set([id]))} /> : null}
+      {grande && photos.has(grande) ? <EnGrand id={grande} s={s} ordre={ordre} titre={(g) => direArticle(etiquette(g, articles))} aller={setGrande} cocher={(id) => setCoches(new Set([id]))} /> : null}
     </>
   );
 }
@@ -400,12 +407,7 @@ function Mots({ s }: { s: Seance }) {
           </Button>
         </div>
       ) : null}
-      {[
-        s.refus,
-        s.laissees,
-        s.gardee ? null : "Ce navigateur ne peut pas garder la séance si vous fermez la page. Enregistrez avant de partir.",
-        s.compare ? "Vendia vérifie qu’aucun vêtement n’est coupé en deux ou déjà enregistré." : null,
-      ].map((mot) =>
+      {[s.refus, s.laissees, s.gardee ? null : "Ce navigateur ne peut pas garder la séance si vous fermez la page. Enregistrez avant de partir."].map((mot) =>
         mot ? (
           <p key={mot} role="status" className="rv-mot">
             {mot}
@@ -484,14 +486,14 @@ function EnGrand({
   id,
   s,
   ordre,
-  nom,
+  titre,
   aller,
   cocher,
 }: {
   id: string;
   s: Seance;
   ordre: string[];
-  nom: (g: EditableGroup) => string;
+  titre: (g: EditableGroup) => string;
   aller: (id: string | null) => void;
   cocher: (id: string) => void;
 }) {
@@ -523,7 +525,7 @@ function EnGrand({
   return (
     <Visionneuse
       photo={s.photos.find((p) => p.id === id)!}
-      titre={nom(g)}
+      titre={titre(g)}
       rang={rang + 1}
       total={g.photoIds.length}
       vue={g.views?.[id]}

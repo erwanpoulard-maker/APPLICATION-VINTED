@@ -19,7 +19,7 @@ export interface Enregistre {
 }
 
 const COUPE =
-  "L’envoi a été interrompu (réseau coupé ou écran verrouillé). Appuyez de nouveau sur le bouton : les photos déjà envoyées ne repartent pas, rien ne sera en double.";
+  "L’envoi a été interrompu (réseau coupé ou écran verrouillé). Appuyez de nouveau sur le bouton : les photos déjà envoyées ne repartent pas, rien ne sera en double.";
 
 /** Chaque vêtement devient un article, ou complète celui qu'on a choisi. */
 export function useEnregistrer(s: Seance, retouche: boolean, fini: (e: Enregistre) => void) {
@@ -58,6 +58,8 @@ export function useEnregistrer(s: Seance, retouche: boolean, fini: (e: Enregistr
         heure: Date.now(),
       });
     } catch (e) {
+      // La personne lit une phrase simple ; la cause exacte reste dans la console.
+      console.error(e);
       s.rouvrir();
       setErreur(e instanceof CommitError ? e.message : COUPE);
     }

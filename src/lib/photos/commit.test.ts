@@ -127,7 +127,8 @@ describe("commitSession", () => {
     expect(uploads).toHaveLength(6);
     expect(tables.items).toHaveLength(2);
     expect(tables.photos).toHaveLength(3);
-    expect(r.items.every((i) => !i.created)).toBe(true);
+    // Pour la personne, ce sont toujours les deux articles de sa séance.
+    expect(r.items.map((x) => x.created)).toEqual([true, true]);
   });
 
   it("garde le numéro écrit par la personne, et laisse les autres sans numéro", async () => {
@@ -181,7 +182,7 @@ describe("commitSession", () => {
     supprime.deleted_at = "2026-12-28T20:20:00Z";
     const r = await commitSession(client, input());
     expect(tables.items).toHaveLength(3);
-    expect(r.items.map((x) => x.created)).toEqual([true, false]);
+    expect(r.items.map((x) => x.itemId)).not.toContain(supprime.id);
     expect(tables.photos.filter((p) => p.item_id === supprime.id)).toEqual([]);
     // Restauré plus tard, l'ancien article ne montre pas la photo d'un autre.
     expect(supprime.main_photo_id).toBeNull();

@@ -151,8 +151,8 @@ describe("affichage et ordre", () => {
 
   it("désigne un article par son numéro, sinon par son titre", () => {
     expect(designer({ numero: "1.4", titre: "Jean Levi’s" })).toBe("N° 1.4");
-    expect(designer({ numero: null, titre: "Jean Levi’s" })).toBe("« Jean Levi’s »");
-    expect(designer({ numero: null, titre: " " })).toBe("« Sans titre »");
+    expect(designer({ numero: null, titre: "Jean Levi’s" })).toBe("« Jean Levi’s »");
+    expect(designer({ numero: null, titre: " " })).toBe("« Sans titre »");
   });
 
   it("range 1.2 avant 1.10", () => {

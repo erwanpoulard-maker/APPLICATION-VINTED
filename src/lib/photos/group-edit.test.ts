@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   decrire, describeGarment, mergeInto, mergeWithPrevious, moveMany, movePhoto, newGroupFrom, numeroter, principaleDabord, restorePhoto,
-  reunirDoublons, setMain, splitAt, toutReunir, trashMany, trashPhoto, valider, viser, type EditableGroup, type GroupingState,
+  reprendreNumeros, reunirDoublons, setMain, splitAt, toutReunir, trashMany, trashPhoto, valider, viser, type EditableGroup, type GroupingState,
 } from "./group-edit";
 import type { GarmentInfo } from "@/lib/vision/types";
 
@@ -139,6 +139,19 @@ describe("deuxième lecture", () => {
     expect(reunirDoublons(s({}, { touche: true }), vers("b", 0.99)).faits).toEqual([]);
     // Un numéro déjà tapé sur le vêtement complet n'empêche pas d'y ajouter la photo oubliée.
     expect(reunirDoublons(s({}, { numero: "A21" }), vers("b", 0.99)).state.groups[0].numero).toBe("A21");
+  });
+});
+
+describe("ranger de nouveau", () => {
+  const g = (key: string, photoIds: string[], numero?: string): EditableGroup => ({ key, photoIds, confidence: 0.9, source: "vision", notes: [], numero });
+
+  it("chaque numéro déjà tapé suit la photo principale de son vêtement", () => {
+    const avant = [g("a", ["1", "2"], "1.1"), g("b", ["3", "4"]), g("c", ["5"], "1.3")];
+    expect(reprendreNumeros(avant, [g("x", ["5", "4"]), g("y", ["2", "3"]), g("z", ["1"])]).map((x) => x.numero)).toEqual(["1.3", undefined, "1.1"]);
+  });
+
+  it("deux vêtements numérotés réunis gardent le premier numéro", () => {
+    expect(reprendreNumeros([g("a", ["1"], "1.1"), g("b", ["2"], "1.2")], [g("x", ["1", "2"])]).map((x) => x.numero)).toEqual(["1.1"]);
   });
 });
 

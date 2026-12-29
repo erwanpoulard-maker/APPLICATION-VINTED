@@ -12,13 +12,14 @@ import { Casier, type Atelier } from "./casier";
 import type { Proposition, Seance } from "./use-seance";
 
 /** « N° A12, Pull torsadé beige » : de quoi reconnaître un article dans une liste. */
-export const direArticle = (p: Pick<Piece, "numero" | "titre">): string => [p.numero && `N° ${p.numero}`, p.titre].filter(Boolean).join(", ");
+export const direArticle = (p: { numero: string | null | undefined; titre: string }): string => [p.numero && `N° ${p.numero}`, p.titre].filter(Boolean).join(", ");
 
-/** Un vêtement de la séance dans une phrase : l'article qui le reçoit, son numéro, sinon son titre. */
-export function nommer(g: EditableGroup, articles: ReadonlyMap<string, Piece>): string {
-  const cible = g.targetItemId ? articles.get(g.targetItemId) : undefined;
-  return designer(cible ?? { numero: g.numero, titre: titreDe(g) ?? "Vêtement sans titre" });
-}
+/** Le numéro et le titre d'un vêtement de la séance, ou ceux de l'article qui le reçoit. */
+export const etiquette = (g: EditableGroup, articles: ReadonlyMap<string, Piece>): { numero: string | null | undefined; titre: string } =>
+  (g.targetItemId ? articles.get(g.targetItemId) : undefined) ?? { numero: g.numero, titre: titreDe(g) ?? "Vêtement sans titre" };
+
+/** Un vêtement de la séance dans une phrase : son numéro, sinon son titre. */
+export const nommer = (g: EditableGroup, articles: ReadonlyMap<string, Piece>): string => designer(etiquette(g, articles));
 
 /** Un vêtement de la séance : son numéro, ce que Vendia a lu, et la question quand il y en a une. */
 export function Vetement({

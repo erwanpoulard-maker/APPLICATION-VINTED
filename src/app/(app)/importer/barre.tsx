@@ -16,15 +16,20 @@ export interface Destination {
   url?: string;
 }
 
-/** Les photos cochées, ou celle qu'on glisse : on touche (ou on lâche sur) le vêtement où elles vont. */
+/**
+ * Les photos cochées, ou celle qu'on glisse : on touche (ou on lâche sur) le vêtement où elles vont.
+ * Pendant qu'on glisse, elle garde la hauteur de l'autre barre : rien ne vient couvrir le cadre qu'on vise.
+ */
 export function BarreRanger({
   nombre,
+  glisse,
   destinations,
   atelier: a,
   mettre,
   fermer,
 }: {
   nombre: number;
+  glisse: boolean;
   destinations: Destination[];
   atelier: Atelier;
   mettre: (vers: string) => void;
@@ -36,13 +41,15 @@ export function BarreRanger({
     </button>
   );
   return (
-    <div className="rv-vers" role="group" aria-label="Ranger les photos choisies">
-      <p>
-        <b>{plural(nombre, "photo(s) choisie(s)")}.</b> {nombre > 1 ? "Les" : "La"} mettre dans{" "}:
-        <button type="button" onClick={fermer} aria-label="Ne plus rien choisir">
-          <Trait name="fermer" size={20} />
-        </button>
-      </p>
+    <div className="rv-vers" data-glisse={glisse || undefined} role="group" aria-label="Ranger les photos choisies">
+      {glisse ? null : (
+        <p>
+          <b>{plural(nombre, "photo(s) choisie(s)")}.</b> {nombre > 1 ? "Les" : "La"} mettre dans{" "}:
+          <button type="button" onClick={fermer} aria-label="Ne plus rien choisir">
+            <Trait name="fermer" size={20} />
+          </button>
+        </p>
+      )}
       <div className="rv-pastilles">
         {destinations.map((d) =>
           bouton(

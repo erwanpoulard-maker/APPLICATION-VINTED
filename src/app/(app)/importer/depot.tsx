@@ -38,23 +38,24 @@ export function useLacher(onFichiers: (fichiers: File[]) => void, ferme: boolean
   return survol;
 }
 
-/** Une photo de la séance qu'on glisse vers le haut ou le bas de l'écran fait défiler la page. */
+/** Une photo de la séance qu'on glisse vers un bord de l'écran fait défiler la page ; au bout de la barre du bas, elle fait défiler les vêtements. */
 export function useDefilement() {
   useEffect(() => {
     let vitesse = 0;
+    let quoi: Element | null = null;
     let image = 0;
     const avancer = () => {
-      window.scrollBy(0, vitesse);
+      if (quoi) quoi.scrollLeft += vitesse;
+      else window.scrollBy(0, vitesse);
       image = vitesse ? requestAnimationFrame(avancer) : 0;
     };
+    /** De 0 loin des bords à 26 pixels par image tout au bout, négatif vers le début. */
+    const pas = (debut: number, fin: number, zone: number) => Math.ceil((debut < zone ? debut - zone : fin < zone ? zone - fin : 0) * (26 / zone));
     const passer = (e: DragEvent) => {
       if (!e.dataTransfer?.types.includes(PHOTO_GLISSEE)) return;
-      const zone = Math.min(130, innerHeight / 4);
-      const bas = innerHeight - e.clientY;
-      const force = (reste: number) => Math.ceil(((zone - reste) / zone) * 26);
-      // Au-dessus de la barre du bas, on vise un vêtement : la page ne bouge pas.
-      const dansLaBarre = (e.target as Element).closest?.(".rv-socle");
-      vitesse = dansLaBarre ? 0 : e.clientY < zone ? -force(e.clientY) : bas < zone ? force(bas) : 0;
+      const barre = (e.target as Element).closest?.(".rv-socle");
+      quoi = barre?.querySelector(".rv-pastilles") ?? null;
+      vitesse = barre ? (quoi ? pas(e.clientX, innerWidth - e.clientX, 90) : 0) : pas(e.clientY, innerHeight - e.clientY, Math.min(130, innerHeight / 4));
       if (vitesse && !image) image = requestAnimationFrame(avancer);
     };
     const arreter = () => {

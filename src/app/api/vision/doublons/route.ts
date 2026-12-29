@@ -6,7 +6,8 @@ import { TWINS_PROMPT, TwinsOutputSchema, TwinsRequestSchema, type TwinSuggestio
 /**
  * Cherche, dans une séance d'import, les vêtements déjà vus : plus haut dans la
  * séance (autre moment de prise de vue) ou déjà enregistrés comme articles.
- * Ne fusionne et ne rattache rien : la personne choisit.
+ * Ne fusionne et ne rattache rien elle-même : l'écran d'import réunit ce qui est
+ * sûr (avec « Annuler ») et demande pour le reste.
  */
 export const maxDuration = 120;
 

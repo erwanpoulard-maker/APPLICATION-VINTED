@@ -4,6 +4,9 @@
  * et le coin du cadre se replie quand le vêtement a son numéro.
  */
 @layer components {
+  /* Une case où l'on arrive au clavier se montre avec ses photos, au-dessus de la barre du bas. */
+  html:has(.rv-socle:not([hidden])) { scroll-padding-block: calc(var(--bar) + 8px) calc(var(--dock) + 84px); }
+  .rv-casier .rv-case { scroll-margin-block: 30px 170px; }
   .rv-import { position: relative; display: flex; flex-direction: column; min-height: calc(100svh - var(--bar) - var(--bandeau, 0px) - var(--dock)); }
   .rv-import .rv-tete p { margin: 8px 0 0; font-size: 17px; color: var(--color-muted); }
   .rv-import .rv-dedans { margin-inline: var(--gouttiere); }
@@ -24,8 +27,13 @@
   .rv-reprise p { margin: 0; flex: 1 1 320px; }
   .rv-lachez { position: fixed; z-index: 45; inset: calc(var(--bar) + 12px) 12px 12px; display: grid; place-items: center; margin: 0 !important; border: 4px dashed var(--color-pin); background: rgb(255 255 255 / .92); font-size: 26px; font-weight: 700; text-align: center; pointer-events: none; }
 
+  /* Au doigt, un lien souligné a besoin de plus de place que ses lettres. */
+  .rv-import summary.rv-lien { position: relative; }
+  .rv-import summary.rv-lien::after { content: ""; position: absolute; inset: -9px -8px; }
+
   /* Ce qu'on peut faire d'un coup. */
   .rv-rapides { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; }
+  .rv-rapides p { margin: 0 0 0 auto; font-size: 16px; color: var(--color-subtle); }
   .rv-mal[open] { flex: 1 0 100%; padding: 14px 20px 18px; background: var(--color-sunken); }
   .rv-mal form { display: flex; flex-wrap: wrap; align-items: end; gap: 12px 22px; margin-top: 14px; }
   .rv-mal label { display: grid; gap: 6px; font-weight: 700; }
@@ -41,6 +49,7 @@
   .rv-entete .rv-avance { width: 100%; margin: 6px 0 4px; background: #d3d3dd; }
   .rv-entete .rv-son-numero { margin-bottom: 6px; }
   .rv-entete .rv-case { background: #fff; }
+  .rv-entete .rv-idee { top: 0; left: calc(100% + 6px); }
   .rv-titre-casier { font-size: 18px; font-weight: 700; line-height: 1.25; letter-spacing: -.01em; }
   .rv-pied { grid-area: pied; align-self: end; display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 14px; padding: 8px 20px 14px 28px; font-size: 15px; }
   .rv-pied :is(button, summary) { min-height: 36px; color: var(--color-subtle); font-weight: 600; text-decoration: underline; text-underline-offset: 4px; text-decoration-color: #b4b4c2; list-style: none; }
@@ -58,12 +67,14 @@
   .rv-cliche > label { position: absolute; right: 0; top: 0; display: grid; place-items: center; width: 44px; height: 44px; cursor: pointer; }
   .rv-cliche input { width: 22px; height: 22px; box-shadow: 0 0 0 2px #fff; background: #fff; }
   .rv-cliche > span { position: absolute; left: 0; bottom: 0; padding: 3px 9px; background: #fff; font-size: 14px; font-weight: 700; pointer-events: none; }
+  .rv-cliche[data-tenue] { opacity: .4; }
   .rv-cliche[data-choisie] { outline: 5px solid var(--color-pin); outline-offset: -5px; }
   .rv-cliche[data-avant]::before, .rv-planche[data-fin] > .rv-cliche:last-child::after { content: ""; position: absolute; top: 0; bottom: 0; left: -8px; width: 5px; background: var(--color-pin); }
   .rv-planche[data-fin] > .rv-cliche:last-child::after { left: auto; right: -8px; }
 
   /* Une question, en haut du cadre concerné. */
-  .rv-demande { grid-area: demande; display: flex; flex-wrap: wrap; align-items: center; gap: 10px 20px; padding: 10px 20px 10px 28px; background: #fff0a6; }
+  .rv-casier > .rv-demande { grid-area: demande; }
+  .rv-demande { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 20px; padding: 10px 20px 10px 28px; background: #fff0a6; }
   .rv-demande > img { flex: none; width: 46px; height: 58px; object-fit: cover; }
   .rv-demande p { flex: 1 1 300px; margin: 0; line-height: 1.4; }
 
@@ -92,6 +103,10 @@
   .rv-vers p { display: flex; align-items: center; gap: 6px; margin: 0; }
   .rv-vers p button { display: grid; place-items: center; width: 44px; height: 44px; margin-left: auto; }
   .rv-pastilles { display: flex; flex-wrap: wrap; gap: 8px; max-height: 34svh; overflow-y: auto; }
+  .rv-vers[data-glisse] { padding-block: 7px; }
+  .rv-vers[data-glisse] .rv-pastilles { flex-wrap: nowrap; overflow: auto hidden; scrollbar-width: none; }
+  .rv-vers[data-glisse] .rv-pastille { flex: none; }
+  .rv-vers[data-glisse] .rv-pastille:has(> svg) { order: -1; }
   .rv-pastille { display: flex; align-items: center; gap: 12px; max-width: 280px; min-height: 58px; padding: 0 18px 0 0; background: var(--color-sunken); text-align: left; }
   .rv-pastille > svg:first-child { margin-left: 16px; }
   .rv-pastille > * { pointer-events: none; }
@@ -130,14 +145,16 @@
     .rv-depose { min-height: 36svh; align-content: center; }
     .rv-depose .rv-btn { width: min(300px, 74vw); }
     .rv-marche { grid-template-columns: minmax(0, 1fr); gap: 16px; }
-    .rv-rapides > .rv-btn { width: 100%; white-space: normal; text-align: center; }
+    .rv-rapides { gap: 8px; }
+    .rv-rapides > .rv-btn { flex: 1 1 auto; padding-inline: 14px; }
     .rv-casier { grid-template: "demande" auto "entete" auto "planche" auto "pied" auto / minmax(0, 1fr); }
     .rv-entete { padding: 16px 14px 4px; }
     .rv-planche { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; padding: 10px 14px; }
     .rv-cliche { width: auto; height: auto; aspect-ratio: 3 / 4; }
     .rv-pied { padding: 0 14px 10px; }
     .rv-pied :is(button, summary) { min-height: 44px; }
-    .rv-demande { padding: 14px; }
+    .rv-demande { gap: 10px 12px; padding: 14px; }
+    .rv-demande p { flex-basis: 200px; }
     .rv-casier[data-plie] .rv-demande { padding-left: 30px; }
     .rv-demande .rv-gestes { width: 100%; }
     .rv-demande .rv-gestes .rv-btn { flex: 1 1 auto; padding-inline: 16px; }

@@ -41,21 +41,19 @@ export function Resultat({
           </Link>
         </div>
       </header>
-      <div className="rv-dedans">
-        {montres.length ? (
-          <Tableau pieces={montres} toutes={pieces} aujourdhui={aujourdhui} />
-        ) : attente ? (
-          <div aria-hidden="true">
-            {[...siens].map((id) => (
-              <div key={id} className="mb-px h-[68px] bg-sunken" />
-            ))}
-          </div>
-        ) : (
-          <p>
-            Ils sont dans <Link href="/articles">vos articles</Link>.
-          </p>
-        )}
-      </div>
+      {montres.length ? (
+        <Tableau pieces={montres} toutes={pieces} aujourdhui={aujourdhui} />
+      ) : attente ? (
+        <div aria-hidden="true" className="rv-dedans">
+          {[...siens].map((id) => (
+            <div key={id} className="mb-px h-[68px] bg-sunken" />
+          ))}
+        </div>
+      ) : (
+        <p className="rv-dedans">
+          Ils sont dans <Link href="/articles">vos articles</Link>.
+        </p>
+      )}
     </>
   );
 }

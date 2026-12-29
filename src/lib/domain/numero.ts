@@ -32,7 +32,7 @@ export const comparerNumeros = (a: string, b: string): number => a.localeCompare
 export const direNumero = (numero: string | null | undefined): string => (numero ? `N° ${numero}` : "Sans numéro");
 
 /** Un article dans une phrase : « N° 1.15 », sinon son titre entre guillemets. */
-export const designer = (a: { numero: string | null | undefined; titre: string | null | undefined }): string => (a.numero ? `N° ${a.numero}` : `« ${a.titre?.trim() || "Sans titre"} »`);
+export const designer = (a: { numero: string | null | undefined; titre: string | null | undefined }): string => (a.numero ? `N° ${a.numero}` : `« ${a.titre?.trim() || "Sans titre"} »`);
 
 /** Le numéro d'à côté : 1.15 → 1.16, A09 → A10. Null quand il n'y a rien à compter. */
 export function numeroVoisin(numero: string, pas: 1 | -1 = 1): string | null {

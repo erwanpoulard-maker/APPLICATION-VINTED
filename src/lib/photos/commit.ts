@@ -48,6 +48,7 @@ export interface CommittedItem {
   numero: string | null;
   title: string | null;
   photoCount: number;
+  /** Né de cette séance, même si une coupure a arrêté le premier envoi. Faux : un article d'avant a reçu ces photos. */
   created: boolean;
 }
 
@@ -70,7 +71,7 @@ export async function commitSession(
   },
 ): Promise<CommitResult> {
   const accountId = await activeAccountId(supabase);
-  if (!accountId) throw new CommitError("Compte introuvable : reconnectez-vous.");
+  if (!accountId) throw new CommitError("Compte introuvable : reconnectez-vous.");
 
   const allIds = input.targets.flatMap((t) => t.group.photoIds);
   const batchKey = await batchKeyOf(allIds);
@@ -119,7 +120,7 @@ export async function commitSession(
       [thumbPath, p.versions.thumb],
     ] as const) {
       const error = await uploadWithRetry(supabase, path, blob);
-      if (error) throw new CommitError(`Envoi de ${p.name} coupé (${error}). Vérifiez le réseau puis relancez : les photos déjà envoyées ne repartent pas.`);
+      if (error) throw new CommitError(`L’envoi s’est arrêté à la photo ${p.name}. Vérifiez votre connexion, puis appuyez de nouveau sur le bouton : celles déjà envoyées ne repartent pas.`, { cause: error });
     }
     const row: PhotoInsert = {
       id: photoId,
@@ -170,7 +171,7 @@ export async function commitSession(
     const combien = (id: string) => avant.filter((x) => x === id).length;
     const alreadyOn = previous.size === 1 ? [...previous][0] : (avant.sort((a, b) => combien(b) - combien(a))[0] ?? null);
     let itemId = target.itemId ?? alreadyOn;
-    let created = false;
+    const existait = itemId !== null;
 
     if (!itemId) {
       const info = group.info;
@@ -209,14 +210,13 @@ export async function commitSession(
       if (group.numero && colonneAbsente(error)) ({ data: item, error } = await creer(fiche));
       if (error || !item) throw new CommitError(`${label} : l’article n’a pas pu être créé.`);
       itemId = item.id;
-      created = true;
       if (info?.defects.length) {
         await supabase.from("item_defects").insert(info.defects.map((description) => ({ item_id: itemId!, description })));
       }
     }
 
     // Séance relancée : l'article existe déjà, il prend le numéro tapé entre-temps.
-    if (!created && !target.itemId && group.numero) await supabase.from("items").update({ numero: group.numero }).eq("id", itemId);
+    if (existait && !target.itemId && group.numero) await supabase.from("items").update({ numero: group.numero }).eq("id", itemId);
 
     const siennes = target.itemId ? group.photoIds : group.photoIds.filter((sha) => [null, itemId].includes(dAvant(sha)));
     const photoIds = siennes.map((sha) => existing.get(sha)!.id);
@@ -252,7 +252,7 @@ export async function commitSession(
       const { data: reste } = await supabase.from("photos").select("id").eq("item_id", quitte).neq("state", "corbeille").order("sort_order").limit(1);
       await supabase.from("items").update({ main_photo_id: reste?.[0]?.id ?? null }).eq("id", quitte).in("main_photo_id", photoIds);
     }
-    items.push({ itemId, code: item?.code ?? "", numero: target.itemId ? null : (group.numero ?? null), title: item?.title ?? null, photoCount: photoIds.length, created });
+    items.push({ itemId, code: item?.code ?? "", numero: target.itemId ? null : (group.numero ?? null), title: item?.title ?? null, photoCount: photoIds.length, created: !target.itemId && !avant.length });
   }
 
   await supabase.from("photo_imports").update({ status: "termine", processed_count: done, finished_at: new Date().toISOString() }).eq("id", imp.id);
