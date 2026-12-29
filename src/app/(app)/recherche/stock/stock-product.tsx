@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { cn } from "@/components/ui/cn";
 import { sameValue, STATE_LABEL, type Choice, type StockState } from "@/lib/stock/evaluate";
 import { runStockCheck, useStockExtension } from "@/lib/stock/extension";
+import { plural } from "@/lib/text/plural";
 import { saveTemuLink, setStockChoice, setStockWatch } from "./actions";
 
 export interface StockProductView {
@@ -99,7 +100,7 @@ export function StockProduct({ p }: { p: StockProductView }) {
           <div className="flex flex-wrap items-center gap-1.5">
             <span className={cn(" px-2.5 py-1 text-xs font-bold", STATE_CLS[p.state])}>
               {p.linked ? STATE_LABEL[p.state] : "Lien Temu manquant"}
-              {p.state === "stock_faible" && p.left != null ? ` · ${p.left} restant(s)` : ""}
+              {p.state === "stock_faible" && p.left != null ? ` · ${plural(p.left, "restant(s)")}` : ""}
             </span>
             {wantedLabel ? <span className="bg-sunken px-2.5 py-1 text-xs">Votre choix : {wantedLabel}</span> : null}
             {p.status === "achete" ? <span className="bg-pin px-2.5 py-1 text-xs text-white">Acheté</span> : null}

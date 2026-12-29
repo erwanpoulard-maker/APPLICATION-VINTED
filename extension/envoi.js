@@ -20,7 +20,8 @@
     for (const o of Array.isArray(raw) ? raw : []) {
       const id = o && typeof o.id === "string" && /^[0-9a-f-]{36}$/i.test(o.id) ? o.id : null;
       if (!id || objets.some((x) => x.id === id)) continue;
-      objets.push({ id, nom: text(o.nom, 80) || "objet", etat: "attente" });
+      // source « photo » : une de vos photos, dont Gemini refait le fond. Sinon, la photo Temu de l'objet.
+      objets.push({ id, nom: text(o.nom, 80) || "objet", etat: "attente", ...(o.source === "photo" ? { source: "photo" } : {}) });
       if (objets.length >= MAX_OBJECTS) break;
     }
     // Le prompt est gardé tel qu'il a été écrit : rien n'y est ajouté ni corrigé.
@@ -30,6 +31,10 @@
 
   /** L'image de l'objet en cours est rangée dans Vendia. */
   const done = (s, i, now) => (active(s) && i === s.i ? { ...s, etat: "en_cours", raison: "", objets: mark(s, "fait"), at: now } : s);
+
+  /** Vendia a écarté l'image : l'article n'y est plus le même. Votre photo n'a pas changé. */
+  const refused = (s, i, raison, now) =>
+    active(s) && i === s.i ? { ...s, etat: "en_cours", raison: "", objets: s.objets.map((o, k) => (k === i ? { ...o, etat: "refusee", raison: text(raison, 200) } : o)), at: now } : s;
 
   /** Gemini demande quelque chose, ou quelque chose a manqué. */
   function trouble(s, i, raison, now) {
@@ -56,5 +61,5 @@
   /** Ce que la page Vendia et l'onglet Gemini ont besoin de savoir. */
   const view = (s) => (s ? { id: s.id, etat: s.etat, raison: s.raison, i: s.i, at: s.at, objets: s.objets } : null);
 
-  root.VendiaEnvoi = { STATE, NEW_CHAT, MAX_OBJECTS, PAUSE_SEC, active, create, done, trouble, again, next, stop, view };
+  root.VendiaEnvoi = { STATE, NEW_CHAT, MAX_OBJECTS, PAUSE_SEC, active, create, done, refused, trouble, again, next, stop, view };
 })(typeof self !== "undefined" ? self : this);

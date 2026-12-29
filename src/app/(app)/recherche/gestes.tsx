@@ -67,37 +67,41 @@ function Retirer({ g }: { g: Geste }) {
   );
 }
 
-/** « C'est commandé » : combien, et le total payé, pour connaître votre vrai prix d'achat. */
+/** Recommander : la page Temu, puis combien et le total payé, pour connaître votre vrai prix d'achat. */
 export function Commande({ id, lien, enPlus }: { id: string; lien: string | null; enPlus?: boolean }) {
   const { pending, faire, alerte } = useGeste();
   return (
-    <form
-      className="ds-commande"
-      action={(f) => faire(() => noterCommande(id, Number(f.get("nombre")), String(f.get("total") ?? "")), () => dire("Commande notée."))}
-    >
-      {lien ? (
-        <a href={lien} target="_blank" rel="noreferrer" className="rv-btn rv-k rv-revers">
-          Commander sur Temu
-        </a>
-      ) : null}
-      <label>
-        Combien
-        <input name="nombre" type="number" inputMode="numeric" min={1} max={99} defaultValue={1} required />
-      </label>
-      <label>
-        Total payé, frais compris
-        <input name="total" inputMode="decimal" autoComplete="off" placeholder="ex. 17,90 €" />
-      </label>
-      <Button type="submit" disabled={pending}>
-        C’est commandé
-      </Button>
-      {enPlus ? null : (
-        <button type="button" className="rv-lien" disabled={pending} onClick={() => faire(() => nePasReprendre(id), () => dire("Noté, plus de rappel pour celui-ci."))}>
-          Je n’en reprends pas
-        </button>
-      )}
+    <div className="ds-retrait">
+      <div className="ds-boutons">
+        {lien ? (
+          <a href={lien} target="_blank" rel="noreferrer" className="rv-btn rv-k rv-revers">
+            Commander sur Temu
+          </a>
+        ) : null}
+        {enPlus ? null : (
+          <button type="button" className="rv-lien" disabled={pending} onClick={() => faire(() => nePasReprendre(id), () => dire("Noté, plus de rappel pour celui-ci."))}>
+            Je n’en reprends pas
+          </button>
+        )}
+      </div>
+      <form
+        className="ds-commande"
+        action={(f) => faire(() => noterCommande(id, Number(f.get("nombre")), String(f.get("total") ?? "")), () => dire("Commande notée."))}
+      >
+        <label>
+          Combien
+          <input name="nombre" type="number" inputMode="numeric" min={1} max={99} defaultValue={1} required />
+        </label>
+        <label>
+          Total payé, frais compris
+          <input name="total" inputMode="decimal" autoComplete="off" placeholder="ex. 17,90 €" />
+        </label>
+        <Button type="submit" disabled={pending}>
+          C’est commandé
+        </Button>
+      </form>
       {alerte}
-    </form>
+    </div>
   );
 }
 

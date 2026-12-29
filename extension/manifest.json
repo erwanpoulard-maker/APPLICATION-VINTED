@@ -3,13 +3,15 @@
   "name": "Vendia · Remplir l'annonce Vinted",
   "short_name": "Vendia",
   "version": "1.15.0",
-  "description": "Remplit vos brouillons Vinted, cherche des vêtements Temu, les envoie à votre Gemini, suit leur stock. Vous publiez.",
+  "description": "Remplit vos brouillons Vinted, cherche vos objets Temu, les envoie à votre Gemini, suit leur stock. Vous publiez.",
   "permissions": [
     "storage",
     "unlimitedStorage",
     "alarms",
     "notifications",
-    "idle"
+    "idle",
+    "power",
+    "background"
   ],
   "host_permissions": [
     "https://www.temu.com/*",
@@ -51,10 +53,12 @@
         "https://www.vinted.lu/*"
       ],
       "js": [
+        "panneau.js",
         "vinted-account.js",
         "vinted-fill.js",
         "vinted-sale.js",
-        "vinted-prices.js"
+        "vinted-prices.js",
+        "vinted-retrait.js"
       ],
       "run_at": "document_idle"
     },

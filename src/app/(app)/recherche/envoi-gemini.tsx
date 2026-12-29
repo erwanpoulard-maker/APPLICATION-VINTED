@@ -70,7 +70,14 @@ function Suivi({ envoi, vif, arreter }: { envoi: Envoi; vif: boolean; arreter: (
  * « Envoyer à Gemini » : un onglet Gemini s'ouvre devant vous, sur votre compte. La vraie photo et votre prompt
  * y sont collés, et l'image créée revient se ranger ici. Rien d'autre n'est envoyé.
  */
-export function EnvoiGemini({ objets, prompt, libelle = "Envoyer à Gemini", variante = "primary" }: { objets: AEnvoyer[]; prompt: string; libelle?: string; variante?: "primary" | "secondary" }) {
+export function EnvoiGemini({ objets, prompt, libelle = "Envoyer à Gemini", variante = "primary", aLaMain = "/recherche/prompt#a-la-main" }: {
+  objets: AEnvoyer[];
+  prompt: string;
+  libelle?: string;
+  variante?: "primary" | "secondary";
+  /** Où le faire soi-même quand l'extension n'est pas là ; null : c'est déjà juste en dessous. */
+  aLaMain?: string | null;
+}) {
   const router = useRouter();
   const ext = useExtension();
   const { session, montree, vif, lancer, arreter } = useEnvoi();
@@ -108,9 +115,11 @@ export function EnvoiGemini({ objets, prompt, libelle = "Envoyer à Gemini", var
       ) : (
         <div className="grid gap-1">
           <BesoinExtension ext={ext} geste="L’envoi automatique" />
-          <Link href="/recherche/prompt#a-la-main" className="rv-lien w-fit">
-            Le faire à la main
-          </Link>
+          {aLaMain ? (
+            <Link href={aLaMain} className="rv-lien w-fit">
+              Le faire à la main
+            </Link>
+          ) : null}
         </div>
       )}
       {montree ? <Suivi envoi={montree} vif={vif} arreter={arreter} /> : null}

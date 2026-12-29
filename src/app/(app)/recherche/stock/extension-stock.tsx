@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useExtension } from "@/components/extension/use-extension";
+import { plural } from "@/lib/text/plural";
 import { agoFrom, runStockCheck, stockStatus, useStockChanged, type ExtensionStockStatus } from "@/lib/stock/extension";
 
 const WARN: Record<string, string> = {
@@ -102,9 +103,9 @@ export function ExtensionStock() {
   return (
     <div className="flex flex-col gap-2 text-sm">
       <p className="m-0">
-        Sur ce PC : {status.watched} produit(s) suivi(s), dernière vérification {agoFrom(status.lastCheckAt, now)}
+        Sur ce PC : {plural(status.watched, "objet(s) suivi(s)")}, dernière vérification {agoFrom(status.lastCheckAt, now)}
         {status.checksToday ? `, ${status.checksToday} aujourd’hui` : ""}.
-        {status.pending ? ` ${status.pending} relevé(s) en attente d’envoi.` : ""}
+        {status.pending ? ` ${plural(status.pending, "relevé(s)")} en attente d’envoi.` : ""}
       </p>
       {warn ? (
         <p className="m-0 bg-warn-soft px-3 py-2 text-warn-ink">

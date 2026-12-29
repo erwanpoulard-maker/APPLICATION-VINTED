@@ -1,9 +1,9 @@
-// Vendia · l'arrière-plan : la recherche de vêtements sur Temu (chasse.js) et l'envoi à votre Gemini (envoi.js),
+// Vendia · l'arrière-plan : la recherche d'objets sur Temu (chasse.js) et l'envoi à votre Gemini (envoi.js),
 // que vous lancez dans Vendia, et le suivi du stock Temu.
 //
 // --- Suivi du stock ---
-// Seulement pour les produits que VOUS suivez dans Vendia (« Suivi du stock ») : tant que Chrome est
-// ouvert, elle relit leur page Temu toutes les quelques heures (6 h par défaut), comme si vous l'ouvriez,
+// Seulement pour les objets que VOUS avez pris dans Vendia (« Suivi du stock ») : tant que Chrome tourne
+// sur ce PC, même sa fenêtre fermée, elle relit leur page Temu (toutes les heures par défaut), une à la fois,
 // note la disponibilité de chaque taille et prévient Vendia, qui vous alerte quand ça change.
 // Elle n'achète rien, ne clique sur rien, et ne fait rien sur Vinted. Si Temu demande une vérification
 // (robot, connexion), elle s'arrête et vous prévient : la vérification, c'est vous qui la faites.
@@ -18,14 +18,16 @@ const KEY = "pliStock";
 const TABS = "pliStockTabs";
 const ALARM = "vendia-stock";
 const LIMITS = {
-  tickMin: 10, // réveil toutes les 10 minutes
-  spacingMs: 8 * 60e3, // au moins 8 minutes entre deux pages Temu lues automatiquement
-  dailyCap: 40, // au plus 40 lectures automatiques par jour
+  tickMin: 1, // un coup d'œil chaque minute : y a-t-il un objet à revoir ?
+  spacingMs: 3 * 60e3, // au moins 3 minutes entre deux pages Temu lues automatiquement
+  hourlyCap: 10, // au plus 10 lectures automatiques par heure
+  slowMs: 48 * 3600e3, // après une vérification demandée par Temu, deux fois moins vite pendant 2 jours
   listEveryMs: 30 * 60e3, // liste des produits suivis relue toutes les 30 minutes
   pauseMs: 6 * 3600e3, // pause quand Temu demande une vérification
   tabTimeoutMs: 60e3, // onglet de vérification fermé au plus tard après 1 minute
   idleSec: 180, // onglet en arrière-plan seulement si personne ne s'est servi du PC depuis 3 minutes
-  manualBatch: 6, // « Vérifier maintenant » : 6 produits au plus
+  manualBatch: 6, // « Vérifier maintenant » : 6 objets au plus, avec 2 secondes entre deux
+  manualGapMs: 2e3,
 };
 const PROBLEMS = ["verification", "connexion", "illisible", "reseau"];
 const BLOCKING = ["verification", "connexion"];
@@ -43,7 +45,7 @@ async function load() {
   const { [KEY]: saved } = await chrome.storage.local.get(KEY);
   return {
     origin: APPS[0], list: [], listAt: 0, local: {}, pending: [], log: [], day: "", count: 0, lastTemuAt: 0,
-    pausedUntil: 0, pauseNotified: false, status: "", statusDetail: "", lastRunAt: 0, lastOkAt: 0, unseen: 0,
+    reads: [], slowUntil: 0, eveil: false, pausedUntil: 0, pauseNotified: false, status: "", statusDetail: "", lastRunAt: 0, lastOkAt: 0, unseen: 0,
     ...(saved || {}),
   };
 }
@@ -51,7 +53,7 @@ const save = (s) => chrome.storage.local.set({ [KEY]: s });
 
 function ensureAlarm() {
   chrome.alarms.get(ALARM).then((a) => {
-    if (!a) chrome.alarms.create(ALARM, { periodInMinutes: LIMITS.tickMin, delayInMinutes: 1 });
+    if (!a || a.periodInMinutes !== LIMITS.tickMin) chrome.alarms.create(ALARM, { periodInMinutes: LIMITS.tickMin, delayInMinutes: 1 });
   });
 }
 chrome.runtime.onInstalled.addListener(ensureAlarm);
@@ -112,9 +114,10 @@ async function syncList(s) {
       choice: p.choice && typeof p.choice === "object" ? p.choice : {},
       state: typeof p.state === "string" ? p.state : "inconnu",
       checkedAt: typeof p.checkedAt === "string" ? p.checkedAt : null,
-      hours: Number(p.hours) || 6,
+      hours: Number(p.hours) || 1,
     }));
   s.listAt = Date.now();
+  s.eveil = json.eveil === true;
   const ids = new Set(s.list.map((p) => p.id));
   for (const id of Object.keys(s.local)) if (!ids.has(id)) delete s.local[id];
   setBadge(s, json.unseen);
@@ -128,7 +131,7 @@ async function upload(s, results) {
   if (!json) return;
   s.pending = [];
   s.lastOkAt = Date.now();
-  for (const a of Array.isArray(json.alerts) ? json.alerts.slice(0, 5) : []) notify(`vendia-stock-${a.id}`, a.title, a.body);
+  for (const a of Array.isArray(json.alerts) ? json.alerts.slice(0, 5) : []) notify(`vendia-stock-${a.id}`, a.title, a.body, a.page);
   setBadge(s, json.unseen);
 }
 
@@ -139,9 +142,11 @@ function setBadge(s, n) {
   chrome.action.setBadgeBackgroundColor({ color: "#c2410c" });
 }
 
-function notify(id, title, message) {
+/** page : la page de Vendia qui s'ouvre quand vous cliquez sur l'alerte (gardée dans son nom). */
+function notify(id, title, message, page) {
+  const name = `${id}${typeof page === "string" && /^\/[a-z]/.test(page) ? `|${page}` : ""}`;
   try {
-    chrome.notifications.create(String(id).slice(0, 120), { type: "basic", iconUrl: "icon-128.png", title: String(title || "Vendia").slice(0, 120), message: String(message || "").slice(0, 300), priority: 2 });
+    chrome.notifications.create(name.slice(0, 300), { type: "basic", iconUrl: "icon-128.png", title: String(title || "Vendia").slice(0, 120), message: String(message || "").slice(0, 300), priority: 2 });
   } catch {
     // notifications coupées dans Windows : l'alerte reste dans Vendia
   }
@@ -150,11 +155,26 @@ function notify(id, title, message) {
 chrome.notifications.onClicked.addListener((id) => {
   if (!id.startsWith("vendia-")) return;
   chrome.notifications.clear(id);
-  load().then((s) => chrome.tabs.create({ url: `${s.origin}/recherche/stock` }));
+  const page = id.split("|")[1] || "/recherche/stock";
+  load().then(async (s) => {
+    const url = s.origin + page;
+    // Chrome tourne sans fenêtre : il en faut une.
+    const wins = await chrome.windows.getAll({ windowTypes: ["normal"] }).catch(() => []);
+    if (!wins.length) return chrome.windows.create({ url });
+    const tab = await chrome.tabs.create({ url });
+    return chrome.windows.update(tab.windowId, { focused: true });
+  });
 });
+
+/** « Garder le PC éveillé » : l'écran peut s'éteindre, le PC ne se met pas en veille tant que des objets sont suivis. */
+function stayAwake(s) {
+  if (s.eveil && s.list.length) chrome.power.requestKeepAwake("system");
+  else chrome.power.releaseKeepAwake();
+}
 
 function pause(s, problem) {
   s.pausedUntil = Date.now() + LIMITS.pauseMs;
+  s.slowUntil = Date.now() + LIMITS.slowMs;
   s.status = problem;
   if (s.pauseNotified) return;
   s.pauseNotified = true;
@@ -216,16 +236,22 @@ async function readByFetch(url) {
   return { page, info: { how: "lecture", status: res.status, finalUrl: String(res.url || "").split("?")[0], size: html.length, rawData: html.includes("window.rawData") } };
 }
 
-/** Ouvre la page dans un onglet en arrière-plan (lu puis fermé par temu-stock.js). */
+/**
+ * Ouvre la page dans un onglet en arrière-plan (lu puis fermé par temu-stock.js). Si vous êtes sur le PC,
+ * seulement pour un objet très en retard ; sans aucune fenêtre ouverte, dans une petite fenêtre réduite.
+ */
 async function openCheckTab(p, manual) {
-  if (!manual) {
+  const late = Plan.late(p, Date.now());
+  if (!manual && !late) {
     const idle = await chrome.idle.queryState(LIMITS.idleSec).catch(() => "active");
     if (idle === "active") return false;
   }
   const wins = await chrome.windows.getAll({ windowTypes: ["normal"] }).catch(() => []);
-  if (!wins.length) return false;
+  if (!wins.length && !late) return false;
   const win = wins.find((w) => w.focused) || wins[0];
-  const tab = await chrome.tabs.create({ url: p.url, active: false, windowId: win.id }).catch(() => null);
+  const tab = win
+    ? await chrome.tabs.create({ url: p.url, active: false, windowId: win.id }).catch(() => null)
+    : await chrome.windows.create({ url: p.url, state: "minimized" }).then((w) => w.tabs && w.tabs[0], () => null);
   if (!tab || tab.id == null) return false;
   const { [TABS]: tabs = {} } = await chrome.storage.session.get(TABS);
   tabs[tab.id] = { ids: [p.id], at: Date.now() };
@@ -255,7 +281,8 @@ async function closeStaleTabs(s) {
 /** Lit un produit : la page d'abord, sinon un onglet en arrière-plan. */
 async function checkOne(s, p, manual) {
   s.lastTemuAt = Date.now();
-  if (!manual) s.count++;
+  s.reads = [...(s.reads || []).filter((t) => s.lastTemuAt - t < Plan.HOUR), s.lastTemuAt];
+  s.count++;
   const { page, info } = await readByFetch(p.url);
   if (!page.ok && page.problem === "illisible") {
     if (await openCheckTab(p, manual)) {
@@ -279,8 +306,9 @@ async function tick() {
     s.count = 0;
   }
   if (!s.list.length || now - s.listAt > LIMITS.listEveryMs) await syncList(s);
+  stayAwake(s);
   if (s.pending.length) await upload(s, []);
-  if (s.pausedUntil > now || s.count >= LIMITS.dailyCap || now - s.lastTemuAt < LIMITS.spacingMs) return save(s);
+  if (s.pausedUntil > now || !Plan.mayRead(s, LIMITS, now)) return save(s);
   if (s.pausedUntil && s.pausedUntil <= now) resume(s);
   const p = Plan.nextDue(s.list, s.local, now);
   if (p) {
@@ -306,7 +334,7 @@ async function runNow(msg) {
   const results = [];
   let tabs = 0;
   for (const [i, p] of wanted.slice(0, LIMITS.manualBatch).entries()) {
-    if (i) await sleep(1500 + Math.random() * 1500);
+    if (i) await sleep(LIMITS.manualGapMs);
     const r = await checkOne(s, p, true);
     s.local[p.id] = Date.now();
     if (r.deferred) tabs++;
@@ -331,6 +359,7 @@ function statusOf(s) {
     lastRunAt: s.lastRunAt || null,
     lastOkAt: s.lastOkAt || null,
     pausedUntil: s.pausedUntil > Date.now() ? s.pausedUntil : null,
+    slowUntil: s.slowUntil > Date.now() ? s.slowUntil : null,
     status: s.status,
     statusDetail: s.statusDetail,
     checksToday: s.count,
@@ -396,7 +425,7 @@ async function onAppOrigin(msg) {
   return { ok: true };
 }
 
-// --- Recherche de vêtements lancée depuis Vendia (chasse.js, temu-chasse.js) ---
+// --- Recherche d'objets lancée depuis Vendia (chasse.js, temu-chasse.js) ---
 
 // Une file à part : une vérification de stock en cours ne retarde jamais votre recherche.
 let huntChain = Promise.resolve();
@@ -468,7 +497,9 @@ async function huntHello(sender) {
 async function huntPage(msg, sender) {
   const s = await readHunt();
   if (!Chasse.active(s) || !isHuntTab(s, sender)) return { active: false };
-  const kept = msg.probleme ? { added: 0 } : await keepProducts(msg.products);
+  // Chaque objet garde les mots qui l'ont trouvé : Vendia les trie et les retrouve par recherche.
+  const mots = msg.i === s.i ? s.recherches[s.i].mots : "";
+  const kept = msg.probleme ? { added: 0 } : await keepProducts((Array.isArray(msg.products) ? msg.products : []).map((p) => ({ ...p, mots })));
   const next = Chasse.read(s, msg, kept.added, Date.now());
   if (next !== s) await saveHunt(next);
   return { active: true, chasse: Chasse.view(next) };
@@ -518,15 +549,28 @@ async function mySend(sender) {
   return Envoi.active(s) && sender.tab != null && sender.tab.id === s.tabId ? s : null;
 }
 
-/** La vraie photo de l'objet, lue dans Vendia avec votre connexion. */
-async function objectPhoto(origin, id) {
-  const res = await fetch(`${origin}/api/recherche/photo?id=${encodeURIComponent(id)}`, { credentials: "include", redirect: "manual", cache: "no-store" }).catch(() => null);
-  const type = res && res.ok ? res.headers.get("content-type") || "" : "";
-  if (!type.startsWith("image/")) return null;
-  const bytes = new Uint8Array(await res.arrayBuffer());
+const base64Of = (bytes) => {
   let raw = "";
   for (let k = 0; k < bytes.length; k += 0x8000) raw += String.fromCharCode(...bytes.subarray(k, k + 0x8000));
-  return `data:${type};base64,${btoa(raw)}`;
+  return btoa(raw);
+};
+
+/** La vraie photo de l'objet (ou la vôtre), lue dans Vendia avec votre connexion. */
+async function objectPhoto(origin, o) {
+  const res = await fetch(`${origin}/api/recherche/photo?id=${encodeURIComponent(o.id)}${o.source ? `&source=${o.source}` : ""}`, { credentials: "include", redirect: "manual", cache: "no-store" }).catch(() => null);
+  const type = res && res.ok ? res.headers.get("content-type") || "" : "";
+  if (!type.startsWith("image/")) return null;
+  return `data:${type};base64,${base64Of(new Uint8Array(await res.arrayBuffer()))}`;
+}
+
+/** La même image en petit, pour les listes de Vendia. */
+async function smaller(dataUrl, max) {
+  const bitmap = await createImageBitmap(await (await fetch(dataUrl)).blob());
+  const k = Math.min(1, max / Math.max(bitmap.width, bitmap.height));
+  const canvas = new OffscreenCanvas(Math.round(bitmap.width * k), Math.round(bitmap.height * k));
+  canvas.getContext("2d").drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+  const blob = await canvas.convertToBlob({ type: "image/jpeg", quality: 0.85 });
+  return `data:image/jpeg;base64,${base64Of(new Uint8Array(await blob.arrayBuffer()))}`;
 }
 
 async function startSend(msg, sender) {
@@ -550,22 +594,24 @@ async function sendHello(msg, sender) {
   const s = await mySend(sender);
   // Déjà envoyé (page Gemini rechargée après coup) : on n'envoie pas deux fois le même objet.
   if (!s || s.objets[s.i].etat !== "attente") return { active: false };
-  return { active: true, pauseSec: Envoi.PAUSE_SEC, envoi: Envoi.view(s), prompt: s.prompt, photo: await objectPhoto(s.origin, s.objets[s.i].id) };
+  return { active: true, pauseSec: Envoi.PAUSE_SEC, envoi: Envoi.view(s), prompt: s.prompt, photo: await objectPhoto(s.origin, s.objets[s.i]) };
 }
 
 async function sendImage(msg, sender) {
   const s = await mySend(sender);
   if (!s || msg.i !== s.i || typeof msg.image !== "string") return { active: false };
+  const { id, source } = s.objets[s.i];
+  const vignette = source ? await smaller(msg.image, 400).catch(() => undefined) : undefined;
   const res = await fetch(`${s.origin}/api/recherche/gemini`, {
     method: "POST",
     credentials: "include",
     redirect: "manual",
     headers: { "content-type": "application/json" },
-    body: JSON.stringify({ id: s.objets[s.i].id, image: msg.image }),
+    body: JSON.stringify({ id, source, image: msg.image, vignette }),
   }).catch(() => null);
   const json = res && res.ok ? await res.json().catch(() => null) : null;
   if (!json || json.error) return { active: true, range: false };
-  const next = Envoi.done(s, msg.i, Date.now());
+  const next = json.refuse ? Envoi.refused(s, msg.i, json.refuse, Date.now()) : Envoi.done(s, msg.i, Date.now());
   await saveSend(next);
   return { active: true, range: true, envoi: Envoi.view(next) };
 }

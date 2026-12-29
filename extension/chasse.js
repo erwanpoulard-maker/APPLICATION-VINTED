@@ -1,4 +1,4 @@
-// Vendia · recherche de vêtements sur Temu, lancée par VOUS dans Vendia (« Chercher sur Temu »).
+// Vendia · recherche d'objets sur Temu, lancée par VOUS dans Vendia (« Chercher sur Temu »).
 // Un seul onglet Temu, ouvert devant vous. Il montre vos recherches l'une après l'autre, avec une pause
 // fixe entre deux, et note les articles de chaque page. Vous pouvez l'arrêter à tout moment.
 // Il ne clique sur rien et n'achète rien. Si Temu demande une vérification ou une connexion,
@@ -58,7 +58,7 @@
   function merge(list, products) {
     const byId = new Map(products.map((p) => [p.id, p]));
     const known = new Set(list.map((p) => p.id));
-    const merged = list.map((p) => (byId.has(p.id) ? { ...p, ...byId.get(p.id), specs: byId.get(p.id).specs || p.specs || "" } : p));
+    const merged = list.map((p) => (byId.has(p.id) ? { ...p, ...byId.get(p.id), specs: byId.get(p.id).specs || p.specs || "", mots: byId.get(p.id).mots || p.mots || "" } : p));
     const fresh = [...byId.values()].filter((p) => !known.has(p.id));
     return { list: [...merged, ...fresh].slice(-MAX_KEPT), added: fresh.length };
   }
@@ -71,7 +71,7 @@
       .slice(0, 200)
       .map((p) => ({
         id: p.id, title: text(p.title, 200), price: text(p.price, 20), url: text(p.url, 500), image: text(p.image, 500), sales: text(p.sales, 60),
-        rating: num(p.rating), reviews: num(p.reviews), specs: text(p.specs, 1500), local: p.local === true,
+        rating: num(p.rating), reviews: num(p.reviews), specs: text(p.specs, 1500), local: p.local === true, mots: text(p.mots, 80),
       }));
   }
 

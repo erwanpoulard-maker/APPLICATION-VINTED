@@ -123,18 +123,6 @@ export async function clearSeenAlerts(): Promise<Result> {
   return {};
 }
 
-/** Fréquence des vérifications automatiques de la boutique ouverte. */
-export async function saveStockHours(hours: number): Promise<Result> {
-  const c = await ctx();
-  if (!c) return { error: NO_DB };
-  const h = Math.round(Number(hours));
-  if (![1, 2, 3, 6, 12, 24].includes(h)) return { error: "Choisissez 1, 2, 3, 6, 12 ou 24 heures." };
-  const { error } = await c.supabase.from("account_settings").update({ stock_check_hours: h }).eq("account_id", c.accountId);
-  if (error) return { error: STOCK_NOT_READY };
-  refresh();
-  return {};
-}
-
 // --- Alertes sur le téléphone (Web Push) ---
 
 /** Clé publique à donner au navigateur pour s'abonner (créée au premier usage). */

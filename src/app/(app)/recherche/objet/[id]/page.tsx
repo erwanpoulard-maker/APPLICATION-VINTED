@@ -92,16 +92,19 @@ async function Fiche({ params }: { params: PageProps<"/recherche/objet/[id]">["p
               <h2>{ETAPES[etape]}</h2>
               <Prochain g={gesteDe(o, dressing)} />
             </div>
-          ) : (
-            <ChangerChoix id={o.id} statut="garde" bouton>
-              Je le prends
-            </ChangerChoix>
-          )}
-          {o.lien ? (
-            <a href={o.lien} target="_blank" rel="noreferrer" className="rv-lien w-fit">
-              Voir sur Temu
-            </a>
           ) : null}
+          <div className="ds-boutons">
+            {pris || o.interdit ? null : (
+              <ChangerChoix id={o.id} statut="garde" bouton>
+                Je le prends
+              </ChangerChoix>
+            )}
+            {o.lien ? (
+              <a href={o.lien} target="_blank" rel="noreferrer" className="rv-lien">
+                Voir sur Temu
+              </a>
+            ) : null}
+          </div>
         </div>
       </article>
 
@@ -122,8 +125,17 @@ async function Fiche({ params }: { params: PageProps<"/recherche/objet/[id]">["p
           <VosPhotos id={o.id} itemId={e?.id ?? null} photos={e?.photos.length ?? 0} suivant={o.dejaVendus > 0} refusees={[...readCaptures(ligne.captures), ...readGemini(ligne.captures)].map((c) => c.sha)} />
           {aRefaire.length ? (
             <div className="mt-5 grid gap-2">
-              <EnvoiGemini objets={aRefaire} prompt={parametres.prompt} libelle="Refaire le fond avec Gemini" variante="secondary" />
+              <EnvoiGemini objets={aRefaire} prompt={parametres.prompt} libelle="Refaire le fond avec Gemini" variante="secondary" aLaMain={null} />
               <p className="ds-note">Vos photos, votre prompt. Vendia garde l’image seulement si l’objet est resté le même, et votre original n’est jamais perdu.</p>
+              <details>
+                <summary className="rv-lien">Le faire à la main</summary>
+                {aRefaire.map((p) => (
+                  <div key={p.id}>
+                    <h3 className="m-0 mt-4 text-base font-bold">{p.nom}</h3>
+                    <ALaMain objet={p} prompt={parametres.prompt} />
+                  </div>
+                ))}
+              </details>
             </div>
           ) : null}
         </section>
@@ -167,7 +179,7 @@ async function Fiche({ params }: { params: PageProps<"/recherche/objet/[id]">["p
         <section>
           <CardTitle aside="aperçu, jamais mis dans l’annonce">Image de Gemini</CardTitle>
           <div className="grid gap-4">
-            <EnvoiGemini objets={[{ id: o.id, nom: o.nom }]} prompt={parametres.prompt} libelle={o.image ? "En demander une autre" : "Envoyer la photo Temu à Gemini"} variante="secondary" />
+            <EnvoiGemini objets={[{ id: o.id, nom: o.nom }]} prompt={parametres.prompt} libelle={o.image ? "En demander une autre" : "Envoyer la photo Temu à Gemini"} variante="secondary" aLaMain={null} />
             <details>
               <summary className="rv-lien">Le faire à la main</summary>
               <ALaMain objet={{ id: o.id, nom: o.nom }} prompt={parametres.prompt} />

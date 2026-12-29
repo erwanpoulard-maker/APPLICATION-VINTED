@@ -1,4 +1,4 @@
-// Vendia · relevé des prix d'une recherche Vinted, pour « Trouver ».
+// Vendia · relevé des prix d'une recherche Vinted, pour « Dropshipping ».
 // Quand VOUS cliquez « Prix réels sur Vinted » dans Vendia, la page Vinted s'ouvre devant vous et ses prix,
 // favoris et états AFFICHÉS sont notés une fois. Sur les autres recherches Vinted, un bouton le propose.
 // Aucune autre page n'est chargée, rien n'est fait sur votre compte.

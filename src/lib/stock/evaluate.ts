@@ -172,7 +172,7 @@ export const PUSHED: ReadonlySet<AlertKind> = new Set(["taille_epuisee", "epuise
 
 /** La page ouverte quand on touche l'alerte : celle de l'objet quand il y a quelque chose à y faire. */
 export function lienAlerte(kind: string, productId: string | null): string {
-  if (!productId || kind === "surveillance") return "/recherche/stock";
+  if (!productId) return "/recherche/stock";
   return ["taille_epuisee", "epuise", "retire", "a_recommander", "a_retirer"].includes(kind) ? `/recherche/objet/${productId}` : `/recherche/stock#p-${productId}`;
 }
 

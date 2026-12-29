@@ -335,14 +335,38 @@ select pg_temp.check(private.surveiller() = 0, 'arrêt pendant la nuit : l''aler
 select pg_temp.il_est(12);
 select pg_temp.check(private.surveiller() = 1, 'PC éteint depuis 4 h : prévenu');
 select pg_temp.check((select title from stock_alerts where kind = 'surveillance') = 'La surveillance Temu est arrêtée' and (select body like '%Votre objet n’est plus vérifié.%' from stock_alerts where kind = 'surveillance'), 'l''alerte dit ce qui ne va pas');
-select pg_temp.check(private.surveiller() = 0, 'une seule alerte par arrêt');
+select pg_temp.check(private.surveiller() = 0, 'pas deux alertes le même jour pour le même arrêt');
+update stock_alerts set created_at = now() - interval '21 hours' where kind = 'surveillance';
+update sourcing_products set stock_checked_at = now() - interval '30 hours' where title = 'Manteau long';
+select private.surveiller() as n \gset
+select pg_temp.check(:n = 1, 'toujours arrêté le lendemain : un rappel');
+update stock_alerts set created_at = now() - interval '21 hours' where kind = 'surveillance';
+insert into stock_alerts (account_id, kind, title, created_at) select account_id, 'surveillance', 'rappel', now() - interval '20 hours 30 minutes' from sourcing_products where title = 'Manteau long';
+select pg_temp.check(private.surveiller() = 0, 'trois rappels au plus');
+delete from stock_alerts where kind = 'surveillance';
 select pg_temp.check((select headers ->> 'x-vendia-jeton' from net.appels limit 1) = (select jeton from private.horloge) and (select length(jeton) from private.horloge) = 64, 'Vendia est appelé avec le jeton');
 update sourcing_products set stock_checked_at = now(), stock_problem = null where title = 'Manteau long';
 update sourcing_products set stock_problem = 'verification', stock_problem_at = now() + interval '1 second' where title = 'Manteau long';
 select private.surveiller() as n \gset
 select pg_temp.check(:n = 1 and exists (select 1 from stock_alerts where title = 'Temu demande une vérification'), 'vérification demandée par Temu : prévenu tout de suite');
+delete from stock_alerts where kind = 'surveillance';
+update sourcing_products set stock_problem = 'illisible', stock_problem_at = now(), stock_checked_at = now() - interval '1 hour' where title = 'Manteau long';
+select pg_temp.check(private.surveiller() = 0, 'une page ratée une fois : rien');
+update sourcing_products set stock_checked_at = now() - interval '4 hours' where title = 'Manteau long';
+select private.surveiller() as n \gset
+select pg_temp.check(:n = 1 and exists (select 1 from stock_alerts where title = 'Vendia n’arrive plus à lire Temu'), 'plus aucune page lisible : prévenu, ce n''est pas « PC éteint »');
+delete from stock_alerts where kind = 'surveillance';
+-- Un autre objet se lit très bien : c'est cette page-là qui a un problème.
+insert into sourcing_products (account_id, title, temu_url, status, stock_watch, stock_checked_at) select account_id, 'Témoin', 'https://www.temu.com/fr/temoin-g-601099000000009.html', 'garde', true, now() from sourcing_products where title = 'Manteau long';
+select pg_temp.check(private.surveiller() = 0, 'un objet illisible depuis 4 h : on attend encore');
+update sourcing_products set stock_checked_at = now() - interval '8 hours' where title = 'Manteau long';
+select private.surveiller() as n \gset
+select pg_temp.check(:n = 1 and (select body like '%« Manteau long »%' from stock_alerts where kind = 'surveillance' and product_id is not null), 'un seul objet plus lisible : prévenu, avec son nom');
+select pg_temp.check(private.surveiller() = 0, 'une seule fois');
+delete from sourcing_products where title = 'Témoin';
+delete from stock_alerts where kind = 'surveillance';
 update account_settings set dropshipping = '{"alerteArret": false}';
-update sourcing_products set stock_problem_at = now() + interval '1 hour' where title = 'Manteau long';
+update sourcing_products set stock_problem = 'verification', stock_problem_at = now() + interval '1 hour' where title = 'Manteau long';
 select pg_temp.check(private.surveiller() = 0, 'alerte d''arrêt coupée dans les réglages');
 update account_settings set dropshipping = '{}';
 update sourcing_products set stock_problem = null, stock_problem_at = null, stock_checked_at = now(), stock_state = 'epuise', stock_since = now() - interval '4 hours' where title = 'Manteau long';
@@ -357,6 +381,7 @@ update items set status = 'retire' where title = 'Manteau noir M';
 select pg_temp.check(private.surveiller() = 0, 'annonce retirée : pas de rappel');
 
 -- L'envoi : rien sans le bon jeton, et chaque alerte part une seule fois.
+insert into stock_alerts (account_id, kind, title) select account_id, 'surveillance', 'La surveillance Temu est arrêtée' from sourcing_products where title = 'Manteau long';
 select jeton from private.horloge \gset
 set role anon;
 select pg_temp.check(horloge_envois(null) is null and horloge_envois('x') is null, 'sans le jeton de l''horloge : rien');

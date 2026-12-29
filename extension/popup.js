@@ -9,6 +9,8 @@ chrome.storage.local.get("pliListing").then(({ pliListing: l }) => {
 });
 
 // --- Suivi du stock Temu (background.js) ---
+/** « 1 objet suivi », « 3 objets suivis ». */
+const plural = (n, words) => `${n} ${n > 1 ? words.replace(/(\p{L}+)/gu, "$1s") : words}`;
 const ago = (t) => {
   if (!t) return "jamais";
   const min = Math.round((Date.now() - t) / 60e3);
@@ -35,8 +37,8 @@ function show(st) {
     return;
   }
   el.textContent = st.watched
-    ? `${st.watched} produit(s) suivi(s). Dernière vérification : ${ago(st.lastCheckAt)}.${st.unseen ? ` ${st.unseen} alerte(s) à voir dans Vendia.` : ""}`
-    : "Aucun produit suivi pour l'instant. Dans Vendia, « Choisir » un vêtement Temu le met en suivi (ou ouvrez Vendia une fois pour charger la liste).";
+    ? `${plural(st.watched, "objet suivi")}. Dernière vérification : ${ago(st.lastCheckAt)}.${st.unseen ? ` ${plural(st.unseen, "alerte")} à voir dans Vendia.` : ""}`
+    : "Aucun objet suivi pour l'instant. Dans Vendia, « Je le prends » le met en suivi (ou ouvrez Vendia une fois pour charger la liste).";
   const w = WARN[st.status];
   warn.hidden = !w;
   warn.textContent = w ? `${w}${st.status === "vendia-erreur" && st.statusDetail ? ` (${st.statusDetail})` : ""}` : "";
@@ -54,7 +56,7 @@ document.getElementById("run").addEventListener("click", async (e) => {
   btn.textContent = "Vérifier maintenant";
   if (r && r.status) show(r.status);
   const note = document.getElementById("stock-note");
-  if (r) note.textContent = `${r.checked} produit(s) vérifié(s)${r.tabs ? `, ${r.tabs} en cours dans un onglet` : ""}. Les alertes arrivent dans Vendia.`;
+  if (r) note.textContent = `${plural(r.checked, "objet vérifié")}${r.tabs ? `, ${r.tabs} en cours dans un onglet` : ""}. Les alertes arrivent dans Vendia.`;
 });
 
 document.getElementById("diag").addEventListener("click", async (e) => {

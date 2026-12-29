@@ -51,7 +51,7 @@ export function Formulaire({ v, source }: { v: Valeurs; source: string }) {
           </label>
         </div>
         <p className="ds-note">
-          Ajoutés au prix Temu, en attendant le vrai total payé. La douane compte pour les colis venus de hors d’Europe : 5 € par type d’article, plus la TVA (
+          Ajoutés au prix Temu, en attendant le vrai total payé. La douane compte pour les colis venus de hors d’Europe : 5 € par type d’article, plus la TVA (
           <a href={source} target="_blank" rel="noreferrer">
             douane.gouv.fr
           </a>

@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { CONDITION_LABELS } from "@/lib/domain/status";
 import { uploadPhotosForItem } from "@/lib/photos/add-to-item";
 import { USED_CONDITIONS } from "@/lib/sourcing/listing";
+import { plural } from "@/lib/text/plural";
 import { poster } from "@/lib/sourcing/session";
 import { createClient } from "@/lib/supabase/client";
 import { attachPhotos } from "../articles/photo-actions";
@@ -41,7 +42,7 @@ export function VosPhotos({ id, itemId, photos, suivant, refusees }: { id: strin
   const ecrire = async () => {
     setTravail("Vendia écrit l’annonce…");
     const r = await poster<{ checks: string[]; removed: number }>("/api/recherche/annonce", { id });
-    return [...(r.removed ? [`${r.removed} image(s) de boutique mise(s) de côté dans « Photos à trier ».`] : []), ...r.checks];
+    return [...(r.removed ? [`${plural(r.removed, "image(s) de boutique mise(s) de côté")} dans « Photos à trier ».`] : []), ...r.checks];
   };
 
   const ajouter = (fichiers: File[]) => {
@@ -61,7 +62,7 @@ export function VosPhotos({ id, itemId, photos, suivant, refusees }: { id: strin
         (faites, total) => setTravail(`Photo ${Math.min(faites + 1, total)} sur ${total}…`),
         new Set(refusees),
       );
-      const reste = skipped.length ? [`Pas ajoutée(s) : ${skipped.join(", ")}.`] : [];
+      const reste = skipped.length ? [`Pas ajouté : ${skipped.join(", ")}.`] : [];
       if (photoIds.length) {
         const r = await attachPhotos(article, photoIds);
         if (r.error) throw new Error(r.error);

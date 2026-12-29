@@ -13,7 +13,7 @@ export default function StockPage() {
     <>
       <PageHeader
         title="Suivi du stock"
-        description="Les produits que vous gardez sont surveillés sur Temu. Vendia vous prévient quand votre taille, ou le produit entier, n’est plus en stock, et quand il revient."
+        description="Les objets que vous avez pris sont surveillés sur Temu. Vendia vous prévient quand votre taille, ou l’objet entier, n’est plus en stock."
       />
       <Suspense fallback={<Skeleton className="h-96" />}>
         <StockContent />

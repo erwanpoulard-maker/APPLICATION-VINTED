@@ -1,5 +1,5 @@
-// Vendia · le petit cadre affiché dans l'onglet que Vendia vient d'ouvrir pour vous (Temu ou Gemini).
-// Il dit ce que Vendia fait, montre l'avancement, et porte toujours un bouton « Arrêter ».
+// Vendia · le petit cadre affiché dans l'onglet que Vendia vient d'ouvrir pour vous (Temu, Gemini ou Vinted).
+// Il dit ce que Vendia fait, ou ce que vous avez à faire, et porte toujours un bouton pour l'arrêter ou le fermer.
 (function (root) {
   "use strict";
 
@@ -18,8 +18,8 @@
     button:focus-visible { outline: 3px solid #0a0a14; outline-offset: 2px; }
     [hidden] { display: none; }`;
 
-  /** onStop : « Arrêter » ; onGo : le bouton bleu, montré seulement pendant une pause. */
-  function create(onStop, onGo) {
+  /** onStop : « Arrêter » (ou stopLabel) ; onGo : le bouton bleu, montré seulement pendant une pause. */
+  function create(onStop, onGo, stopLabel) {
     const host = document.createElement("div");
     host.id = "vendia-panneau";
     const shadow = host.attachShadow({ mode: "open" });
@@ -38,7 +38,7 @@
     const stop = el("button", row);
     go.dataset.main = "";
     go.hidden = true;
-    stop.textContent = "Arrêter";
+    stop.textContent = stopLabel || "Arrêter";
     go.addEventListener("click", onGo);
     stop.addEventListener("click", onStop);
 

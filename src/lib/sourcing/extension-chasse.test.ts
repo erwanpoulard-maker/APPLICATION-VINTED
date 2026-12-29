@@ -124,6 +124,12 @@ describe("recherche lancée depuis Vendia", () => {
     expect([r.list[0].price, r.list[0].specs]).toEqual(["9.00", "Coton"]);
   });
 
+  it("garde les mots qui ont trouvé l'article, même s'il est noté une autre fois à la main", () => {
+    const lu = C.clean([{ id: "609335514075680", title: "Manteau", mots: " manteau  long " }]);
+    expect(lu[0]).toMatchObject({ mots: "manteau long" });
+    expect(C.merge(lu, C.clean([{ id: "609335514075680", title: "Manteau" }])).list[0]).toMatchObject({ mots: "manteau long" });
+  });
+
   it("n'accepte que des articles lisibles", () => {
     expect(C.clean([{ id: "abc", title: "x" }, { id: "609335514075680", title: "" }, null])).toHaveLength(0);
     expect(C.clean([{ id: "609335514075680", title: "Manteau", local: "oui", rating: "4" }])[0]).toMatchObject({ local: false, rating: null });

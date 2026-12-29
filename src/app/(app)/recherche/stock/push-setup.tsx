@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { plural } from "@/lib/text/plural";
 import { pushPublicKey, removePushSubscription, savePushSubscription, sendTestPush } from "./actions";
 
 type State =
@@ -100,7 +101,7 @@ export function PushSetup() {
     setBusy(true);
     const r = await sendTestPush();
     setBusy(false);
-    setNote(r.error ?? (r.sent ? `Alerte d’essai envoyée sur ${r.sent} appareil(s).` : "Aucun appareil abonné ne l’a reçue : désactivez puis réactivez les alertes ici."));
+    setNote(r.error ?? (r.sent ? `Alerte d’essai envoyée sur ${plural(r.sent, "appareil(s)")}.` : "Aucun appareil abonné ne l’a reçue : désactivez puis réactivez les alertes ici."));
   };
 
   const disable = async () => {

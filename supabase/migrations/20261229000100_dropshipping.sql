@@ -181,32 +181,59 @@ declare
   v_new int := 0;
   v_n int;
 begin
-  -- La surveillance s'est arrêtée : une alerte par arrêt, en journée.
+  -- La surveillance s'est arrêtée (PC éteint, Temu qui demande quelque chose, pages illisibles) :
+  -- une alerte, puis un rappel par jour, trois au plus, en journée.
   insert into public.stock_alerts (account_id, kind, title, body, shop_name)
-  select x.account_id, 'surveillance',
-         case when x.demande = 'connexion' then 'Temu vous demande de vous connecter'
-              when x.demande = 'verification' then 'Temu demande une vérification'
-              else 'La surveillance Temu est arrêtée' end,
-         case when x.demande is null then format('Votre PC ou Chrome est éteint depuis %s. ', to_char(x.dernier at time zone x.fuseau, 'DD/MM "à" HH24"h"MI'))
-              else 'Ouvrez Temu dans Chrome sur votre PC et faites-le vous-même. ' end
-           || case x.suivis when 1 then 'Votre objet n’est plus vérifié.' else format('Vos %s objets ne sont plus vérifiés.', x.suivis) end,
-         x.boutique
+  select y.account_id, 'surveillance',
+         case y.cause when 'connexion' then 'Temu vous demande de vous connecter'
+                      when 'verification' then 'Temu demande une vérification'
+                      when 'illisible' then 'Vendia n’arrive plus à lire Temu'
+                      else 'La surveillance Temu est arrêtée' end,
+         case y.cause when 'eteint' then format('Votre PC ou Chrome est éteint depuis le %s. ', y.depuis)
+                      when 'illisible' then format('Les pages Temu ne se laissent plus lire depuis le %s. ', y.depuis)
+                      else 'Ouvrez Temu dans Chrome sur votre PC et faites-le vous-même. ' end
+           || case y.suivis when 1 then 'Votre objet n’est plus vérifié.' else format('Vos %s objets ne sont plus vérifiés.', y.suivis) end,
+         y.boutique
     from (
-      select p.account_id, a.name as boutique, count(*) as suivis,
-             coalesce(s.timezone, 'Europe/Paris') as fuseau, coalesce(s.stock_check_hours, 1) as heures,
-             max(greatest(p.stock_checked_at, p.stock_problem_at)) as dernier,
-             case when max(p.stock_problem_at) filter (where p.stock_problem in ('verification', 'connexion')) > coalesce(max(p.stock_checked_at), '-infinity')
-                  then (array_agg(p.stock_problem order by p.stock_problem_at desc) filter (where p.stock_problem in ('verification', 'connexion')))[1] end as demande
-        from public.sourcing_products p
-        join public.accounts a on a.id = p.account_id
-        left join public.account_settings s on s.account_id = p.account_id
-       where p.stock_watch and p.temu_url is not null and coalesce(s.dropshipping ->> 'alerteArret', 'true') <> 'false'
-       group by p.account_id, a.name, s.timezone, s.stock_check_hours
-    ) x
-   where x.dernier is not null
-     and (x.demande is not null or x.dernier < now() - make_interval(hours => x.heures + 2))
-     and extract(hour from now() at time zone x.fuseau) between 8 and 22
-     and not exists (select 1 from public.stock_alerts r where r.account_id = x.account_id and r.kind = 'surveillance' and r.created_at > x.dernier);
+      select x.*, to_char(coalesce(x.vu, x.essai) at time zone x.fuseau, 'DD/MM "à" HH24"h"MI') as depuis,
+             case when x.essai > coalesce(x.vu, '-infinity') and x.probleme in ('connexion', 'verification') then x.probleme
+                  when coalesce(x.vu, '-infinity') < x.limite and x.essai >= x.limite then 'illisible'
+                  when coalesce(x.vu, x.essai) < x.limite then 'eteint' end as cause
+        from (
+          -- vu : la dernière page Temu bien lue, tous objets confondus. essai : le dernier essai raté.
+          select p.account_id, a.name as boutique, count(*) as suivis, coalesce(s.timezone, 'Europe/Paris') as fuseau,
+                 now() - make_interval(hours => coalesce(s.stock_check_hours, 1) + 2) as limite,
+                 max(p.stock_checked_at) as vu, max(p.stock_problem_at) as essai,
+                 (array_agg(p.stock_problem order by p.stock_problem_at desc nulls last))[1] as probleme
+            from public.sourcing_products p
+            join public.accounts a on a.id = p.account_id
+            left join public.account_settings s on s.account_id = p.account_id
+           where p.stock_watch and p.temu_url is not null and coalesce(s.dropshipping ->> 'alerteArret', 'true') <> 'false'
+           group by p.account_id, a.name, s.timezone, s.stock_check_hours
+        ) x
+    ) y
+   where y.cause is not null
+     and extract(hour from now() at time zone y.fuseau) between 8 and 22
+     and not exists (select 1 from public.stock_alerts r where r.account_id = y.account_id and r.kind = 'surveillance' and r.product_id is null
+                       and r.created_at > greatest(coalesce(y.vu, '-infinity'), now() - interval '20 hours'))
+     and (select count(*) from public.stock_alerts r where r.account_id = y.account_id and r.kind = 'surveillance' and r.product_id is null
+             and r.created_at > coalesce(y.vu, '-infinity')) < 3;
+  get diagnostics v_n = row_count;
+  v_new := v_new + v_n;
+
+  -- Un seul objet ne se laisse plus lire alors que les autres vont bien : sa page a changé ou disparu.
+  insert into public.stock_alerts (account_id, product_id, kind, title, body, shop_name)
+  select p.account_id, p.id, 'surveillance', 'Un objet n’est plus vérifié',
+         format('La page Temu de « %s » ne se laisse plus lire. Regardez-la vous-même : l’objet a peut-être été retiré.', left(btrim(p.title), 80)), a.name
+    from public.sourcing_products p
+    join public.accounts a on a.id = p.account_id
+    left join public.account_settings s on s.account_id = p.account_id
+   where p.stock_watch and p.temu_url is not null and p.stock_problem = 'illisible'
+     and coalesce(p.stock_checked_at, p.created_at) < now() - make_interval(hours => coalesce(s.stock_check_hours, 1) + 6)
+     and extract(hour from now() at time zone coalesce(s.timezone, 'Europe/Paris')) between 8 and 22
+     and exists (select 1 from public.sourcing_products q where q.account_id = p.account_id and q.stock_watch and q.id <> p.id
+                    and q.stock_checked_at > now() - make_interval(hours => coalesce(s.stock_check_hours, 1) + 2))
+     and not exists (select 1 from public.stock_alerts r where r.product_id = p.id and r.kind = 'surveillance' and r.created_at > coalesce(p.stock_checked_at, '-infinity'));
   get diagnostics v_n = row_count;
   v_new := v_new + v_n;
 

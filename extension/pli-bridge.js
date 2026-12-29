@@ -152,7 +152,7 @@
       chrome.runtime.sendMessage({ type: "temu-done", ids }).then(done, done);
       return;
     }
-    // Recherche de vêtements sur Temu : lancée, arrêtée ou suivie depuis Vendia. L'onglet s'ouvre devant vous.
+    // Recherche d'objets sur Temu : lancée, arrêtée ou suivie depuis Vendia. L'onglet s'ouvre devant vous.
     if (data.type === "chasse-start" || data.type === "chasse-stop" || data.type === "chasse-etat") {
       const answer = (r) => reply({ type: "chasse", requestId: data.requestId, chasse: (r && r.chasse) || null, error: (r && r.error) || null });
       const recherches = Array.isArray(data.recherches) ? data.recherches.slice(0, 10) : [];
@@ -177,6 +177,12 @@
     }
     if (data.type === "prices-done") {
       chrome.storage.local.remove("pliVintedPrices").then(() => reply({ type: "prices-done", requestId: data.requestId }));
+      return;
+    }
+    // Temu n'en a plus : l'annonce à retirer, montrée sur Vinted dans l'onglet que vous venez d'ouvrir. C'est vous qui appuyez.
+    if (data.type === "retrait-want") {
+      const id = (str(data.url, 300).match(/^https:\/\/www\.vinted\.[a-z]{2,3}\/items\/(\d{4,20})/) || [])[1] || null;
+      chrome.storage.local.set({ pliRetrait: { titre: str(data.titre, 200), id, at: Date.now() } }).then(() => reply({ type: "retrait-want", requestId: data.requestId }));
       return;
     }
     if (data.type !== "listing" || !data.listing) return;

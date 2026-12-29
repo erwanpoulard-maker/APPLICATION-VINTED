@@ -1,15 +1,15 @@
 import Link from "next/link";
 import { Card, CardTitle, Kpi } from "@/components/ui/card";
 import { formatCents } from "@/lib/money";
-import { cleanChoice, optionsOf, PROBLEM_LABEL, type Problem, type StockState } from "@/lib/stock/evaluate";
+import { cleanChoice, lienAlerte, optionsOf, PROBLEM_LABEL, type Problem, type StockState } from "@/lib/stock/evaluate";
 import { isStockLink } from "@/lib/stock/link";
 import { readSnapshotVariants } from "@/lib/stock/page";
 import type { StockAlertRow, StockProductRecord } from "@/lib/stock/store";
 import { ago } from "@/lib/text/ago";
+import { plural } from "@/lib/text/plural";
 import { whenFr } from "@/lib/text/when";
 import { AlertList, type AlertView } from "./alert-list";
 import { ExtensionStock } from "./extension-stock";
-import { HoursForm } from "./hours-form";
 import { PushSetup } from "./push-setup";
 import { StockProduct, WatchButton, type StockProductView } from "./stock-product";
 
@@ -61,6 +61,7 @@ export function StockView({ data, now }: { data: StockPageData; now: number }) {
     when: whenFr(new Date(a.created_at), new Date(now)),
     shop: a.account_id !== data.accountId ? a.shop_name : null,
     isNew: a.seen_at == null,
+    href: a.product_id ? lienAlerte(a.kind, a.product_id) : null,
   }));
   const out = linked.filter((p) => OUT.has(p.state)).length;
   const low = linked.filter((p) => p.state === "stock_faible").length;
@@ -69,16 +70,16 @@ export function StockView({ data, now }: { data: StockPageData; now: number }) {
   return (
     <div className="flex flex-col gap-12">
       <section className="grid grid-cols-2 gap-x-8 gap-y-8 md:grid-cols-4">
-        <Kpi label="Produits suivis" value={linked.length} hint={waiting ? `${waiting} pas encore vérifié(s)` : `vérifiés toutes les ${data.hours} h`} />
+        <Kpi label="Objets suivis" value={linked.length} hint={waiting ? plural(waiting, "pas encore vérifié(s)") : data.hours === 1 ? "vérifiés toutes les heures" : `vérifiés toutes les ${data.hours} h`} />
         <Kpi label="En stock" value={linked.filter((p) => p.state === "en_stock").length} hint="dans votre taille" />
         <Kpi label="Presque épuisés" value={low} hint="5 pièces ou moins" />
-        <Kpi dark={out > 0} label="Plus en stock" value={out} hint="taille ou produit épuisé" />
+        <Kpi dark={out > 0} label="Plus en stock" value={out} hint="taille ou objet épuisé" />
       </section>
 
       <AlertList alerts={alerts} />
 
       <Card>
-        <CardTitle aside="les plus urgents d’abord">Produits suivis</CardTitle>
+        <CardTitle aside="les plus urgents d’abord">Objets suivis</CardTitle>
         {linked.length === 0 && unlinked.length === 0 ? (
           <p className="m-0 max-w-[44em]">
             Aucun produit suivi. Dans{" "}
@@ -109,7 +110,7 @@ export function StockView({ data, now }: { data: StockPageData; now: number }) {
         ) : null}
         {notWatched.length ? (
           <details className="mt-4">
-            <summary className="rv-lien cursor-pointer">Gardés ou achetés, sans suivi ({notWatched.length})</summary>
+            <summary className="rv-lien cursor-pointer">Pris, sans suivi ({notWatched.length})</summary>
             <ul className="m-0 mt-2 flex list-none flex-col gap-2 p-0">
               {notWatched.map((p) => (
                 <li key={p.id} className="flex flex-wrap items-center gap-2 text-sm">
@@ -134,13 +135,17 @@ export function StockView({ data, now }: { data: StockPageData; now: number }) {
       </section>
 
       <Card>
-        <CardTitle aside="boutique ouverte">Réglages du suivi</CardTitle>
-        <HoursForm hours={data.hours} />
-        <p className="m-0 mt-5 max-w-[62em] text-sm text-subtle">
-          Comment ça marche : tant que Chrome est ouvert sur votre PC, l’extension Vendia relit la page Temu de chaque produit suivi (au plus une page toutes les 8 minutes, 40 par jour), comme si vous l’ouvriez vous-même, et note la disponibilité de chaque taille. Vendia compare avec la fois
-          précédente et vous prévient seulement quand ça change : taille épuisée, produit épuisé ou retiré, presque épuisé (5 pièces ou moins, quand Temu l’indique), retour en stock, et prix qui bouge de 20 % ou plus (dans Vendia seulement). Si Temu demande une vérification
-          (robot, connexion), le suivi s’arrête et vous prévient : c’est vous qui la faites, jamais Vendia. PC éteint ou Chrome fermé : pas de vérification, la date de la dernière est affichée sur chaque produit. Vous ouvrez vous-même un produit suivi sur Temu ? Son stock est noté au passage.
-        </p>
+        <CardTitle>Comment ça marche</CardTitle>
+        <div className="grid max-w-[46em] gap-3 leading-relaxed">
+          <p className="m-0">
+            Tant que Chrome est ouvert sur votre PC, l’extension relit la page Temu de chaque objet suivi, une à la fois, au plus une toutes les 3 minutes. Vendia vous prévient quand ça change : taille épuisée, objet épuisé ou retiré, presque épuisé, de retour.
+          </p>
+          <p className="m-0">Si Temu demande une vérification ou une connexion, la surveillance s’arrête et vous prévient. C’est vous qui la faites, jamais Vendia. Elle reprend ensuite, deux fois moins vite pendant deux jours.</p>
+          <p className="m-0">PC éteint ou Chrome fermé : rien n’est vérifié, et votre téléphone vous le dit.</p>
+          <p className="m-0">
+            Le rythme et les alertes se règlent dans <Link href="/recherche/parametrage">Paramétrage</Link>.
+          </p>
+        </div>
       </Card>
     </div>
   );

@@ -1,6 +1,6 @@
 // Vendia · le bouton « garder » sur Temu.
 // Ne fait rien tout seul : un bouton apparaît en bas à droite. Quand VOUS cliquez, il note les articles
-// de la page (nom, prix, photo, ventes, lien) et Vendia les range dans « Trouver ».
+// de la page (nom, prix, photo, ventes, lien) et Vendia les range dans « Dropshipping ».
 // Aucune page n'est ouverte ni chargée à votre place : seulement ce que vous voyez.
 (() => {
   if (window.__vendiaTemu) return;

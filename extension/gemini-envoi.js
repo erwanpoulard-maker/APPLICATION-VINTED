@@ -148,7 +148,9 @@
 
     const last = i + 1 >= objets.length;
     for (let s = last ? 3 : hello.pauseSec; s > 0 && !stopped; s--) {
-      show(envoi.objets[i].etat === "fait" ? `Image rangée dans Vendia. ${last ? "Retour" : "Suite"} dans ${s} s.` : `Pas d’image cette fois. Suite dans ${s} s.`, 1);
+      const etat = envoi.objets[i].etat;
+      const bilan = etat === "fait" ? "Image rangée dans Vendia." : etat === "refusee" ? "L’article a changé sur cette image : Vendia garde votre photo." : "Pas d’image cette fois.";
+      show(`${bilan} ${last ? "Retour" : "Suite"} dans ${s} s.`, 1);
       await wait(1000);
     }
     if (!stopped) await ask({ type: "gemini-suivant", i });
