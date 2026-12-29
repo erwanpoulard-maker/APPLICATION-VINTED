@@ -43,7 +43,7 @@ export function ExtensionBanner() {
       <span className="min-w-0 flex-1 basis-full sm:basis-0">{text}</span>
       <Link
         href="/extension"
-        className="vd-btn vd-btn-primary relative inline-flex h-[38px] items-center overflow-hidden bg-pin px-4 text-sm font-bold text-white no-underline"
+        className="inline-flex h-[38px] items-center bg-pin px-4 text-sm font-bold text-white no-underline"
       >
         {state.kind === "outdated" ? "Mettre à jour" : state.kind === "missing" ? "Installer maintenant" : "Voir comment faire"}
       </Link>

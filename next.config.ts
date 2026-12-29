@@ -7,11 +7,14 @@ const nextConfig: NextConfig = {
   async rewrites() {
     return [{ source: "/bienvenue", destination: "/bienvenue/index.html" }];
   },
-  // Le stock et le rangement par bacs n'existent plus : leurs adresses mènent aux articles.
+  // Les pages retirées mènent à celle qui les remplace.
   async redirects() {
     return [
       { source: "/rangement", has: [{ type: "query", key: "vue", value: "a_expedier" }], destination: "/articles?etape=vendu", permanent: false },
       { source: "/rangement", destination: "/articles", permanent: false },
+      { source: "/performance", destination: "/rappels", permanent: false },
+      { source: "/lots", destination: "/argent", permanent: false },
+      { source: "/bordereaux", destination: "/articles?etape=vendu", permanent: false },
     ];
   },
   poweredByHeader: false,

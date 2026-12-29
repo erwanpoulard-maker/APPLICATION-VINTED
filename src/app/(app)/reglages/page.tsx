@@ -82,15 +82,6 @@ async function SettingsContent() {
           {" "}: le fichier à remplir liste vos articles avec leur numéro. Les articles eux-mêmes se créent depuis l’import de photos.
         </p>
       </Card>
-
-      <Card>
-        <CardTitle aside="l’animation d’entrée">Ouverture de Vendia</CardTitle>
-        <p className="m-0">
-          <Link href="/?ouverture=1" className="rv-lien">
-            Revoir l’ouverture
-          </Link>
-        </p>
-      </Card>
     </div>
   );
 }

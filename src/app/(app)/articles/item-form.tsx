@@ -207,8 +207,8 @@ export function ItemForm({
       {descriptionAuto ? <input type="hidden" name="description_is_auto" value="1" /> : null}
 
       {initial.itemId && hasPhotos ? (
-        <div className="rv-lot" data-on>
-          <Button type="button" className="rv-b" onClick={() => void askAi()} disabled={ai.running}>
+        <div className="rv-lot">
+          <Button type="button" onClick={() => void askAi()} disabled={ai.running}>
             {ai.running ? "Analyse des photos…" : "Remplir d’après les photos"}
           </Button>
           <span className="max-w-[34em] flex-[1_1_240px] text-sm">

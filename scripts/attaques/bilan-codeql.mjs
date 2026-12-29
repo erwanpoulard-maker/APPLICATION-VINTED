@@ -5,7 +5,6 @@ import { join } from "node:path";
 /** Alertes étudiées une par une et sans danger ici : règle + fichier, et pourquoi. */
 const ETUDIEES = [
   ["js/request-forgery", "src/app/(app)/recherche/stock/actions.ts", "l'adresse vient de parseTemuLink, qui n'accepte que temu.to et temu.com, à chaque redirection"],
-  ["js/missing-origin-check", "src/lib/photos/detourage/detourage.worker.ts", "fil de travail privé de la page : aucun autre site ne peut lui écrire"],
   ["js/user-controlled-bypass", "src/app/auth/confirm/route.ts", "le code reçu est vérifié par Supabase, la condition évite seulement un appel inutile"],
 ];
 

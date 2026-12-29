@@ -33,7 +33,7 @@ async function Sheet({ params }: { params: PageProps<"/conseils/[slug]">["params
   return (
     <>
       <article className="rv-plein rv-lecture">
-        <header style={couleurs(Math.max(0, ADVICE_THEMES.findIndex((t) => t.key === sheet.theme)))}>
+        <header className="rv-revers" style={couleurs(Math.max(0, ADVICE_THEMES.findIndex((t) => t.key === sheet.theme)))}>
           <Link href="/conseils" className="rv-lien">
             Tous les conseils
           </Link>

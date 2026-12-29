@@ -22,12 +22,12 @@ export async function AllShopsMoney({ from, to, period }: { from?: string; to?: 
         <div className="flex flex-wrap items-baseline gap-x-10 gap-y-1">
           <span>
             <span className="text-subtle">Bénéfice </span>
-            <b className="rv-x text-[44px] tabular-nums">{formatCents(sum("benefice"), { round: true })}</b>
+            <b className="tabular-nums">{formatCents(sum("benefice"), { round: true })}</b>
           </span>
           <span>
             <span className="text-subtle">Encaissé </span>
             <b className="tabular-nums">{formatCents(sum("encaisse"), { round: true })}</b>
-            <span className="text-subtle"> · {plural(sum("ventes"), "vente(s)")}</span>
+            <span className="text-subtle"> en {plural(sum("ventes"), "vente(s)")}</span>
           </span>
           <span>
             <span className="text-subtle">Argent dans le stock </span>

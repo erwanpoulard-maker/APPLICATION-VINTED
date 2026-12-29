@@ -5,8 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { formatCents, formatCentsInput, parseEurosToCents } from "@/lib/money";
-import { Vignette } from "@/components/revers/vignette";
-import type { Vue } from "@/lib/revers/vues";
+import { Vignette } from "@/components/revers/photo";
 import { lifecycleAct } from "../publication/actions";
 
 export interface LifecycleRowData {
@@ -26,7 +25,7 @@ export interface LifecycleRowData {
 }
 
 /** Une étape du cycle de vie : Vendia propose, vous le faites sur Vinted, puis vous cliquez. */
-export function LifecycleRow({ r, vue }: { r: LifecycleRowData; vue?: Vue }) {
+export function LifecycleRow({ r }: { r: LifecycleRowData }) {
   const router = useRouter();
   const [pending, start] = useTransition();
   const [error, setError] = useState<string | null>(null);
@@ -41,13 +40,13 @@ export function LifecycleRow({ r, vue }: { r: LifecycleRowData; vue?: Vue }) {
 
   return (
     <li className="flex flex-wrap items-center gap-3 border-b border-line py-4">
-      <Vignette vue={vue} secours={r.thumbUrl} />
+      <Vignette src={r.thumbUrl} />
       <div className="flex min-w-[200px] flex-1 flex-col">
         <Link href={`/articles/${r.code}`} className="font-bold no-underline hover:underline">
           {r.title ?? "Sans titre"}
         </Link>
         <span className="text-xs text-subtle">
-          {r.numero ? `N° ${r.numero} · ` : ""}en vente depuis {r.age} jours · {formatCents(r.priceCents)}
+          {r.numero ? `N° ${r.numero}, ` : ""}en vente depuis {r.age} jours, {formatCents(r.priceCents)}
         </span>
         <span className="mt-1 max-w-[42em] text-sm">
           {r.action === "republier"

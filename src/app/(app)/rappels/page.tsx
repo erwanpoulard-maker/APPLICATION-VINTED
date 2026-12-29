@@ -9,7 +9,6 @@ import { formatCents } from "@/lib/money";
 import { getLifecycleToDo } from "@/lib/data/publishing";
 import { lesNumeros } from "@/lib/data/numeros";
 import { ruleLabel } from "@/lib/domain/lifecycle";
-import { vuesParId } from "@/lib/revers/vues";
 import { LifecycleRow } from "./lifecycle-row";
 import { LifecycleRulesForm } from "./lifecycle-rules-form";
 import { ReminderButtons } from "./reminder-buttons";
@@ -72,7 +71,7 @@ async function ReminderList() {
                   <Link href={`/articles/${r.items?.code}`} className="flex flex-1 flex-col no-underline">
                     <span className="font-bold">{r.items?.title ?? "Article"}</span>
                     <span className="text-xs text-subtle">
-                      {r.item_id && par.get(r.item_id) ? `N° ${par.get(r.item_id)} · ` : ""}
+                      {r.item_id && par.get(r.item_id) ? `N° ${par.get(r.item_id)}, ` : ""}
                       {formatCents(r.items?.current_price_cents)}
                     </span>
                   </Link>
@@ -92,7 +91,7 @@ async function ReminderList() {
 
 /** Cycle de vie : Vendia propose une baisse ou une republication, vous la faites sur Vinted, puis vous cliquez. */
 async function Lifecycle() {
-  const [data, vues, { par }] = await Promise.all([getLifecycleToDo(), vuesParId(), lesNumeros()]);
+  const [data, { par }] = await Promise.all([getLifecycleToDo(), lesNumeros()]);
   if (!data) return null;
   return (
     <Card>
@@ -104,7 +103,6 @@ async function Lifecycle() {
           {data.rows.map((r) => (
             <LifecycleRow
               key={`${r.listingId}:${r.proposal.rule.day}`}
-              vue={vues[r.itemId]}
               r={{
                 itemId: r.itemId,
                 code: r.code,

@@ -2,9 +2,8 @@
 
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { Vetement } from "@/components/revers/vetement";
+import { Photo } from "@/components/revers/photo";
 import type { ExtensionListing } from "@/lib/extension/listing";
-import { teinte } from "@/lib/revers/champs";
 import { calme } from "@/lib/ui/mouvement";
 import { plural } from "@/lib/text/plural";
 import type { SeriesItem } from "./draft-series";
@@ -58,10 +57,10 @@ export function Brouillon({ item, remplir, manqueVinted }: { item: SeriesItem; r
   }, [remplir, annonce]);
 
   return (
-    <div className="rv-d" style={teinte(item.champ)}>
+    <div className="rv-d">
       <div className="rv-brouillon">
         <div className="rv-ph">
-          <Vetement piece={item} />
+          <Photo src={item.img} />
         </div>
         {annonce ? (
           <dl ref={cases}>

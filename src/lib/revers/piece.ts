@@ -1,10 +1,10 @@
 import type { ItemListRow } from "@/lib/data/queries";
-import { displayStatus, type DisplayStatus, type ItemCondition } from "@/lib/domain/status";
-import { champDe, type Champ } from "./champs";
-import { etapeDe, type Etape } from "./etapes";
+import { displayStatus, STATUS_STYLES, type DisplayStatus, type ItemCondition } from "@/lib/domain/status";
+import { formatCents } from "@/lib/money";
+import { ETAPES, etapeDe, type Etape } from "./etapes";
 import { jourDe } from "./jours";
 
-/** Un article tel que les grandes scènes le montrent : son image, sa couleur, son étape. */
+/** Un article tel que les listes le montrent : sa photo, son numéro, son étape. */
 export interface Piece {
   id: string;
   /** Rang de création, qui ne change jamais. */
@@ -26,12 +26,9 @@ export interface Piece {
   statut: DisplayStatus;
   etape: Etape;
   manque: string[];
-  champ: Champ;
-  /** Vêtement détouré, sinon la photo entière, sinon rien. */
+  /** Sa photo principale, telle qu'elle a été prise ; `mini` pour les petites tailles. */
   img: string | null;
   mini: string | null;
-  /** Photo principale pas encore détourée. */
-  aDetourer: { displayPath: string; url: string } | null;
 }
 
 export function pieceDe(r: ItemListRow): Piece {
@@ -52,9 +49,13 @@ export function pieceDe(r: ItemListRow): Piece {
     statut: displayStatus(r.status, r.dueReminder),
     etape: etapeDe(r.status),
     manque: r.missing,
-    champ: champDe(r.item_number, r.color),
-    img: r.cutUrl ?? r.photoUrl ?? r.thumbUrl,
-    mini: r.cutUrl ?? r.thumbUrl,
-    aDetourer: !r.cutUrl && r.displayPath && r.photoUrl ? { displayPath: r.displayPath, url: r.photoUrl } : null,
+    img: r.photoUrl ?? r.thumbUrl,
+    mini: r.thumbUrl ?? r.photoUrl,
   };
 }
+
+/** Où en est l'article, en un mot : « À finir », « Prêt », « En vente », « Réservé »… */
+export const etiquette = (p: Pick<Piece, "etape" | "statut">) =>
+  p.etape === "vente" && p.statut !== "publie" ? STATUS_STYLES[p.statut].label : p.statut === "expedie" ? "Expédié" : ETAPES.find((e) => e.cle === p.etape)!.un;
+
+export const euros = (c: number | null) => (c == null ? "" : formatCents(c, { round: true }));

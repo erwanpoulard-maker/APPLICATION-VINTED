@@ -1,14 +1,13 @@
 import { Suspense } from "react";
 import Link from "next/link";
 import { connection } from "next/server";
-import { ButtonLink } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/empty-state";
 import { PageHeader } from "@/components/ui/page-header";
 import { cn } from "@/components/ui/cn";
 import { currentMonth, monthName, monthPlan, MONTH_NAMES, nextSellMonth, SEASON_GROUPS, seasonGroupFor, type SeasonGroup } from "@/lib/advice/seasons";
 import { getStockForSeasons, type SeasonStockRow } from "@/lib/data/advice";
 
-export const metadata = { title: "Calendrier des saisons" };
+export const metadata = { title: "Fiche des saisons" };
 
 const SHORT = ["janv.", "févr.", "mars", "avr.", "mai", "juin", "juil.", "août", "sept.", "oct.", "nov.", "déc."];
 
@@ -16,9 +15,8 @@ export default function SeasonsPage() {
   return (
     <>
       <PageHeader
-        title="Calendrier des saisons"
+        title="Fiche des saisons"
         description="Quoi acheter et quoi publier selon le mois. Règle de base : acheter 1 à 2 mois avant la saison de vente."
-        actions={<ButtonLink href="/conseils">Tous les conseils</ButtonLink>}
       />
       <Suspense fallback={<Skeleton className="h-[520px]" />}>
         <Seasons />

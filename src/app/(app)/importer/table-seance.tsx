@@ -2,7 +2,6 @@
 
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { cn } from "@/components/ui/cn";
-import { CHAMPS, teinte, type Champ } from "@/lib/revers/champs";
 import { plural } from "@/lib/text/plural";
 
 /** vide : rien encore ; tas : les photos arrivent ; heure : rangées par heure ; vetements : un panneau par vêtement. */
@@ -16,11 +15,6 @@ export interface GroupeTable {
   ids: string[];
   nom: string | null;
 }
-export interface Decor {
-  src: string;
-  /** Pas encore détouré : la photo entière, dans un cadre blanc. */
-  entiere: boolean;
-}
 interface Place {
   x: number;
   y: number;
@@ -29,9 +23,8 @@ interface Place {
   z: number;
 }
 
-const COULEURS = Object.keys(CHAMPS) as Champ[];
-/** Toujours la même couleur pour le même rang, ici et sur les cartes en dessous. */
-export const couleurDuRang = (i: number): Champ => COULEURS[i % COULEURS.length];
+/** Un gris sur deux, pour voir où finit un vêtement : jamais une couleur derrière une photo. */
+const fond = (i: number) => ({ "--c": i % 2 ? "var(--color-placeholder)" : "var(--color-sunken)", "--ct": "var(--color-ink)" }) as CSSProperties;
 
 /** Hasard stable : une photo garde sa place dans le tas d'un rendu à l'autre. */
 const alea = (i: number) => {
@@ -106,7 +99,6 @@ export function TableSeance({
   phase,
   photos,
   groupes,
-  decor = [],
   survol,
   onPanneau,
   children,
@@ -114,8 +106,6 @@ export function TableSeance({
   phase: PhaseSeance;
   photos: PhotoTable[];
   groupes: GroupeTable[];
-  /** Derniers vêtements, posés sur la table tant qu'elle est vide. */
-  decor?: Decor[];
   survol: boolean;
   onPanneau?: (key: string) => void;
   children: ReactNode;
@@ -136,13 +126,7 @@ export function TableSeance({
     <div className={cn("rv-seance rv-plein", survol && "rv-survol")} data-phase={phase}>
       <div ref={scene} className="rv-plateau" aria-hidden={phase === "vetements" ? undefined : true}>
         {phase === "vide" ? (
-          <>
-            <div className="rv-depot" />
-            {decor.slice(0, 7).map(({ src, entiere }, i) => (
-              // eslint-disable-next-line @next/next/no-img-element -- lien signé temporaire
-              <img key={src} src={src} alt="" className={cn("rv-decor", entiere && "rv-entiere")} style={{ "--i": i, "--n": Math.min(7, decor.length), rotate: `${alea(i + 5) * 36 - 18}deg` } as CSSProperties} />
-            ))}
-          </>
+          <div className="rv-depot" />
         ) : null}
         {groupes.map((g, i) => (
           <button
@@ -151,7 +135,7 @@ export function TableSeance({
             tabIndex={phase === "vetements" ? 0 : -1}
             onClick={() => onPanneau?.(g.key)}
             className={cn("rv-pan", phase === "vetements" && "rv-on", cases[i].w > cases[i].h * 2 && "rv-long")}
-            style={{ ...teinte(couleurDuRang(i)), left: cases[i].x, top: cases[i].y, width: cases[i].w + 0.6, height: cases[i].h + 0.6, transitionDelay: phase === "vetements" ? `${Math.min(i, 12) * 70}ms` : "0ms" }}
+            style={{ ...fond(i), left: cases[i].x, top: cases[i].y, width: cases[i].w + 0.6, height: cases[i].h + 0.6, transitionDelay: phase === "vetements" ? `${Math.min(i, 12) * 70}ms` : "0ms" }}
           >
             <b>{i + 1}</b>
             <small>{g.nom ?? plural(g.ids.length, "photo(s)")}</small>

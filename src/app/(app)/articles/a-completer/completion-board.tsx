@@ -7,8 +7,7 @@ import { cn } from "@/components/ui/cn";
 import { designer } from "@/lib/domain/numero";
 import { suggestionsFor, type ProposalField, type Suggestion } from "@/lib/domain/completion";
 import type { CompletionRow } from "@/lib/data/completion";
-import { Vignette } from "@/components/revers/vignette";
-import type { Vue } from "@/lib/revers/vues";
+import { Vignette } from "@/components/revers/photo";
 import type { ItemProposal } from "../ai-actions";
 import { applyCompletion } from "./actions";
 
@@ -65,7 +64,7 @@ function markSeen(id: string, photoCount: number) {
 /** L'IA peut relire cet article : des photos, et au moins une case qu'elle sait remplir. */
 const canAsk = (r: CompletionRow) => r.item.photoCount > 0 && r.gaps.ai.length > 0;
 
-export function CompletionBoard({ rows, vues = {} }: { rows: CompletionRow[]; vues?: Record<string, Vue> }) {
+export function CompletionBoard({ rows }: { rows: CompletionRow[] }) {
   const [view, setView] = useState<"ia" | "tout">("ia");
   const [picked, setPicked] = useState<Set<string>>(() => new Set(rows.filter(canAsk).map((r) => r.id)));
   const [phases, setPhases] = useState<Record<string, Phase>>({});
@@ -84,7 +83,6 @@ export function CompletionBoard({ rows, vues = {} }: { rows: CompletionRow[]; vu
   const incomplete = rows.filter((r) => r.gaps.ai.length + r.gaps.own.length > 0 || phases[r.id]);
   const forAi = incomplete.filter((r) => canAsk(r) || phases[r.id]);
   const shown = view === "ia" ? forAi : incomplete;
-  const complete = rows.length - rows.filter((r) => r.gaps.ai.length + r.gaps.own.length > 0).length;
   const askable = useMemo(() => shown.filter(canAsk), [shown]);
   const pickedAskable = askable.filter((r) => picked.has(r.id));
   const allPicked = askable.length > 0 && askable.every((r) => picked.has(r.id));
@@ -172,8 +170,8 @@ export function CompletionBoard({ rows, vues = {} }: { rows: CompletionRow[]; vu
     <div className="flex flex-col gap-4">
       <section className="rv-pilote">
         <p className="m-0">
-          <strong className="text-ink">{incomplete.length}</strong> article{incomplete.length > 1 ? "s" : ""} sur {rows.length} ont des cases vides ·{" "}
-          <strong className="text-ink">{rows.filter(canAsk).length}</strong> peuvent être complétés par l’IA · {complete} complet{complete > 1 ? "s" : ""}, rien à faire.
+          <strong className="text-ink">{incomplete.length}</strong> article{incomplete.length > 1 ? "s" : ""} sur {rows.length} {incomplete.length > 1 ? "ont" : "a"} des cases vides, l’IA peut en compléter{" "}
+          <strong className="text-ink">{rows.filter(canAsk).length}</strong>.
         </p>
         <div className="flex flex-wrap items-center gap-3">
           {askable.length ? (
@@ -228,7 +226,7 @@ export function CompletionBoard({ rows, vues = {} }: { rows: CompletionRow[]; vu
       </div>
 
       {shown.length === 0 ? (
-        <p className="rv-x m-0 bg-lilas px-6 py-8 text-[clamp(24px,2.6vw,38px)] leading-[1]! text-balance">
+        <p className="m-0 bg-sunken px-6 py-8 text-[19px] font-bold text-balance">
           {view === "ia" ? "L’IA n’a rien à compléter : il ne reste que vos cases à vous (onglet « Tous les incomplets »)." : "Tous vos articles sont complets."}
         </p>
       ) : (
@@ -238,7 +236,6 @@ export function CompletionBoard({ rows, vues = {} }: { rows: CompletionRow[]; vu
               <Row
                 key={r.id}
                 row={r}
-                vue={vues[r.id]}
                 phase={phases[r.id]}
                 picked={picked.has(r.id)}
                 disabled={running}
@@ -265,7 +262,6 @@ export function CompletionBoard({ rows, vues = {} }: { rows: CompletionRow[]; vu
 
 function Row({
   row: r,
-  vue,
   phase,
   picked,
   disabled,
@@ -278,7 +274,6 @@ function Row({
 }: {
   seen: boolean;
   row: CompletionRow;
-  vue?: Vue;
   phase: Phase | undefined;
   picked: boolean;
   disabled: boolean;
@@ -302,7 +297,7 @@ function Row({
           aria-label={`Faire relire ${designer({ numero: r.numero, titre: r.title })} par l’IA`}
           className="mt-5 size-5 shrink-0"
         />
-        <Vignette vue={vue} secours={r.thumbUrl} />
+        <Vignette src={r.thumbUrl} />
         <div className="flex min-w-0 flex-1 flex-col gap-1">
           <span className="flex flex-wrap items-baseline gap-x-2">
             <Link href={`/articles/${r.code}/modifier`} className="font-bold no-underline hover:underline">

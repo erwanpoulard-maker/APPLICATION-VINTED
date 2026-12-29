@@ -10,8 +10,6 @@ import { resolveCategory } from "@/lib/catalog/vinted";
 import { splitColors } from "@/lib/catalog/attributes";
 import { ItemPhotos } from "./item-photos";
 import { cn } from "@/components/ui/cn";
-import { DetourageAuto } from "@/components/revers/detourage-auto";
-import { champDe, teinte } from "@/lib/revers/champs";
 import { ETAPES, etapeDe } from "@/lib/revers/etapes";
 import { Action } from "./action";
 import { CopyAll, CopyBlock } from "./copy-block";
@@ -64,7 +62,7 @@ const dateFmt = new Intl.DateTimeFormat("fr-FR", { day: "numeric", month: "short
 
 export default function ItemPage({ params }: PageProps<"/articles/[code]">) {
   return (
-    <Suspense fallback={<div className="rv-fiche rv-plein"><div className="rv-scene bg-placeholder!" /></div>}>
+    <Suspense fallback={<div className="rv-fiche rv-plein"><div className="rv-scene" /></div>}>
       <ItemSheet params={params} />
     </Suspense>
   );
@@ -96,12 +94,7 @@ async function ItemSheet({ params }: { params: PageProps<"/articles/[code]">["pa
   const status = displayStatus(readyStatus(item.status, readiness ?? undefined), reminders.some((r) => new Date(r.due_at) <= new Date()));
   const toFill = (readiness?.missing ?? []).filter((m) => m !== "photos à compléter");
 
-  const piece = {
-    champ: champDe(item.item_number, item.color),
-    img: data.cutUrl ?? photos[0]?.displayUrl ?? null,
-  };
   const principale = photos[0];
-  const aDetourer = !data.cutUrl && principale?.displayPath && principale.originalUrl ? { displayPath: principale.displayPath, url: principale.originalUrl } : null;
   // Points de contrôle notés à la création depuis « Trouver des produits » (effacer la note les retire).
   const toVerify = CREATION_STATUSES.includes(item.status) && item.notes?.startsWith("À vérifier :") ? item.notes.split("\n").slice(1).filter(Boolean) : [];
   const etape = etapeDe(readyStatus(item.status, readiness ?? undefined));
@@ -114,16 +107,13 @@ async function ItemSheet({ params }: { params: PageProps<"/articles/[code]">["pa
       <div className="rv-fiche rv-plein">
         <Scene
           titre={item.title ?? "Sans titre"}
-          champ={piece.champ}
-          img={piece.img}
-          decoupe={!!data.cutUrl}
           photos={photos.map((p) => ({ id: p.id, display: p.displayUrl, thumb: p.thumbUrl }))}
           prev={neighbours.prev}
           next={neighbours.next}
         />
         <div className="rv-papier">
           <div className="rv-fil">
-            <span className={cn("rv-etat rv-revers", etape !== "finir" && "rv-plie")} style={teinte(piece.champ)}>
+            <span className={cn("rv-etat rv-revers", etape !== "finir" && "rv-plie")} data-st={etape}>
               {etape === "vente" ? STATUS_STYLES[status].label : status === "expedie" ? "Expédié" : ETAPES.find((e) => e.cle === etape)!.un}
             </span>
             {numeros.pret ? (
@@ -255,7 +245,7 @@ async function ItemSheet({ params }: { params: PageProps<"/articles/[code]">["pa
               {photos.length > 1 ? <span className="text-sm font-normal text-subtle">La première est la photo principale</span> : null}
             </h2>
             <div className="mt-3.5 flex flex-col gap-3">
-              <ItemPhotos itemId={item.id} photos={photos} loose={loose ?? []} retouchReady={data.retouchReady} cut={!!data.cutUrl} />
+              <ItemPhotos itemId={item.id} photos={photos} loose={loose ?? []} retouchReady={data.retouchReady} />
               {readiness?.photoCheck?.forced ? <PhotoCheckNote itemId={item.id} sentence="" forced /> : null}
             </div>
           </section>
@@ -291,10 +281,9 @@ async function ItemSheet({ params }: { params: PageProps<"/articles/[code]">["pa
             </div>
           </section>
 
-          <Action code={item.code} statut={readyStatus(item.status, readiness ?? undefined)} manque={toFill} article={{ id: item.id, titre: item.title ?? "Sans titre", prix: item.current_price_cents, ...piece }} />
+          <Action code={item.code} statut={readyStatus(item.status, readiness ?? undefined)} manque={toFill} article={{ id: item.id, titre: item.title ?? "Sans titre", prix: item.current_price_cents, img: principale?.displayUrl ?? null }} />
         </div>
       </div>
-      <DetourageAuto photos={[aDetourer]} />
     </PrixDeLaFiche>
   );
 }

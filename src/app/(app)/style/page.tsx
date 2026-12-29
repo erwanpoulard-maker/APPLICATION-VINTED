@@ -24,7 +24,7 @@ export default function StylePage() {
     <>
       <PageHeader
         title="Guide de style"
-        description="« Le revers » : des aplats francs, de très grandes lettres, de vrais vêtements détourés, et le coin plié du logo qui revient partout."
+        description="« Le revers » : du blanc, un seul bleu, l’encre, vos vraies photos, et le coin plié du logo. Le jaune veut toujours dire « à remplir »."
       />
       <Card>
         <CardTitle>Couleurs</CardTitle>
@@ -61,7 +61,7 @@ export default function StylePage() {
           <Button variant="danger">Vider la corbeille</Button>
         </div>
         <div className="mt-4 grid grid-cols-[repeat(auto-fit,minmax(200px,1fr))] gap-3">
-          <Kpi label="Exemple de compteur" value="0" hint="les vrais chiffres sont sur le tableau de bord" />
+          <Kpi label="Exemple de compteur" value="0" hint="les vrais chiffres sont sur l’accueil" />
           <Kpi dark label="Exemple de compteur en bleu" value="0 €" hint="aucune donnée inventée" />
         </div>
       </Card>
