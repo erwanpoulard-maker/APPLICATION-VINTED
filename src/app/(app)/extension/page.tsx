@@ -44,12 +44,14 @@ export default function ExtensionPage() {
               <li>Elle ne republie pas et ne fait rien en arrière-plan sur Vinted. Elle ne touche pas à vos messages Vinted.</li>
               <li>L’annonce reçue reste sur ce PC, dans Chrome, jusqu’au prochain envoi.</li>
               <li>
-                Recherche de produits : sur Temu et sur une recherche Vinted, un bouton bleu note les produits ou les prix <em>affichés</em>, seulement quand vous cliquez. Vendia les récupère dans « Trouver des produits ».
+                Dropshipping, sur Temu : quand vous touchez « Chercher sur Temu », elle ouvre Temu devant vous et note les objets <em>affichés</em>. Elle n’achète rien.
               </li>
+              <li>Dropshipping, dans Gemini : quand vous touchez « Envoyer à Gemini », elle ouvre une nouvelle discussion dans votre Gemini, y colle la photo et votre prompt, et rapporte l’image créée.</li>
               <li>
-                Suivi du stock : pour les produits Temu que vous gardez (page « Suivi du stock »), elle relit leur page Temu toutes les quelques heures tant que Chrome est ouvert, et prévient Vendia quand votre taille ou le produit n’est plus en stock. Elle n’achète rien et ne clique sur rien. Si Temu
-                demande une vérification, elle s’arrête et vous prévient : c’est vous qui la faites.
+                Suivi du stock : elle relit la page Temu de chaque objet que vous avez pris, une fois par heure, tant que Chrome tourne sur votre PC, même fenêtre fermée. Elle vous prévient quand votre taille ou l’objet n’est plus en stock. Si Temu demande une vérification, elle s’arrête : c’est vous qui la
+                faites.
               </li>
+              <li>« Retirer de Vinted » : elle entoure votre annonce sur Vinted. C’est vous qui la supprimez ou la masquez.</li>
             </ul>
           </Card>
         </div>

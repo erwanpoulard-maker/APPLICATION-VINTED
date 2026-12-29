@@ -95,7 +95,7 @@ async function ItemSheet({ params }: { params: PageProps<"/articles/[code]">["pa
   const toFill = (readiness?.missing ?? []).filter((m) => m !== "photos à compléter");
 
   const principale = photos[0];
-  // Points de contrôle notés à la création depuis « Trouver des produits » (effacer la note les retire).
+  // Points de contrôle notés à la création depuis « Dropshipping » (effacer la note les retire).
   const toVerify = CREATION_STATUSES.includes(item.status) && item.notes?.startsWith("À vérifier :") ? item.notes.split("\n").slice(1).filter(Boolean) : [];
   const etape = etapeDe(readyStatus(item.status, readiness ?? undefined));
   const modifier = `/articles/${item.code}/modifier`;
