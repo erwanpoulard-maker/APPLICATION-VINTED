@@ -71,7 +71,7 @@ async function ReminderList() {
                   <Link href={`/articles/${r.items?.code}`} className="flex flex-1 flex-col no-underline">
                     <span className="font-bold">{r.items?.title ?? "Article"}</span>
                     <span className="text-xs text-subtle">
-                      {r.item_id && par.get(r.item_id) ? `N° ${par.get(r.item_id)} · ` : ""}
+                      {r.item_id && par.get(r.item_id) ? `N° ${par.get(r.item_id)}, ` : ""}
                       {formatCents(r.items?.current_price_cents)}
                     </span>
                   </Link>

@@ -4,7 +4,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import { loadVintedListing } from "@/app/(app)/publication/serie-actions";
 import { askExtension, shopForExtension, toJpegDataUrl } from "@/lib/extension/bridge";
 import { VINTED_SELL_URL } from "@/lib/extension/listing";
-import { garderMaSerie, lireMaSerie, lirePause, lireSerieDeLOnglet, nouvelIdDeSerie, oublierMaSerie, type ASerier, type SerieVinted } from "@/lib/extension/serie";
+import { garderMaSerie, lireMaSerie, lireNoms, lirePause, lireSerieDeLOnglet, nouvelIdDeSerie, oublierMaSerie, type ASerier, type SerieVinted } from "@/lib/extension/serie";
 
 type Reponse = { type: string; series: SerieVinted | null };
 
@@ -101,6 +101,7 @@ export function EnvoiVinted({ children }: { children: ReactNode }) {
       if (!r) return;
       setMienne(lireMaSerie());
       setAvant(lireSerieDeLOnglet());
+      setNoms(lireNoms());
       setGardee(r.series);
     });
     return () => window.removeEventListener("message", recu);
@@ -115,7 +116,7 @@ export function EnvoiVinted({ children }: { children: ReactNode }) {
     async (articles: readonly ASerier[], index = 0, id: string = nouvelIdDeSerie()) => {
       const onglet = window.open(VINTED_SELL_URL, "_blank");
       const titres = new Map(articles.map((a) => [a.code, a.titre]));
-      garderMaSerie(id);
+      garderMaSerie(id, titres);
       setMienne(id);
       setNoms(titres);
       setPanne(null);

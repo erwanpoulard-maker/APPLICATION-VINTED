@@ -9,6 +9,7 @@ import { formatCents, parseEurosToCents } from "@/lib/money";
 import { STOCK_VIEWS } from "@/lib/domain/stages";
 import { CONDITION_LABELS, type ItemCondition, type ItemStatus } from "@/lib/domain/status";
 import type { PriceOp } from "@/lib/domain/bulk-edit";
+import { plural } from "@/lib/text/plural";
 import { Vignette } from "@/components/revers/photo";
 import { useSupprimer } from "../supprimer";
 import { bulkEdit, type BulkInput } from "./actions";
@@ -199,7 +200,7 @@ export function BulkEditor({ items, brands, choisis = [] }: { items: BulkItem[];
       <div className="border-t-2 border-ink">
         <label className="flex items-center gap-4 border-b border-line py-3.5 font-bold">
           <input type="checkbox" checked={allShownPicked} onChange={toggleAll} className="size-5" />
-          Tout cocher ({shown.length}) <span className="font-normal text-subtle">· {picked.size} coché{picked.size > 1 ? "s" : ""}</span>
+          Tout cocher ({shown.length}) <span className="font-normal text-subtle">{plural(picked.size, "coché(s)")}</span>
         </label>
         <ul className="m-0 list-none p-0">
           {shown.map((i) => (
@@ -210,7 +211,7 @@ export function BulkEditor({ items, brands, choisis = [] }: { items: BulkItem[];
                 <span className="flex min-w-0 flex-1 flex-col">
                   <span className="line-clamp-2 leading-tight font-bold">{i.title ?? "Article sans titre"}</span>
                   <span className="truncate text-xs text-subtle">
-                    {[i.numero && `N° ${i.numero}`, i.brand, i.size].filter(Boolean).join(" · ")}
+                    {[i.numero && `N° ${i.numero}`, i.brand, i.size].filter(Boolean).join(", ")}
                   </span>
                 </span>
                 <StatusBadge status={i.status} className="hidden sm:inline-flex" />

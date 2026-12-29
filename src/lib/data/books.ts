@@ -84,12 +84,13 @@ export async function listPurchases(year: number): Promise<PurchaseRow[]> {
   if (!supabase) return [];
   const y = String(year);
   const itemQuery = (cols: string) => supabase.from("items").select(cols).is("deleted_at", null).not("purchase_price_cents", "is", null).limit(5000);
-  const [lots, withLot] = await Promise.all([
+  const [lots, withLot, { par }] = await Promise.all([
     supabase.from("supplier_lots").select("id, code, supplier, bought_at, total_cost_cents, created_at"),
-    itemQuery("code, title, purchase_date, purchase_price_cents, purchase_source, created_at, lot_id"),
+    itemQuery("id, code, title, purchase_date, purchase_price_cents, purchase_source, created_at, lot_id"),
+    lesNumeros(),
   ]);
   // Base pas encore à jour : pas de colonne lot_id, on lit sans.
-  const items = withLot.error ? await itemQuery("code, title, purchase_date, purchase_price_cents, purchase_source, created_at") : withLot;
+  const items = withLot.error ? await itemQuery("id, code, title, purchase_date, purchase_price_cents, purchase_source, created_at") : withLot;
   const lotRows = lots.error ? [] : (lots.data ?? []);
   const costedLots = new Set(lotRows.filter((l) => l.total_cost_cents != null).map((l) => l.id));
   const out: PurchaseRow[] = [];
@@ -97,11 +98,11 @@ export async function listPurchases(year: number): Promise<PurchaseRow[]> {
     const date = l.bought_at ?? l.created_at.slice(0, 10);
     if (l.total_cost_cents != null && date.startsWith(y)) out.push({ date, reference: l.code, label: "Lot fournisseur", supplier: l.supplier, amountCents: l.total_cost_cents });
   }
-  type ItemRow = { code: string; title: string | null; purchase_date: string | null; purchase_price_cents: number | null; purchase_source: string | null; created_at: string; lot_id?: string | null };
+  type ItemRow = { id: string; code: string; title: string | null; purchase_date: string | null; purchase_price_cents: number | null; purchase_source: string | null; created_at: string; lot_id?: string | null };
   for (const i of (items.error ? [] : (items.data ?? [])) as unknown as ItemRow[]) {
     if (i.lot_id && costedLots.has(i.lot_id)) continue; // déjà compté dans le lot
     const date = i.purchase_date ?? i.created_at.slice(0, 10);
-    if (date.startsWith(y)) out.push({ date, reference: i.code, label: i.title ?? "Article", supplier: i.purchase_source, amountCents: i.purchase_price_cents });
+    if (date.startsWith(y)) out.push({ date, numero: par.get(i.id), reference: i.code, label: i.title ?? "Article", supplier: i.purchase_source, amountCents: i.purchase_price_cents });
   }
   return out.sort((a, b) => (b.date ?? "").localeCompare(a.date ?? ""));
 }

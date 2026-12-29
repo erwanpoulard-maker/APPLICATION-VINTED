@@ -89,7 +89,7 @@ export function Tableau({
   const groupes = useMemo(() => ranger(pieces, tri), [pieces, tri]);
 
   return (
-    <div className="rv-liste rv-saisie-directe">
+    <div className="rv-liste rv-saisie-directe" data-tri={tri}>
       <table>
         <thead>
           <tr>

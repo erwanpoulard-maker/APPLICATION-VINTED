@@ -18,6 +18,7 @@
 
   /* Le tableau : un jour par paquet, la dernière séance en haut. */
   .rv-saisie-directe thead th { border-bottom: 0; padding-bottom: 0; }
+  .rv-saisie-directe[data-tri="numero"] thead th { border-bottom: 2px solid var(--color-ink); padding-bottom: 10px; }
   .rv-saisie-directe .rv-jour th { padding: 24px 0 9px; font-size: 20px; font-weight: 700; color: var(--color-ink); letter-spacing: -.01em; }
   .rv-saisie-directe tbody:first-of-type .rv-jour th { padding-top: 14px; }
   .rv-jour th span { margin-left: 8px; font-size: 16px; font-weight: 500; color: var(--color-subtle); letter-spacing: 0; }
@@ -52,9 +53,17 @@
   /* Publier : on coche ce qu'on veut, le reste attend. */
   .rv-queue li.rv-sorte { min-height: 52px; justify-content: space-between; padding: 0; border-bottom-color: var(--color-ink); }
 
+  /* Tablette debout : on serre les colonnes pour que le titre garde sa place. */
+  @media (min-width: 768px) and (max-width: 960px) {
+    .rv-liste .rv-no { width: 106px; }
+    .rv-liste .rv-tl { width: 126px; }
+    .rv-liste .rv-pr { width: 86px; }
+    .rv-liste .rv-st { width: 124px; }
+  }
   @media (max-width: 767px) {
     .rv-saisie-directe .rv-jour { display: block; padding: 0; border-bottom: 0; }
-    .rv-saisie-directe .rv-jour th { display: block; padding: 20px 0 8px; }
+    .rv-saisie-directe .rv-jour th { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 10px; padding: 20px 0 8px; }
+    .rv-jour th span { margin-left: 0; }
     .rv-saisie-directe tr:not(.rv-jour) { grid-template-columns: 72px minmax(0, .95fr) minmax(0, 2fr) minmax(0, 1.05fr); column-gap: 8px; border-bottom: 1px solid var(--color-line); padding: 12px 0; }
     .rv-saisie-directe .rv-jour + tr { border-top: 2px solid var(--color-ink); }
     .rv-saisie-directe td { padding: 0; }

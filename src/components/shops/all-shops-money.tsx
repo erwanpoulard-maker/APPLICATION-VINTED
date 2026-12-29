@@ -27,7 +27,7 @@ export async function AllShopsMoney({ from, to, period }: { from?: string; to?: 
           <span>
             <span className="text-subtle">Encaissé </span>
             <b className="tabular-nums">{formatCents(sum("encaisse"), { round: true })}</b>
-            <span className="text-subtle"> · {plural(sum("ventes"), "vente(s)")}</span>
+            <span className="text-subtle"> en {plural(sum("ventes"), "vente(s)")}</span>
           </span>
           <span>
             <span className="text-subtle">Argent dans le stock </span>

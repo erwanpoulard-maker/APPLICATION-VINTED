@@ -115,9 +115,11 @@ export function DraftSeries({ items, noPhoto = 0, coches = [] }: { items: Series
             ? "Les brouillons sont dans votre compte Vinted. Relisez-les et cliquez sur « Ajouter ». Ensuite, dites-le ici."
             : running
               ? "Gardez Vendia ouvert et ne touchez pas à l’onglet Vinted. Vous pouvez changer de page ici. Rien n’est publié."
-              : horsPc
-                ? "Vendia remplit, vous relisez et vous publiez. Rien ne part sans vous."
-                : "Cochez ceux que vous voulez publier maintenant, les autres attendent. Vendia remplit Vinted, vous relisez et vous publiez."}
+              : ours
+                ? `${ours.index ? `${plural(ours.index, "brouillon(s)")} déjà sur Vinted, il en reste` : "Il reste"} ${ours.total - ours.index} à préparer. Reprenez quand vous voulez.`
+                : horsPc
+                  ? "Vendia remplit, vous relisez et vous publiez. Rien ne part sans vous."
+                  : "Cochez ceux que vous voulez publier maintenant, les autres attendent. Vendia remplit Vinted, vous relisez et vous publiez."}
         </p>
         <ol className="rv-queue">
           {groupes.map((g) => (

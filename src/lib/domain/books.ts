@@ -82,13 +82,14 @@ export function toCsv(rows: (string | number | null | undefined)[][]): string {
 export function recettesCsv(sales: SaleRow[]): string {
   const sorted = [...sales].sort((a, b) => a.soldAt.localeCompare(b.soldAt));
   return toCsv([
-    ["Date", "Référence", "Nature de la vente", "Client", "Mode de règlement", "Montant (€)"],
-    ...sorted.map((s) => [dayKey(s.soldAt).split("-").reverse().join("/"), s.code, s.title ?? "", s.buyer ?? "", s.payment, euros(s.amountCents)]),
+    ["Date", "N°", "Référence", "Nature de la vente", "Client", "Mode de règlement", "Montant (€)"],
+    ...sorted.map((s) => [dayKey(s.soldAt).split("-").reverse().join("/"), s.numero, s.code, s.title ?? "", s.buyer ?? "", s.payment, euros(s.amountCents)]),
   ]);
 }
 
 export interface PurchaseRow {
   date: string | null;
+  numero?: string | null;
   reference: string;
   label: string;
   supplier: string | null;
@@ -98,7 +99,7 @@ export interface PurchaseRow {
 export function achatsCsv(rows: PurchaseRow[]): string {
   const sorted = [...rows].sort((a, b) => (a.date ?? "").localeCompare(b.date ?? ""));
   return toCsv([
-    ["Date", "Référence", "Nature de l'achat", "Fournisseur", "Montant (€)"],
-    ...sorted.map((r) => [r.date ? r.date.split("-").reverse().join("/") : "", r.reference, r.label, r.supplier ?? "", euros(r.amountCents)]),
+    ["Date", "N°", "Référence", "Nature de l'achat", "Fournisseur", "Montant (€)"],
+    ...sorted.map((r) => [r.date ? r.date.split("-").reverse().join("/") : "", r.numero, r.reference, r.label, r.supplier ?? "", euros(r.amountCents)]),
   ]);
 }

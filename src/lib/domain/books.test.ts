@@ -3,7 +3,7 @@ import { achatsCsv, dac7Progress, recettesCsv, toCsv, totalsByMonth, type SaleRo
 
 describe("livre des recettes", () => {
   const sales: SaleRow[] = [
-    { soldAt: "2026-11-30T23:30:00Z", code: "A-0001", title: "Jean; Levi's", buyer: "marie_75", payment: "Vinted", amountCents: 2500, purchaseCents: 500 },
+    { soldAt: "2026-11-30T23:30:00Z", code: "A-0001", numero: "A7", title: "Jean; Levi's", buyer: "marie_75", payment: "Vinted", amountCents: 2500, purchaseCents: 500 },
     { soldAt: "2026-12-02T10:00:00Z", code: "A-0002", title: "Pull", buyer: null, payment: "Vinted", amountCents: 1850, purchaseCents: null },
   ];
   it("totaux par mois, dans le fuseau de Paris", () => {
@@ -17,10 +17,10 @@ describe("livre des recettes", () => {
   });
   it("export pour Excel : point-virgule, virgule décimale, guillemets si besoin", () => {
     const csv = recettesCsv(sales);
-    expect(csv.startsWith("﻿Date;Référence")).toBe(true);
-    expect(csv).toContain('01/12/2026;A-0001;"Jean; Levi\'s";marie_75;Vinted;25,00');
-    expect(csv).toContain("02/12/2026;A-0002;Pull;;Vinted;18,50");
-    expect(achatsCsv([{ date: "2026-12-01", reference: "PRL1", label: "Lot 40 pièces", supplier: "Grossiste", amountCents: 12000 }])).toContain("01/12/2026;PRL1;Lot 40 pièces;Grossiste;120,00");
+    expect(csv.startsWith("﻿Date;N°;Référence")).toBe(true);
+    expect(csv).toContain('01/12/2026;A7;A-0001;"Jean; Levi\'s";marie_75;Vinted;25,00');
+    expect(csv).toContain("02/12/2026;;A-0002;Pull;;Vinted;18,50");
+    expect(achatsCsv([{ date: "2026-12-01", reference: "PRL1", label: "Lot 40 pièces", supplier: "Grossiste", amountCents: 12000 }])).toContain("01/12/2026;;PRL1;Lot 40 pièces;Grossiste;120,00");
   });
 });
 

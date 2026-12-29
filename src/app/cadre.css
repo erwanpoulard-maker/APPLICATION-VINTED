@@ -24,6 +24,7 @@
     padding: 0 16px;
     font-weight: 700;
     font-size: 17px;
+    white-space: nowrap;
     text-decoration: none;
     list-style: none;
     user-select: none;
@@ -146,22 +147,28 @@
   }
   .rv-toast button { border-bottom: 2px solid; font-weight: 700; }
 
-  @media (max-width: 1180px) {
+  @media (max-width: 1350px) {
     .rv-loupe kbd { display: none; }
     .rv-loupe { min-width: 0; }
     .rv-barre nav > a, .rv-barre nav > details > summary { padding: 0 12px; }
     .rv-barre nav > a::after, .rv-barre nav > details > summary::after { left: 12px; right: 12px; }
   }
-  @media (max-width: 1100px) {
+  @media (max-width: 1230px) {
     .rv-loupe span, .rv-barre .rv-bout details summary .text-subtle { display: none; }
     .rv-barre .rv-bout { gap: 8px; }
     .rv-barre .rv-btn { padding: 0 14px 0 18px; }
   }
-  @media (max-width: 940px) {
+  @media (max-width: 1070px) {
     .rv-court { display: none; }
     .rv-barre .rv-logo { margin-right: 8px; }
     .rv-barre nav > a, .rv-barre nav > details > summary { padding: 0 8px; font-size: 16px; }
     .rv-barre nav > a::after, .rv-barre nav > details > summary::after { left: 8px; right: 8px; }
+  }
+  /* Tablette debout : la boutique se réduit à sa lettre, pour que le menu tienne sur une ligne. */
+  @media (min-width: 768px) and (max-width: 880px) {
+    .rv-barre .rv-bout details summary .truncate { display: none; }
+    .rv-barre nav > a, .rv-barre nav > details > summary { padding: 0 7px; font-size: 15px; }
+    .rv-barre nav > a::after, .rv-barre nav > details > summary::after { left: 7px; right: 7px; }
   }
   @media (max-width: 767px) {
     .rv-barre nav, .rv-barre .rv-btn { display: none; }

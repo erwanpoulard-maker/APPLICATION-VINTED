@@ -46,7 +46,7 @@ export function LifecycleRow({ r }: { r: LifecycleRowData }) {
           {r.title ?? "Sans titre"}
         </Link>
         <span className="text-xs text-subtle">
-          {r.numero ? `N° ${r.numero} · ` : ""}en vente depuis {r.age} jours · {formatCents(r.priceCents)}
+          {r.numero ? `N° ${r.numero}, ` : ""}en vente depuis {r.age} jours, {formatCents(r.priceCents)}
         </span>
         <span className="mt-1 max-w-[42em] text-sm">
           {r.action === "republier"

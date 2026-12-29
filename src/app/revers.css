@@ -345,7 +345,7 @@ background:var(--rev,var(--color-pin));clip-path:polygon(calc(var(--f)) 0,calc(v
 .rv-registre thead{display:none}
 .rv-registre tr{display:grid;grid-template-columns:3em minmax(0,1fr) auto;gap:2px 10px;padding:12px 0;border-bottom:1px solid var(--color-line)}
 .rv-registre .rv-jour{display:block;padding:0;border-bottom:2px solid var(--color-ink)}
-.rv-registre .rv-jour th{display:block;padding:18px 0 8px}
+.rv-registre .rv-jour th{display:flex;flex-wrap:wrap;align-items:baseline;gap:0 10px;padding:18px 0 8px}
 .rv-registre td,.rv-registre .rv-jour+tr td{width:auto!important;height:auto;padding:0;border:0}
 .rv-registre tr:hover td{background:none!important}
 .rv-registre .rv-aucun td{grid-column:1/-1}
@@ -365,7 +365,6 @@ background:var(--rev,var(--color-pin));clip-path:polygon(calc(var(--f)) 0,calc(v
 .rv-recettes .rv-st{grid-area:2/3;text-align:right}
 .rv-recettes .rv-ac{grid-column:2/4}
 .rv-recettes .rv-ac .rv-case{width:11em}
-.rv-registre .rv-jour th span{display:inline-block}
 .rv-recettes .rv-ac::before{content:"Acheteur"}
 .rv-vente{grid-template-columns:minmax(0,1fr)}
 .rv-vente .rv-image{height:24svh}
@@ -604,5 +603,4 @@ background:var(--rev,var(--color-pin));clip-path:polygon(calc(var(--f)) 0,calc(v
     .rv-annee tbody th { grid-column: 1 / -1; padding: 0 0 6px; }
     .rv-annee td { height: auto; }
   }
-  /* Plus de quatre photos : elles montent en colonne, pour ne jamais couvrir le prix. */
 }

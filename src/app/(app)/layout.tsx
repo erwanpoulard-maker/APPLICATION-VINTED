@@ -7,6 +7,7 @@ import { ExtensionBanner } from "@/components/extension/extension-banner";
 import { LabelInbox } from "@/components/extension/label-inbox";
 import { SerieBandeau } from "@/components/extension/serie-bandeau";
 import { VintedAccountWatch } from "@/components/extension/vinted-account-watch";
+import { EnHaut } from "@/components/layout/en-haut";
 import { LiveSync } from "@/components/layout/live-sync";
 import { SectionTabs } from "@/components/layout/section-tabs";
 import { ShopSwitcher } from "@/components/layout/shop-switcher";
@@ -51,6 +52,9 @@ export default function AppLayout({ children }: LayoutProps<"/">) {
         <SectionTabs />
         {children}
       </main>
+      <Suspense fallback={null}>
+        <EnHaut />
+      </Suspense>
       <Toasts />
       {isSupabaseConfigured ? (
         <Suspense fallback={null}>

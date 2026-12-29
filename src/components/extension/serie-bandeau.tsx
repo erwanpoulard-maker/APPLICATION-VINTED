@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { dire } from "@/components/ui/toast";
 import { plural } from "@/lib/text/plural";
 import { useEnvoi } from "./envoi-vinted";
 
@@ -31,7 +32,7 @@ export function SerieBandeau() {
           Continuer
         </button>
       ) : enCours ? (
-        <button type="button" className="rv-lien" onClick={() => void arreter()}>
+        <button type="button" className="rv-lien" onClick={() => void arreter().then(() => dire("Série arrêtée. Pour la reprendre, ouvrez la page Vinted."))}>
           Arrêter
         </button>
       ) : null}

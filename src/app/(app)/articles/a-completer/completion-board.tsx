@@ -83,7 +83,6 @@ export function CompletionBoard({ rows }: { rows: CompletionRow[] }) {
   const incomplete = rows.filter((r) => r.gaps.ai.length + r.gaps.own.length > 0 || phases[r.id]);
   const forAi = incomplete.filter((r) => canAsk(r) || phases[r.id]);
   const shown = view === "ia" ? forAi : incomplete;
-  const complete = rows.length - rows.filter((r) => r.gaps.ai.length + r.gaps.own.length > 0).length;
   const askable = useMemo(() => shown.filter(canAsk), [shown]);
   const pickedAskable = askable.filter((r) => picked.has(r.id));
   const allPicked = askable.length > 0 && askable.every((r) => picked.has(r.id));
@@ -171,8 +170,8 @@ export function CompletionBoard({ rows }: { rows: CompletionRow[] }) {
     <div className="flex flex-col gap-4">
       <section className="rv-pilote">
         <p className="m-0">
-          <strong className="text-ink">{incomplete.length}</strong> article{incomplete.length > 1 ? "s" : ""} sur {rows.length} ont des cases vides ·{" "}
-          <strong className="text-ink">{rows.filter(canAsk).length}</strong> peuvent être complétés par l’IA · {complete} complet{complete > 1 ? "s" : ""}, rien à faire.
+          <strong className="text-ink">{incomplete.length}</strong> article{incomplete.length > 1 ? "s" : ""} sur {rows.length} {incomplete.length > 1 ? "ont" : "a"} des cases vides, l’IA peut en compléter{" "}
+          <strong className="text-ink">{rows.filter(canAsk).length}</strong>.
         </p>
         <div className="flex flex-wrap items-center gap-3">
           {askable.length ? (
