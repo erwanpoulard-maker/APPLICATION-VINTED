@@ -9,11 +9,14 @@ export const NAV_ITEMS = [
   { href: "/", label: "Accueil", menu: "barre", pages: [{ href: "/", label: "Accueil" }] },
   {
     href: "/recherche",
-    label: "Trouver",
+    label: "Dropshipping",
     menu: "barre",
     pages: [
-      { href: "/recherche", label: "Trouver des produits" },
+      { href: "/recherche", label: "Objets à mettre en vente" },
+      { href: "/recherche/prompt", label: "Prompt Gemini" },
+      { href: "/recherche/mise-en-vente", label: "Mise en vente" },
       { href: "/recherche/stock", label: "Suivi du stock" },
+      { href: "/recherche/parametrage", label: "Paramétrage" },
     ],
   },
   {

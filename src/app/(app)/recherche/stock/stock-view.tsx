@@ -5,6 +5,7 @@ import { cleanChoice, optionsOf, PROBLEM_LABEL, type Problem, type StockState } 
 import { isStockLink } from "@/lib/stock/link";
 import { readSnapshotVariants } from "@/lib/stock/page";
 import type { StockAlertRow, StockProductRecord } from "@/lib/stock/store";
+import { ago } from "@/lib/text/ago";
 import { whenFr } from "@/lib/text/when";
 import { AlertList, type AlertView } from "./alert-list";
 import { ExtensionStock } from "./extension-stock";
@@ -21,16 +22,6 @@ export interface StockPageData {
 
 const SEVERITY: Record<StockState, number> = { retire: 5, epuise: 4, taille_epuisee: 3, stock_faible: 2, inconnu: 1, en_stock: 0 };
 const OUT = new Set<StockState>(["retire", "epuise", "taille_epuisee"]);
-
-function ago(iso: string | null, now: number): string | null {
-  if (!iso) return null;
-  const min = Math.max(0, Math.round((now - Date.parse(iso)) / 60e3));
-  if (min < 1) return "à l’instant";
-  if (min < 60) return `il y a ${min} min`;
-  const h = Math.round(min / 60);
-  if (h < 48) return `il y a ${h} h`;
-  return `il y a ${Math.round(h / 24)} jours`;
-}
 
 function viewOf(p: StockProductRecord, now: number): StockProductView {
   const state = (p.stock_state in SEVERITY ? p.stock_state : "inconnu") as StockState;

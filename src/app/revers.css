@@ -558,25 +558,9 @@ background:var(--rev,var(--color-pin));clip-path:polygon(calc(var(--f)) 0,calc(v
   .rv-apercu > p:first-child { font-size: 20px; line-height: 1.2; }
   .rv-etape[data-fait] { background: var(--color-ink); color: #fff; }
   .rv-etape[data-ici] { background: var(--color-pin); color: #fff; }
-  /* Trouver : deux façons de chercher, puis les produits. */
-  .rv-trouver { display: grid; grid-template-columns: 1fr 1fr; }
-  .rv-trouver > section { background: var(--c); color: var(--ct); padding: 34px var(--gouttiere) 40px; display: flex; flex-direction: column; justify-content: space-between; gap: 34px; min-width: 0; }
-  .rv-trouver > section + section { padding-left: 34px; }
-  .rv-trouver h2 { margin: 0; max-width: 9em; font-family: var(--font-display); font-weight: 400; font-size: clamp(32px, 4vw, 62px); line-height: .92; letter-spacing: -.045em; }
-  .rv-trouver :is(input, textarea, select) { color: var(--color-ink); border-color: transparent; }
-  .rv-etat-recherche { grid-column: 1 / -1; background: var(--color-ciel); padding: 20px var(--gouttiere); }
+  /* « Un instant » : un carré qui tourne. */
   .rv-tourne { flex: none; display: inline-block; width: 16px; height: 16px; background: currentColor; animation: rv-tour 1.1s var(--ease-revers) infinite; }
   @keyframes rv-tour { to { rotate: 180deg; } }
-  .rv-produits { display: grid; }
-  .rv-produit { display: grid; grid-template-columns: minmax(200px, 300px) minmax(0, 1fr); gap: 34px; padding: 34px 0; border-top: 2px solid var(--color-ink); }
-  .rv-objet { position: relative; display: grid; place-items: center; min-height: 260px; max-height: 380px; overflow: hidden; background: var(--c); color: var(--ct); }
-  .rv-objet img { width: 100%; height: 100%; object-fit: cover; }
-  .rv-objet > span { padding: 0 14px; font-family: var(--font-display); font-size: 40px; line-height: .95; letter-spacing: -.04em; overflow-wrap: anywhere; text-align: center; }
-  .rv-objet > b { position: absolute; left: 0; bottom: 0; padding: 8px 14px; font-size: 16px; }
-  .rv-compte { margin: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px 24px; }
-  .rv-compte dt { font-size: 15px; font-weight: 600; }
-  .rv-compte dd { margin: 2px 0 4px; font-family: var(--font-display); font-size: clamp(24px, 2.7vw, 40px); line-height: 1; letter-spacing: -.045em; font-variant-numeric: tabular-nums; white-space: nowrap; }
-  .rv-compte small { display: block; font-size: 14px; line-height: 1.3; color: var(--color-subtle); }
   @media (max-width: 767px) {
     .rv-rayon { grid-template-columns: minmax(0, 1fr); }
     .rv-rayon > h2 { padding: 16px 0 6px; }
@@ -585,14 +569,11 @@ background:var(--rev,var(--color-pin));clip-path:polygon(calc(var(--f)) 0,calc(v
     .rv-rayon li a svg { grid-column: 2; grid-row: 1 / 3; }
     .rv-texte { padding-left: var(--gouttiere); }
     .rv-lecture > header { gap: 20px; padding: 20px var(--gouttiere) 24px 40px; --f: 22px; }
-    .rv-mois, .rv-trouver { grid-template-columns: minmax(0, 1fr); }
-    .rv-trouver > section + section { padding-left: var(--gouttiere); }
+    .rv-mois { grid-template-columns: minmax(0, 1fr); }
     .rv-boutiques > li { grid-template-columns: 84px minmax(0, 1fr); gap: 18px; }
     .rv-lettre { font-size: 54px; --f: 20px; }
     .rv-h2 small { display: block; margin: 4px 0 0; }
     .rv-reglages > .rv-carte { grid-template-columns: minmax(0, 1fr); }
-    .rv-produit { grid-template-columns: minmax(0, 1fr); gap: 18px; }
-    .rv-objet { min-height: 200px; max-height: 260px; }
   }
   /* Téléphone : l'année entière tient dans l'écran, une lettre par mois. */
   @media (max-width: 767px) {

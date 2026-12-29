@@ -90,11 +90,11 @@ async function derniereRecherche(c: Contexte): Promise<Derniere | null> {
 // --- Les objets ---
 
 const COLONNES =
-  "id, title, category, search_query, temu_url, image_url, temu_price_cents, bought_price_cents, temu_sales, temu_rating, status, analyzed_at, risk_level, risk_note, resale_cents, vinted_prices_cents, notes, deep_analysis, created_at";
+  "id, title, category, search_query, temu_url, image_url, temu_price_cents, bought_price_cents, temu_sales, temu_rating, status, analyzed_at, risk_level, risk_note, resale_cents, vinted_prices_cents, notes, deep_analysis, captures, created_at";
 type Ligne = Pick<
   SourcingRow,
   | "id" | "title" | "category" | "search_query" | "temu_url" | "image_url" | "temu_price_cents" | "bought_price_cents" | "temu_sales" | "temu_rating" | "status" | "analyzed_at"
-  | "risk_level" | "risk_note" | "resale_cents" | "vinted_prices_cents" | "notes" | "deep_analysis"
+  | "risk_level" | "risk_note" | "resale_cents" | "vinted_prices_cents" | "notes" | "deep_analysis" | "captures"
 >;
 
 export const coutLigne = (r: Pick<SourcingRow, "temu_price_cents" | "bought_price_cents" | "notes">, reglages: ReglagesDropshipping) =>
@@ -115,6 +115,7 @@ function objetDe(r: Ligne, p: Parametres): Objet {
     photo: photoTemu(r.image_url, 640) ?? r.image_url,
     lien: r.temu_url,
     statut: r.status as Statut,
+    image: readGemini(r.captures).length > 0,
     trie: r.analyzed_at != null,
     cout,
     ventes: r.temu_sales,
@@ -151,15 +152,16 @@ const VENDUS = new Set<ItemStatus>(["vendu", "expedie", "termine"]);
 const vignetteDe = (p: Photo) => (retouchState(p.retouch) === "done" && p.display_path ? retouchPathsOf(p.display_path).thumb : p.thumb_path);
 
 /** Page « Mise en vente » : les objets pris, chacun avec son exemplaire en cours. `id` : un seul objet. */
-export async function objetsEnCours(id?: string): Promise<{ objets: EnCours[]; lignes: SourcingRow[]; parametres: Parametres }> {
+export async function objetsEnCours(id?: string): Promise<{ objets: EnCours[]; lignes: SourcingRow[]; parametres: Parametres; dressing: string | null }> {
   const c = await sourcingContext();
-  const parametres = await lireParametres(c);
-  if (!c) return { objets: [], lignes: [], parametres };
+  const [parametres, compte] = await Promise.all([lireParametres(c), c?.supabase.from("accounts").select("vinted_member_id").eq("id", c.accountId).maybeSingle()]);
+  const dressing = compte?.data?.vinted_member_id ? `https://www.vinted.fr/member/${compte.data.vinted_member_id}` : null;
+  if (!c) return { objets: [], lignes: [], parametres, dressing };
   const { supabase } = c;
   const q = supabase.from("sourcing_products").select("*");
   const { data } = await (id ? q.eq("id", id) : q.in("status", ["garde", "achete"])).order("created_at", { ascending: false }).limit(300);
   const lignes = data ?? [];
-  if (!lignes.length) return { objets: [], lignes, parametres };
+  if (!lignes.length) return { objets: [], lignes, parametres, dressing };
 
   // Tous les articles nés de ces objets. Sans ajout-dropshipping.sql, seulement le dernier de chacun.
   const champs = "id, code, title, status, current_price_cents, condition, size_label, created_at, categories(key)";
@@ -226,7 +228,7 @@ export async function objetsEnCours(id?: string): Promise<{ objets: EnCours[]; l
       dejaVendus: parObjet.get(r.id)!.filter((x) => VENDUS.has(x.status as ItemStatus)).length,
     };
   });
-  return { objets, lignes, parametres };
+  return { objets, lignes, parametres, dressing };
 }
 
 /** Le dossier de l'équipe sur un objet, jugé avec vos réglages d'aujourd'hui. */

@@ -16,6 +16,8 @@ export interface Objet {
   photo: string | null;
   lien: string | null;
   statut: Statut;
+  /** Gemini a déjà rendu une image de sa photo Temu. */
+  image: boolean;
   /** false : trouvé, mais pas encore regardé par le trieur. */
   trie: boolean;
   cout: Cout | null;
@@ -79,6 +81,27 @@ export function etapeDe(o: Pick<EnCours, "stock" | "exemplaire" | "laisse" | "en
   if (o.vendu && !o.commandes) return "recommander";
   if (o.commandes) return "attendre";
   return o.dejaVendus ? "fini" : "photos";
+}
+
+/** Ce qu'il faut aux boutons d'un objet. */
+export interface Geste {
+  id: string;
+  nom: string;
+  etape: Etape;
+  /** La page Temu de l'objet. */
+  lien: string | null;
+  /** Son annonce sur Vinted ; à défaut, votre dressing. */
+  annonce: string | null;
+  exacte: boolean;
+  commandes: number;
+  exemplaire: { id: string; code: string; titre: string | null; prixCents: number | null; img: string | null; manque: string[] } | null;
+}
+export function gesteDe(o: EnCours, dressing: string | null): Geste {
+  const e = o.exemplaire;
+  return {
+    id: o.id, nom: o.nom, etape: etapeDe(o), lien: o.lien, annonce: e?.lienVinted ?? dressing, exacte: !!e?.lienVinted, commandes: o.commandes,
+    exemplaire: e ? { id: e.id, code: e.code, titre: e.titre, prixCents: e.prixCents, img: e.photos[0]?.url ?? null, manque: e.manque } : null,
+  };
 }
 
 export const ETAPES: Record<Etape, string> = {

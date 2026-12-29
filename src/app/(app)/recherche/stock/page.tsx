@@ -1,8 +1,8 @@
 import { Suspense } from "react";
-import { connection } from "next/server";
 import { Card } from "@/components/ui/card";
 import { EmptyState, Skeleton } from "@/components/ui/empty-state";
 import { PageHeader } from "@/components/ui/page-header";
+import { maintenant } from "@/lib/maintenant";
 import { stockPage } from "@/lib/stock/store";
 import { StockView } from "./stock-view";
 
@@ -22,12 +22,6 @@ export default function StockPage() {
   );
 }
 
-/** Heure du calcul (la page est rendue à chaque visite). */
-async function currentTime(): Promise<number> {
-  await connection();
-  return Date.now();
-}
-
 async function StockContent() {
   const data = await stockPage();
   if (!data) return <EmptyState title="Base de données non branchée">Le suivi du stock a besoin de la base Vendia.</EmptyState>;
@@ -39,5 +33,5 @@ async function StockContent() {
         </p>
       </Card>
     );
-  return <StockView data={data} now={await currentTime()} />;
+  return <StockView data={data} now={await maintenant()} />;
 }

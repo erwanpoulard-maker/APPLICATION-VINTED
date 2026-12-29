@@ -1,0 +1,124 @@
+"use client";
+
+import { useEffect, useRef, useState } from "react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { BesoinExtension } from "@/components/extension/besoin";
+import { useExtension } from "@/components/extension/use-extension";
+import { Button, ButtonLink } from "@/components/ui/button";
+import { useEnvoi, type Envoi } from "@/lib/sourcing/session";
+import { plural } from "@/lib/text/plural";
+
+/** À envoyer : la photo Temu d'un objet, ou (source « photo ») une de vos photos. */
+export interface AEnvoyer {
+  id: string;
+  nom: string;
+  source?: "photo";
+}
+/** L'extension en prend dix à la fois. */
+const PAR_ENVOI = 10;
+
+const PAUSES: Record<string, string> = {
+  connexion: "Gemini vous demande de vous connecter. Faites-le dans son onglet, puis touchez « Continuer ».",
+  illisible: "La page de Gemini a changé, Vendia ne trouve plus où coller. Faites-le à la main pour l’instant.",
+  photo: "La photo n’a pas pu être lue.",
+  prompt: "Votre prompt n’a pas pu être écrit dans Gemini.",
+  sans_image: "Gemini a répondu sans image. Réessayez, ou changez votre prompt.",
+  lent: "Gemini met plus de temps que d’habitude. Regardez son onglet.",
+  vendia: "L’image n’a pas pu être rangée dans Vendia.",
+};
+
+function Suivi({ envoi, vif, arreter }: { envoi: Envoi; vif: boolean; arreter: () => void }) {
+  const faits = envoi.objets.filter((o) => o.etat === "fait").length;
+  const rates = envoi.objets.filter((o) => o.etat === "refusee" || o.etat === "sans_image");
+  return (
+    <div className="ds-suivi" role="status">
+      <p>
+        {envoi.etat === "en_cours" ? (
+          <>
+            <span className="rv-tourne" />
+            Gemini travaille sur « {envoi.objets[envoi.i]?.nom} » ({envoi.i + 1} sur {envoi.objets.length}).
+          </>
+        ) : envoi.etat === "pause" ? (
+          (PAUSES[envoi.raison] ?? PAUSES.illisible)
+        ) : (
+          <>
+            {envoi.raison === "onglet" ? "L’onglet de Gemini a été fermé. " : ""}
+            {faits ? `${plural(faits, "image(s) rangée(s)")} dans Vendia.` : "Aucune image rangée."}
+          </>
+        )}
+      </p>
+      {rates.length ? (
+        <ul>
+          {rates.map((o) => (
+            <li key={o.id}>
+              <b>{o.nom}</b> : {o.etat === "sans_image" ? "Gemini n’a pas rendu d’image." : `image écartée, ${o.raison || "l’article n’est plus le même"}.`}
+            </li>
+          ))}
+        </ul>
+      ) : null}
+      {vif ? (
+        <button type="button" className="rv-lien" onClick={arreter}>
+          Arrêter
+        </button>
+      ) : null}
+    </div>
+  );
+}
+
+/**
+ * « Envoyer à Gemini » : un onglet Gemini s'ouvre devant vous, sur votre compte. La vraie photo et votre prompt
+ * y sont collés, et l'image créée revient se ranger ici. Rien d'autre n'est envoyé.
+ */
+export function EnvoiGemini({ objets, prompt, libelle = "Envoyer à Gemini", variante = "primary" }: { objets: AEnvoyer[]; prompt: string; libelle?: string; variante?: "primary" | "secondary" }) {
+  const router = useRouter();
+  const ext = useExtension();
+  const { session, montree, vif, lancer, arreter } = useEnvoi();
+  const [erreur, setErreur] = useState<string | null>(null);
+  const lot = objets.slice(0, PAR_ENVOI);
+
+  // Chaque image rangée apparaît dans la page.
+  const cle = session ? `${session.id} ${session.etat} ${session.objets.filter((o) => o.etat !== "attente").length}` : null;
+  const avant = useRef<string | null>(null);
+  useEffect(() => {
+    if (cle && avant.current && cle !== avant.current) router.refresh();
+    if (cle) avant.current = cle;
+  }, [cle, router]);
+
+  const envoyer = async () => {
+    setErreur(null);
+    try {
+      await lancer({ objets: lot, prompt });
+    } catch (e) {
+      setErreur(e instanceof Error ? e.message : "Ça n’a pas marché, réessayez.");
+    }
+  };
+
+  return (
+    <>
+      {!lot.length || vif ? null : !prompt.trim() ? (
+        <ButtonLink href="/recherche/prompt" variant={variante}>
+          Écrire mon prompt
+        </ButtonLink>
+      ) : ext.kind === "ok" || ext.kind === "checking" ? (
+        <Button variant={variante} disabled={ext.kind === "checking"} onClick={() => void envoyer()}>
+          {libelle}
+          {objets.length > 1 ? ` (${objets.length > lot.length ? `${lot.length} sur ${objets.length}` : lot.length})` : ""}
+        </Button>
+      ) : (
+        <div className="grid gap-1">
+          <BesoinExtension ext={ext} geste="L’envoi automatique" />
+          <Link href="/recherche/prompt#a-la-main" className="rv-lien w-fit">
+            Le faire à la main
+          </Link>
+        </div>
+      )}
+      {montree ? <Suivi envoi={montree} vif={vif} arreter={arreter} /> : null}
+      {erreur ? (
+        <p role="alert" className="ds-note text-danger">
+          {erreur}
+        </p>
+      ) : null}
+    </>
+  );
+}
