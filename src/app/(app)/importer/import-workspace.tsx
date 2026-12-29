@@ -5,23 +5,19 @@ import { useState } from "react";
 import Link from "next/link";
 import { ButtonLink } from "@/components/ui/button";
 import { Card, CardTitle } from "@/components/ui/card";
-import { champDe, teinte } from "@/lib/revers/champs";
+import { teinte } from "@/lib/revers/champs";
 import type { CommitResult } from "@/lib/photos/commit";
 import { CommitPanel, type AwaitingItem } from "./commit-panel";
-import type { Decor } from "./table-seance";
 import { ImportAnalyzer } from "./import-analyzer";
 import { clearDraft } from "@/lib/photos/draft-store";
 
 /** Import complet : analyse, corrections, création des articles, puis suite du travail. */
 export function ImportWorkspace({
-  decor,
   awaiting,
   existing,
   brands,
   connected,
 }: {
-  /** Derniers vêtements : ils habillent la table tant qu'elle est vide. */
-  decor: Decor[];
   awaiting: AwaitingItem[];
   existing: AwaitingItem[];
   brands: string[];
@@ -65,7 +61,7 @@ export function ImportWorkspace({
         </div>
         <div className="rv-nes">
           {result.items.map((i, k) => (
-            <Link key={i.itemId} href={`/articles/${i.code}`} className="rv-revers" style={{ ...teinte(champDe(Number(i.code.split("-").at(-1)) || k)), "--i": k } as React.CSSProperties}>
+            <Link key={i.itemId} href={`/articles/${i.code}`} className="rv-revers" style={{ "--i": k } as React.CSSProperties}>
               {/* eslint-disable-next-line @next/next/no-img-element -- photo encore dans le navigateur */}
               {images[k] ? <img src={images[k]} alt="" /> : null}
               <span>
@@ -81,7 +77,6 @@ export function ImportWorkspace({
   return (
     <ImportAnalyzer
       brands={brands}
-      decor={decor}
       awaiting={connected ? awaiting : []}
       existing={connected ? existing : []}
       key={session}

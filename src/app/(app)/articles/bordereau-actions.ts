@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { lesNumeros } from "@/lib/data/numeros";
 import { createClient } from "@/lib/supabase/server";
-import { moveItem } from "../articles/status-actions";
+import { moveItem } from "./status-actions";
 
 const norm = (s: string) =>
   s

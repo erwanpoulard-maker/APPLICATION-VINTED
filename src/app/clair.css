@@ -26,8 +26,6 @@
   .rv-liste .rv-tl { width: 176px; }
   .rv-liste .rv-st { width: 142px; }
   .rv-liste .rv-st > span { display: block; }
-  .rv-liste .rv-v a { grid-template-rows: 100%; overflow: hidden; }
-  .rv-liste .rv-v img.rv-pleinphoto { width: 100%; height: 100%; object-fit: cover; }
   .rv-liste .rv-ti small a { display: inline; font-weight: 600; color: var(--color-pin); }
   .rv-liste .rv-ti small { display: block; line-height: 1.3; }
   .rv-liste .rv-jeter { width: 44px; padding: 0; }
@@ -36,7 +34,6 @@
   .rv-jeter button:hover { background: var(--color-danger-soft); color: var(--color-danger); }
   .rv-etape-tel { display: none; }
   .rv-petit { font-size: 15px; font-weight: 600; color: var(--color-pin); border-bottom: 2px solid; line-height: 1.2; padding: 3px 0 1px; }
-  .rv-tuile .rv-haut b { margin-right: 10px; font-size: 18px; }
 
   /* Une question à la fois. */
   .rv-fermer { display: flex; align-items: center; gap: 8px; min-height: 44px; font-weight: 700; text-decoration: none; }
@@ -55,33 +52,14 @@
   /* Publier : on coche ce qu'on veut, le reste attend. */
   .rv-queue li.rv-sorte { min-height: 52px; justify-content: space-between; padding: 0; border-bottom-color: var(--color-ink); }
 
-  /* L'accueil : le défilé à gauche, la dernière séance et ce qui lui manque à droite. */
-  .rv-accueil { display: grid; grid-template-columns: minmax(0, 1.62fr) minmax(360px, 1fr); min-height: calc(100svh - var(--bar) - var(--bandeau, 0px) - 62px); }
-  .rv-accueil .rv-defile { height: auto; }
-  .rv-derniere { display: flex; flex-direction: column; padding: 22px max(24px, 2vw) 24px; }
-  .rv-derniere p { margin: 0; color: var(--color-subtle); }
-  .rv-derniere h2 { margin: 4px 0 8px; font-family: var(--font-display); font-weight: 400; font-size: clamp(30px, 3vw, 46px); line-height: .92; letter-spacing: -.035em; text-wrap: balance; }
-  .rv-derniere ul { margin: 14px 0 0; padding: 0; list-style: none; border-top: 2px solid var(--color-ink); }
-  .rv-derniere li { border-bottom: 1px solid var(--color-line); padding: 6px 0; }
-  .rv-derniere .rv-vignette { width: 52px; height: 58px; }
-  .rv-derniere .rv-n { font-weight: 700; line-height: 1.2; }
-  .rv-derniere .rv-n small { display: block; margin-top: 2px; font-size: 15px; font-weight: 500; color: var(--color-subtle); }
-  .rv-derniere .rv-suivre { margin-top: auto; padding-top: 18px; }
-
-  @media (max-width: 1000px) {
-    .rv-accueil { grid-template-columns: minmax(0, 1fr); }
-    .rv-accueil .rv-defile { height: calc(100svh - var(--bar) - var(--dock)); }
-    .rv-derniere { order: -1; }
-  }
   @media (max-width: 767px) {
     .rv-saisie-directe .rv-jour { display: block; padding: 0; border-bottom: 0; }
     .rv-saisie-directe .rv-jour th { display: block; padding: 20px 0 8px; }
-    .rv-saisie-directe tr:not(.rv-jour) { grid-template-columns: 92px minmax(0, 1fr) minmax(0, 1.15fr) minmax(0, .85fr); column-gap: 8px; border-bottom: 1px solid var(--color-line); padding: 12px 0; }
+    .rv-saisie-directe tr:not(.rv-jour) { grid-template-columns: 72px minmax(0, .95fr) minmax(0, 2fr) minmax(0, 1.05fr); column-gap: 8px; border-bottom: 1px solid var(--color-line); padding: 12px 0; }
     .rv-saisie-directe .rv-jour + tr { border-top: 2px solid var(--color-ink); }
     .rv-saisie-directe td { padding: 0; }
     .rv-saisie-directe .rv-v { grid-area: 1 / 1 / 3 / 2; }
-    .rv-saisie-directe .rv-v a { width: 92px; height: 116px; }
-    .rv-saisie-directe .rv-v img { width: 72px; height: 88px; }
+    .rv-saisie-directe .rv-v :is(a, .rv-vignette) { width: 72px; height: 96px; }
     .rv-saisie-directe .rv-ti { grid-area: 1 / 2 / 2 / -1; }
     .rv-saisie-directe .rv-no { grid-area: 2 / 2; }
     .rv-saisie-directe .rv-tl { grid-area: 2 / 3; }
@@ -92,13 +70,9 @@
     .rv-saisie-directe .rv-double .rv-case { box-shadow: inset 0 0 0 2px var(--color-danger); }
     .rv-saisie-directe .rv-case:focus { box-shadow: inset 0 0 0 3px var(--color-pin); }
     .rv-saisie-directe .rv-jeter { display: none; }
-    .rv-tete .rv-droite .rv-filtres { gap: 0; }
-    .rv-tete .rv-droite .rv-filtres button { padding: 0 8px; font-size: 15px; }
-    .rv-scene .rv-gar.rv-entiere { top: 58px; height: calc(100% - 150px); border-width: 8px; }
     .rv-etape-tel { display: inline; }
     /* La question tient sur un écran : le bouton se voit sans défiler. */
     .rv-poser .rv-g { height: 24svh; min-height: 148px; }
-    .rv-poser .rv-g img { inset: 46px 10% auto; height: calc(100% - 50px); }
     .rv-poser h1 { font-size: 10vw; }
     .rv-poser .rv-aide { margin-top: 8px; font-size: 15px; line-height: 1.4; }
     .rv-poser .rv-rang { margin-bottom: 8px; }

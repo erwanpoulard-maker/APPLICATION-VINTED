@@ -25,10 +25,12 @@ export function BuyerCell({ code, buyer, payment, editable }: { code: string; bu
       }}
       onBlur={save}
       onKeyDown={(e) => e.key === "Enter" && (e.currentTarget as HTMLInputElement).blur()}
-      placeholder="pseudo Vinted"
+      placeholder="à noter"
       aria-label={`Acheteur de ${code}`}
       disabled={pending}
-      className={`h-7 w-36 border bg-surface px-1.5 text-sm outline-none focus:border-pin ${state ==="err" ? "border-warn-line" : state === "ok" ? "border-pin" : "border-line"}`}
+      autoComplete="off"
+      data-etat={state || undefined}
+      className="rv-case rv-nu"
     />
   );
 }

@@ -2,7 +2,7 @@
  * Le menu : une entrée par moment du travail. Les pages qui vont ensemble
  * restent à leur adresse, mais partagent une entrée et des onglets en haut
  * de page (`pages`) : on passe de l'une à l'autre en un clic.
- * `menu` : « barre » = toujours visible en haut ; « plus » = rangé sous « Plus » ;
+ * `menu` : « barre » = toujours visible en haut ; « aide » = rangé sous « Conseils et aide » ;
  * « bouton » = le bouton bleu « Importer des photos ».
  */
 export const NAV_ITEMS = [
@@ -33,7 +33,6 @@ export const NAV_ITEMS = [
     pages: [
       { href: "/publication", label: "À publier" },
       { href: "/rappels", label: "À réexaminer" },
-      { href: "/performance", label: "Performance" },
       { href: "/publication/modeles", label: "Modèles d’annonce" },
     ],
   },
@@ -42,25 +41,23 @@ export const NAV_ITEMS = [
     label: "Argent",
     menu: "barre",
     pages: [
-      { href: "/argent", label: "Vue d’ensemble" },
+      { href: "/argent", label: "En vente et vendus" },
       { href: "/recettes", label: "Livre des recettes" },
-      { href: "/bordereaux", label: "Bordereaux" },
-      { href: "/lots", label: "Lots fournisseur" },
     ],
   },
   {
     href: "/conseils",
     label: "Conseils",
-    menu: "plus",
+    menu: "aide",
     pages: [
       { href: "/conseils", label: "Fiches conseils" },
-      { href: "/saisons", label: "Saisons" },
+      { href: "/saisons", label: "Fiche des saisons" },
     ],
   },
   {
     href: "/reglages",
-    label: "Réglages",
-    menu: "plus",
+    label: "Aide et réglages",
+    menu: "aide",
     pages: [
       { href: "/reglages", label: "Réglages" },
       { href: "/boutiques", label: "Boutiques" },

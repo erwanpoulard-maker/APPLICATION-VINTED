@@ -45,7 +45,7 @@ import {
 import { runVision, VisionError } from "@/lib/vision/client";
 import { useWakeLock } from "@/lib/photos/wake-lock";
 import { clearDraft, loadDraft, saveDraft, type ImportDraft } from "@/lib/photos/draft-store";
-import { TableSeance, couleurDuRang, type Decor, type PhaseSeance } from "./table-seance";
+import { TableSeance, type PhaseSeance } from "./table-seance";
 import { PhotoTile } from "./photo-tile";
 import { SelectionBar } from "./selection-bar";
 import { direArticle, NEW_ITEM, TargetSelect, targetsFor, type ItemChoice } from "./target-select";
@@ -135,10 +135,8 @@ export function ImportAnalyzer({
   brands = [],
   awaiting = [],
   existing = [],
-  decor = [],
 }: {
   brands?: string[];
-  decor?: Decor[];
   onReady?: (input: {
     photos: PreparedPhoto[];
     grouping: GroupingState;
@@ -659,7 +657,7 @@ export function ImportAnalyzer({
             e.target.value = "";
           }}
         />
-        <TableSeance phase={phase} photos={surTable} groupes={groupesTable} decor={decor} survol={dragOver} onPanneau={(key) => aller(`vetement-${key}`)}>
+        <TableSeance phase={phase} photos={surTable} groupes={groupesTable} survol={dragOver} onPanneau={(key) => aller(`vetement-${key}`)}>
           {busy ? (
             <>
               <div>
@@ -878,7 +876,7 @@ export function ImportAnalyzer({
                   className={cn("scroll-mt-20", dropTarget === g.key && "bg-pin-soft outline-4 outline-pin")}
                 >
                   <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-                    <span className="rv-x grid size-12 place-items-center text-[26px]!" style={{ background: "var(--c)", color: "var(--ct)", ...teinte(couleurDuRang(gi)) }} aria-hidden="true">
+                    <span className="rv-x grid size-12 place-items-center text-[26px]!" style={{ background: "var(--color-ink)", color: "#fff" }} aria-hidden="true">
                       {gi + 1}
                     </span>
                     <h3 className="m-0 text-[20px] font-bold">

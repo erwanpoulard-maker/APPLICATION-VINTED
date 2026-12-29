@@ -158,7 +158,7 @@ export function BulkEditor({ items, brands, choisis = [] }: { items: BulkItem[];
           </label>
         </div>
         <div className="rv-lot" data-on={(picked.size > 0 && summary.length > 0 && !invalid) || undefined}>
-          <Button variant="primary" className={picked.size > 0 && summary.length > 0 && !invalid ? "rv-b" : undefined} onClick={apply} disabled={pending || !picked.size || !summary.length || !!invalid}>
+          <Button variant="primary" onClick={apply} disabled={pending || !picked.size || !summary.length || !!invalid}>
             {pending ? "Enregistrement…" : `Appliquer à ${picked.size} article${picked.size > 1 ? "s" : ""}`}
           </Button>
           <span className={cn("flex-1 font-semibold", invalid && "text-danger")}>

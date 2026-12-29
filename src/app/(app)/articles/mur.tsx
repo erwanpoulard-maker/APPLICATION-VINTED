@@ -8,10 +8,10 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { Menu } from "@/components/ui/menu";
 import { readVintedDrafts } from "@/lib/extension/bridge";
 import { ETAPES, type Etape } from "@/lib/revers/etapes";
-import { parJour } from "@/lib/revers/jours";
+import { ranger, type Tri } from "@/lib/revers/jours";
 import type { Piece } from "@/lib/revers/piece";
 import { Selection } from "./selection";
-import { Tableau, type Tri } from "./tableau";
+import { Tableau } from "./tableau";
 import { noterListe, VUE_COOKIE, type VueArticles } from "./vue";
 
 type Filtre = Etape | "tous";
@@ -45,7 +45,8 @@ export function Mur({ pieces, etape, vue: vueInitiale, tri: triInitial, aujourdh
   const [tri, setTri] = useState<Tri>(triInitial);
   const [coches, setCoches] = useState<ReadonlySet<string>>(new Set());
   const brouillons = useBrouillons(pieces);
-  const montres = useMemo(() => (filtre === "tous" ? pieces : pieces.filter((p) => p.etape === filtre)), [pieces, filtre]);
+  // Dans l'ordre affiché : une série part sur Vinted dans le même ordre que le tableau.
+  const montres = useMemo(() => ranger(filtre === "tous" ? pieces : pieces.filter((p) => p.etape === filtre), vue === "tableau" ? tri : "jour").flatMap((g) => g.pieces), [pieces, filtre, vue, tri]);
 
   // L'adresse suit les boutons : on peut recharger, ou revenir d'une fiche, sans perdre sa place.
   useEffect(() => {
@@ -80,6 +81,13 @@ export function Mur({ pieces, etape, vue: vueInitiale, tri: triInitial, aujourdh
     <>
       <div className="rv-tete">
         <h1>Articles</h1>
+        <div className="rv-filtres" role="group" aria-label="Filtrer">
+          {FILTRES.map((f) => (
+            <button key={f.cle} type="button" aria-pressed={f.cle === filtre} onClick={() => setFiltre(f.cle)}>
+              {f.nom} <span>{f.cle === "tous" ? pieces.length : pieces.filter((p) => p.etape === f.cle).length}</span>
+            </button>
+          ))}
+        </div>
         <div className="rv-droite">
           {vue === "tableau" ? (
             <div className="rv-choisir" role="group" aria-label="Ranger">
@@ -108,13 +116,6 @@ export function Mur({ pieces, etape, vue: vueInitiale, tri: triInitial, aujourdh
             </a>
             <Link href="/articles/supprimes">Articles supprimés</Link>
           </Menu>
-        </div>
-        <div className="rv-filtres" role="group" aria-label="Filtrer">
-          {FILTRES.map((f) => (
-            <button key={f.cle} type="button" aria-pressed={f.cle === filtre} onClick={() => setFiltre(f.cle)}>
-              {f.nom} <span>{f.cle === "tous" ? pieces.length : pieces.filter((p) => p.etape === f.cle).length}</span>
-            </button>
-          ))}
         </div>
       </div>
       {!montres.length ? (
@@ -161,7 +162,9 @@ export function Mur({ pieces, etape, vue: vueInitiale, tri: triInitial, aujourdh
       ) : (
         // Même ordre que le tableau : la dernière séance d'abord, dans l'ordre des photos.
         <div className="rv-cartons">
-          {parJour(montres).flatMap((g) => g.pieces.map((p) => <Carte key={p.id} p={p} />))}
+          {montres.map((p) => (
+            <Carte key={p.id} p={p} />
+          ))}
         </div>
       )}
     </>

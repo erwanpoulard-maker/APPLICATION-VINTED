@@ -154,7 +154,6 @@ export function MeasuresSheet({ rows: initialRows, guides = null }: { rows: Meas
                               data-measure
                               inputMode="decimal"
                               autoComplete="off"
-                              placeholder="0"
                               aria-label={`${f.label} de ${designer({ numero: r.numero, titre: r.title })}, en cm`}
                               value={draft[r.id]?.[f.key] ?? ""}
                               onChange={(e) => {

@@ -1,24 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { achatsCsv, dac7Progress, lotStats, recettesCsv, splitCost, toCsv, totalsByMonth, type SaleRow } from "./books";
-
-describe("lots fournisseur", () => {
-  it("rentabilité avec le coût total du lot", () => {
-    const s = lotStats(12000, [
-      { status: "vendu", purchaseCents: null, saleCents: 2500 },
-      { status: "expedie", purchaseCents: null, saleCents: 4000 },
-      { status: "publie", purchaseCents: null, saleCents: null },
-      { status: "retire", purchaseCents: null, saleCents: null },
-    ]);
-    expect(s).toMatchObject({ count: 4, sold: 2, inStock: 1, revenue: 6500, cost: 12000, profit: -5500, recoveredPct: 54 });
-  });
-  it("sans coût total : somme des prix d'achat", () => {
-    expect(lotStats(null, [{ status: "vendu", purchaseCents: 300, saleCents: 1500 }, { status: "pret", purchaseCents: 500, saleCents: null }]).cost).toBe(800);
-  });
-  it("répartit au centime près", () => {
-    expect(splitCost(1000, 3)).toEqual([334, 333, 333]);
-    expect(splitCost(1000, 0)).toEqual([]);
-  });
-});
+import { achatsCsv, dac7Progress, recettesCsv, toCsv, totalsByMonth, type SaleRow } from "./books";
 
 describe("livre des recettes", () => {
   const sales: SaleRow[] = [

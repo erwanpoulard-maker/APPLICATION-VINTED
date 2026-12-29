@@ -9,17 +9,15 @@ import { Vignette } from "@/components/revers/photo";
 import { Vendu } from "@/components/revers/vendu";
 import { Trait } from "@/components/ui/icons";
 import { dire } from "@/components/ui/toast";
-import { cleNumero, comparerNumeros, numerosEnDouble, proposerNumero } from "@/lib/domain/numero";
+import { cleNumero, numerosEnDouble, proposerNumero } from "@/lib/domain/numero";
 import { direManque } from "@/lib/revers/etapes";
-import { direJour, parJour } from "@/lib/revers/jours";
+import { direJour, ranger, type Tri } from "@/lib/revers/jours";
 import { etiquette, type Piece } from "@/lib/revers/piece";
 import { resteAilleurs } from "@/lib/revers/questions";
 import { plural } from "@/lib/text/plural";
 import { saisir } from "./saisie-actions";
 import { moveItem } from "./status-actions";
 import { useSupprimer } from "./supprimer";
-
-export type Tri = "jour" | "numero";
 
 type Tape = { valeur: string | null; avant: string | null };
 
@@ -88,12 +86,7 @@ export function Tableau({
   const numeros = useNumeros(toutes, apres);
   const { supprimer, enCours } = useSupprimer();
   const [vend, setVend] = useState<Piece | null>(null);
-  const groupes = useMemo(() => {
-    if (tri === "jour") return parJour(pieces);
-    const n = (p: Piece) => p.numero ?? "";
-    // Les articles sans numéro restent à la fin, les plus récents d'abord.
-    return [{ jour: null, pieces: [...pieces].sort((a, b) => (n(a) && n(b) ? comparerNumeros(n(a), n(b)) : n(a) ? -1 : n(b) ? 1 : b.n - a.n)) }];
-  }, [pieces, tri]);
+  const groupes = useMemo(() => ranger(pieces, tri), [pieces, tri]);
 
   return (
     <div className="rv-liste rv-saisie-directe">
