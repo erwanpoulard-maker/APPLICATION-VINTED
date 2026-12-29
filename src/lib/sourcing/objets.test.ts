@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { classer, etapeDe, type EnCours, type Exemplaire, type Objet } from "./objets";
 
-const exemplaire = (x: Partial<Exemplaire> = {}): Exemplaire => ({ id: "i", code: "A-0001", titre: "Manteau", statut: "brouillon", prixCents: 2500, photos: [{ id: "p", url: null, aRefaire: true }], manque: [], lienVinted: null, ...x });
+const exemplaire = (x: Partial<Exemplaire> = {}): Exemplaire => ({ id: "i", code: "A-0001", titre: "Manteau", statut: "brouillon", prixCents: 2500, photos: [{ id: "p", url: null, fond: "a_refaire" }], manque: [], lienVinted: null, ...x });
 const base: Parameters<typeof etapeDe>[0] = {
   stock: { etat: "en_stock", suivi: true, verifieLe: null, depuis: null, probleme: null, choix: null },
   exemplaire: null, laisse: false, enMain: 0, commandes: 0, vendu: null, dejaVendus: 0,

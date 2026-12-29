@@ -12,6 +12,7 @@ import { ETAPES, etapeDe, gesteDe } from "@/lib/sourcing/objets";
 import { dossierDe, objetsEnCours, STOCK_NOT_READY } from "@/lib/sourcing/store";
 import { STATE_LABEL } from "@/lib/stock/evaluate";
 import { ago } from "@/lib/text/ago";
+import { plural } from "@/lib/text/plural";
 import { ALaMain } from "../../a-la-main";
 import { EnvoiGemini } from "../../envoi-gemini";
 import { LancerEtude } from "../../etude";
@@ -44,7 +45,7 @@ async function Fiche({ params }: { params: PageProps<"/recherche/objet/[id]">["p
   const e = o.exemplaire;
   const etude = dossierDe(ligne, parametres);
   const vu = ago(o.stock.verifieLe, now);
-  const aRefaire = (e?.photos ?? []).flatMap((p, i) => (p.aRefaire ? [{ id: p.id, nom: `Photo ${i + 1}`, source: "photo" as const }] : []));
+  const aRefaire = (e?.photos ?? []).flatMap((p, i) => (p.fond === "a_refaire" ? [{ id: p.id, nom: `Photo ${i + 1}`, source: "photo" as const }] : []));
 
   return (
     <>
@@ -90,6 +91,11 @@ async function Fiche({ params }: { params: PageProps<"/recherche/objet/[id]">["p
           ) : pris ? (
             <div className="ds-maintenant" data-etape={etape}>
               <h2>{ETAPES[etape]}</h2>
+              {e && etape === "vinted" ? (
+                <p className="ds-note">
+                  {[e.prixCents != null ? prix(e.prixCents) : null, plural(e.photos.length, "photo(s)")].filter(Boolean).join(", ")}, titre et description écrits. <Link href={`/articles/${e.code}`}>Relire l’annonce</Link>
+                </p>
+              ) : null}
               <Prochain g={gesteDe(o, dressing)} />
             </div>
           ) : null}
@@ -117,25 +123,29 @@ async function Fiche({ params }: { params: PageProps<"/recherche/objet/[id]">["p
                 <li key={p.id}>
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   {p.url ? <img src={p.url} alt={`Votre photo ${i + 1}`} loading="lazy" /> : null}
-                  {p.aRefaire ? null : <span>Fond refait ou preuve</span>}
+                  {p.fond === "a_refaire" ? null : <span>{p.fond === "refait" ? "Fond refait" : "Gardée telle quelle"}</span>}
                 </li>
               ))}
             </ul>
           ) : null}
           <VosPhotos id={o.id} itemId={e?.id ?? null} photos={e?.photos.length ?? 0} suivant={o.dejaVendus > 0} refusees={[...readCaptures(ligne.captures), ...readGemini(ligne.captures)].map((c) => c.sha)} />
-          {aRefaire.length ? (
+          {e?.photos.length ? (
             <div className="mt-5 grid gap-2">
-              <EnvoiGemini objets={aRefaire} prompt={parametres.prompt} libelle="Refaire le fond avec Gemini" variante="secondary" aLaMain={null} />
-              <p className="ds-note">Vos photos, votre prompt. Vendia garde l’image seulement si l’objet est resté le même, et votre original n’est jamais perdu.</p>
-              <details>
-                <summary className="rv-lien">Le faire à la main</summary>
-                {aRefaire.map((p) => (
-                  <div key={p.id}>
-                    <h3 className="m-0 mt-4 text-base font-bold">{p.nom}</h3>
-                    <ALaMain objet={p} prompt={parametres.prompt} />
-                  </div>
-                ))}
-              </details>
+              <EnvoiGemini objets={aRefaire} prompt={parametres.prompt} libelle="Refaire le fond avec Gemini" variante="secondary" aLaMain={null} pour={e.photos.map((p) => p.id)} />
+              {aRefaire.length ? (
+                <>
+                  <p className="ds-note">Vos photos, votre prompt. Vendia garde l’image seulement si l’objet est resté le même, et votre original n’est jamais perdu.</p>
+                  <details>
+                    <summary className="rv-lien">Le faire à la main</summary>
+                    {aRefaire.map((p) => (
+                      <div key={p.id}>
+                        <h3 className="m-0 mt-4 text-base font-bold">{p.nom}</h3>
+                        <ALaMain objet={p} prompt={parametres.prompt} />
+                      </div>
+                    ))}
+                  </details>
+                </>
+              ) : null}
             </div>
           ) : null}
         </section>
@@ -179,7 +189,7 @@ async function Fiche({ params }: { params: PageProps<"/recherche/objet/[id]">["p
         <section>
           <CardTitle aside="aperçu, jamais mis dans l’annonce">Image de Gemini</CardTitle>
           <div className="grid gap-4">
-            <EnvoiGemini objets={[{ id: o.id, nom: o.nom }]} prompt={parametres.prompt} libelle={o.image ? "En demander une autre" : "Envoyer la photo Temu à Gemini"} variante="secondary" aLaMain={null} />
+            <EnvoiGemini objets={[{ id: o.id, nom: o.nom }]} prompt={parametres.prompt} libelle={o.image ? "En demander une autre" : "Envoyer la photo Temu à Gemini"} variante="secondary" aLaMain={null} pour={[o.id]} />
             <details>
               <summary className="rv-lien">Le faire à la main</summary>
               <ALaMain objet={{ id: o.id, nom: o.nom }} prompt={parametres.prompt} />

@@ -19,13 +19,13 @@ export interface AEnvoyer {
 const PAR_ENVOI = 10;
 
 const PAUSES: Record<string, string> = {
-  connexion: "Gemini vous demande de vous connecter. Faites-le dans son onglet, puis touchez « Continuer ».",
-  illisible: "La page de Gemini a changé, Vendia ne trouve plus où coller. Faites-le à la main pour l’instant.",
-  photo: "La photo n’a pas pu être lue.",
-  prompt: "Votre prompt n’a pas pu être écrit dans Gemini.",
-  sans_image: "Gemini a répondu sans image. Réessayez, ou changez votre prompt.",
+  connexion: "Gemini vous demande de vous connecter. Faites-le dans son onglet, puis touchez « Réessayer ».",
+  illisible: "Vendia ne reconnaît pas la page de Gemini. Regardez son onglet : s’il vous demande quelque chose, faites-le, puis touchez « Réessayer ».",
+  photo: "Gemini n’a pas pris la photo. Touchez « Réessayer » dans son onglet.",
+  prompt: "Gemini n’a pas pris votre prompt. Touchez « Réessayer » dans son onglet.",
+  sans_image: "Gemini a répondu sans image : lisez sa réponse dans son onglet. Pour changer votre prompt, arrêtez, puis renvoyez.",
   lent: "Gemini met plus de temps que d’habitude. Regardez son onglet.",
-  vendia: "L’image n’a pas pu être rangée dans Vendia.",
+  vendia: "L’image n’a pas pu être rangée dans Vendia. Touchez « Réessayer » dans l’onglet de Gemini.",
 };
 
 function Suivi({ envoi, vif, arreter }: { envoi: Envoi; vif: boolean; arreter: () => void }) {
@@ -70,17 +70,20 @@ function Suivi({ envoi, vif, arreter }: { envoi: Envoi; vif: boolean; arreter: (
  * « Envoyer à Gemini » : un onglet Gemini s'ouvre devant vous, sur votre compte. La vraie photo et votre prompt
  * y sont collés, et l'image créée revient se ranger ici. Rien d'autre n'est envoyé.
  */
-export function EnvoiGemini({ objets, prompt, libelle = "Envoyer à Gemini", variante = "primary", aLaMain = "/recherche/prompt#a-la-main" }: {
+export function EnvoiGemini({ objets, prompt, libelle = "Envoyer à Gemini", variante = "primary", aLaMain = "/recherche/prompt#a-la-main", pour }: {
   objets: AEnvoyer[];
   prompt: string;
   libelle?: string;
   variante?: "primary" | "secondary";
   /** Où le faire soi-même quand l'extension n'est pas là ; null : c'est déjà juste en dessous. */
   aLaMain?: string | null;
+  /** Ne raconter que l'envoi de ceux-là, quand la page a deux boutons. */
+  pour?: string[];
 }) {
   const router = useRouter();
   const ext = useExtension();
   const { session, montree, vif, lancer, arreter } = useEnvoi();
+  const racontee = montree && (!pour || montree.objets.some((o) => pour.includes(o.id))) ? montree : null;
   const [erreur, setErreur] = useState<string | null>(null);
   const lot = objets.slice(0, PAR_ENVOI);
 
@@ -104,11 +107,11 @@ export function EnvoiGemini({ objets, prompt, libelle = "Envoyer à Gemini", var
   return (
     <>
       {!lot.length || vif ? null : !prompt.trim() ? (
-        <ButtonLink href="/recherche/prompt" variant={variante}>
+        <ButtonLink className="w-fit" href="/recherche/prompt" variant={variante}>
           Écrire mon prompt
         </ButtonLink>
       ) : ext.kind === "ok" || ext.kind === "checking" ? (
-        <Button variant={variante} disabled={ext.kind === "checking"} onClick={() => void envoyer()}>
+        <Button className="w-fit" variant={variante} disabled={ext.kind === "checking"} onClick={() => void envoyer()}>
           {libelle}
           {objets.length > 1 ? ` (${objets.length > lot.length ? `${lot.length} sur ${objets.length}` : lot.length})` : ""}
         </Button>
@@ -122,7 +125,7 @@ export function EnvoiGemini({ objets, prompt, libelle = "Envoyer à Gemini", var
           ) : null}
         </div>
       )}
-      {montree ? <Suivi envoi={montree} vif={vif} arreter={arreter} /> : null}
+      {racontee ? <Suivi envoi={racontee} vif={vif} arreter={arreter} /> : null}
       {erreur ? (
         <p role="alert" className="ds-note text-danger">
           {erreur}

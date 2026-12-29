@@ -14,10 +14,10 @@ import { meilleursDe } from "./actions";
 import { etudier } from "./etude";
 
 const PAUSES: Record<string, string> = {
-  verification: "Temu vous demande une vérification. Faites-la dans son onglet, puis touchez « Continuer ». Vendia ne la fait jamais à votre place.",
-  connexion: "Temu vous demande de vous connecter. Faites-le dans son onglet, puis touchez « Continuer ».",
-  ailleurs: "L’onglet de Temu est parti sur une autre page.",
-  vide: "Temu ne montre aucun objet pour ces mots.",
+  verification: "Temu vous demande une vérification. Faites-la dans son onglet : la recherche continue ensuite toute seule. Vendia ne la fait jamais à votre place.",
+  connexion: "Temu vous demande de vous connecter. Faites-le dans son onglet : la recherche continue ensuite.",
+  ailleurs: "L’onglet de Temu est parti sur une autre page. Touchez « Continuer » dans cet onglet.",
+  vide: "Temu ne montre aucun objet pour ces mots. Regardez son onglet, ou arrêtez et essayez d’autres mots.",
 };
 const PAR_LOT = 200;
 const PAR_TRI = 20;
@@ -137,7 +137,10 @@ export function Recherche({ idees, aTrier, onTrouves }: { idees: { pour: string;
         ia += t.iaCents;
         if (t.tries) router.refresh();
       }
-      if (trouves.length) setBilan(ajoutes ? `${ajoutes > 1 ? `${ajoutes} nouveaux objets rangés` : "Un nouvel objet rangé"} ci-dessous.` : "Vous aviez déjà tous ces objets. Leurs prix sont à jour.");
+      if (trouves.length) {
+        const coupee = recherche?.raison === "onglet" ? "L’onglet de Temu a été fermé avant la fin. " : "";
+        setBilan(coupee + (ajoutes ? `${ajoutes > 1 ? `${ajoutes} nouveaux objets rangés` : "Un nouvel objet rangé"} ci-dessous.` : "Vous aviez déjà tous ces objets. Leurs prix sont à jour."));
+      }
       const s = suite.current;
       if (!s || !recherche || recherche.etat === "pause") return;
       suite.current = null;
@@ -243,7 +246,7 @@ export function Recherche({ idees, aTrier, onTrouves }: { idees: { pour: string;
       ) : (
         <BesoinExtension ext={ext} geste="La recherche sur Temu" ici="Ici, vous pouvez trier et choisir." />
       )}
-      {montree && !travail ? <Avancee chasse={montree} vif={vif} arreter={arreter} /> : null}
+      {montree && !travail && (vif || !bilan) ? <Avancee chasse={montree} vif={vif} arreter={arreter} /> : null}
       {travail ? (
         <p className="ds-suivi" role="status">
           <span className="rv-tourne" />

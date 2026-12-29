@@ -39,7 +39,7 @@ export interface Exemplaire {
   titre: string | null;
   statut: ItemStatus;
   prixCents: number | null;
-  photos: { id: string; url: string | null; aRefaire: boolean }[];
+  photos: { id: string; url: string | null; fond: "a_refaire" | "refait" | "preuve" }[];
   /** Ce qu'il manque pour l'envoyer vers Vinted (vide : prêt). */
   manque: string[];
   lienVinted: string | null;

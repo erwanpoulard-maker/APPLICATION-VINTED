@@ -28,7 +28,7 @@ type Plan = {
   retryMark: (p: { id: string; hours?: number }, now: number, delay: number) => number;
   everyMs: (p: object) => number;
   mayRead: (s: { lastTemuAt?: number; reads?: number[]; slowUntil?: number }, limits: { spacingMs: number; hourlyCap: number }, now: number) => boolean;
-  late: (p: { checkedAt?: string | null; hours?: number }, now: number) => boolean;
+  late: (p: { id?: string; checkedAt?: string | null; hours?: number }, now: number) => boolean;
 };
 
 const P = load<Parse>("temu-parse.js", "VendiaTemuParse");

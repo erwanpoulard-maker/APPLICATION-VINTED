@@ -34,12 +34,12 @@ function client() {
 
 function friendly(error: unknown): never {
   if (error instanceof SourcingError) throw error;
-  if (error instanceof Anthropic.APIConnectionTimeoutError) throw new SourcingError("La recherche a pris trop de temps. Essayez avec des mots plus précis.");
+  if (error instanceof Anthropic.APIConnectionTimeoutError) throw new SourcingError("L’IA a mis trop de temps à répondre, réessayez.");
   if (error instanceof Anthropic.AuthenticationError) throw new SourcingError("La clé de l’IA est refusée : vérifiez-la dans Vercel.");
   if (error instanceof Anthropic.RateLimitError) throw new SourcingError("L’IA est saturée pour l’instant, réessayez dans une minute.");
   if (error instanceof Anthropic.APIError) throw new SourcingError(`L’IA a répondu une erreur (${error.status ?? "?"}), réessayez.`);
   console.error("dropshipping:", error);
-  throw new SourcingError("La recherche n’a pas abouti, réessayez.");
+  throw new SourcingError("L’IA n’a pas rendu une réponse utilisable, réessayez.");
 }
 
 export interface Photo {

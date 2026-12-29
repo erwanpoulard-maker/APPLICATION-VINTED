@@ -208,7 +208,7 @@ export async function objetsEnCours(id?: string): Promise<{ objets: EnCours[]; l
           titre: a.title,
           statut: a.status as ItemStatus,
           prixCents: a.current_price_cents,
-          photos: liste.map((p) => ({ id: p.id, url: urls.get(vignetteDe(p) ?? "") ?? null, aRefaire: !VUES_PREUVE.has(p.view ?? "") && !hasGeminiBackground(p.retouch) })),
+          photos: liste.map((p) => ({ id: p.id, url: urls.get(vignetteDe(p) ?? "") ?? null, fond: VUES_PREUVE.has(p.view ?? "") ? "preuve" : hasGeminiBackground(p.retouch) ? "refait" : "a_refaire" })),
           manque: missingForPublish({
             title: a.title, priceCents: a.current_price_cents, photoCount: liste.length, categoryKey: cle,
             condition: a.condition, sizeLabel: a.size_label, needsSize: cat ? sizesFor(cat.key).length > 1 : false,

@@ -47,6 +47,10 @@ const BRANDS = [
   "yves saint laurent", "ysl", "celine", "givenchy", "off-white", "supreme", "stussy", "corteiz", "trapstar", "essentials fear of god",
   "apple", "airpods", "iphone", "samsung", "dyson", "stanley", "owala", "labubu", "pop mart", "pokémon", "pokemon", "disney",
   "lego", "rolex", "cartier", "pandora", "swarovski", "ray-ban", "rayban", "oakley", "michael kors", "longchamp", "ugg", "crocs",
+  "zara", "jacquemus", "sézane", "sezane", "canada goose", "arc'teryx", "arcteryx", "patagonia", "timberland", "birkenstock",
+  "lululemon", "skims", "loro piana", "max mara", "miu miu", "bottega veneta", "loewe", "armani", "goyard", "vivienne westwood",
+  "chrome hearts", "ed hardy", "von dutch", "c.p. company", "cp company", "palm angels", "amiri", "salomon", "hoka", "under armour",
+  "dr. martens", "doc martens", "barbour", "fred perry",
 ];
 
 export function brandRisk(title: string): string | null {
