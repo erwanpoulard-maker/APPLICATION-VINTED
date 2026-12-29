@@ -55,7 +55,7 @@
   .ds-prix { display: grid; gap: 2px; line-height: 1.35; }
   .ds-prix p { margin: 0; }
   .ds-prix b { font-size: 21px; letter-spacing: -.02em; }
-  .ds-prix small { display: block; font-size: 15px; font-weight: 500; color: var(--color-subtle); }
+  .ds-prix small { display: block; text-wrap: balance; font-size: 15px; font-weight: 500; color: var(--color-subtle); }
   .ds-reste { margin-top: 6px !important; font-weight: 700; }
   .ds-reste[data-perte], .ds-dossier td[data-perte] { color: var(--color-danger); }
 
@@ -189,9 +189,13 @@
     .ds-objet .ds-boutons .rv-btn { flex: 1; padding: 0 10px 0 14px; }
     .ds-rang { grid-template-columns: 72px minmax(0, 1fr); align-items: start; gap: 12px 16px; }
     .ds-rang .ds-suite { grid-column: 1 / -1; justify-items: stretch; }
-    .ds-rang .ds-suite .rv-btn:not(.rv-nu) { flex: 1; }
-    .ds-commande label:nth-of-type(2) { flex: 1; }
-    .ds-commande label:nth-of-type(2) input { width: 100%; }
+    .ds-suite .rv-btn:not(.rv-nu) { flex: 1; }
+    .ds-commande label:is(:only-of-type, :nth-of-type(2)) { flex: 1; min-width: 0; }
+    .ds-commande label:is(:only-of-type, :nth-of-type(2)) input { width: 100%; }
+    .ds-commande:has(label:nth-of-type(2)) .rv-btn, .ds-suite .ds-commande:has(label:nth-of-type(2)) .rv-btn { flex: 1 0 100%; }
+    .ds-barre { gap: 6px 20px; padding-block: 12px; }
+    .ds-barre > p:first-child { flex: 1 0 100%; }
+    .ds-barre .ds-note:not([role]) { display: none; }
     .ds-fiche, .ds-stock { grid-template-columns: minmax(0, 1fr); }
     .ds-images { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
     .ds-maintenant { padding: 18px 16px; }

@@ -73,7 +73,7 @@ function Carte({ o, vue, choisir }: { o: Objet; vue: Vue; choisir: (o: Objet, s:
       </h3>
       <Prix o={o} />
       <p className="ds-note">
-        {[o.ventes, o.note != null ? `noté ${String(o.note).replace(".", ",")} sur 5` : null].filter(Boolean).join(", ") || "Pas encore de ventes affichées"}
+        {[o.ventes, o.note != null ? `noté ${String(o.note).replace(".", ",")}/5` : null].filter(Boolean).join(", ") || "Pas encore de ventes affichées"}
       </p>
       {o.interdit ? <p className="ds-interdit">{o.raison ?? "Interdit sur Vinted."}</p> : null}
       <div className="ds-boutons">

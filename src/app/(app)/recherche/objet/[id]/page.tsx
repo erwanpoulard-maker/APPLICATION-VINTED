@@ -1,7 +1,6 @@
 import { Suspense } from "react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ButtonLink } from "@/components/ui/button";
 import { CardTitle } from "@/components/ui/card";
 import { Chiffres } from "@/components/ui/chiffres";
 import { Skeleton } from "@/components/ui/empty-state";
@@ -46,6 +45,17 @@ async function Fiche({ params }: { params: PageProps<"/recherche/objet/[id]">["p
   const etude = dossierDe(ligne, parametres);
   const vu = ago(o.stock.verifieLe, now);
   const aRefaire = (e?.photos ?? []).flatMap((p, i) => (p.fond === "a_refaire" ? [{ id: p.id, nom: `Photo ${i + 1}`, source: "photo" as const }] : []));
+
+  // Avant de le prendre, c'est l'avis qui aide à décider : il est en haut. Ensuite, il passe en bas de page.
+  const avis = (
+    <section>
+      <CardTitle>L’avis de l’équipe</CardTitle>
+      <div className="grid gap-5">
+        {etude ? <Dossier dossier={etude.dossier} jugement={etude.jugement} /> : <p className="ds-note">Sourceur, analyste prix, contrôleur et contre-expert cherchent les vrais prix en France, avec un lien pour chaque chiffre.</p>}
+        <LancerEtude id={o.id} dejaFaite={!!etude} />
+      </div>
+    </section>
+  );
 
   return (
     <>
@@ -111,6 +121,7 @@ async function Fiche({ params }: { params: PageProps<"/recherche/objet/[id]">["p
               </a>
             ) : null}
           </div>
+          {pris ? null : <div className="mt-4">{avis}</div>}
         </div>
       </article>
 
@@ -131,7 +142,7 @@ async function Fiche({ params }: { params: PageProps<"/recherche/objet/[id]">["p
           <VosPhotos id={o.id} itemId={e?.id ?? null} photos={e?.photos.length ?? 0} suivant={o.dejaVendus > 0} refusees={[...readCaptures(ligne.captures), ...readGemini(ligne.captures)].map((c) => c.sha)} />
           {e?.photos.length ? (
             <div className="mt-5 grid gap-2">
-              <EnvoiGemini objets={aRefaire} prompt={parametres.prompt} libelle="Refaire le fond avec Gemini" variante="secondary" aLaMain={null} pour={e.photos.map((p) => p.id)} />
+              <EnvoiGemini objets={aRefaire} prompt={parametres.prompt} libelle="Refaire le fond avec Gemini" geste="Refaire le fond avec Gemini" variante="secondary" aLaMain={null} pour={e.photos.map((p) => p.id)} />
               {aRefaire.length ? (
                 <>
                   <p className="ds-note">Vos photos, votre prompt. Vendia garde l’image seulement si l’objet est resté le même, et votre original n’est jamais perdu.</p>
@@ -198,13 +209,7 @@ async function Fiche({ params }: { params: PageProps<"/recherche/objet/[id]">["p
         </section>
       ) : null}
 
-      <section>
-        <CardTitle>L’avis de l’équipe</CardTitle>
-        <div className="grid gap-5">
-          {etude ? <Dossier dossier={etude.dossier} jugement={etude.jugement} /> : <p className="ds-note">Sourceur, analyste prix, contrôleur et contre-expert cherchent les vrais prix en France, avec un lien pour chaque chiffre.</p>}
-          <LancerEtude id={o.id} dejaFaite={!!etude} />
-        </div>
-      </section>
+      {pris ? avis : null}
 
       <div className="ds-apart">
         {pris ? (
@@ -213,9 +218,9 @@ async function Fiche({ params }: { params: PageProps<"/recherche/objet/[id]">["p
           </ChangerChoix>
         ) : null}
         <Effacer id={o.id} />
-        <ButtonLink href="/recherche/mise-en-vente" variant="ghost">
-          Retour à la mise en vente
-        </ButtonLink>
+        <Link href={pris ? "/recherche/mise-en-vente" : "/recherche"} className="rv-lien">
+          {pris ? "Retour à la mise en vente" : "Retour aux objets"}
+        </Link>
       </div>
     </>
   );

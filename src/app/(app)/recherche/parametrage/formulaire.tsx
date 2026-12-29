@@ -89,17 +89,18 @@ export function Formulaire({ v, source }: { v: Valeurs; source: string }) {
             ))}
           </select>
         </label>
+        <p className="ds-note">Elle tourne dans Chrome, sur votre PC, même quand sa fenêtre est fermée.</p>
         <label className="ds-coche">
           <input type="checkbox" name="alerteArret" defaultChecked={v.alerteArret} />
           <span>
             Me prévenir quand la surveillance s’arrête
-            <small>PC éteint, Chrome fermé, ou Temu qui demande quelque chose.</small>
+            <small>PC éteint ou en veille, ou Temu qui demande quelque chose.</small>
           </span>
         </label>
         <label className="ds-coche">
           <input type="checkbox" name="eveil" defaultChecked={v.eveil} />
           <span>
-            Garder le PC éveillé tant que Chrome est ouvert
+            Empêcher le PC de se mettre en veille
             <small>L’écran peut s’éteindre. Le PC consomme un peu plus.</small>
           </span>
         </label>

@@ -244,7 +244,7 @@ const court = (v: unknown, max: number) => (typeof v === "string" ? v.replace(/\
 
 function garde(titre: string, risque: string, raison: string | null) {
   const marque = brandRisk(titre);
-  return marque ? { risk_level: "interdit", risk_note: `Cite la marque « ${marque} » : sur Temu c’est une copie, interdite sur Vinted.` } : { risk_level: risque, risk_note: raison };
+  return marque ? { risk_level: "interdit", risk_note: `Cite la marque «\u00a0${marque}\u00a0»\u00a0: sur Temu c’est une copie, interdite sur Vinted.` } : { risk_level: risque, risk_note: raison };
 }
 
 /** Objets Temu tels que l'extension les envoie. Rien n'est cru sur parole. */
