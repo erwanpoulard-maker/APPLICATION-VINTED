@@ -1,13 +1,18 @@
-// Vendia · suivi du stock Temu, en arrière-plan.
+// Vendia · l'arrière-plan : la recherche de vêtements sur Temu (chasse.js) et l'envoi à votre Gemini (envoi.js),
+// que vous lancez dans Vendia, et le suivi du stock Temu.
+//
+// --- Suivi du stock ---
 // Seulement pour les produits que VOUS suivez dans Vendia (« Suivi du stock ») : tant que Chrome est
 // ouvert, elle relit leur page Temu toutes les quelques heures (6 h par défaut), comme si vous l'ouvriez,
 // note la disponibilité de chaque taille et prévient Vendia, qui vous alerte quand ça change.
 // Elle n'achète rien, ne clique sur rien, et ne fait rien sur Vinted. Si Temu demande une vérification
 // (robot, connexion), elle s'arrête et vous prévient : la vérification, c'est vous qui la faites.
-importScripts("temu-parse.js", "stock-plan.js");
+importScripts("temu-parse.js", "stock-plan.js", "chasse.js", "envoi.js");
 
 const P = self.VendiaTemuParse;
 const Plan = self.VendiaStockPlan;
+const Chasse = self.VendiaChasse;
+const Envoi = self.VendiaEnvoi;
 const APPS = ["https://application-vinted.vercel.app", "http://localhost:3000"];
 const KEY = "pliStock";
 const TABS = "pliStockTabs";
@@ -391,8 +396,266 @@ async function onAppOrigin(msg) {
   return { ok: true };
 }
 
+// --- Recherche de vêtements lancée depuis Vendia (chasse.js, temu-chasse.js) ---
+
+// Une file à part : une vérification de stock en cours ne retarde jamais votre recherche.
+let huntChain = Promise.resolve();
+const inHunt = (fn) => {
+  const run = huntChain.then(fn, fn);
+  huntChain = run.catch(() => {});
+  return run;
+};
+const readHunt = () => chrome.storage.local.get(Chasse.STATE).then((x) => x[Chasse.STATE] || null);
+const saveHunt = (s) => chrome.storage.local.set({ [Chasse.STATE]: s });
+const isHuntTab = (s, sender) => !!s && sender.tab != null && sender.tab.id === s.tabId;
+
+async function keepProducts(raw) {
+  const { [Chasse.KEPT]: list = [] } = await chrome.storage.local.get(Chasse.KEPT);
+  const r = Chasse.merge(Array.isArray(list) ? list : [], Chasse.clean(raw));
+  await chrome.storage.local.set({ [Chasse.KEPT]: r.list });
+  return { added: r.added, total: r.list.length };
+}
+
+/** Vendia a rangé ces articles : on les efface d'ici (tous, si aucun numéro n'est donné). */
+async function forgetProducts(ids) {
+  if (!Array.isArray(ids)) return chrome.storage.local.remove(Chasse.KEPT);
+  const gone = new Set(ids.map(String));
+  const { [Chasse.KEPT]: list = [] } = await chrome.storage.local.get(Chasse.KEPT);
+  return chrome.storage.local.set({ [Chasse.KEPT]: list.filter((p) => !gone.has(p.id)) });
+}
+
+/** Le Vendia qui demande : le site en ligne, ou la version d'essai de ce PC. Rien d'autre. */
+const appOf = (sender) => {
+  const origin = sender.url ? new URL(sender.url).origin : "";
+  return APPS.includes(origin) ? origin : null;
+};
+/** Un onglet ouvert devant vous, juste à côté de Vendia. */
+function openBeside(from, url) {
+  return chrome.tabs.create({ url, active: true, ...(from.windowId != null ? { windowId: from.windowId, index: from.index + 1 } : {}) });
+}
+/** Retour à Vendia, puis l'onglet ouvert pour vous se referme. */
+async function backToVendia(s, page) {
+  const tab = s.retour != null ? await chrome.tabs.update(s.retour, { active: true }).catch(() => null) : null;
+  if (!tab) await chrome.tabs.create({ url: s.origin + page }).catch(() => null);
+  if (s.tabId != null) await chrome.tabs.remove(s.tabId).catch(() => {});
+}
+
+async function startHunt(msg, sender) {
+  const origin = appOf(sender);
+  if (!origin) return { error: "origine" };
+  const before = await readHunt();
+  const s = Chasse.create(msg.recherches, origin, Date.now());
+  if (!s) return { error: "vide" };
+  if (Chasse.active(before) && before.tabId != null) {
+    // D'abord marquée finie : la fermeture de l'ancien onglet ne doit rien changer à la nouvelle.
+    await saveHunt(Chasse.stop(before, "vous", Date.now()));
+    await chrome.tabs.remove(before.tabId).catch(() => {});
+  }
+  const from = sender.tab || {};
+  const tab = await openBeside(from, Chasse.searchUrl(s.recherches[0].mots));
+  const next = { ...s, tabId: tab.id, retour: from.id ?? null };
+  await saveHunt(next);
+  return { chasse: Chasse.view(next) };
+}
+
+/** Une page Temu vient de s'ouvrir : est-ce l'onglet de la recherche ? */
+async function huntHello(sender) {
+  const s = await readHunt();
+  if (!Chasse.active(s) || !isHuntTab(s, sender)) return { active: false };
+  return { active: true, pauseSec: Chasse.PAUSE_SEC, chasse: Chasse.view(s) };
+}
+
+async function huntPage(msg, sender) {
+  const s = await readHunt();
+  if (!Chasse.active(s) || !isHuntTab(s, sender)) return { active: false };
+  const kept = msg.probleme ? { added: 0 } : await keepProducts(msg.products);
+  const next = Chasse.read(s, msg, kept.added, Date.now());
+  if (next !== s) await saveHunt(next);
+  return { active: true, chasse: Chasse.view(next) };
+}
+
+async function huntNext(msg, sender) {
+  const s = await readHunt();
+  if (!Chasse.active(s) || !isHuntTab(s, sender)) return { active: false };
+  const next = Chasse.next(s, msg.i, Date.now());
+  if (next === s) return { active: true, chasse: Chasse.view(s) };
+  await saveHunt(next);
+  if (next.etat === "finie") await backToVendia(next, "/recherche");
+  else await chrome.tabs.update(next.tabId, { url: Chasse.searchUrl(next.recherches[next.i].mots) }).catch(() => {});
+  return { active: next.etat !== "finie", chasse: Chasse.view(next) };
+}
+
+/** « Continuer » : la page de la recherche en cours se rouvre. */
+async function huntAgain(sender) {
+  const s = await readHunt();
+  if (!Chasse.active(s) || !isHuntTab(s, sender)) return { active: false };
+  await chrome.tabs.update(s.tabId, { url: Chasse.searchUrl(s.recherches[s.i].mots) }).catch(() => {});
+  return { active: true, chasse: Chasse.view(s) };
+}
+
+async function stopHunt() {
+  const s = await readHunt();
+  if (!Chasse.active(s)) return { chasse: Chasse.view(s) };
+  const next = Chasse.stop(s, "vous", Date.now());
+  await saveHunt(next);
+  await backToVendia(next, "/recherche");
+  return { chasse: Chasse.view(next) };
+}
+
+// --- Envoi à votre Gemini, lancé depuis Vendia (envoi.js, gemini-envoi.js) ---
+
+let sendChain = Promise.resolve();
+const inSend = (fn) => {
+  const run = sendChain.then(fn, fn);
+  sendChain = run.catch(() => {});
+  return run;
+};
+const readSend = () => chrome.storage.local.get(Envoi.STATE).then((x) => x[Envoi.STATE] || null);
+const saveSend = (s) => chrome.storage.local.set({ [Envoi.STATE]: s });
+/** L'envoi en cours, seulement pour l'onglet Gemini que Vendia a ouvert. */
+async function mySend(sender) {
+  const s = await readSend();
+  return Envoi.active(s) && sender.tab != null && sender.tab.id === s.tabId ? s : null;
+}
+
+/** La vraie photo de l'objet, lue dans Vendia avec votre connexion. */
+async function objectPhoto(origin, id) {
+  const res = await fetch(`${origin}/api/recherche/photo?id=${encodeURIComponent(id)}`, { credentials: "include", redirect: "manual", cache: "no-store" }).catch(() => null);
+  const type = res && res.ok ? res.headers.get("content-type") || "" : "";
+  if (!type.startsWith("image/")) return null;
+  const bytes = new Uint8Array(await res.arrayBuffer());
+  let raw = "";
+  for (let k = 0; k < bytes.length; k += 0x8000) raw += String.fromCharCode(...bytes.subarray(k, k + 0x8000));
+  return `data:${type};base64,${btoa(raw)}`;
+}
+
+async function startSend(msg, sender) {
+  const origin = appOf(sender);
+  if (!origin) return { error: "origine" };
+  const before = await readSend();
+  const s = Envoi.create(msg.objets, msg.prompt, origin, Date.now());
+  if (!s) return { error: "vide" };
+  if (Envoi.active(before) && before.tabId != null) {
+    await saveSend(Envoi.stop(before, "vous", Date.now()));
+    await chrome.tabs.remove(before.tabId).catch(() => {});
+  }
+  const from = sender.tab || {};
+  const tab = await openBeside(from, Envoi.NEW_CHAT);
+  const next = { ...s, tabId: tab.id, retour: from.id ?? null };
+  await saveSend(next);
+  return { envoi: Envoi.view(next) };
+}
+
+async function sendHello(msg, sender) {
+  const s = await mySend(sender);
+  // Déjà envoyé (page Gemini rechargée après coup) : on n'envoie pas deux fois le même objet.
+  if (!s || s.objets[s.i].etat !== "attente") return { active: false };
+  return { active: true, pauseSec: Envoi.PAUSE_SEC, envoi: Envoi.view(s), prompt: s.prompt, photo: await objectPhoto(s.origin, s.objets[s.i].id) };
+}
+
+async function sendImage(msg, sender) {
+  const s = await mySend(sender);
+  if (!s || msg.i !== s.i || typeof msg.image !== "string") return { active: false };
+  const res = await fetch(`${s.origin}/api/recherche/gemini`, {
+    method: "POST",
+    credentials: "include",
+    redirect: "manual",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ id: s.objets[s.i].id, image: msg.image }),
+  }).catch(() => null);
+  const json = res && res.ok ? await res.json().catch(() => null) : null;
+  if (!json || json.error) return { active: true, range: false };
+  const next = Envoi.done(s, msg.i, Date.now());
+  await saveSend(next);
+  return { active: true, range: true, envoi: Envoi.view(next) };
+}
+
+async function sendTrouble(msg, sender) {
+  const s = await mySend(sender);
+  if (!s) return { active: false };
+  const next = Envoi.trouble(s, msg.i, msg.raison, Date.now());
+  await saveSend(next);
+  return { active: true, envoi: Envoi.view(next) };
+}
+
+async function sendNext(msg, sender) {
+  const s = await mySend(sender);
+  if (!s) return { active: false };
+  const next = Envoi.next(s, msg.i, Date.now());
+  if (next === s) return { active: true, envoi: Envoi.view(s) };
+  await saveSend(next);
+  if (next.etat === "finie") await backToVendia(next, "/recherche/mise-en-vente");
+  else await chrome.tabs.update(next.tabId, { url: Envoi.NEW_CHAT }).catch(() => {});
+  return { active: next.etat !== "finie", envoi: Envoi.view(next) };
+}
+
+/** « Réessayer » : le même objet, dans une nouvelle discussion. */
+async function sendAgain(msg, sender) {
+  const s = await mySend(sender);
+  if (!s) return { active: false };
+  const next = Envoi.again(s, Date.now());
+  await saveSend(next);
+  await chrome.tabs.update(s.tabId, { url: Envoi.NEW_CHAT }).catch(() => {});
+  return { active: true, envoi: Envoi.view(next) };
+}
+
+async function stopSend() {
+  const s = await readSend();
+  if (!Envoi.active(s)) return { envoi: Envoi.view(s) };
+  const next = Envoi.stop(s, "vous", Date.now());
+  await saveSend(next);
+  await backToVendia(next, "/recherche/mise-en-vente");
+  return { envoi: Envoi.view(next) };
+}
+
+// Vous fermez l'onglet ouvert par Vendia : la recherche ou l'envoi s'arrête, ce qui est déjà rangé reste.
+// Même chose quand Chrome a été fermé entre-temps : cet onglet n'existe plus.
+function tabGone(is) {
+  inHunt(async () => {
+    const s = await readHunt();
+    if (Chasse.active(s) && is(s.tabId)) await saveHunt(Chasse.stop(s, "onglet", Date.now()));
+  });
+  inSend(async () => {
+    const s = await readSend();
+    if (Envoi.active(s) && is(s.tabId)) await saveSend(Envoi.stop(s, "onglet", Date.now()));
+  });
+}
+chrome.tabs.onRemoved.addListener((tabId) => tabGone((id) => id === tabId));
+chrome.runtime.onStartup.addListener(() => tabGone(() => true));
+
+const HUNT = {
+  "chasse-start": startHunt,
+  "chasse-hello": (msg, sender) => huntHello(sender),
+  "chasse-page": huntPage,
+  "chasse-suivante": huntNext,
+  "chasse-reprendre": (msg, sender) => huntAgain(sender),
+  "chasse-stop": stopHunt,
+  "chasse-etat": async () => ({ chasse: Chasse.view(await readHunt()) }),
+  "temu-keep": (msg) => keepProducts(msg.products),
+  "temu-done": async (msg) => {
+    await forgetProducts(msg.ids);
+    return { ok: true };
+  },
+};
+
+const SEND = {
+  "gemini-start": startSend,
+  "gemini-hello": sendHello,
+  "gemini-image": sendImage,
+  "gemini-probleme": sendTrouble,
+  "gemini-suivant": sendNext,
+  "gemini-reprendre": sendAgain,
+  "gemini-stop": stopSend,
+  "gemini-etat": async () => ({ envoi: Envoi.view(await readSend()) }),
+};
+
 chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
   if (!msg || typeof msg !== "object" || sender.id !== chrome.runtime.id) return;
+  for (const [table, queue] of [[HUNT, inHunt], [SEND, inSend]]) {
+    if (!Object.hasOwn(table, msg.type)) continue;
+    queue(() => table[msg.type](msg, sender)).then(sendResponse, (e) => sendResponse({ error: String((e && e.message) || e) }));
+    return true;
+  }
   const handlers = {
     "temu-hello": () => onHello(msg, sender),
     "temu-page": () => onPage(msg, sender),

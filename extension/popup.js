@@ -36,7 +36,7 @@ function show(st) {
   }
   el.textContent = st.watched
     ? `${st.watched} produit(s) suivi(s). Dernière vérification : ${ago(st.lastCheckAt)}.${st.unseen ? ` ${st.unseen} alerte(s) à voir dans Vendia.` : ""}`
-    : "Aucun produit suivi pour l'instant. Dans Vendia, « Garder » un produit Temu le met en suivi (ou ouvrez Vendia une fois pour charger la liste).";
+    : "Aucun produit suivi pour l'instant. Dans Vendia, « Choisir » un vêtement Temu le met en suivi (ou ouvrez Vendia une fois pour charger la liste).";
   const w = WARN[st.status];
   warn.hidden = !w;
   warn.textContent = w ? `${w}${st.status === "vendia-erreur" && st.statusDetail ? ` (${st.statusDetail})` : ""}` : "";

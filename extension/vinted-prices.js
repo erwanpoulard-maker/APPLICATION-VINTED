@@ -1,7 +1,7 @@
-// Vendia · relevé des prix d'une recherche Vinted, pour la recherche de produits.
-// Ne fait rien tout seul : sur une page de recherche Vinted (« Vérifier sur Vinted » dans Vendia),
-// un bouton apparaît. Quand VOUS cliquez, il note prix, favoris et état des annonces AFFICHÉES ;
-// Vendia s'en sert à la place de son estimation. Aucune autre page n'est chargée.
+// Vendia · relevé des prix d'une recherche Vinted, pour « Trouver ».
+// Quand VOUS cliquez « Prix réels sur Vinted » dans Vendia, la page Vinted s'ouvre devant vous et ses prix,
+// favoris et états AFFICHÉS sont notés une fois. Sur les autres recherches Vinted, un bouton le propose.
+// Aucune autre page n'est chargée, rien n'est fait sur votre compte.
 (() => {
   if (window.__vendiaPrices) return;
   window.__vendiaPrices = true;
@@ -45,8 +45,8 @@
   const button = document.createElement("button");
   button.type = "button";
   Object.assign(button.style, {
-    position: "fixed", left: "16px", bottom: "16px", zIndex: 2147483646, padding: "10px 16px", borderRadius: "999px",
-    border: "none", background: "#2f3fe0", color: "#fff", font: "600 14px system-ui, sans-serif", boxShadow: "0 4px 16px rgba(0,0,0,.25)", cursor: "pointer",
+    position: "fixed", left: "16px", bottom: "16px", zIndex: 2147483646, padding: "13px 18px", borderRadius: "0",
+    border: "none", background: "#1d33f0", color: "#fff", font: "700 15px system-ui, sans-serif", cursor: "pointer",
   });
   const refresh = () => {
     if (!onCatalog()) return button.remove();
@@ -57,20 +57,37 @@
     button.disabled = !n;
     button.style.opacity = n ? "1" : ".6";
   };
-  button.addEventListener("click", async () => {
+  async function note(stay) {
     button.dataset.busy = "1";
     try {
       const n = await keep();
-      button.textContent = `✓ ${n} annonces relevées pour Vendia`;
+      button.textContent = `✓ ${n} annonces relevées, revenez dans Vendia`;
     } catch {
-      button.textContent = "Extension rechargée : rechargez la page Vinted";
+      button.textContent = "Extension mise à jour : rechargez la page Vinted";
     }
     setTimeout(() => {
       delete button.dataset.busy;
       refresh();
-    }, 3000);
-  });
+    }, stay);
+  }
+  button.addEventListener("click", () => note(3000));
   refresh();
+
+  /** Page ouverte par votre clic dans Vendia : relevée une fois, dès que les annonces sont affichées. */
+  const same = (a, b) => String(a).toLowerCase().replace(/\s+/g, " ").trim() === String(b).toLowerCase().replace(/\s+/g, " ").trim();
+  async function wanted() {
+    const { pliPricesWanted: w } = await chrome.storage.local.get("pliPricesWanted");
+    if (!w || Date.now() - w.at > 120e3 || !onCatalog() || !same(w.query, query())) return;
+    await chrome.storage.local.remove("pliPricesWanted");
+    for (let i = 0, before = -1; i < 12; i++) {
+      const n = items().length;
+      if (n >= 5 && n === before) break;
+      before = n;
+      await new Promise((r) => setTimeout(r, 800));
+    }
+    if (items().length) await note(15000);
+  }
+  wanted().catch(() => {});
   let timer = null;
   new MutationObserver(() => {
     if (timer) return;

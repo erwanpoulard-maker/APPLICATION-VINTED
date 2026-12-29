@@ -10,8 +10,18 @@
 
 export const OFFER_DISCOUNT = 0.85;
 
+/**
+ * Frais d'importation d'un article expédié hors de l'Union européenne, ajoutés par Temu à la commande :
+ * 3 € de droit de douane (1er juillet 2026) et 2 € de traitement (1er novembre 2026), par catégorie d'article.
+ * Source : douane.gouv.fr, « Petits colis : ce qui change pour vos achats en ligne ».
+ * Un article d'un entrepôt local (déjà dans l'Union) n'en paie pas.
+ */
+export const IMPORT_FEE_CENTS = 500;
+
 export interface MarginInput {
   temuPriceCents: number | null;
+  /** Frais d'importation à ajouter au prix affiché (0 quand le prix payé est connu). */
+  importCents?: number;
   /** Prix de revente estimé par l'IA (occasion, bon état). */
   resaleCents: number | null;
   /** Prix relevés sur une page de recherche Vinted (prix demandés). */
@@ -60,7 +70,7 @@ export function computeMargin(input: MarginInput, settings: MarginSettings = DEF
   const typical = input.vintedPricesCents && input.vintedPricesCents.length >= MIN_VINTED_SAMPLE ? typicalPrice(input.vintedPricesCents) : null;
   const saleCents = typical != null ? Math.round(typical * OFFER_DISCOUNT) : input.resaleCents;
   const saleSource = typical != null ? "vinted" : input.resaleCents != null ? "estimation" : null;
-  const cost = input.temuPriceCents;
+  const cost = input.temuPriceCents != null ? input.temuPriceCents + (input.importCents ?? 0) : null;
   if (saleCents == null || cost == null) return { saleCents, saleSource, profitCents: null, roi: null, score: 0, verdict: input.riskLevel === "interdit" ? "eviter" : "tester" };
 
   const profitCents = saleCents - cost - settings.costPerSaleCents;
