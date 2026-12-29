@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { comparerNumeros, designer, direNumero, listeNumeros, normaliserNumero, numerosEnDouble, numeroVoisin, proposerNumero, proposerSuite } from "./numero";
+import {
+  comparerNumeros, designer, direNumero, direSuite, listeNumeros, normaliserNumero, numerosEnDouble, numeroVoisin, proposerNumero, proposerSuite,
+} from "./numero";
 
 /** Articles créés dans l'ordre donné, avec leur numéro (ou rien). */
 const seance = (...numeros: (string | null)[]) => numeros.map((numero, i) => ({ id: `i${i}`, n: i + 1, numero }));
@@ -107,6 +109,19 @@ describe("proposerSuite", () => {
   it("reste vide quand il n'y a rien à compter", () => {
     expect(proposerSuite(["rouge", null], "1.1")).toEqual([null, null]);
     expect(proposerSuite([null], null)).toEqual([null]);
+  });
+});
+
+describe("direSuite", () => {
+  it("dit une suite d'un seul tenant", () => {
+    expect(direSuite(["A21", "A22", "A23"])).toBe("A21 à A23");
+    expect(direSuite(["1.9", "1.10", "1.11"])).toBe("1.9 à 1.11");
+    expect(direSuite(["A21", "A22"])).toBe("A21, A22");
+    expect(direSuite(["A21"])).toBe("A21");
+  });
+  it("sépare ce qui ne se suit pas", () => {
+    expect(direSuite(["A21", "2.2", "2.3", "2.4", "sac"])).toBe("A21, 2.2 à 2.4, sac");
+    expect(direSuite([])).toBe("");
   });
 });
 

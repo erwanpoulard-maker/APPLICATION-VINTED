@@ -1,16 +1,15 @@
 import { stripFiller } from "@/lib/text/filler";
+import { completer, ressemblance, seContredisent } from "./ressemblance";
 import type { GarmentInfo, PhotoView, Rotation, VisionResponse, VisionSegment } from "./types";
 
 /**
  * Transforme la réponse brute du modèle en vêtements utilisables.
  *
- * Règles (le modèle peut se tromper, on ne lui fait pas confiance aveuglément) :
- * - Les photos sont prises vêtement après vêtement : un vêtement = une suite
- *   CONTINUE de photos. Si le modèle rattache une photo isolée à un vêtement vu
- *   plus tôt, on la laisse à sa place chronologique et on le signale.
- * - Une photo oubliée par le modèle rejoint le vêtement de la photo précédente,
- *   avec une confiance abaissée.
- * - Les photos « hors sujet » sont proposées à la corbeille, jamais supprimées.
+ * 1. `buildSegments` (serveur) : des suites de photos portant le même numéro.
+ *    Une photo oubliée par le modèle rejoint la photo précédente, une photo
+ *    « hors sujet » est proposée à la corbeille, jamais supprimée.
+ * 2. `reconcileSegments` (navigateur) : le modèle coupe parfois un vêtement en
+ *    deux, on recolle les morceaux qui se ressemblent.
  */
 
 export interface RawPhotoLabel {
@@ -25,6 +24,7 @@ export interface RawPhotoLabel {
 export interface RawGarment extends GarmentInfo {
   garment: number;
   confidence: number;
+  maybeSameAs?: number | null;
 }
 
 export interface RawVisionOutput {
@@ -55,7 +55,6 @@ export function buildSegments(sentIndices: number[], raw: RawVisionOutput): Visi
 
   const offTopic: number[] = [];
   const segments: (VisionSegment & { garment: number; rotations: Rotation[] })[] = [];
-  const seenGarments = new Set<number>();
 
   for (const index of sorted) {
     const label = labelByIndex.get(index);
@@ -88,36 +87,19 @@ export function buildSegments(sentIndices: number[], raw: RawVisionOutput): Visi
     }
 
     const g = garmentByNumber.get(label.garment);
-    const segment = {
+    segments.push({
       garment: label.garment,
+      maybeSameAs: g?.maybeSameAs && g.maybeSameAs !== label.garment ? g.maybeSameAs : null,
       indices: [index],
       views: [label.view],
       rotations: [toRotation(label.rotation)],
       info: g ? toInfo(g) : { ...EMPTY_INFO },
       confidence: g ? clamp01(g.confidence) : 0.4,
-      warnings: [] as string[],
-    };
-    if (seenGarments.has(label.garment)) {
-      // Le même vêtement revient après un autre : à vérifier à la main.
-      segment.confidence = Math.min(segment.confidence, 0.45);
-      segment.warnings.push("ressemble à un vêtement photographié juste avant");
-    }
-    seenGarments.add(label.garment);
-    segments.push(segment);
+      warnings: [],
+    });
   }
 
-  // Un vêtement réduit à une photo est presque toujours une erreur de découpage.
-  for (const s of segments) {
-    if (s.indices.length === 1) {
-      s.confidence = Math.min(s.confidence, 0.5);
-      pushOnce(s.warnings, "une seule photo");
-    }
-  }
-
-  return {
-    segments: segments.map((s) => ({ indices: s.indices, views: s.views, rotations: s.rotations, info: s.info, confidence: s.confidence, warnings: s.warnings })),
-    offTopic,
-  };
+  return { segments, offTopic };
 }
 
 function toInfo(g: RawGarment): GarmentInfo {
@@ -140,8 +122,18 @@ function pushOnce(list: string[], value: string) {
   if (!list.includes(value)) list.push(value);
 }
 
-/** Nombre de photos envoyées par appel (taille de la requête < 4 Mo). */
+/** Nombre de photos envoyées par appel. */
 export const VISION_CHUNK_SIZE = 24;
+/** Et leur poids : l'hébergeur refuse un envoi de plus de 4,5 Mo, et le base64 ajoute un tiers. */
+const POIDS_MAX = 3_000_000;
+
+/** Fin du lot qui commence à `debut` : 24 photos, ou moins si elles sont lourdes (une maille torsadée pèse le double). */
+export function finDuLot(poids: number[], debut: number): number {
+  let fin = debut + 1;
+  let total = poids[debut] ?? 0;
+  while (fin < poids.length && fin - debut < VISION_CHUNK_SIZE && total + poids[fin] <= POIDS_MAX) total += poids[fin++];
+  return fin;
+}
 
 /**
  * Découpage d'une grande séance en appels successifs.
@@ -151,76 +143,108 @@ export const VISION_CHUNK_SIZE = 24;
  */
 export function nextChunkStart(chunkStart: number, chunkEnd: number, total: number, segments: VisionSegment[]): number | null {
   if (chunkEnd >= total) return null;
-  const last = segments.at(-1);
-  if (!last || segments.length < 2) return chunkEnd; // un seul vêtement sur tout le lot : on avance quand même
-  const restart = last.indices[0];
+  if (segments.length < 2) return chunkEnd; // un seul vêtement sur tout le lot : on avance quand même
+  const fin = (s: VisionSegment) => Math.max(...s.indices);
+  const last = segments.reduce((a, b) => (fin(b) > fin(a) ? b : a));
+  // Seulement ses photos d'après tous les autres vêtements : le reste est déjà classé.
+  const autres = Math.max(...segments.filter((s) => s !== last).map(fin));
+  const restart = Math.min(...last.indices.filter((i) => i > autres));
   return restart > chunkStart ? restart : chunkEnd;
 }
 
-/** Garde les vêtements définitifs d'un lot (tous sauf le dernier, réanalysé ensuite). */
+/** Ce qui est définitif dans un lot : tout ce qui précède la reprise du lot suivant. */
 export function settledSegments(segments: VisionSegment[], next: number | null): VisionSegment[] {
   if (next == null) return segments;
-  const last = segments.at(-1);
-  if (last && last.indices[0] === next) return segments.slice(0, -1);
-  return segments;
+  return segments.flatMap((s) => {
+    const garder = s.indices.map((i) => i < next);
+    if (garder.every(Boolean)) return [s];
+    const parmi = <T,>(l: T[]) => l.filter((_, k) => garder[k]);
+    return garder.some(Boolean) ? [{ ...s, indices: parmi(s.indices), views: parmi(s.views), rotations: parmi(tours(s)) }] : [];
+  });
 }
 
 // ---------------------------------------------------------------------------
-// Fusion des vêtements coupés en deux
+// Recoller un vêtement coupé en deux
 //
-// Constaté à l'usage : le modèle a tendance à créer un nouveau vêtement pour
-// un gros plan (étiquette, détail) ou un autre angle du même vêtement
-// (9 vêtements proposés pour 5 réels). On recolle donc les voisins
-// compatibles : même type ou même couleur, pas de marque ni de taille
-// contradictoires, peu de temps entre les deux.
+// Vu sur de vraies séances :
+// - un cardigan plié, puis le même déplié : l'IA y voit deux cardigans ;
+// - un maillot deux pièces photographié tour à tour (haut, bas, haut) : elle
+//   numérote 2, 3, 2, 3 ;
+// - une étiquette ou un détail en gros plan devient un vêtement à lui seul.
 // ---------------------------------------------------------------------------
 
 const CLOSE_UP: PhotoView[] = ["etiquette_marque", "etiquette_taille", "etiquette_composition", "detail", "defaut", "mesure"];
-const firstWord = (s: string | null | undefined) => (s ?? "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").split(/[\s-]+/)[0] ?? "";
-const norm = (s: string | null | undefined) => (s ?? "").toLowerCase().replace(/[^a-z0-9]/g, "");
+const grosPlans = (s: VisionSegment) => s.views.length > 0 && s.views.every((v) => CLOSE_UP.includes(v));
+const tours = (s: VisionSegment): Rotation[] => s.rotations ?? s.indices.map(() => 0);
+const designe = (a: VisionSegment, b: VisionSegment) => a.maybeSameAs != null && a.maybeSameAs === b.garment;
 
-/** Score de ressemblance entre deux vêtements voisins ; -Infinity = incompatibles. */
+/** Score de ressemblance entre deux morceaux ; -Infinity = une étiquette dit que ce sont deux vêtements. */
 export function mergeScore(a: VisionSegment, b: VisionSegment, gapSeconds: number | null): number {
-  if (a.info.brand && b.info.brand && norm(a.info.brand) !== norm(b.info.brand)) return -Infinity;
-  if (a.info.size && b.info.size && norm(a.info.size) !== norm(b.info.size)) return -Infinity;
-  let score = 0;
-  if (firstWord(a.info.type) && firstWord(a.info.type) === firstWord(b.info.type)) score += 2;
-  if (firstWord(a.info.color) && firstWord(a.info.color) === firstWord(b.info.color)) score += 2;
+  if (seContredisent(a.info, b.info)) return -Infinity;
+  let score = ressemblance(a.info, b.info, grosPlans(a) || grosPlans(b));
   // Un groupe fait seulement de gros plans complète presque toujours le vêtement d'avant.
-  if (b.views.length > 0 && b.views.every((v) => CLOSE_UP.includes(v))) score += 3;
+  if (grosPlans(b)) score += 3;
   if (a.indices.length === 1 || b.indices.length === 1) score += 1;
-  if (gapSeconds != null) {
-    if (gapSeconds <= 40) score += 1;
-    else if (gapSeconds > 120) score -= 2;
-  }
+  if (designe(a, b) || designe(b, a)) score += 3;
+  // L'heure ne dit pas grand-chose : 38 s entre deux vêtements, 6 min entre deux photos du même.
+  if (gapSeconds != null) score += gapSeconds <= 40 ? 1 : gapSeconds > 1200 ? -2 : gapSeconds > 120 ? -1 : 0;
   return score;
-}
-
-function mergeTwo(a: VisionSegment, b: VisionSegment): VisionSegment {
-  const pick = <K extends keyof GarmentInfo>(k: K) => (a.info[k] ?? b.info[k]) as GarmentInfo[K];
-  return {
-    indices: [...a.indices, ...b.indices],
-    views: [...a.views, ...b.views],
-    rotations: [...(a.rotations ?? a.indices.map(() => 0 as Rotation)), ...(b.rotations ?? b.indices.map(() => 0 as Rotation))],
-    info: {
-      type: a.info.type !== "vêtement" ? a.info.type : b.info.type,
-      audience: pick("audience"),
-      color: pick("color"),
-      brand: pick("brand"),
-      size: pick("size"),
-      material: pick("material"),
-      distinctive: pick("distinctive"),
-      defects: [...new Set([...a.info.defects, ...b.info.defects])],
-      title: pick("title"),
-      details: pick("details"),
-    },
-    confidence: Math.min(a.confidence, b.confidence, 0.8),
-    warnings: [...new Set([...a.warnings.filter((w) => w !== "une seule photo"), ...b.warnings.filter((w) => w !== "une seule photo"), "regroupé automatiquement : vérifiez"])],
-  };
 }
 
 /** Seuil au-delà duquel deux voisins sont recollés sans qu'on connaisse le nombre de vêtements. */
 export const AUTO_MERGE_SCORE = 4;
+/** Au-delà, la réunion ne fait plus de doute : inutile de demander de vérifier. */
+const SUR = 5.5;
+export const A_VERIFIER = "réuni par Vendia, à vérifier";
+
+function mergeTwo(a: VisionSegment, b: VisionSegment, score: number): VisionSegment {
+  // Le plus gros morceau décrit le mieux le vêtement ; l'autre complète ce qui lui manque.
+  if (b.indices.length > a.indices.length && !grosPlans(b)) return mergeTwo({ ...b, garment: a.garment ?? b.garment }, { ...a, garment: undefined }, score);
+  const indices = [...a.indices, ...b.indices];
+  const ordre = indices.map((_, k) => k).sort((x, y) => indices[x] - indices[y]);
+  const ranger = <T,>(l: T[]) => ordre.map((k) => l[k]);
+  const sur = score >= SUR;
+  return {
+    indices: ranger(indices),
+    views: ranger([...a.views, ...b.views]),
+    rotations: ranger([...tours(a), ...tours(b)]),
+    info: completer(a.info, b.info),
+    confidence: sur ? Math.max(0.75, Math.min(a.confidence, b.confidence)) : Math.min(a.confidence, b.confidence, 0.65),
+    warnings: [...new Set([...a.warnings, ...b.warnings, ...(sur ? [] : [A_VERIFIER])])],
+    garment: a.garment ?? b.garment,
+    maybeSameAs: a.maybeSameAs ?? b.maybeSameAs ?? null,
+  };
+}
+
+/**
+ * Un numéro qui revient plus loin désigne le même vêtement. Et ce que l'IA a
+ * glissé entre les deux en fait presque toujours partie : le haut et le bas
+ * d'un ensemble, photographiés tour à tour.
+ */
+export function reunirMemesNumeros(segments: VisionSegment[]): VisionSegment[] {
+  const out: VisionSegment[] = [];
+  const numeros = new Map<number, number>(); // numéro de l'IA → place dans `out`
+  const rejoindre = (de: number, vers: number) => {
+    for (const [n, i] of numeros) numeros.set(n, i === de ? vers : i > de ? i - 1 : i);
+  };
+  for (const s of segments) {
+    const i = s.garment ? numeros.get(s.garment) : undefined;
+    if (i === undefined) {
+      if (s.garment) numeros.set(s.garment, out.length);
+      out.push(s);
+      continue;
+    }
+    for (let k = out.length - 1; k > i; k--) {
+      if (seContredisent(out[i].info, out[k].info) || ressemblance(s.info, out[k].info) < 2) continue;
+      out[i] = mergeTwo(out[i], out[k], SUR);
+      out.splice(k, 1);
+      rejoindre(k, i);
+    }
+    // Un autre vêtement reste entre les deux : c'est possible (photo oubliée), mais à regarder.
+    out[i] = mergeTwo(out[i], s, i === out.length - 1 ? SUR : 0);
+  }
+  return out;
+}
 
 /**
  * Gros plans de mesure (mètre ruban sur le tissu) : on n'y voit ni couleur ni
@@ -238,44 +262,47 @@ export function attachMeasurePhotos(segments: VisionSegment[]): VisionSegment[] 
       out.push(seg);
       continue;
     }
-    const rot = (s: VisionSegment) => s.rotations ?? s.indices.map(() => 0 as Rotation);
     out[out.length - 1] = {
       ...prev,
       indices: [...prev.indices, ...seg.indices.slice(0, lead)],
       views: [...prev.views, ...seg.views.slice(0, lead)],
-      rotations: [...rot(prev), ...rot(seg).slice(0, lead)],
+      rotations: [...tours(prev), ...tours(seg).slice(0, lead)],
     };
     if (lead < seg.indices.length) {
-      out.push({ ...seg, indices: seg.indices.slice(lead), views: seg.views.slice(lead), rotations: rot(seg).slice(lead) });
+      out.push({ ...seg, indices: seg.indices.slice(lead), views: seg.views.slice(lead), rotations: tours(seg).slice(lead) });
     }
   }
   return out;
 }
 
 /**
- * Recolle les vêtements voisins coupés à tort.
- * - Sans nombre annoncé : fusion des paires au score ≥ AUTO_MERGE_SCORE.
- * - Avec le nombre de vêtements annoncé : fusion des paires les plus
- *   ressemblantes jusqu'à atteindre ce nombre (jamais deux vêtements incompatibles).
+ * Recolle les vêtements coupés à tort.
+ * - Sans nombre annoncé : seulement un morceau « incomplet » (photo seule ou
+ *   gros plans) avec son voisin le plus ressemblant. Deux t-shirts noirs bien
+ *   photographiés chacun de leur côté restent deux t-shirts.
+ * - Avec le nombre de vêtements annoncé : les paires les plus ressemblantes,
+ *   jusqu'à atteindre ce nombre (jamais deux étiquettes qui se contredisent).
  * `times` donne l'heure (ms) de chaque photo par index, pour les écarts.
  */
 export function reconcileSegments(segments: VisionSegment[], times: (number | null)[], expected?: number): VisionSegment[] {
-  let list = attachMeasurePhotos(segments);
+  let list = attachMeasurePhotos(reunirMemesNumeros(segments));
+  const incomplet = (s: VisionSegment) => s.indices.length === 1 || grosPlans(s);
   const gap = (a: VisionSegment, b: VisionSegment) => {
     const t1 = times[a.indices.at(-1)!];
     const t2 = times[b.indices[0]];
-    return t1 != null && t2 != null ? (t2 - t1) / 1000 : null;
+    return t1 != null && t2 != null ? Math.abs(t2 - t1) / 1000 : null;
+  };
+  const reunir = (i: number, j: number, score: number) => {
+    list = list.flatMap((s, k) => (k === j ? [] : k === i ? [mergeTwo(s, list[j], score)] : [s]));
   };
   for (;;) {
     let best = -1;
     let bestScore = -Infinity;
     for (let i = 0; i < list.length - 1; i++) {
-      // Sans nombre annoncé, on ne recolle qu'un groupe « incomplet » (gros plans
-      // seuls ou photo seule) : deux t-shirts noirs bien photographiés restent séparés.
-      const partial =
-        list[i + 1].views.every((v) => CLOSE_UP.includes(v)) || list[i].indices.length === 1 || list[i + 1].indices.length === 1;
-      if (expected == null && !partial) continue;
-      const sc = mergeScore(list[i], list[i + 1], gap(list[i], list[i + 1]));
+      if (expected == null && !incomplet(list[i]) && !incomplet(list[i + 1])) continue;
+      let sc = mergeScore(list[i], list[i + 1], gap(list[i], list[i + 1]));
+      // L'étiquette photographiée en tout premier : elle ne peut aller qu'au vêtement d'après.
+      if (i === 0 && grosPlans(list[0]) && !grosPlans(list[1])) sc += 3;
       if (sc > bestScore) {
         bestScore = sc;
         best = i;
@@ -284,7 +311,18 @@ export function reconcileSegments(segments: VisionSegment[], times: (number | nu
     if (best < 0 || bestScore === -Infinity) break;
     const tooMany = expected != null && list.length > expected;
     if (!tooMany && (expected != null || bestScore < AUTO_MERGE_SCORE)) break;
-    list = [...list.slice(0, best), mergeTwo(list[best], list[best + 1]), ...list.slice(best + 2)];
+    reunir(best, best + 1, bestScore);
   }
-  return list;
+  // Photo encore seule : le même vêtement a pu être repris plus tard dans la séance.
+  if (expected == null) {
+    for (let j = 0; j < list.length; j++) {
+      if (list[j].indices.length > 1) continue;
+      const scores = list.map((s, i) => (i === j || s.indices.length < 2 ? -Infinity : mergeScore(s, list[j], null)));
+      const i = scores.indexOf(Math.max(...scores));
+      if (scores[i] < SUR + 1) continue;
+      reunir(i, j, AUTO_MERGE_SCORE);
+      j = -1;
+    }
+  }
+  return list.map((s) => (s.indices.length === 1 ? { ...s, confidence: Math.min(s.confidence, 0.5), warnings: [...new Set([...s.warnings, "une seule photo"])] } : s));
 }

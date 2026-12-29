@@ -1,0 +1,155 @@
+/*
+ * Importer (29 décembre 2026) : un cadre gris par vêtement, son numéro à gauche, toutes ses photos à droite.
+ * Rien ne bouge tout seul. Le jaune ne sert qu'à une question, le bleu qu'à ce qu'on peut faire,
+ * et le coin du cadre se replie quand le vêtement a son numéro.
+ */
+@layer components {
+  .rv-import { position: relative; display: flex; flex-direction: column; min-height: calc(100svh - var(--bar) - var(--bandeau, 0px) - var(--dock)); }
+  .rv-import .rv-tete p { margin: 8px 0 0; font-size: 17px; color: var(--color-muted); }
+  .rv-import .rv-dedans { margin-inline: var(--gouttiere); }
+  .rv-atelier { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; padding-bottom: 28px; }
+  .rv-import [inert] { opacity: .55; }
+
+  /* Le départ : où poser ses photos, et la suite en trois phrases. */
+  .rv-entree { display: grid; gap: 30px; margin: 4px var(--gouttiere) 30px; }
+  .rv-depose { display: grid; place-content: center; justify-items: center; gap: 18px; min-height: max(280px, 44svh); padding: 28px 20px; border: 2px dashed #a4a4b5; background: var(--color-sunken); text-align: center; }
+  .rv-depose > p { margin: 0; font-size: 24px; font-weight: 700; letter-spacing: -.02em; }
+  .rv-depose > .rv-mot { font-size: 17px; font-weight: 500; letter-spacing: 0; background: #fff; max-width: 40em; }
+  .rv-depose[data-survol] { border-color: var(--color-pin); background: var(--color-pin-soft); }
+  .rv-marche { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 22px 34px; margin: 0; padding: 0; list-style: none; counter-reset: marche; }
+  .rv-marche li { counter-increment: marche; position: relative; padding-left: 40px; color: var(--color-muted); }
+  .rv-marche li::before { content: counter(marche); position: absolute; left: 0; top: 1px; font-family: var(--font-display); font-size: 28px; line-height: 1; color: var(--color-ink); }
+  .rv-marche b { display: block; color: var(--color-ink); }
+  .rv-reprise { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 22px; margin-bottom: 18px; padding: 16px 20px; background: var(--color-pin-soft); }
+  .rv-reprise p { margin: 0; flex: 1 1 320px; }
+  .rv-lachez { position: fixed; z-index: 45; inset: calc(var(--bar) + 12px) 12px 12px; display: grid; place-items: center; margin: 0 !important; border: 4px dashed var(--color-pin); background: rgb(255 255 255 / .92); font-size: 26px; font-weight: 700; text-align: center; pointer-events: none; }
+
+  /* Ce qu'on peut faire d'un coup. */
+  .rv-rapides { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; }
+  .rv-mal[open] { flex: 1 0 100%; padding: 14px 20px 18px; background: var(--color-sunken); }
+  .rv-mal form { display: flex; flex-wrap: wrap; align-items: end; gap: 12px 22px; margin-top: 14px; }
+  .rv-mal label { display: grid; gap: 6px; font-weight: 700; }
+  .rv-mal input { width: 200px; font-weight: 500; }
+
+  /* Un cadre, un vêtement. */
+  .rv-casiers { display: grid; gap: 14px; }
+  .rv-casier { position: relative; display: grid; grid-template: "demande demande" auto "entete planche" auto "pied planche" 1fr / minmax(240px, 332px) minmax(0, 1fr); background: var(--color-sunken); --rev: var(--color-pin); scroll-margin-top: calc(var(--bar) + 12px); }
+  .rv-casier[data-plie] { --f: 17px; }
+  .rv-casier[data-visee] { outline: 3px solid var(--color-pin); outline-offset: -3px; }
+  .rv-entete { grid-area: entete; display: grid; justify-items: start; align-content: start; gap: 6px; padding: 22px 20px 6px 28px; }
+  .rv-entete p { margin: 0; font-size: 16px; line-height: 1.4; color: var(--color-subtle); }
+  .rv-entete .rv-avance { width: 100%; margin: 6px 0 4px; background: #d3d3dd; }
+  .rv-entete .rv-son-numero { margin-bottom: 6px; }
+  .rv-entete .rv-case { background: #fff; }
+  .rv-titre-casier { font-size: 18px; font-weight: 700; line-height: 1.25; letter-spacing: -.01em; }
+  .rv-pied { grid-area: pied; align-self: end; display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 14px; padding: 8px 20px 14px 28px; font-size: 15px; }
+  .rv-pied :is(button, summary) { min-height: 36px; color: var(--color-subtle); font-weight: 600; text-decoration: underline; text-underline-offset: 4px; text-decoration-color: #b4b4c2; list-style: none; }
+  .rv-pied summary::-webkit-details-marker { display: none; }
+  .rv-pied summary { display: flex; align-items: center; }
+  .rv-pied :is(button, summary):hover { color: var(--color-ink); text-decoration-color: currentColor; }
+  .rv-pied details[open] { flex: 1 0 100%; }
+  .rv-pied details > div { display: grid; justify-items: start; gap: 8px; padding-top: 4px; }
+  .rv-pied label { display: grid; gap: 6px; width: 100%; font-weight: 600; }
+  .rv-pied select { width: 100%; }
+  .rv-planche { grid-area: planche; display: flex; flex-wrap: wrap; align-content: start; gap: 10px; margin: 0; padding: 20px 20px 20px 0; list-style: none; }
+  .rv-cliche { position: relative; flex: none; width: 114px; height: 152px; background: var(--color-placeholder); -webkit-touch-callout: none; user-select: none; }
+  .rv-cliche > button { display: block; width: 100%; height: 100%; }
+  .rv-cliche img { width: 100%; height: 100%; object-fit: cover; }
+  .rv-cliche > label { position: absolute; right: 0; top: 0; display: grid; place-items: center; width: 44px; height: 44px; cursor: pointer; }
+  .rv-cliche input { width: 22px; height: 22px; box-shadow: 0 0 0 2px #fff; background: #fff; }
+  .rv-cliche > span { position: absolute; left: 0; bottom: 0; padding: 3px 9px; background: #fff; font-size: 14px; font-weight: 700; pointer-events: none; }
+  .rv-cliche[data-choisie] { outline: 5px solid var(--color-pin); outline-offset: -5px; }
+  .rv-cliche[data-avant]::before, .rv-planche[data-fin] > .rv-cliche:last-child::after { content: ""; position: absolute; top: 0; bottom: 0; left: -8px; width: 5px; background: var(--color-pin); }
+  .rv-planche[data-fin] > .rv-cliche:last-child::after { left: auto; right: -8px; }
+
+  /* Une question, en haut du cadre concerné. */
+  .rv-demande { grid-area: demande; display: flex; flex-wrap: wrap; align-items: center; gap: 10px 20px; padding: 10px 20px 10px 28px; background: #fff0a6; }
+  .rv-demande > img { flex: none; width: 46px; height: 58px; object-fit: cover; }
+  .rv-demande p { flex: 1 1 300px; margin: 0; line-height: 1.4; }
+
+  /* Photos écartées, réglages : à la suite, sans bruit. */
+  .rv-ecartees h2 { margin: 12px 0 0; font-size: 18px; font-weight: 700; }
+  .rv-ecartees p { margin: 2px 0 10px; font-size: 16px; color: var(--color-subtle); }
+  .rv-ecartees ul { display: flex; flex-wrap: wrap; gap: 8px; margin: 0; padding: 0; list-style: none; }
+  .rv-ecartees img { width: 72px; height: 96px; object-fit: cover; opacity: .55; }
+  .rv-ecartees button:is(:hover, :focus-visible) img { opacity: 1; }
+  .rv-options { margin-top: 12px; }
+  .rv-entree + .rv-dedans { padding-bottom: 30px; }
+  .rv-options label { display: grid; gap: 8px; max-width: 620px; margin-top: 16px; }
+  .rv-options .rv-cocher { grid-template-columns: 24px minmax(0, 1fr); gap: 12px; }
+  .rv-options .rv-cocher input { width: 22px; height: 22px; margin-top: 2px; }
+
+  /* En bas de l'écran, une seule barre : enregistrer, ou ranger les photos choisies. */
+  .rv-socle[hidden] { display: none; }
+  .rv-socle { position: sticky; z-index: 20; bottom: var(--dock); margin-top: auto; background: #fff; border-top: 2px solid var(--color-ink); }
+  .rv-garder { display: flex; align-items: center; justify-content: space-between; gap: 12px 26px; min-height: 72px; padding: 10px var(--gouttiere); }
+  .rv-garder p { margin: 0; line-height: 1.35; }
+  .rv-garder .rv-btn { flex: none; }
+  .rv-avancee { flex: 1; max-width: 720px; }
+  .rv-avancee .rv-avance { margin: 8px 0 0; }
+  .rv-erreur { color: var(--color-danger); font-weight: 600; }
+  .rv-vers { padding: 10px var(--gouttiere) 14px; }
+  .rv-vers p { display: flex; align-items: center; gap: 6px; margin: 0; }
+  .rv-vers p button { display: grid; place-items: center; width: 44px; height: 44px; margin-left: auto; }
+  .rv-pastilles { display: flex; flex-wrap: wrap; gap: 8px; max-height: 34svh; overflow-y: auto; }
+  .rv-pastille { display: flex; align-items: center; gap: 12px; max-width: 280px; min-height: 58px; padding: 0 18px 0 0; background: var(--color-sunken); text-align: left; }
+  .rv-pastille > svg:first-child { margin-left: 16px; }
+  .rv-pastille > * { pointer-events: none; }
+  .rv-pastille img { flex: none; width: 46px; height: 58px; object-fit: cover; }
+  .rv-pastille span { min-width: 0; }
+  .rv-pastille :is(b, small) { display: block; line-height: 1.25; }
+  .rv-pastille span > * { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .rv-pastille small { font-size: 14px; color: var(--color-subtle); }
+  .rv-pastille:is(:hover, [data-visee]) { background: var(--color-pin); color: #fff; }
+  .rv-pastille:is(:hover, [data-visee]) small { color: #fff; }
+
+  /* Une photo en grand, ses gestes à côté. */
+  .rv-voir { width: min(1080px, 100vw - 32px); height: min(780px, 100svh - 32px); max-width: none; max-height: none; margin: auto; padding: 0; border: 0; background: #fff; color: var(--color-ink); overflow: hidden; }
+  .rv-voir[open] { display: grid; grid-template-columns: minmax(0, 1fr) 350px; }
+  .rv-voir::backdrop { background: rgb(10 10 20 / .6); }
+  .rv-voir figure { position: relative; min-height: 0; margin: 0; background: var(--color-sunken); }
+  .rv-voir figure img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
+  .rv-voir figure button { position: absolute; top: calc(50% - 28px); left: 0; display: grid; place-items: center; width: 56px; height: 56px; background: #fff; }
+  .rv-voir figure button + button { left: auto; right: 0; }
+  .rv-voir figure button:disabled { visibility: hidden; }
+  .rv-voir > div { min-height: 0; overflow-y: auto; padding: 18px 0 18px; }
+  .rv-voir header { display: flex; align-items: start; justify-content: space-between; gap: 12px; padding: 0 12px 14px 22px; }
+  .rv-voir h2 { margin: 6px 0 0; font-size: 20px; font-weight: 700; line-height: 1.2; }
+  .rv-voir header p { margin: 4px 0 0; font-size: 16px; color: var(--color-subtle); }
+  .rv-voir header button { display: grid; flex: none; place-items: center; width: 44px; height: 44px; }
+  .rv-voir ul { margin: 0; padding: 0; list-style: none; }
+  .rv-voir li button { display: flex; align-items: center; gap: 14px; width: 100%; min-height: 52px; padding: 8px 22px; font-weight: 600; line-height: 1.25; text-align: left; }
+  .rv-voir li svg { flex: none; }
+  .rv-voir li button:hover { background: var(--color-sunken); }
+
+  @media (max-width: 767px) {
+    .rv-import .rv-tete { align-items: start; }
+    .rv-import .rv-tete p { font-size: 16px; }
+    .rv-import .rv-tete .rv-droite { display: flex; flex: 1 0 100%; gap: 8px; margin: 4px 0 6px; }
+    .rv-import .rv-tete .rv-droite .rv-btn { flex: 1 1 auto; padding-inline: 14px; }
+    .rv-depose { min-height: 36svh; align-content: center; }
+    .rv-depose .rv-btn { width: min(300px, 74vw); }
+    .rv-marche { grid-template-columns: minmax(0, 1fr); gap: 16px; }
+    .rv-rapides > .rv-btn { width: 100%; white-space: normal; text-align: center; }
+    .rv-casier { grid-template: "demande" auto "entete" auto "planche" auto "pied" auto / minmax(0, 1fr); }
+    .rv-entete { padding: 16px 14px 4px; }
+    .rv-planche { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; padding: 10px 14px; }
+    .rv-cliche { width: auto; height: auto; aspect-ratio: 3 / 4; }
+    .rv-pied { padding: 0 14px 10px; }
+    .rv-pied :is(button, summary) { min-height: 44px; }
+    .rv-demande { padding: 14px; }
+    .rv-casier[data-plie] .rv-demande { padding-left: 30px; }
+    .rv-demande .rv-gestes { width: 100%; }
+    .rv-demande .rv-gestes .rv-btn { flex: 1 1 auto; padding-inline: 16px; }
+    .rv-garder { flex-direction: column; align-items: stretch; gap: 8px; padding-block: 8px 10px; }
+    .rv-garder p { font-size: 15px; }
+    .rv-avancee { flex: none; }
+    .rv-pastilles { flex-wrap: nowrap; max-height: none; margin-inline: calc(-1 * var(--gouttiere)); padding-inline: var(--gouttiere); overflow: auto hidden; scrollbar-width: none; }
+    .rv-pastille { flex: none; max-width: 230px; }
+    .rv-voir { width: 100vw; height: 100dvh; }
+    .rv-voir[open] { grid-template: minmax(0, 1fr) auto / minmax(0, 1fr); }
+    .rv-voir > div { padding: 8px 0 calc(8px + env(safe-area-inset-bottom, 0px)); }
+    .rv-voir header { padding: 0 6px 4px 16px; }
+    .rv-voir li button { min-height: 46px; padding: 4px 16px; }
+  }
+}

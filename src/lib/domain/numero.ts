@@ -122,6 +122,18 @@ export function proposerSuite(tapes: readonly (string | null | undefined)[], pre
   });
 }
 
+/** « A21 à A23, 2.2 » : plusieurs numéros, dits comme on les dirait. */
+export function direSuite(numeros: readonly string[]): string {
+  const blocs: string[][] = [];
+  for (const n of numeros) {
+    const bloc = blocs.at(-1);
+    const attendu = bloc && numeroVoisin(bloc.at(-1)!);
+    if (attendu && cleNumero(attendu) === cleNumero(n)) bloc.push(n);
+    else blocs.push([n]);
+  }
+  return blocs.map((b) => (b.length > 2 ? `${b[0]} à ${b.at(-1)}` : b.join(", "))).join(", ");
+}
+
 /** Numéros portés par plusieurs articles à la fois (clés). Les articles vendus rendent leur numéro. */
 export function numerosEnDouble(articles: Iterable<{ numero: string | null; vendu?: boolean }>): Set<string> {
   const vus = new Set<string>();

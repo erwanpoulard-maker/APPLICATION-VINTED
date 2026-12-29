@@ -52,7 +52,9 @@ export async function POST(request: Request) {
       `Voici ${photos.length} photos, numérotées de ${photos[0].index} à ${photos.at(-1)!.index}. ` +
       (expectedGarments
         ? `La personne pense avoir photographié ${expectedGarments} vêtement(s) ; si tu vois clairement un autre nombre, suis ce que tu vois. `
-        : "") +
+        : photos.length <= 8
+          ? "C’est une petite séance : elle n’a peut-être photographié qu’un seul vêtement. "
+          : "") +
       (defaultBrand ? `Tous ces vêtements sont normalement de la marque ${defaultBrand}, sauf si une étiquette dit clairement autre chose. ` : "") +
       (knownBrands.length ? `Marques que cette personne vend souvent : ${knownBrands.join(", ")}. ` : "") +
       "Regroupe-les par vêtement.",

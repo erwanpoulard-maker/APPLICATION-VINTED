@@ -1,3 +1,5 @@
+import { completer } from "@/lib/vision/ressemblance";
+import { A_VERIFIER } from "@/lib/vision/segments";
 import type { GarmentInfo, PhotoView } from "@/lib/vision/types";
 
 /**
@@ -11,6 +13,10 @@ export interface EditableGroup {
   photoIds: string[];
   /** 0 à 1. Passe à 1 dès que l'utilisateur a touché le groupe. */
   confidence: number;
+  /** Rangé ou validé à la main : plus rien ne le change tout seul. */
+  touche?: boolean;
+  /** Ses photos ont changé à la main : sa description ne lui va peut-être plus, Vendia le relit. */
+  relire?: boolean;
   source: "vision" | "date" | "manuel";
   info?: GarmentInfo;
   views?: Record<string, PhotoView>;
@@ -33,15 +39,26 @@ export interface GroupingState {
 let counter = 0;
 export const newGroupKey = () => `g${Date.now().toString(36)}${(counter++).toString(36)}`;
 
-function touched(g: EditableGroup): EditableGroup {
-  return { ...g, confidence: 1, notes: [] };
+const touched = (g: EditableGroup): EditableGroup => ({ ...g, confidence: 1, notes: [], touche: true });
+
+/** Un vêtement fait à la main : ces photos-là, avec ce que l'IA avait vu sur chacune. */
+function nouveau(state: GroupingState, photoIds: string[]): EditableGroup {
+  const views: Record<string, PhotoView> = {};
+  for (const g of state.groups) for (const id of photoIds) if (g.photoIds.includes(id) && g.views?.[id]) views[id] = g.views[id];
+  return { key: newGroupKey(), photoIds: [...photoIds], confidence: 1, touche: true, relire: true, source: "manuel", views, notes: [] };
 }
 
-function withoutPhoto(state: GroupingState, photoId: string): GroupingState {
+/** Le groupe le plus fourni décrit le mieux le vêtement ; les autres complètent ce qui lui manque. */
+function decritEnsemble(groups: EditableGroup[]): GarmentInfo | undefined {
+  const infos = [...groups].sort((a, b) => b.photoIds.length - a.photoIds.length).flatMap((g) => g.info ?? []);
+  return infos.length ? infos.reduce(completer) : undefined;
+}
+
+function withoutPhoto(state: GroupingState, photoId: string, relire = false): GroupingState {
   return {
     trash: state.trash.filter((id) => id !== photoId),
     groups: state.groups
-      .map((g) => (g.photoIds.includes(photoId) ? touched({ ...g, photoIds: g.photoIds.filter((id) => id !== photoId) }) : g))
+      .map((g) => (g.photoIds.includes(photoId) ? touched({ ...g, photoIds: g.photoIds.filter((id) => id !== photoId), relire: g.relire || relire }) : g))
       .filter((g) => g.photoIds.length > 0),
   };
 }
@@ -49,58 +66,126 @@ function withoutPhoto(state: GroupingState, photoId: string): GroupingState {
 /** Déplace une photo vers un groupe (à la fin, ou avant une autre photo). */
 export function movePhoto(state: GroupingState, photoId: string, toKey: string, beforePhotoId?: string): GroupingState {
   if (!state.groups.some((g) => g.key === toKey)) return state;
-  const cleaned = withoutPhoto(state, photoId);
+  const de = state.groups.find((g) => g.photoIds.includes(photoId));
+  // Même groupe : seul l'ordre des photos change.
+  const ailleurs = de !== undefined && de.key !== toKey;
+  // Sa dernière photo s'en va : ce qu'on savait de lui (marque, taille lues sur l'étiquette) la suit.
+  const vide = ailleurs && de.photoIds.length === 1;
+  const place = (g: EditableGroup) => {
+    const ids = g.photoIds.filter((id) => id !== photoId);
+    const at = beforePhotoId ? ids.indexOf(beforePhotoId) : -1;
+    ids.splice(at >= 0 ? at : ids.length, 0, photoId);
+    return ids;
+  };
+  if (!ailleurs && de) return { ...state, groups: state.groups.map((g) => (g.key === toKey ? { ...g, photoIds: place(g) } : g)) };
+  const cleaned = withoutPhoto(state, photoId, true);
+  const vue = de?.views?.[photoId];
   return {
     ...cleaned,
-    groups: cleaned.groups.map((g) => {
-      if (g.key !== toKey) return g;
-      const ids = [...g.photoIds];
-      const at = beforePhotoId ? ids.indexOf(beforePhotoId) : -1;
-      ids.splice(at >= 0 ? at : ids.length, 0, photoId);
-      return touched({ ...g, photoIds: ids });
-    }),
+    groups: cleaned.groups.map((g) =>
+      g.key === toKey
+        ? touched({
+            ...g,
+            photoIds: place(g),
+            info: vide ? decritEnsemble([g, de]) : g.info,
+            numero: g.numero ?? (vide ? de.numero : undefined),
+            relire: g.relire || (ailleurs && !(vide && de.info)),
+            views: vue ? { ...g.views, [photoId]: vue } : g.views,
+          })
+        : g,
+    ),
   };
-}
-
-/** Déplace une photo vers le groupe précédent (-1) ou suivant (+1). */
-export function shiftPhoto(state: GroupingState, photoId: string, direction: -1 | 1): GroupingState {
-  const from = state.groups.findIndex((g) => g.photoIds.includes(photoId));
-  const target = state.groups[from + direction];
-  if (from < 0 || !target) return state;
-  // Vers le groupe précédent : en dernière position ; vers le suivant : en première.
-  return movePhoto(state, photoId, target.key, direction === 1 ? target.photoIds[0] : undefined);
 }
 
 /** « Nouveau vêtement à partir d'ici » : la photo et les suivantes forment un nouveau groupe. */
 export function splitAt(state: GroupingState, photoId: string): GroupingState {
-  const idx = state.groups.findIndex((g) => g.photoIds.includes(photoId));
-  if (idx < 0) return state;
-  const g = state.groups[idx];
-  const at = g.photoIds.indexOf(photoId);
-  if (at === 0) return state;
-  const first = touched({ ...g, photoIds: g.photoIds.slice(0, at) });
-  const second: EditableGroup = { key: newGroupKey(), photoIds: g.photoIds.slice(at), confidence: 1, source: "manuel", notes: [] };
-  const groups = [...state.groups];
-  groups.splice(idx, 1, first, second);
-  return { ...state, groups };
+  const g = state.groups.find((x) => x.photoIds.includes(photoId));
+  const at = g?.photoIds.indexOf(photoId) ?? 0;
+  if (!g || at === 0) return state;
+  const reste = touched({ ...g, photoIds: g.photoIds.slice(0, at), relire: true });
+  return { ...state, groups: state.groups.flatMap((x) => (x === g ? [reste, nouveau(state, g.photoIds.slice(at))] : [x])) };
+}
+
+/** Réunit des groupes dans le premier de la liste : le même vêtement coupé en morceaux. */
+function reunir(state: GroupingState, keys: string[]): GroupingState {
+  const morceaux = [...new Set(keys)].flatMap((k) => state.groups.find((g) => g.key === k) ?? []);
+  if (morceaux.length < 2) return state;
+  const [dans, ...autres] = morceaux;
+  const entier = touched({
+    ...dans,
+    photoIds: morceaux.flatMap((g) => g.photoIds),
+    info: decritEnsemble(morceaux),
+    numero: morceaux.find((g) => g.numero)?.numero ?? dans.numero,
+    targetItemId: morceaux.find((g) => g.targetItemId)?.targetItemId ?? dans.targetItemId,
+    relire: morceaux.some((g) => g.relire || !g.info),
+    views: Object.assign({}, ...morceaux.map((g) => g.views)),
+  });
+  return { ...state, groups: state.groups.filter((g) => !autres.includes(g)).map((g) => (g === dans ? entier : g)) };
 }
 
 /** Réunit un groupe avec le précédent (même vêtement coupé en deux). */
 export function mergeWithPrevious(state: GroupingState, key: string): GroupingState {
   const idx = state.groups.findIndex((g) => g.key === key);
-  if (idx <= 0) return state;
-  const prev = state.groups[idx - 1];
-  const cur = state.groups[idx];
-  const merged = touched({
-    ...prev,
-    photoIds: [...prev.photoIds, ...cur.photoIds],
-    info: prev.info ?? cur.info,
-    numero: prev.numero ?? cur.numero,
-    views: { ...cur.views, ...prev.views },
-  });
-  const groups = [...state.groups];
-  groups.splice(idx - 1, 2, merged);
-  return { ...state, groups };
+  return idx <= 0 ? state : reunir(state, [state.groups[idx - 1].key, key]);
+}
+
+/** Fusionne un groupe dans un autre (pas forcément voisin) : photos ajoutées à la fin. */
+export const mergeInto = (state: GroupingState, fromKey: string, intoKey: string): GroupingState => reunir(state, [intoKey, fromKey]);
+
+/** « C'est un seul vêtement » : toutes les photos ensemble. */
+export const toutReunir = (state: GroupingState): GroupingState => reunir(state, state.groups.map((g) => g.key));
+
+/** « Oui, c'est bien ça » : la personne a regardé, on ne redemande plus. */
+export const valider = (state: GroupingState, key: string): GroupingState => ({ ...state, groups: state.groups.map((g) => (g.key === key ? touched(g) : g)) });
+
+/** L'article déjà enregistré qui recevra ces photos (null = un nouvel article). Deux groupes pour le même article n'en font qu'un. */
+export function viser(state: GroupingState, key: string, itemId: string | null): GroupingState {
+  const deja = itemId ? state.groups.find((g) => g.targetItemId === itemId && g.key !== key) : undefined;
+  if (deja) return mergeInto(state, key, deja.key);
+  return { ...state, groups: state.groups.map((g) => (g.key === key ? { ...g, targetItemId: itemId } : g)) };
+}
+
+/** Ce que l'IA vient de relire, si les photos n'ont pas encore changé entre-temps. `lu` absent : elle n'a pas répondu. */
+export function decrire(state: GroupingState, key: string, photoIds: string[], lu?: Pick<EditableGroup, "info" | "views">): GroupingState {
+  const memes = (g: EditableGroup) => g.photoIds.length === photoIds.length && g.photoIds.every((id) => photoIds.includes(id));
+  return {
+    ...state,
+    groups: state.groups.map((g) => (g.key === key && memes(g) ? { ...g, relire: false, info: lu?.info ?? g.info, views: { ...g.views, ...lu?.views } } : g)),
+  };
+}
+
+/** Deux groupes que la deuxième lecture prend pour le même vêtement. */
+export interface Doublon {
+  de: string;
+  vers: string;
+  confidence: number;
+}
+
+/**
+ * Réunit ce que la deuxième lecture a reconnu avec assez de certitude, sauf ce que la
+ * personne a déjà rangé ou numéroté elle-même : là, on ne fait que proposer.
+ */
+export function reunirDoublons(state: GroupingState, doublons: Doublon[]): { state: GroupingState; faits: Doublon[] } {
+  const faits: Doublon[] = [];
+  let suite = state;
+  for (const d of doublons) {
+    const de = suite.groups.find((g) => g.key === d.de);
+    const vers = suite.groups.find((g) => g.key === d.vers);
+    if (!de || !vers || de.touche || de.numero || de.targetItemId || vers.touche) continue;
+    // Une photo seule est presque toujours oubliée ; deux vêtements complets demandent bien plus de certitude.
+    if (d.confidence < (de.photoIds.length === 1 ? 0.7 : 0.9)) continue;
+    suite = mergeInto(suite, d.de, d.vers);
+    suite = { ...suite, groups: suite.groups.map((g) => (g.key === d.vers ? { ...principaleDabord(g), touche: false, confidence: 0.6, notes: [A_VERIFIER] } : g)) };
+    faits.push(d);
+  }
+  return { state: suite, faits };
+}
+
+/** La première photo est celle de l'annonce : le vêtement entier, jamais une étiquette s'il y a mieux. */
+export function principaleDabord<G extends Pick<EditableGroup, "photoIds" | "views">>(g: G): G {
+  const entier = (id: string) => ["ensemble", "porte"].includes(g.views?.[id] ?? "");
+  const id = g.photoIds.find(entier);
+  return !id || entier(g.photoIds[0]) ? g : { ...g, photoIds: [id, ...g.photoIds.filter((x) => x !== id)] };
 }
 
 /** Écarte une photo (floue, hors sujet). Rien n'est supprimé. */
@@ -123,7 +208,7 @@ export function restorePhoto(state: GroupingState, photoId: string, chronologica
   for (let i = pos + 1; i < chronological.length && !targetKey; i++) targetKey = placed.get(chronological[i]);
   const trash = state.trash.filter((id) => id !== photoId);
   if (!targetKey) {
-    return { trash, groups: [...state.groups, { key: newGroupKey(), photoIds: [photoId], confidence: 1, source: "manuel", notes: [] }] };
+    return { trash, groups: [...state.groups, nouveau(state, [photoId])] };
   }
   return movePhoto({ ...state, trash }, photoId, targetKey);
 }
@@ -143,6 +228,16 @@ export function numeroter(state: GroupingState, key: string, numero: string | nu
   return { ...state, groups: state.groups.map((g) => (g.key === key ? { ...g, numero } : g)) };
 }
 
+/** Séance rangée de nouveau : chaque numéro déjà tapé suit la photo principale de son vêtement. */
+export function reprendreNumeros(avant: EditableGroup[], apres: EditableGroup[]): EditableGroup[] {
+  const pris = new Map<string, string>();
+  for (const g of avant) {
+    const suite = g.numero ? apres.find((x) => x.photoIds.includes(g.photoIds[0])) : undefined;
+    if (suite && !pris.has(suite.key)) pris.set(suite.key, g.numero!);
+  }
+  return apres.map((g) => (pris.has(g.key) ? { ...g, numero: pris.get(g.key) } : g));
+}
+
 /** Résumé lisible d'un vêtement reconnu : « T-shirt noir · Bisbee · taille M ». */
 export function describeGarment(info: GarmentInfo | undefined): string | null {
   if (!info) return null;
@@ -152,43 +247,6 @@ export function describeGarment(info: GarmentInfo | undefined): string | null {
 
 function capitalize(s: string) {
   return s ? s[0].toUpperCase() + s.slice(1) : s;
-}
-
-/** Fusionne un groupe dans un autre (pas forcément voisin) : photos ajoutées à la fin. */
-export function mergeInto(state: GroupingState, fromKey: string, intoKey: string): GroupingState {
-  const from = state.groups.find((g) => g.key === fromKey);
-  const into = state.groups.find((g) => g.key === intoKey);
-  if (!from || !into || from === into) return state;
-  const merged = touched({ ...into, photoIds: [...into.photoIds, ...from.photoIds], info: into.info ?? from.info, numero: into.numero ?? from.numero, views: { ...from.views, ...into.views } });
-  return { ...state, groups: state.groups.filter((g) => g.key !== fromKey).map((g) => (g.key === intoKey ? merged : g)) };
-}
-
-const first = (s: string | null | undefined) => s?.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").split(/[\s-]+/)[0] ?? null;
-const same = (a: string | null | undefined, b: string | null | undefined) =>
-  !!a && !!b && a.toLowerCase().replace(/\s+/g, "") === b.toLowerCase().replace(/\s+/g, "");
-const conflict = (a: string | null | undefined, b: string | null | undefined) => !!a && !!b && !same(a, b);
-
-/**
- * Photos prises dans le désordre : un même vêtement peut apparaître en deux
- * groupes éloignés. Pour chaque groupe, l'éventuel groupe précédent (non voisin)
- * qui lui ressemble : même type et même couleur, sans marque ni taille contraires.
- * Ce n'est qu'une suggestion, la fusion se fait d'un clic.
- */
-export function lookalikes(groups: EditableGroup[]): Map<string, string> {
-  const out = new Map<string, string>();
-  groups.forEach((g, i) => {
-    const a = g.info;
-    if (!a?.type) return;
-    for (let j = i - 2; j >= 0; j--) {
-      const b = groups[j].info;
-      if (!b?.type) continue;
-      if (first(a.type) !== first(b.type) || !a.color || first(a.color) !== first(b.color)) continue;
-      if (conflict(a.brand, b.brand) || conflict(a.size, b.size)) continue;
-      out.set(g.key, groups[j].key);
-      return;
-    }
-  });
-  return out;
 }
 
 /** Déplace plusieurs photos (dans l'ordre chronologique) vers un groupe. */
@@ -207,20 +265,12 @@ export function newGroupFrom(state: GroupingState, photoIds: string[]): Grouping
   if (photoIds.length === 0) return state;
   const at = state.groups.findIndex((g) => g.photoIds.includes(photoIds[0]));
   let next = state;
-  for (const id of photoIds) next = withoutPhoto(next, id);
-  const group: EditableGroup = { key: newGroupKey(), photoIds: [...photoIds], confidence: 1, source: "manuel", notes: [] };
+  for (const id of photoIds) next = withoutPhoto(next, id, true);
+  const group = nouveau(state, photoIds);
   const groups = [...next.groups];
   // Après le groupe d'origine s'il existe encore, sinon à sa place, sinon à la fin.
   const origin = at >= 0 ? state.groups[at].key : null;
   const pos = origin ? groups.findIndex((g) => g.key === origin) : -1;
   groups.splice(pos >= 0 ? pos + 1 : at >= 0 ? Math.min(at, groups.length) : groups.length, 0, group);
   return { ...next, groups };
-}
-
-/** « 11 », « vêtement 11 », « v11 » → index 10 ; null si illisible ou hors liste. */
-export function parseGroupNumber(text: string, count: number): number | null {
-  const m = text.trim().match(/(\d{1,4})\s*$/);
-  if (!m) return null;
-  const n = Number(m[1]);
-  return n >= 1 && n <= count ? n - 1 : null;
 }
