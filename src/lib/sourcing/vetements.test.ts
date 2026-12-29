@@ -1,5 +1,4 @@
 import { describe, expect, it } from "vitest";
-import { computeMargin, IMPORT_FEE_CENTS } from "./margin";
 import { ecrireRayon, lireRayon, moisDeVente, nombreDeVentes, photoTemu, PISTES, pistesPour, REPERE_GENERAL, repereDe, venteAttendue } from "./vetements";
 
 describe("rayons", () => {
@@ -16,21 +15,16 @@ describe("rayons", () => {
 describe("prix de revente", () => {
   it("reste dans ce qui a été vu sur Vinted, moins l'offre", () => {
     const doudoune = repereDe("doudoune", "Doudounes");
-    expect(venteAttendue(doudoune, 60)).toEqual({ basCents: 425, venteCents: 1700, hautCents: 1700 });
-    expect(venteAttendue(doudoune, 1).venteCents).toBe(425);
-    expect(venteAttendue(doudoune, 12).venteCents).toBe(1020);
+    expect(venteAttendue(doudoune, 60, 15)).toEqual({ basCents: 425, venteCents: 1700, hautCents: 1700 });
+    expect(venteAttendue(doudoune, 1, 15).venteCents).toBe(425);
+    expect(venteAttendue(doudoune, 12, 15).venteCents).toBe(1020);
+    expect(venteAttendue(doudoune, 12, 0).venteCents).toBe(1200);
   });
   it("prend le type relevé, sinon la fourchette du rayon, sinon le repère général", () => {
     expect(repereDe("trench", "Manteaux")).toEqual({ bas: 7, milieu: 10, haut: 20 });
     expect(repereDe("autre", "Manteaux")).toEqual({ bas: 7, milieu: 12, haut: 30 });
     expect(repereDe("autre", "Jeans")).toBe(REPERE_GENERAL);
-    expect(venteAttendue(repereDe("pull", "Pulls et gilets"), Number.NaN).venteCents).toBe(255);
-  });
-  it("ajoute les frais d'importation au prix Temu", () => {
-    const local = computeMargin({ temuPriceCents: 1000, resaleCents: 1700 });
-    const loin = computeMargin({ temuPriceCents: 1000, resaleCents: 1700, importCents: IMPORT_FEE_CENTS });
-    expect([local.profitCents, loin.profitCents]).toEqual([670, 170]);
-    expect([local.verdict, loin.verdict]).toEqual(["acheter", "tester"]);
+    expect(venteAttendue(repereDe("pull", "Pulls et gilets"), Number.NaN, 15).venteCents).toBe(255);
   });
 });
 

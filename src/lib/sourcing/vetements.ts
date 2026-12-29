@@ -1,22 +1,21 @@
-import { OFFER_DISCOUNT } from "./margin";
-
 /**
- * « Trouver » : des vêtements à repérer sur Temu, rien d'autre.
- * Les rayons, les recherches proposées, et ce que ces vêtements valent vraiment sur Vinted.
+ * Dropshipping : les rayons, les recherches de vêtements proposées, et ce que ces vêtements valent
+ * vraiment sur Vinted. Les autres objets n'ont pas de repère : leur prix de vente vient d'un relevé
+ * Vinted ou de la recherche approfondie, jamais d'une supposition.
  */
 
 export const RAYONS = ["Manteaux", "Doudounes", "Vestes", "Pulls et gilets", "Sweats", "Hauts", "Robes", "Jupes", "Pantalons", "Jeans", "Ensembles"] as const;
 export type Rayon = (typeof RAYONS)[number];
 export type Public = "femme" | "homme" | "mixte";
 
-/** Rangé dans « category » : ce qui n'est pas un vêtement n'est jamais montré. */
+/** Rangé dans « category » : trouvé par la recherche, mais ce n'est pas ce que vous cherchiez. */
 export const HORS_SUJET = "Hors sujet";
-/** Rangé dans « notes » : l'article part d'un entrepôt de l'Union européenne, donc sans frais d'importation. */
+/** Rangé dans « notes » : l'objet part d'un entrepôt de l'Union européenne, donc sans douane. */
 export const ENTREPOT_LOCAL = "entrepot_local";
 
 export const ecrireRayon = (rayon: Rayon, pour: Public) => (pour === "mixte" ? rayon : `${rayon} ${pour}`);
 
-/** « Manteaux femme » → Manteaux, femme. null pour les anciens rayons (maison, sport…). */
+/** « Manteaux femme » → Manteaux, femme. null pour ce qui n'est pas un vêtement (« Maison », « Sport »…). */
 export function lireRayon(category: string | null): { rayon: Rayon; pour: Public } | null {
   const m = category?.match(/^(.*?)(?: (femme|homme))?$/);
   const rayon = RAYONS.find((r) => r === m?.[1]);
@@ -77,9 +76,9 @@ export function repereDe(type: string, rayon: Rayon): Repere {
 }
 
 /** Prix demandé (euros) ramené dans la fourchette vue sur Vinted, puis prix de vente attendu après offre (centimes). */
-export function venteAttendue(r: Repere, prixDemande: number): { basCents: number; venteCents: number; hautCents: number } {
+export function venteAttendue(r: Repere, prixDemande: number, offrePct: number): { basCents: number; venteCents: number; hautCents: number } {
   const prix = Number.isFinite(prixDemande) && prixDemande > 0 ? Math.min(Math.max(prixDemande, r.bas), r.haut) : r.milieu;
-  const cents = (euros: number) => Math.round(euros * 100 * OFFER_DISCOUNT);
+  const cents = (euros: number) => Math.round(euros * (100 - offrePct));
   return { basCents: cents(r.bas), venteCents: cents(prix), hautCents: cents(r.haut) };
 }
 

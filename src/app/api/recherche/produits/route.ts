@@ -1,11 +1,10 @@
-import { insertRawProducts, type RawProduct } from "@/lib/sourcing/store";
-import { handle } from "../_auth";
+import { rangerTrouves, type Brut } from "@/lib/sourcing/store";
+import { corps, handle } from "../_auth";
 
-/** Produits venus de l'extension (page Temu) ou tapés à la main. L'analyse se lance ensuite. */
+/** Objets trouvés sur Temu par l'extension : rangés tout de suite, triés juste après. */
 export async function POST(request: Request) {
   return handle(async () => {
-    const body = (await request.json().catch(() => null)) as { products?: RawProduct[]; source?: unknown } | null;
-    const products = (Array.isArray(body?.products) ? body.products : []).slice(0, 400);
-    return insertRawProducts(products, body?.source === "temu" ? "temu" : "saisie");
+    const { products } = await corps(request);
+    return rangerTrouves((Array.isArray(products) ? (products as Brut[]) : []).slice(0, 400));
   });
 }

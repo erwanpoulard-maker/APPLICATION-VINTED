@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { alertsFor, cleanChoice, evaluate, optionsOf, sameValue, variantMatches, type ReadPage, type Variant } from "./evaluate";
+import { alertsFor, cleanChoice, evaluate, lienAlerte, optionsOf, sameValue, variantMatches, type ReadPage, type Variant } from "./evaluate";
 
 const v = (specs: Record<string, string>, available: boolean, left: number | null = null, priceCents: number | null = 849): Variant => ({ specs, available, left, priceCents });
 const page = (variants: Variant[], extra: Partial<ReadPage> = {}): ReadPage => ({ ok: true, removed: false, available: variants.length ? variants.some((x) => x.available) : true, goodsId: "601099512345678", title: "Pull", priceCents: 849, variants, ...extra });
@@ -55,6 +55,18 @@ describe("evaluate", () => {
 });
 
 describe("alertsFor", () => {
+  it("propose de retirer l'annonce quand elle est en ligne", () => {
+    const avant = { state: "en_stock" as const, priceCents: 849 };
+    const apres = { state: "taille_epuisee" as const, left: 0, priceCents: 849 };
+    expect(alertsFor(avant, apres, { title: "Manteau", choice: { Taille: "M" }, onSale: 1 })[0].body).toBe("« Manteau » n’est plus disponible en M sur Temu. Votre annonce Vinted est en ligne : touchez pour la retirer.");
+    expect(alertsFor(avant, apres, { title: "Manteau", choice: { Taille: "M" }, onSale: 0 })[0].body).toContain("Choisissez une autre taille");
+  });
+  it("mène à la bonne page", () => {
+    expect(lienAlerte("epuise", "x")).toBe("/recherche/objet/x");
+    expect(lienAlerte("a_recommander", "x")).toBe("/recherche/objet/x");
+    expect(lienAlerte("retour", "x")).toBe("/recherche/stock#p-x");
+    expect(lienAlerte("surveillance", null)).toBe("/recherche/stock");
+  });
   const product = { title: "Pull col roulé", choice: { Taille: "M" } };
   const at = (state: Parameters<typeof alertsFor>[0]["state"], priceCents: number | null = 849) => ({ state, priceCents });
   const next = (state: ReturnType<typeof evaluate>["state"], left: number | null = null, priceCents: number | null = 849) => ({ state, left, priceCents });

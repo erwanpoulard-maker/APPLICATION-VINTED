@@ -1,7 +1,7 @@
-import { PUSHED, type AlertKind } from "@/lib/stock/evaluate";
+import { PUSHED, lienAlerte, type AlertKind } from "@/lib/stock/evaluate";
 import { parseResults } from "@/lib/stock/page";
-import { pushToDevices } from "@/lib/stock/push";
-import { recordResults, unseenAlerts } from "@/lib/stock/store";
+import { messageDe, pushToDevices } from "@/lib/stock/push";
+import { claimPush, recordResults, unseenAlerts } from "@/lib/stock/store";
 import { stockRoute } from "../_common";
 
 /**
@@ -12,15 +12,15 @@ export async function POST(request: Request) {
   return stockRoute(request, async (supabase) => {
     const results = parseResults(await request.json().catch(() => null));
     const alerts = await recordResults(supabase, results);
-    const unseen = await unseenAlerts(supabase);
-    const pushed = alerts.filter((a) => PUSHED.has(a.kind as AlertKind));
-    const url = `${new URL(request.url).origin}/recherche/stock`;
-    const push = pushed.length ? await pushToDevices(supabase, pushed.map((a) => ({ title: a.title, body: a.body })), { url, badge: unseen }).catch(() => null) : null;
+    const [unseen, aEnvoyer] = await Promise.all([unseenAlerts(supabase), claimPush(supabase, alerts)]);
+    const origin = new URL(request.url).origin;
+    const messages = aEnvoyer.map((a) => messageDe({ ...a, productId: a.product_id }, origin));
+    const push = await pushToDevices(supabase, messages, unseen).catch(() => null);
     return {
       recorded: results.length,
       unseen,
       pushedTo: push?.sent ?? 0,
-      alerts: alerts.map((a) => ({ id: a.id, kind: a.kind, title: a.title, body: a.body, productId: a.product_id, push: PUSHED.has(a.kind as AlertKind) })),
+      alerts: alerts.map((a) => ({ id: a.id, kind: a.kind, title: a.title, body: a.body, productId: a.product_id, page: lienAlerte(a.kind, a.product_id), push: PUSHED.has(a.kind as AlertKind) })),
     };
   });
 }

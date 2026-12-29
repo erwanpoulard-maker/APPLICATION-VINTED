@@ -1,33 +1,30 @@
-import { deepAnalysis } from "@/lib/sourcing/agents";
-import { materialQuality } from "@/lib/sourcing/quality";
-import { readSnapshot, summarize } from "@/lib/sourcing/vinted";
-import { productForDeep, saveDeep } from "@/lib/sourcing/store";
-import { handle } from "../_auth";
+import { contredire, expertiser } from "@/lib/sourcing/agents";
+import type { Dossier } from "@/lib/sourcing/equipe";
+import { objetAEtudier, rangerDossier } from "@/lib/sourcing/store";
+import { corps, handle, idDe } from "../_auth";
 
-/** Agent « analyse approfondie » d'un produit : qualité matière par matière, marché, annonce. 1 à 2 minutes. */
+/**
+ * L'étude d'un objet, en deux temps d'une à deux minutes : 1. le sourceur, l'analyste prix et le contrôleur ;
+ * 2. le contre-expert, qui n'a pas vu leurs prix de vente. Le verdict est calculé ensuite (equipe.ts).
+ */
 export const maxDuration = 300;
 
 export async function POST(request: Request) {
   return handle(async () => {
-    const body = (await request.json().catch(() => null)) as { id?: unknown } | null;
-    const id = typeof body?.id === "string" && /^[0-9a-f-]{36}$/i.test(body.id) ? body.id : null;
-    if (!id) return { error: "Produit inconnu." };
-    const row = await productForDeep(id);
-    if (!row) return { error: "Produit introuvable." };
-    const snap = readSnapshot(row.vinted_snapshot);
-    const v = snap ? summarize(snap) : null;
-    const deep = await deepAnalysis({
-      title: row.title,
-      priceEur: row.temu_price_cents != null ? row.temu_price_cents / 100 : null,
-      temuUrl: row.temu_url,
-      imageUrl: row.image_url,
-      specs: row.temu_specs,
-      materialsSummary: (materialQuality(row.temu_specs) ?? materialQuality(row.materials))?.summary ?? null,
-      vinted: v
-        ? `${v.count} annonces, prix typique ${((v.typicalCents ?? 0) / 100).toFixed(2)} €, ${Math.round(v.newShare * 100)} % en neuf, ${v.favAvg ?? "?"} favoris par annonce (médiane)`
-        : null,
-    });
-    await saveDeep(row, deep);
-    return { ok: true };
+    const { id: brut, etape } = await corps(request);
+    const id = idDe(brut);
+    const x = id ? await objetAEtudier(id) : null;
+    if (!id || !x) return { error: "Objet introuvable." };
+    let dossier: Dossier;
+    if (etape === 2) {
+      if (!x.dossier) return { error: "Lancez d’abord l’étude de l’objet." };
+      const { contre, iaCents } = await contredire(x.objet, x.dossier.expertise);
+      dossier = { ...x.dossier, contre, iaCents: x.dossier.iaCents + iaCents };
+    } else {
+      const { expertise, controle, iaCents } = await expertiser(x.objet, x.criteres);
+      dossier = { v: 2, at: new Date().toISOString(), coutCents: x.coutCents, expertise, contre: null, controle, iaCents };
+    }
+    await rangerDossier(id, dossier);
+    return { iaCents: dossier.iaCents };
   });
 }

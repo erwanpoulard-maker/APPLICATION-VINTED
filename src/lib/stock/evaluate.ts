@@ -13,7 +13,8 @@
  */
 
 export type StockState = "inconnu" | "en_stock" | "stock_faible" | "taille_epuisee" | "epuise" | "retire";
-export type AlertKind = "taille_epuisee" | "epuise" | "retire" | "stock_faible" | "retour" | "prix";
+/** Les trois derniers sont écrits par la base elle-même (vente, rappel, surveillance arrêtée). */
+export type AlertKind = "taille_epuisee" | "epuise" | "retire" | "stock_faible" | "retour" | "prix" | "a_recommander" | "a_retirer" | "surveillance";
 export type Problem = "verification" | "connexion" | "illisible" | "reseau";
 
 /** Seuil « presque épuisé ». */
@@ -128,17 +129,19 @@ export interface AlertDraft {
 export function alertsFor(
   prev: { state: StockState; priceCents: number | null },
   next: Evaluation,
-  product: { title: string; choice: Choice },
+  product: { title: string; choice: Choice; onSale?: number },
 ): AlertDraft[] {
   const name = `« ${product.title.trim().slice(0, 80)} »`;
   const size = choiceLabel(product.choice);
+  // Votre annonce est en ligne : l'alerte mène droit au bouton qui la retire.
+  const suite = product.onSale ? " Votre annonce Vinted est en ligne : touchez pour la retirer." : "";
   const out: AlertDraft[] = [];
   if (next.state !== prev.state) {
     if (isOut(next.state) && (!isOut(prev.state) || SEVERITY[next.state] > SEVERITY[prev.state])) {
       if (next.state === "taille_epuisee")
-        out.push({ kind: "taille_epuisee", title: `Plus en stock${size ? ` en ${size}` : ""}`, body: `${name} n’est plus disponible${size ? ` en ${size}` : ""} sur Temu. Choisissez une autre taille ou un autre produit.` });
-      else if (next.state === "epuise") out.push({ kind: "epuise", title: "Épuisé sur Temu", body: `${name} n’est plus en stock sur Temu, dans aucune taille.` });
-      else out.push({ kind: "retire", title: "Retiré de Temu", body: `La page de ${name} n’existe plus sur Temu.` });
+        out.push({ kind: "taille_epuisee", title: `Plus en stock${size ? ` en ${size}` : ""}`, body: `${name} n’est plus disponible${size ? ` en ${size}` : ""} sur Temu.${suite || " Choisissez une autre taille ou un autre objet."}` });
+      else if (next.state === "epuise") out.push({ kind: "epuise", title: "Épuisé sur Temu", body: `${name} n’est plus en stock sur Temu, dans aucune taille.${suite}` });
+      else out.push({ kind: "retire", title: "Retiré de Temu", body: `La page de ${name} n’existe plus sur Temu.${suite}` });
     } else if (!isOut(next.state) && isOut(prev.state)) {
       out.push({
         kind: "retour",
@@ -165,7 +168,13 @@ export function alertsFor(
 }
 
 /** Alertes qui partent aussi sur le téléphone (le prix reste dans Vendia). */
-export const PUSHED: ReadonlySet<AlertKind> = new Set(["taille_epuisee", "epuise", "retire", "stock_faible", "retour"]);
+export const PUSHED: ReadonlySet<AlertKind> = new Set(["taille_epuisee", "epuise", "retire", "stock_faible", "retour", "a_recommander", "a_retirer", "surveillance"]);
+
+/** La page ouverte quand on touche l'alerte : celle de l'objet quand il y a quelque chose à y faire. */
+export function lienAlerte(kind: string, productId: string | null): string {
+  if (!productId || kind === "surveillance") return "/recherche/stock";
+  return ["taille_epuisee", "epuise", "retire", "a_recommander", "a_retirer"].includes(kind) ? `/recherche/objet/${productId}` : `/recherche/stock#p-${productId}`;
+}
 
 function euros(cents: number): string {
   return `${(cents / 100).toFixed(2).replace(".", ",").replace(",00", "")} €`;

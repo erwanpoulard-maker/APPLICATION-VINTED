@@ -4,7 +4,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { createClient, getCurrentAccountId } from "@/lib/supabase/server";
 import type { Database, Json } from "@/lib/supabase/database.types";
 import { temuGoodsId } from "@/lib/sourcing/margin";
-import { PUSHED, alertsFor, cleanChoice, evaluate, type StockState } from "./evaluate";
+import { PUSHED, alertsFor, cleanChoice, evaluate, type AlertKind, type StockState } from "./evaluate";
 import { isStockLink } from "./link";
 import { snapshotOf, type StockResult } from "./page";
 
@@ -77,7 +77,7 @@ export async function recordResults(supabase: Client, results: StockResult[]): P
     const choice = cleanChoice(t.stock_choice);
     const next = evaluate(r.page, choice);
     // Un produit qu'on ne suit plus est encore rangé (la page a été lue), mais sans alerte.
-    const drafts = t.stock_watch ? alertsFor({ state: t.stock_state, priceCents: t.stock_price_cents }, next, { title: t.title, choice }) : [];
+    const drafts = t.stock_watch ? alertsFor({ state: t.stock_state, priceCents: t.stock_price_cents }, next, { title: t.title, choice, onSale: t.on_sale ?? 0 }) : [];
     const { data: alerts, error: e } = await supabase.rpc("stock_record", {
       p_id: t.id,
       p_checked_at: at,
@@ -95,6 +95,19 @@ export async function recordResults(supabase: Client, results: StockResult[]): P
     targets.set(t.id, { ...t, stock_state: next.state, stock_price_cents: next.priceCents, stock_left: next.left });
   }
   return created;
+}
+
+/**
+ * Les alertes à envoyer maintenant sur le téléphone. Elles sont d'abord marquées « envoyées », pour que l'horloge
+ * de la base (toutes les 5 minutes) ne les renvoie pas. Sans ajout-dropshipping.sql, il n'y a pas d'horloge.
+ */
+export async function claimPush(supabase: Client, alerts: StockAlertRow[]): Promise<StockAlertRow[]> {
+  const pushed = alerts.filter((a) => PUSHED.has(a.kind as AlertKind));
+  if (!pushed.length) return [];
+  const { data, error } = await supabase.from("stock_alerts").update({ pushed_at: new Date().toISOString() }).in("id", pushed.map((a) => a.id)).is("pushed_at", null).select("id");
+  if (error) return pushed;
+  const mine = new Set((data ?? []).map((x) => x.id));
+  return pushed.filter((a) => mine.has(a.id));
 }
 
 export async function unseenAlerts(supabase: Client): Promise<number> {
@@ -128,16 +141,16 @@ export async function stockPage(): Promise<
     supabase.from("account_settings").select("stock_check_hours").eq("account_id", accountId).maybeSingle(),
   ]);
   if (products.error || alerts.error) return { ready: false };
-  return { ready: true, accountId, products: products.data ?? [], alerts: alerts.data ?? [], hours: settings.data?.stock_check_hours ?? 6 };
+  return { ready: true, accountId, products: products.data ?? [], alerts: alerts.data ?? [], hours: settings.data?.stock_check_hours ?? 1 };
 }
 
 /** Bandeau sur toutes les pages : alertes pas encore vues (toutes boutiques). */
-export async function unseenSummary(): Promise<{ count: number; latest: Pick<StockAlertRow, "title" | "body" | "kind"> | null }> {
+export async function unseenSummary(): Promise<{ count: number; latest: Pick<StockAlertRow, "title" | "body" | "kind" | "product_id"> | null }> {
   const supabase = await createClient();
   if (!supabase) return { count: 0, latest: null };
   const { data, count, error } = await supabase
     .from("stock_alerts")
-    .select("title, body, kind", { count: "exact" })
+    .select("title, body, kind, product_id", { count: "exact" })
     .is("seen_at", null)
     .in("kind", URGENT)
     .order("created_at", { ascending: false })

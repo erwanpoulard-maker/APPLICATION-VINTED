@@ -1,6 +1,6 @@
-import { createClient } from "@/lib/supabase/server";
 import { SourcingError } from "@/lib/sourcing/agents";
-import { NOT_READY } from "@/lib/sourcing/store";
+import { NOT_READY, STOCK_NOT_READY } from "@/lib/sourcing/store";
+import { createClient } from "@/lib/supabase/server";
 
 /** Réponse JSON commune : la personne doit être connectée ; les erreurs sont dites simplement. */
 export async function handle(run: () => Promise<object>): Promise<Response> {
@@ -10,8 +10,13 @@ export async function handle(run: () => Promise<object>): Promise<Response> {
   try {
     return Response.json(await run());
   } catch (error) {
-    const message = error instanceof SourcingError || (error instanceof Error && error.message === NOT_READY) ? error.message : "La recherche n’a pas abouti, réessayez.";
-    if (!(error instanceof SourcingError)) console.error("recherche:", error);
-    return Response.json({ error: message }, { status: 500 });
+    const connue = error instanceof SourcingError || (error instanceof Error && (error.message === NOT_READY || error.message === STOCK_NOT_READY));
+    if (!connue) console.error("dropshipping:", error);
+    return Response.json({ error: connue ? error.message : "Ça n’a pas abouti, réessayez." }, { status: 500 });
   }
 }
+
+/** Le corps JSON d'une demande, sans croire à sa forme. */
+export const corps = async (request: Request) => ((await request.json().catch(() => null)) ?? {}) as Record<string, unknown>;
+
+export const idDe = (v: unknown) => (typeof v === "string" && /^[0-9a-f-]{36}$/i.test(v) ? v : null);
