@@ -22,7 +22,7 @@ export async function StockBanner() {
           <b>{count > 1 ? `${count} alertes` : "Alerte"} :</b> {latest.title}
           <span className="max-sm:hidden"> · {latest.body}</span>
         </span>
-        <span className="shrink-0 border border-current bg-white px-3 py-1 text-sm font-bold">Voir</span>
+        <span className="shrink-0 border border-current bg-surface px-3 py-1 text-sm font-bold">Voir</span>
       </Link>
     </HideOn>
   );

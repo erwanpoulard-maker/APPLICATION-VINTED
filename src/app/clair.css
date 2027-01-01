@@ -6,11 +6,11 @@
 @layer components {
   /* Le numéro : une case qui ressemble à l'étiquette collée sur le vêtement. */
   .rv-numero { position: relative; display: inline-flex; flex-direction: column; min-width: 0; }
-  .rv-numero .rv-case { width: 92px; margin: 0; font-size: 18px; font-weight: 700; box-shadow: inset 0 0 0 1px #b4b4c2; }
+  .rv-numero .rv-case { width: 92px; margin: 0; font-size: 18px; font-weight: 700; box-shadow: inset 0 0 0 1px var(--color-trait); }
   .rv-numero .rv-case:hover { box-shadow: inset 0 0 0 2px var(--color-ink); }
   .rv-numero .rv-case:focus { box-shadow: inset 0 0 0 3px var(--color-pin); }
   .rv-numero .rv-sans::placeholder { color: var(--color-subtle); font-weight: 500; }
-  .rv-numero .rv-sans:focus::placeholder { color: #a9a9b8; }
+  .rv-numero .rv-sans:focus::placeholder { color: var(--color-trait); }
   .rv-idee { position: absolute; z-index: 8; left: 0; top: calc(100% + 2px); min-height: 44px; padding: 0 16px; background: var(--color-pin); color: #fff; font-size: 16px; font-weight: 700; white-space: nowrap; }
   .rv-idee:hover { background: var(--color-pin-hover); }
   .rv-numero small { font-size: 14px; font-weight: 600; line-height: 1.2; color: var(--color-danger); }
@@ -22,7 +22,7 @@
   .rv-saisie-directe .rv-jour th { padding: 24px 0 9px; font-size: 20px; font-weight: 700; color: var(--color-ink); letter-spacing: -.01em; }
   .rv-saisie-directe tbody:first-of-type .rv-jour th { padding-top: 14px; }
   .rv-jour th span { margin-left: 8px; font-size: 16px; font-weight: 500; color: var(--color-subtle); letter-spacing: 0; }
-  .rv-saisie-directe tr:hover .rv-case:not(:focus, .rv-vide) { box-shadow: inset 0 0 0 1px #b4b4c2; }
+  .rv-saisie-directe tr:hover .rv-case:not(:focus, .rv-vide) { box-shadow: inset 0 0 0 1px var(--color-trait); }
   .rv-liste .rv-no { width: 118px; }
   .rv-liste .rv-tl { width: 176px; }
   .rv-liste .rv-st { width: 142px; }
@@ -75,7 +75,7 @@
     .rv-saisie-directe .rv-pr { grid-area: 2 / 4; }
     .rv-saisie-directe :is(.rv-no, .rv-tl, .rv-pr) { align-self: end; }
     .rv-saisie-directe .rv-numero, .rv-saisie-directe .rv-numero .rv-case { width: 100%; }
-    .rv-saisie-directe .rv-case { box-shadow: inset 0 0 0 1px #b4b4c2; }
+    .rv-saisie-directe .rv-case { box-shadow: inset 0 0 0 1px var(--color-trait); }
     .rv-saisie-directe .rv-double .rv-case { box-shadow: inset 0 0 0 2px var(--color-danger); }
     .rv-saisie-directe .rv-case:focus { box-shadow: inset 0 0 0 3px var(--color-pin); }
     .rv-saisie-directe .rv-jeter { display: none; }
