@@ -17,6 +17,13 @@ const NOTE: Partial<Record<ItemStatus, string>> = {
   vendu: "Noté : à expédier.",
 };
 
+/** Le mot du bouton : « Remplir le prix », « Ajouter des photos ». */
+function remplir(manque: readonly string[]): string {
+  const photos = manque.some((m) => m.startsWith("photos"));
+  if (manque.length > (photos ? 1 : 2)) return "Compléter cet article";
+  return photos ? "Ajouter des photos" : `Remplir ${direManque(manque)}`;
+}
+
 /** La barre du bas de la fiche : la seule chose à faire maintenant, en gros. */
 export function Action({ code, statut, manque, article }: { code: string; statut: ItemStatus; manque: string[]; article: AVendre }) {
   const router = useRouter();
@@ -39,11 +46,11 @@ export function Action({ code, statut, manque, article }: { code: string; statut
       {etape === "finir" && manque.length && !seulementLePrix ? (
         aRepondre(manque).length ? (
           <Link className="rv-btn rv-k rv-revers" href={`/articles/finir?d=${encodeURIComponent(code)}`}>
-            {manque.length > 2 ? "Compléter cet article" : `Remplir ${direManque(manque)}`}
+            {remplir(manque)}
           </Link>
         ) : (
           <Link className="rv-btn rv-k rv-revers" href={`${fiche}/modifier`}>
-            Remplir {direManque(manque)}
+            {remplir(manque)}
           </Link>
         )
       ) : null}
@@ -83,7 +90,7 @@ export function Action({ code, statut, manque, article }: { code: string; statut
         </button>
       ) : null}
       <Link className="rv-lien ml-auto" href={`${fiche}/modifier`}>
-        Modifier la fiche
+        Modifier<span className="max-md:hidden"> la fiche</span>
       </Link>
       {vend ? <Vendu article={article} onClose={() => setVend(false)} /> : null}
     </div>

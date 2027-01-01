@@ -9,6 +9,7 @@ import { createClient } from "@/lib/supabase/client";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/components/ui/cn";
 import { Trait } from "@/components/ui/icons";
+import { EnvoyerPhotos } from "../envoyer-photos";
 import { attachPhotos, detachPhoto, savePhotoOrder, trashItemPhoto, undoTrashItemPhoto } from "../photo-actions";
 import type { Json } from "@/lib/supabase/database.types";
 import { autoRetouch, saveRetouch } from "@/lib/photos/retouch-render";
@@ -48,6 +49,7 @@ export function ItemPhotos({ itemId, photos, loose, retouchReady = true }: { ite
   const [picking, setPicking] = useState(false);
   const [selected, setSelected] = useState<string[]>([]);
   const [choisie, setChoisie] = useState<string | null>(null);
+  const [envoi, setEnvoi] = useState(false);
   const [preview, setPreview] = useState<string | null>(null);
   const [undo, setUndo] = useState<{ id: string; position: number } | null>(null);
   const router = useRouter();
@@ -85,7 +87,12 @@ export function ItemPhotos({ itemId, photos, loose, retouchReady = true }: { ite
           { label: "Tourner à droite", run: () => tourner(p, 90) },
         ]),
     ...(retouchReady && p.displayPath && !isMannequin(p.retouch) ? [{ label: "Retoucher", title: "Lumière, couleur, cadrage", run: () => setRetouching(p.id) }] : []),
-    ...(isMannequin(p.retouch) ? [] : [{ label: "Retirer de l’article", title: "Elle retourne dans les photos à trier", run: () => act(() => detachPhoto(itemId, p.id)) }]),
+    ...(isMannequin(p.retouch)
+      ? []
+      : [
+          { label: "Envoyer vers un autre article", run: () => setEnvoi(true) },
+          { label: "Retirer de l’article", title: "Elle retourne dans les photos à trier", run: () => act(() => detachPhoto(itemId, p.id)) },
+        ]),
     {
       label: "Jeter",
       title: "Corbeille, annulable",
@@ -136,8 +143,10 @@ export function ItemPhotos({ itemId, photos, loose, retouchReady = true }: { ite
           ))}
         </div>
       ) : photos.length ? (
-        <p className="m-0 text-sm text-subtle">Touchez une photo pour la tourner, la déplacer ou la retoucher.</p>
+        <p className="m-0 text-sm text-subtle">Touchez une photo pour la tourner, la retoucher ou l’envoyer vers un autre article.</p>
       ) : null}
+
+      {envoi && active && !isMannequin(active.retouch) ? <EnvoyerPhotos itemId={itemId} photos={photos.filter((p) => !isMannequin(p.retouch))} cochee={active.id} fermer={() => setEnvoi(false)} /> : null}
 
       {undo ? (
         <div role="status" className="flex items-center gap-3 bg-sunken px-4 py-3">

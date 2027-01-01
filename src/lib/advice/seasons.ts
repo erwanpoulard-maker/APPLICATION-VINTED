@@ -208,32 +208,6 @@ export function formatMonths(months: number[]): string {
   return ranges.join(" et ");
 }
 
-export interface SeasonHint {
-  group: SeasonGroup;
-  inSeason: boolean;
-  text: string;
-}
-
-/** Conseil de saison pour un article, pour le mois donné. */
-export function seasonHint(text: { category?: string | null; title?: string | null }, month: number): SeasonHint | null {
-  const group = seasonGroupFor(text);
-  if (!group) return null;
-  const inSeason = group.sell.includes(month);
-  const now = monthName(month);
-  const peak = formatMonths(group.sell);
-  let line: string;
-  if (group.allYear) {
-    line = inSeason
-      ? `${group.label} : se vendent toute l’année, avec un pic en ce moment (${now}).`
-      : `${group.label} : se vendent toute l’année, avec un pic de ${peak}.`;
-  } else {
-    line = inSeason
-      ? `${group.label} : bonne période pour publier (${now}).`
-      : `${group.label} : hors saison en ${now}. La demande monte de ${peak}. Publiez quand même si le stock doit tourner, avec un prix adapté.`;
-  }
-  return { group, inSeason: inSeason || !!group.allYear, text: line };
-}
-
 /** Premier mois de forte demande après le mois donné (pour « acheter pour … »). */
 export function nextSellMonth(group: SeasonGroup, month: number): number | null {
   for (let i = 1; i <= 12; i++) {

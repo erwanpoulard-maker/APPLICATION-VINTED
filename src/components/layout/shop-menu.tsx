@@ -44,8 +44,8 @@ export function ShopMenu({ shops }: { shops: MenuShop[] }) {
         </span>
         <span aria-hidden="true" className="text-xs">▾</span>
       </summary>
-      <div className="absolute right-0 z-50 md:right-auto md:left-0 mt-1.5 flex w-72 max-w-[calc(100vw-2rem)] flex-col gap-0.5 border border-line bg-surface p-1.5">
-        <p className="m-0 px-2.5 pt-1 pb-1.5 text-xs text-subtle">Boutique ouverte : tout Vendia ne montre qu’elle.</p>
+      <div className="absolute left-0 z-50 mt-1.5 flex w-72 flex-col max-md:fixed max-md:inset-x-4 max-md:top-(--bar) max-md:w-auto gap-0.5 border border-line bg-surface p-1.5">
+        <p className="m-0 px-2.5 pt-1 pb-1.5 text-xs text-subtle">Boutique ouverte : tout Vendia ne montre qu’elle.</p>
         {shops.map((s) =>
           s.active ? (
             <span key={s.id} className="flex items-center gap-2 bg-sunken px-2.5 py-2 text-sm font-bold">
@@ -66,7 +66,7 @@ export function ShopMenu({ shops }: { shops: MenuShop[] }) {
         )}
         <div className="my-1 border-t border-line" />
         <p className="m-0 px-2.5 pt-1 text-xs text-subtle">
-          Un autre compte Vinted ? Connectez-vous-y sur Vinted : sa boutique se crée toute seule.
+          Un autre compte Vinted ? Connectez-vous-y sur Vinted : sa boutique se crée toute seule.
         </p>
         <div className="px-2.5 pt-1.5 pb-2">
           <NewShopForm nextName={nextShopName(shops.map((s) => s.name))} />

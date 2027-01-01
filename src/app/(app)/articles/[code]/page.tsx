@@ -1,7 +1,6 @@
 import { Suspense } from "react";
 import { notFound } from "next/navigation";
 import { EmptyState } from "@/components/ui/empty-state";
-import { ItemAdvice } from "./item-advice";
 import { getItemByCode, getItemNeighbours, getTextTemplates, listUnsortedPhotos } from "@/lib/data/queries";
 import { CONDITION_LABELS, displayStatus, STATUS_STYLES } from "@/lib/domain/status";
 import { formatCents } from "@/lib/money";
@@ -31,8 +30,6 @@ import { createClient } from "@/lib/supabase/server";
 import { jeanAudience, loadSizeGuides, sizingForItem } from "@/lib/sizing/for-item";
 import { SizeAdvice } from "./size-advice";
 import { TemplateChooser } from "./template-chooser";
-import { SimilarItems } from "./similar-items";
-import { getSimilarItems } from "@/lib/data/publishing";
 import { CREATION_STATUSES, getReadiness, readyStatus } from "@/lib/data/readiness";
 import type { ItemStatus } from "@/lib/domain/status";
 import { PhotoCheckNote } from "../photo-check-note";
@@ -83,11 +80,10 @@ async function ItemSheet({ params }: { params: PageProps<"/articles/[code]">["pa
   const { item, measures, prices, history, reminders, photos, defects } = data;
   const { title, description, generated, template } = listingTexts(data, templates);
   const forVinted = extensionListingFor(data, templates);
-  const [neighbours, minMargin, sizing, similar, readiness, numeros] = await Promise.all([
+  const [neighbours, minMargin, sizing, readiness, numeros] = await Promise.all([
     getItemNeighbours(item.item_number),
     getMinMarginCents(),
     jeanSizing(item, measures),
-    getSimilarItems(item.id),
     itemReadiness(item.id, item.status),
     lesNumeros(),
   ]);
@@ -249,21 +245,6 @@ async function ItemSheet({ params }: { params: PageProps<"/articles/[code]">["pa
               {readiness?.photoCheck?.forced ? <PhotoCheckNote itemId={item.id} sentence="" forced /> : null}
             </div>
           </section>
-
-          <SimilarItems items={similar} />
-
-          <Suspense fallback={null}>
-            <ItemAdvice
-              input={{
-                category: item.categories?.vinted_path ?? item.categories?.name,
-                title: item.title,
-                material: item.material,
-                condition: item.condition,
-                defects,
-                hasPrice: item.current_price_cents != null,
-              }}
-            />
-          </Suspense>
 
           <section>
             <h2>Historique</h2>
