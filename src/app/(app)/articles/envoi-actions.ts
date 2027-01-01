@@ -1,12 +1,10 @@
 "use server";
 
-import { refresh } from "next/cache";
 import { listItems } from "@/lib/data/queries";
 import { plusProches, preparerEnvoi } from "@/lib/photos/envoi";
 import { etiquette, pieceDe } from "@/lib/revers/piece";
 import { createClient } from "@/lib/supabase/server";
-
-type Client = NonNullable<Awaited<ReturnType<typeof createClient>>>;
+import { savePhotoOrder } from "./photo-actions";
 
 /** Un article où des photos peuvent aller. */
 export interface Destinataire {
@@ -68,16 +66,6 @@ export async function envoyerPhotos(de: string, vers: string, photos: string[], 
   // D'un seul coup, toutes ou aucune. Sans rang, elles se lisent déjà à la fin de l'article d'arrivée.
   const envoi = await supabase.from("photos").update({ item_id: vers, sort_order: null }).in("id", partent).eq("item_id", de).select("id");
   if (envoi.error || !envoi.data.length) return { error: RIEN };
-  const rangees = await Promise.all([ranger(supabase, vers, arrivee), ranger(supabase, de, restent)]);
-  refresh();
-  return rangees.every(Boolean) ? { parties: partent, avant } : { error: "Photos envoyées, mais leur ordre n’est pas enregistré. Rechargez la page." };
-}
-
-/** Range les photos d'un article dans cet ordre ; la première devient la principale. */
-async function ranger(supabase: Client, itemId: string, ids: string[]): Promise<boolean> {
-  const r = await Promise.all([
-    supabase.from("items").update({ main_photo_id: ids[0] ?? null }).eq("id", itemId),
-    ...ids.map((id, i) => supabase.from("photos").update({ sort_order: i }).eq("id", id).eq("item_id", itemId)),
-  ]);
-  return r.every((x) => !x.error);
+  const rangees = await Promise.all([savePhotoOrder(vers, arrivee), savePhotoOrder(de, restent)]);
+  return rangees.some((r) => r.error) ? { error: "Photos envoyées, mais leur ordre n’est pas enregistré. Rechargez la page." } : { parties: partent, avant };
 }
