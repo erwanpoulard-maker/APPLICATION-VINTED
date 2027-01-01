@@ -5,6 +5,7 @@ import { cn } from "@/components/ui/cn";
 import { Trait } from "@/components/ui/icons";
 import { savePhotoOrder, trashItemPhoto, undoTrashItemPhoto } from "../photo-actions";
 import { AddPhotosButton } from "../add-photos-button";
+import { EnvoyerPhotos } from "../envoyer-photos";
 import { rotateStoredPhoto, type StoredPhoto } from "@/lib/photos/rotate-stored";
 
 interface Photo extends Partial<StoredPhoto> {
@@ -32,6 +33,7 @@ export function PanelPhotos({
 }) {
   const [current, setCurrent] = useState(0);
   const [zoom, setZoom] = useState(false);
+  const [envoi, setEnvoi] = useState(false);
   // Ordre affiché tout de suite après un déplacement, en attendant la réponse du serveur.
   const [order, setOrder] = useState<string[] | null>(null);
   const [dragFrom, setDragFrom] = useState<number | null>(null);
@@ -272,12 +274,16 @@ export function PanelPhotos({
           >
             <Trait name="corbeille" /> Jeter
           </button>
+          <button type="button" disabled={pending} onClick={() => setEnvoi(true)} className="rv-outil">
+            <Trait name="deplacer" /> Envoyer vers un autre article
+          </button>
           <AddPhotosButton itemId={itemId} onDone={onChange} />
           <span className="ml-auto text-xs text-subtle tabular-nums">
             {index + 1} / {photos.length}
           </span>
         </div>
       ) : null}
+      {envoi && itemId ? <EnvoyerPhotos itemId={itemId} photos={photos} cochee={shown.id} fermer={() => setEnvoi(false)} fait={onChange} /> : null}
       {undoBar}
       {error ? <p role="alert" className="m-0 text-sm text-warn-ink">{error}</p> : null}
       {zoom ? (

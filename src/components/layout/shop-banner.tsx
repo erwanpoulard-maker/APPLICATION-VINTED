@@ -22,7 +22,7 @@ export async function ShopBanner() {
       </span>
       <form action={switchShop}>
         <input type="hidden" name="shop" value={home.id} />
-        <button type="submit" className="cursor-pointer border border-ink bg-white px-3 py-1.5 text-sm font-bold text-warn-ink hover:bg-warn-soft">
+        <button type="submit" className="cursor-pointer border border-ink bg-surface px-3 py-1.5 text-sm font-bold text-warn-ink hover:bg-warn-soft">
           Revenir à {home.name}
         </button>
       </form>

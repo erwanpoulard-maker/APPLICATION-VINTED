@@ -98,30 +98,6 @@ export async function getAdviceSheet(slug: string): Promise<{ sheet: AdviceSheet
   return { sheet: sheets.find((s) => s.slug === slug) ?? null, editable };
 }
 
-/** Fiches demandées, dans l'ordre demandé (pour la fiche article). */
-export async function getAdviceSheets(slugs: string[]): Promise<AdviceSheet[]> {
-  if (slugs.length === 0) return [];
-  const supabase = await createClient();
-  if (supabase) {
-    const { data, error } = await supabase
-      .from("advice_sheets")
-      .select("slug, theme, title, summary, body, tags, source, builtin, updated_at")
-      .in("slug", slugs);
-    if (!error && data && data.length) {
-      const found = new Map(
-        data.map((r) => [
-          r.slug,
-          { slug: r.slug, theme: r.theme, title: r.title, summary: r.summary, body: r.body, tags: r.tags ?? [], source: r.source, builtin: r.builtin, updatedAt: r.updated_at },
-        ]),
-      );
-      const defaults = new Map(fromDefaults().map((s) => [s.slug, s]));
-      return slugs.map((s) => found.get(s) ?? defaults.get(s)).filter((s): s is AdviceSheet => !!s);
-    }
-  }
-  const defaults = new Map(fromDefaults().map((s) => [s.slug, s]));
-  return slugs.map((s) => defaults.get(s)).filter((s): s is AdviceSheet => !!s);
-}
-
 export interface SeasonStockRow {
   code: string;
   title: string | null;

@@ -1,8 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { parseBlocks, parseInline, plainText } from "./blocks";
 import { DEFAULT_SHEETS } from "./defaults";
-import { adviceForItem } from "./for-item";
-import { formatMonths, monthPlan, nextSellMonth, SEASON_GROUPS, seasonGroupFor, seasonHint } from "./seasons";
+import { formatMonths, monthPlan, nextSellMonth, SEASON_GROUPS, seasonGroupFor } from "./seasons";
 import { isAdviceTheme } from "./themes";
 
 describe("fiches fournies", () => {
@@ -72,38 +71,9 @@ describe("calendrier des saisons", () => {
     expect(seasonGroupFor({ title: "Casquette" })).toBeNull();
   });
 
-  it("dit si l'article est de saison", () => {
-    expect(seasonHint({ title: "Doudoune The North Face" }, 12)?.inSeason).toBe(true);
-    const off = seasonHint({ title: "Maillot de bain" }, 12);
-    expect(off?.inSeason).toBe(false);
-    expect(off?.text).toContain("avril à juillet");
-    expect(seasonHint({ title: "Jean Levi's 501" }, 3)?.inSeason).toBe(true);
-  });
-
   it("donne le prochain mois de vente", () => {
     const veste = SEASON_GROUPS.find((g) => g.key === "mi_saison")!;
     expect(nextSellMonth(veste, 7)).toBe(9);
     expect(nextSellMonth(veste, 1)).toBe(3);
-  });
-});
-
-describe("conseils pour un article", () => {
-  it("propose le Grade B pour un article avec défaut", () => {
-    expect(adviceForItem({ title: "Jean", defects: ["petite tache"], hasPrice: true }).map((a) => a.slug)).toEqual(["grade-b"]);
-  });
-
-  it("propose les critères des pulls et le lavage de la laine", () => {
-    const slugs = adviceForItem({ category: "Hommes > Vêtements > Sweats et pulls > Pulls", material: "100 % laine", hasPrice: true }).map((a) => a.slug);
-    expect(slugs).toEqual(["pulls-printed", "lavage-defroissage"]);
-  });
-
-  it("rappelle de fixer un prix s'il manque", () => {
-    expect(adviceForItem({ title: "T-shirt", hasPrice: false }).map((a) => a.slug)).toEqual(["prix-simples"]);
-  });
-
-  it("toutes les fiches proposées existent", () => {
-    const known = new Set(DEFAULT_SHEETS.map((s) => s.slug));
-    const all = adviceForItem({ title: "Pull doudoune", material: "laine", defects: ["trou"], hasPrice: false });
-    for (const a of all) expect(known.has(a.slug)).toBe(true);
   });
 });

@@ -9,7 +9,8 @@ export const metadata = { title: "Guide de style" };
 const COLORS = [
   ["Klein, la couleur du logo", "#1D33F0", "bg-pin"],
   ["Encre", "#0A0A14", "bg-ink"],
-  ["Blanc", "#FFFFFF", "bg-surface"],
+  ["Blanc crème, le fond", "#FEFDF9", "bg-surface"],
+  ["Crème, les aplats", "#F7F4EC", "bg-sunken"],
   ["Rouge", "#FF4B1F", "bg-rouge"],
   ["Rose", "#FFB0D0", "bg-rose"],
   ["Jaune", "#FFD91A", "bg-jaune"],
@@ -24,7 +25,7 @@ export default function StylePage() {
     <>
       <PageHeader
         title="Guide de style"
-        description="« Le revers » : du blanc, un seul bleu, l’encre, vos vraies photos, et le coin plié du logo. Le jaune veut toujours dire « à remplir »."
+        description="« Le revers » : un blanc crème, un seul bleu, l’encre, vos vraies photos, et le coin plié du logo. Le jaune veut toujours dire « à remplir »."
       />
       <Card>
         <CardTitle>Couleurs</CardTitle>
