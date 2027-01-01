@@ -11,22 +11,35 @@
   const PAUSE_SEC = 8;
   const PROBLEMS = ["connexion", "illisible", "photo", "prompt", "sans_image", "lent", "vendia"];
 
+  const UUID = /^[0-9a-f-]{36}$/i;
+  /** Où revenir dans Vendia à la fin : seulement une page qui lance des envois. */
+  const PAGES = /^\/(recherche\/mise-en-vente|articles\/mannequin(\?d=[A-Za-z0-9,-]{1,4000})?)$/;
+
   const text = (v, max) => (typeof v === "string" ? v.trim().slice(0, max) : "");
   const active = (s) => !!s && (s.etat === "en_cours" || s.etat === "pause");
   const mark = (s, etat) => s.objets.map((o, k) => (k === s.i ? { ...o, etat } : o));
 
-  function create(raw, prompt, origin, now) {
+  /** Photo mannequin : vos vraies photos du vêtement (avant, arrière) et le texte de cet article, avec ses mesures. */
+  function mannequin(o) {
+    const photos = Array.isArray(o.photos) ? [...new Set(o.photos.filter((p) => typeof p === "string" && UUID.test(p)))].slice(0, 2) : [];
+    const ok = photos.length > 0 && typeof o.texte === "string" && !!o.texte.trim();
+    return ok ? { source: "mannequin", photos, texte: o.texte.slice(0, 9000) } : null;
+  }
+
+  function create(raw, prompt, origin, now, page) {
     const objets = [];
     for (const o of Array.isArray(raw) ? raw : []) {
-      const id = o && typeof o.id === "string" && /^[0-9a-f-]{36}$/i.test(o.id) ? o.id : null;
+      const id = o && typeof o.id === "string" && UUID.test(o.id) ? o.id : null;
       if (!id || objets.some((x) => x.id === id)) continue;
+      const porte = o.source === "mannequin" ? mannequin(o) : null;
+      if (o.source === "mannequin" && !porte) continue;
       // source « photo » : une de vos photos, dont Gemini refait le fond. Sinon, la photo Temu de l'objet.
-      objets.push({ id, nom: text(o.nom, 80) || "objet", etat: "attente", ...(o.source === "photo" ? { source: "photo" } : {}) });
+      objets.push({ id, nom: text(o.nom, 80) || "objet", etat: "attente", ...(porte || (o.source === "photo" ? { source: "photo" } : {})) });
       if (objets.length >= MAX_OBJECTS) break;
     }
     // Le prompt est gardé tel qu'il a été écrit : rien n'y est ajouté ni corrigé.
     if (!objets.length || typeof prompt !== "string" || !prompt.trim()) return null;
-    return { id: now.toString(36), etat: "en_cours", raison: "", i: 0, objets, prompt: prompt.slice(0, 8000), tabId: null, retour: null, origin, at: now };
+    return { id: now.toString(36), etat: "en_cours", raison: "", i: 0, objets, prompt: prompt.slice(0, 8000), tabId: null, retour: null, page: typeof page === "string" && PAGES.test(page) ? page : "/recherche/mise-en-vente", origin, at: now };
   }
 
   /** L'image de l'objet en cours est rangée dans Vendia. */
@@ -59,7 +72,10 @@
   const stop = (s, raison, now) => (active(s) ? { ...s, etat: "arretee", raison, at: now } : s);
 
   /** Ce que la page Vendia et l'onglet Gemini ont besoin de savoir. */
-  const view = (s) => (s ? { id: s.id, etat: s.etat, raison: s.raison, i: s.i, at: s.at, objets: s.objets } : null);
+  const shown = ({ id, nom, etat, source, raison }) => ({ id, nom, etat, ...(source ? { source } : {}), ...(raison ? { raison } : {}) });
+  const view = (s) => (s ? { id: s.id, etat: s.etat, raison: s.raison, i: s.i, at: s.at, objets: s.objets.map(shown) } : null);
+  /** Ce qui part à Gemini pour cet objet. */
+  const textOf = (s) => s.objets[s.i].texte || s.prompt;
 
-  root.VendiaEnvoi = { STATE, NEW_CHAT, MAX_OBJECTS, PAUSE_SEC, active, create, done, refused, trouble, again, next, stop, view };
+  root.VendiaEnvoi = { STATE, NEW_CHAT, MAX_OBJECTS, PAUSE_SEC, active, create, done, refused, trouble, again, next, stop, view, textOf };
 })(typeof self !== "undefined" ? self : this);

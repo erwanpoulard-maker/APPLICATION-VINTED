@@ -1,5 +1,5 @@
 // Vendia · l'onglet Gemini ouvert par « Envoyer à Gemini » (dans Vendia), sur VOTRE compte Gemini.
-// Pose la photo de l'objet et votre prompt dans une nouvelle discussion, l'envoie, attend l'image créée
+// Pose la photo de l'objet (ou l'avant et l'arrière du vêtement) et votre prompt dans une nouvelle discussion, l'envoie, attend l'image créée
 // et la range dans Vendia. Dans tous vos autres onglets Gemini, ce script ne fait rien et ne lit rien.
 // Si Gemini demande une connexion ou une vérification, il s'arrête : c'est vous qui la faites.
 (() => {
@@ -22,7 +22,8 @@
   // --- La page Gemini (relevée le 29 décembre 2026) ---
   const newChat = () => /^(\/u\/\d+)?\/app\/?$/.test(location.pathname);
   const composer = () => document.querySelector('rich-textarea [contenteditable="true"][role="textbox"], rich-textarea .ql-editor[contenteditable="true"]');
-  const preview = () => document.querySelector("uploader-file-preview img") && !document.querySelector('uploader-file-preview [role="progressbar"]');
+  /** Les `n` photos collées sont là, et finies de charger. */
+  const preview = (n) => document.querySelectorAll("uploader-file-preview img").length >= n && !document.querySelector('uploader-file-preview [role="progressbar"]');
   const sendButton = () =>
     [...document.querySelectorAll("button")].find((b) => /^(envoyer un message|send message)$/i.test(b.getAttribute("aria-label") || "") && !b.disabled && b.getAttribute("aria-disabled") !== "true");
   const question = () => document.querySelector("user-query");
@@ -49,11 +50,11 @@
   };
 
   /** La vraie photo de l'objet, en JPEG, comme si vous l'aviez copiée. */
-  async function photoFile(dataUrl) {
+  async function photoFile(dataUrl, name) {
     const bytes = Uint8Array.from(atob(dataUrl.split(",")[1]), (c) => c.charCodeAt(0));
     const bitmap = await createImageBitmap(new Blob([bytes]));
     const blob = await new Promise((r) => canvasOf(bitmap, bitmap.width, bitmap.height).toBlob(r, "image/jpeg", 0.92));
-    return new File([blob], "objet.jpg", { type: "image/jpeg" });
+    return new File([blob], name, { type: "image/jpeg" });
   }
 
   /** Colle dans la zone de texte, comme avec Ctrl+V. */
@@ -109,22 +110,26 @@
     };
 
     show("Vendia ouvre une nouvelle discussion…", 0.05);
-    if (!hello.photo) return trouble("vendia");
+    const photos = hello.photos;
+    if (!photos || !photos.length) return trouble("vendia");
     // Toujours une discussion neuve : rien n'est ajouté à vos discussions existantes.
     const box = newChat() && (await until(composer, 25_000));
     if (!box) return trouble(signedOut() ? "connexion" : "illisible");
     await wait(600);
 
-    show("La photo se pose…", 0.15);
-    const image = new DataTransfer();
-    image.items.add(await photoFile(hello.photo));
-    paste(box, image);
-    if (!(await until(preview, 20_000))) return trouble(signedOut() ? "connexion" : "photo");
+    show(photos.length > 1 ? "Les photos se posent…" : "La photo se pose…", 0.15);
+    // Une par une : l'avant d'abord, puis l'arrière.
+    for (const [k, photo] of photos.entries()) {
+      const image = new DataTransfer();
+      image.items.add(await photoFile(photo, photos.length > 1 ? ["avant.jpg", "arriere.jpg"][k] : "objet.jpg"));
+      paste(composer() || box, image);
+      if (!(await until(() => preview(k + 1), 20_000))) return trouble(signedOut() ? "connexion" : "photo");
+    }
     if (!(await write(hello.prompt))) return trouble("prompt");
 
     show("Votre prompt part avec la photo…", 0.3);
     // Jamais l'un sans l'autre : la photo et le prompt entier sont là, ou rien ne part.
-    const button = await until(() => preview() && written(hello.prompt) && sendButton(), 20_000);
+    const button = await until(() => preview(photos.length) && written(hello.prompt) && sendButton(), 20_000);
     if (button) button.click();
     // Le clic n'a rien fait : vous pouvez appuyer sur « Envoyer » vous-même, Vendia attend la réponse.
     if (!(await until(question, 8_000))) {

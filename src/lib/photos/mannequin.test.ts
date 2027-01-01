@@ -1,0 +1,38 @@
+import { describe, expect, it } from "vitest";
+import { avantArriere, lireApercu, PROMPT_MANNEQUIN, sansMannequin, texteMannequin } from "./mannequin";
+import { isMannequin, retouchState } from "./retouch";
+
+const jean = { categoryKey: "h.vet.jeans", marque: "Levi's", taille: "W33 - 42FR", couleur: "Bleu", mesures: [{ label: "Tour de taille", cm: 41.5 }, { label: "Entrejambe", cm: 80 }] };
+const v = (id: string, view: string | null) => ({ id, view });
+
+describe("photo mannequin", () => {
+  it("garde le prompt mot pour mot, puis ajoute la taille et les mesures", () => {
+    const t = texteMannequin("Mon  prompt.\n", jean);
+    expect(t.startsWith("Mon  prompt.\n\nCe vêtement")).toBe(true);
+    for (const l of ["- Marque : Levi's", "- Taille : W33 - 42FR", "- Tour de taille : 41,5 cm", "- Entrejambe : 80 cm", "homme"]) expect(t).toContain(l);
+    expect(PROMPT_MANNEQUIN).toContain("adulte");
+  });
+
+  it("seulement les vêtements d'adulte, hors lingerie et maillots de bain", () => {
+    expect(sansMannequin("h.vet.jeans")).toBeNull();
+    expect(sansMannequin("h.vet.sport.maillots")).toBeNull();
+    for (const k of [null, "e.garcons", "e.filles.sous_vetements", "f.vet.lingerie.culottes", "f.vet.maillots", "h.vet.maillots", "h.vet.sous_vetements", "h.vet.pyjamas"]) expect(sansMannequin(k), String(k)).not.toBeNull();
+  });
+
+  it("trouve l'avant et l'arrière, jamais une étiquette ni une photo portée", () => {
+    expect(avantArriere([v("e", "etiquette_marque"), v("d", "dos"), v("a", "ensemble")])).toEqual({ avant: "a", arriere: "d" });
+    expect(avantArriere([v("1", null), v("2", null), v("3", null)])).toEqual({ avant: "1", arriere: "2" });
+    expect(avantArriere([v("p", "porte"), v("m", "mesure")])).toEqual({ avant: null, arriere: null });
+  });
+
+  it("une image IA n'est jamais prise pour une vraie photo retouchée", () => {
+    expect([isMannequin({ mannequin: true }), retouchState({ mannequin: true })]).toEqual([true, "none"]);
+    expect([isMannequin({ v: 1 }), isMannequin(null)]).toEqual([false, false]);
+  });
+
+  it("relit l'aperçu sans croire à sa forme", () => {
+    expect(lireApercu({ id: "x" })).toBeNull();
+    expect(lireApercu({ id: "x", path: "p", thumb: "t", differences: ["poche", 3] })).toEqual({ id: "x", path: "p", thumb: "t", at: "", differences: ["poche"] });
+    expect(lireApercu({ id: "x", path: "p", thumb: "t" })!.differences).toBeNull();
+  });
+});

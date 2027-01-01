@@ -24,7 +24,7 @@ export interface Chasse extends Session {
   recherches: { mots: string; nom: string; trouves: number | null }[];
 }
 export interface Envoi extends Session {
-  objets: { id: string; nom: string; etat: "attente" | "fait" | "sans_image" | "refusee"; raison?: string }[];
+  objets: { id: string; nom: string; source?: string; etat: "attente" | "fait" | "sans_image" | "refusee"; raison?: string }[];
 }
 
 const REFUS: Record<string, string> = {

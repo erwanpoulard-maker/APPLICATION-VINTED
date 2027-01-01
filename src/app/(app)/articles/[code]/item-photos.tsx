@@ -13,7 +13,7 @@ import { attachPhotos, detachPhoto, savePhotoOrder, trashItemPhoto, undoTrashIte
 import type { Json } from "@/lib/supabase/database.types";
 import { autoRetouch, saveRetouch } from "@/lib/photos/retouch-render";
 import { PhotoRetouch } from "./photo-retouch";
-import { hasGeminiBackground, retouchState } from "@/lib/photos/retouch";
+import { hasGeminiBackground, isMannequin, retouchState } from "@/lib/photos/retouch";
 import { GeminiBackground } from "./gemini-background";
 
 export interface ItemPhoto {
@@ -75,13 +75,17 @@ export function ItemPhotos({ itemId, photos, loose, retouchReady = true }: { ite
     });
   const actions = (p: ItemPhoto, i: number): { label: string; title?: string; run: () => void }[] => [
     { label: "Agrandir", run: () => setPreview(p.displayUrl) },
-    ...(i > 0 ? [{ label: "Mettre en premier", title: "C’est elle qui fait cliquer sur l’annonce", run: () => move(i, 0) }] : []),
+    ...(i > 0 && !isMannequin(p.retouch) ? [{ label: "Mettre en premier", title: "C’est elle qui fait cliquer sur l’annonce", run: () => move(i, 0) }] : []),
     ...(i > 1 ? [{ label: "Avancer", run: () => move(i, i - 1) }] : []),
     ...(i < photos.length - 1 ? [{ label: "Reculer", run: () => move(i, i + 1) }] : []),
-    { label: "Tourner à gauche", run: () => tourner(p, 270) },
-    { label: "Tourner à droite", run: () => tourner(p, 90) },
-    ...(retouchReady && p.displayPath ? [{ label: "Retoucher", title: "Lumière, couleur, cadrage", run: () => setRetouching(p.id) }] : []),
-    { label: "Retirer de l’article", title: "Elle retourne dans les photos à trier", run: () => act(() => detachPhoto(itemId, p.id)) },
+    ...(isMannequin(p.retouch)
+      ? []
+      : [
+          { label: "Tourner à gauche", run: () => tourner(p, 270) },
+          { label: "Tourner à droite", run: () => tourner(p, 90) },
+        ]),
+    ...(retouchReady && p.displayPath && !isMannequin(p.retouch) ? [{ label: "Retoucher", title: "Lumière, couleur, cadrage", run: () => setRetouching(p.id) }] : []),
+    ...(isMannequin(p.retouch) ? [] : [{ label: "Retirer de l’article", title: "Elle retourne dans les photos à trier", run: () => act(() => detachPhoto(itemId, p.id)) }]),
     {
       label: "Jeter",
       title: "Corbeille, annulable",
@@ -116,7 +120,7 @@ export function ItemPhotos({ itemId, photos, loose, retouchReady = true }: { ite
                 ) : null}
               </button>
               <span className="mt-1 block truncate text-xs">
-                {[i === 0 ? "Principale" : null, retouchState(p.retouch) === "done" ? (hasGeminiBackground(p.retouch) ? "fond Gemini" : "retouchée") : null].filter(Boolean).join(", ") || <>&nbsp;</>}
+                {[i === 0 ? "Principale" : null, isMannequin(p.retouch) ? "image IA" : null, retouchState(p.retouch) === "done" ? (hasGeminiBackground(p.retouch) ? "fond Gemini" : "retouchée") : null].filter(Boolean).join(", ") || <>&nbsp;</>}
               </span>
             </li>
           ))}
@@ -159,14 +163,14 @@ export function ItemPhotos({ itemId, photos, loose, retouchReady = true }: { ite
       <div className="flex flex-wrap items-center gap-2">
         <AddPhotosButton itemId={itemId} onDone={() => router.refresh()} />
         {loose.length ? <Button onClick={() => setPicking((v) => !v)}>Prendre dans les photos à trier ({loose.length})</Button> : null}
-        {retouchReady && photos.some((p) => retouchState(p.retouch) !== "done" && p.displayPath) ? (
+        {retouchReady && photos.some((p) => !isMannequin(p.retouch) && retouchState(p.retouch) !== "done" && p.displayPath) ? (
           <Button
             variant="ghost"
             disabled={bulk != null || pending}
             title="Retouche douce automatique de chaque photo pas encore retouchée. Les originaux sont gardés."
             onClick={async () => {
               setError(null);
-              const todo = photos.filter((p) => retouchState(p.retouch) !== "done" && p.displayPath && p.originalUrl);
+              const todo = photos.filter((p) => !isMannequin(p.retouch) && retouchState(p.retouch) !== "done" && p.displayPath && p.originalUrl);
               const supabase = createClient();
               try {
                 for (const [i, p] of todo.entries()) {
@@ -256,7 +260,7 @@ export function ItemPhotos({ itemId, photos, loose, retouchReady = true }: { ite
             return (
               <PhotoRetouch
                 photo={asRetouchable(current)}
-                others={photos.filter((p) => p.id !== current.id && p.displayPath).map(asRetouchable)}
+                others={photos.filter((p) => p.id !== current.id && p.displayPath && !isMannequin(p.retouch)).map(asRetouchable)}
                 onClose={() => setRetouching(null)}
                 onSaved={() => {
                   setRetouching(null);
@@ -269,7 +273,7 @@ export function ItemPhotos({ itemId, photos, loose, retouchReady = true }: { ite
 
       {background ? (
         <GeminiBackground
-          photos={photos.filter((p) => p.displayPath && p.originalUrl)}
+          photos={photos.filter((p) => p.displayPath && p.originalUrl && !isMannequin(p.retouch))}
           onClose={() => setBackground(false)}
           onSaved={() => router.refresh()}
         />

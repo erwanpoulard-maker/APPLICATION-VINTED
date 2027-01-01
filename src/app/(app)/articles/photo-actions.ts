@@ -5,6 +5,7 @@ import type { ItemPhoto } from "./[code]/item-photos";
 import { refresh } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { getItemByCode } from "@/lib/data/queries";
+import { isMannequin } from "@/lib/photos/retouch";
 
 /**
  * Gestion des photos depuis la fiche article. Toutes les écritures passent
@@ -22,14 +23,24 @@ async function client() {
   return supabase;
 }
 
+/** Une image créée par IA n'est jamais la photo principale : une vraie photo passe toujours devant. */
+async function vraieEnPremier(supabase: Awaited<ReturnType<typeof client>>, ids: string[]): Promise<string[]> {
+  if (!ids.length) return ids;
+  const { data } = await supabase.from("photos").select("id, retouch").in("id", ids);
+  const ia = new Set((data ?? []).filter((p) => isMannequin(p.retouch)).map((p) => p.id));
+  const vraie = ids.find((id) => !ia.has(id));
+  return vraie && ia.has(ids[0]) ? [vraie, ...ids.filter((id) => id !== vraie)] : ids;
+}
+
 /** Enregistre l'ordre des photos d'un article ; la première devient la principale. */
 export async function savePhotoOrder(itemId: string, orderedPhotoIds: string[]): Promise<PhotoActionResult> {
   const supabase = await client();
-  for (const [i, id] of orderedPhotoIds.entries()) {
+  const ordre = await vraieEnPremier(supabase, orderedPhotoIds);
+  for (const [i, id] of ordre.entries()) {
     const { error } = await supabase.from("photos").update({ sort_order: i }).eq("id", id).eq("item_id", itemId);
     if (error) return { error: "Ordre non enregistré, réessayez." };
   }
-  await supabase.from("items").update({ main_photo_id: orderedPhotoIds[0] ?? null }).eq("id", itemId);
+  await supabase.from("items").update({ main_photo_id: ordre[0] ?? null }).eq("id", itemId);
   refresh();
   return {};
 }
@@ -66,10 +77,7 @@ export async function detachPhoto(itemId: string, photoId: string, toTrash = fal
     .eq("item_id", itemId);
   if (error) return { error: "Photo non retirée, réessayez." };
   const { data: rest } = await supabase.from("photos").select("id").eq("item_id", itemId).neq("state", "corbeille").order("sort_order");
-  for (const [i, p] of (rest ?? []).entries()) await supabase.from("photos").update({ sort_order: i }).eq("id", p.id);
-  await supabase.from("items").update({ main_photo_id: rest?.[0]?.id ?? null }).eq("id", itemId);
-  refresh();
-  return {};
+  return savePhotoOrder(itemId, (rest ?? []).map((p) => p.id));
 }
 
 /** Sort une photo de la corbeille : elle repart « à trier ». */

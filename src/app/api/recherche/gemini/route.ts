@@ -2,6 +2,7 @@ import { createHash, randomUUID } from "node:crypto";
 import { retouchPathsOf } from "@/lib/data/queries";
 import { compareArticle, GeminiError } from "@/lib/photos/gemini";
 import { VUES_PREUVE } from "@/lib/photos/gemini-format";
+import { rangerMannequin } from "@/lib/data/mannequin";
 import { MAX_GEMINI, readCaptures, readGemini, writeImages } from "@/lib/sourcing/listing";
 import { sourcingContext } from "@/lib/sourcing/store";
 import type { Json } from "@/lib/supabase/database.types";
@@ -11,7 +12,8 @@ import { corps, handle, idDe } from "../_auth";
  * Une image rendue par votre Gemini, rangée au bon endroit :
  *   - faite depuis la photo Temu : un aperçu, gardé avec l'objet. Il ne part jamais sur Vinted ;
  *   - faite depuis une de VOS photos : le nouveau fond de cette photo, seulement si l'article est resté le même.
- *     L'original est gardé et revient en un clic.
+ *     L'original est gardé et revient en un clic ;
+ *   - photo mannequin : un aperçu, gardé avec l'article. Il n'entre dans l'annonce que si la personne l'ajoute.
  */
 export const maxDuration = 90;
 const MAX_BYTES = 3_200_000;
@@ -63,13 +65,14 @@ async function fond({ supabase }: Contexte, id: string, image: Buffer, vignette:
 
 export async function POST(request: Request) {
   return handle(async () => {
-    const { id: brut, source, image, vignette } = await corps(request);
+    const { id: brut, source, image, vignette, photos } = await corps(request);
     const id = idDe(brut);
     const jpeg = jpegDe(image);
     const c = await sourcingContext();
     if (!id || !c) return { error: "Objet inconnu." };
     if (!jpeg) return { error: "Image illisible ou trop lourde." };
     try {
+      if (source === "mannequin") return await rangerMannequin(c, id, (Array.isArray(photos) ? photos : []).flatMap((p) => idDe(p) ?? []), jpeg, jpegDe(vignette) ?? jpeg);
       return source === "photo" ? await fond(c, id, jpeg, jpegDe(vignette)) : await apercu(c, id, jpeg);
     } catch (error) {
       if (error instanceof GeminiError) return { error: error.message };

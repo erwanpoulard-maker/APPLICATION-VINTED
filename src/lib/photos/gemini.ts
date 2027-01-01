@@ -70,3 +70,27 @@ export async function compareArticle(before: { mimeType: string; base64: string 
     throw new GeminiError("Le contrôle de l’article n’a pas abouti, réessayez.");
   }
 }
+
+const MannequinSchema = z.object({
+  differences: z.array(z.string()).describe("Ce qui n'est plus pareil SUR LE VÊTEMENT, en français simple, une différence par phrase courte. Vide si tout correspond."),
+});
+
+/** Photo mannequin : le vêtement porté est-il bien celui des vraies photos ? Ne juge ni le mannequin, ni le décor, ni les autres habits. */
+export async function compareMannequin(vraies: { mimeType: string; base64: string }[], image: { mimeType: string; base64: string }): Promise<string[]> {
+  const apiKey = process.env.ANTHROPIC_API_KEY;
+  if (!apiKey) throw new GeminiError("Le contrôle de la photo n’est pas activé (clé ANTHROPIC_API_KEY manquante).");
+  const block = (i: { mimeType: string; base64: string }): Anthropic.ContentBlockParam => ({
+    type: "image",
+    source: { type: "base64", media_type: i.mimeType as "image/jpeg", data: i.base64 },
+  });
+  const response = await new Anthropic({ apiKey }).messages.parse({
+    model: VISION_MODEL,
+    max_tokens: 4000,
+    output_config: { effort: "medium", format: zodOutputFormat(MannequinSchema) },
+    system:
+      "Tu contrôles une image créée par IA : un mannequin porte un vêtement de seconde main. Compare CE vêtement avec ses vraies photos, prises à plat : couleur et délavage, coupe, longueur, poches, coutures, boutons, fermeture, logos, étiquettes, motifs, trous ou taches visibles. Signale seulement ce qui tromperait un acheteur. Les plis du tissu porté, la lumière, le fond, le mannequin et ses autres habits ne comptent pas, ni ce qui est caché par la pose.",
+    messages: [{ role: "user", content: [{ type: "text", text: "Vraies photos :" }, ...vraies.map(block), { type: "text", text: "Image créée :" }, block(image)] }],
+  });
+  if (!response.parsed_output) throw new GeminiError("Le contrôle de la photo n’a pas abouti.");
+  return response.parsed_output.differences.map((d) => d.trim()).filter(Boolean);
+}

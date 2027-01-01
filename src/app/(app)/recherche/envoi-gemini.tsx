@@ -13,7 +13,10 @@ import { plural } from "@/lib/text/plural";
 export interface AEnvoyer {
   id: string;
   nom: string;
-  source?: "photo";
+  source?: "photo" | "mannequin";
+  /** Photo mannequin : vos photos à joindre (avant, arrière) et le texte de cet article. */
+  photos?: string[];
+  texte?: string;
 }
 /** L'extension en prend dix à la fois. */
 const PAR_ENVOI = 10;
@@ -70,7 +73,7 @@ function Suivi({ envoi, vif, arreter }: { envoi: Envoi; vif: boolean; arreter: (
  * « Envoyer à Gemini » : un onglet Gemini s'ouvre devant vous, sur votre compte. La vraie photo et votre prompt
  * y sont collés, et l'image créée revient se ranger ici. Rien d'autre n'est envoyé.
  */
-export function EnvoiGemini({ objets, prompt, libelle = "Envoyer à Gemini", geste = "L’envoi automatique", variante = "primary", aLaMain = "/recherche/prompt#a-la-main", pour }: {
+export function EnvoiGemini({ objets, prompt, libelle = "Envoyer à Gemini", geste = "L’envoi automatique", variante = "primary", aLaMain = "/recherche/prompt#a-la-main", pour, page }: {
   objets: AEnvoyer[];
   prompt: string;
   libelle?: string;
@@ -81,6 +84,8 @@ export function EnvoiGemini({ objets, prompt, libelle = "Envoyer à Gemini", ges
   aLaMain?: string | null;
   /** Ne raconter que l'envoi de ceux-là, quand la page a deux boutons. */
   pour?: string[];
+  /** La page où revenir à la fin. */
+  page?: string;
 }) {
   const router = useRouter();
   const ext = useExtension();
@@ -100,7 +105,7 @@ export function EnvoiGemini({ objets, prompt, libelle = "Envoyer à Gemini", ges
   const envoyer = async () => {
     setErreur(null);
     try {
-      await lancer({ objets: lot, prompt });
+      await lancer({ objets: lot, prompt, page });
     } catch (e) {
       setErreur(e instanceof Error ? e.message : "Ça n’a pas marché, réessayez.");
     }

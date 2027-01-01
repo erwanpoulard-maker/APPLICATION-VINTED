@@ -8,7 +8,8 @@ type State = { etat: string; raison: string; i: number; objets: Objet[]; prompt:
 type Envoi = {
   MAX_OBJECTS: number;
   active: (s: State | null) => boolean;
-  create: (o: unknown, prompt: unknown, origin: string, now: number) => State | null;
+  create: (o: unknown, prompt: unknown, origin: string, now: number, page?: unknown) => State | null;
+  textOf: (s: State) => string;
   done: (s: State, i: number, now: number) => State;
   refused: (s: State, i: number, raison: unknown, now: number) => State;
   trouble: (s: State, i: number, raison: string, now: number) => State;
@@ -43,6 +44,17 @@ describe("envoi à Gemini, lancé depuis Vendia", () => {
   it("dit quand c'est une de vos photos ; toute autre source est ignorée", () => {
     const s = E.create([{ id: id(1), source: "photo" }, { id: id(2), source: "ailleurs" }, { id: id(3) }], "x", "o", 1)!;
     expect(s.objets.map((o) => o.source)).toEqual(["photo", undefined, undefined]);
+  });
+
+  it("photo mannequin : deux photos au plus, le texte de l'article, et le retour à la bonne page", () => {
+    const objet = { id: id(1), nom: "Jean", source: "mannequin", photos: [id(7), "non", id(8), id(9)], texte: "Porte ce jean.\n- Entrejambe : 80 cm" };
+    const s = E.create([objet, { ...objet, id: id(2), photos: [] }, { ...objet, id: id(3), texte: " " }], "x", "o", 1, "/articles/mannequin?d=A-0001,A-0002")!;
+    expect(s.objets).toHaveLength(1);
+    expect(s.objets[0]).toMatchObject({ source: "mannequin", photos: [id(7), id(8)] });
+    expect([E.textOf(s), E.textOf(start())]).toEqual([objet.texte, "Mets un fond clair."]);
+    expect(JSON.stringify(E.view(s))).not.toContain("Entrejambe");
+    const page = (p: unknown) => (E.create([objet], "x", "o", 1, p) as State & { page: string }).page;
+    expect([page("/articles/mannequin?d=A-0001"), page("https://ailleurs"), page("//ailleurs")]).toEqual(["/articles/mannequin?d=A-0001", "/recherche/mise-en-vente", "/recherche/mise-en-vente"]);
   });
 
   it("passe d'un objet à l'autre, puis se termine", () => {
