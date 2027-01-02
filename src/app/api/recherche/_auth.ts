@@ -1,3 +1,4 @@
+import { getAcces } from "@/lib/acces/acces";
 import { SourcingError } from "@/lib/sourcing/agents";
 import { NOT_READY, STOCK_NOT_READY } from "@/lib/sourcing/store";
 import { createClient } from "@/lib/supabase/server";
@@ -7,6 +8,8 @@ export async function handle(run: () => Promise<object>): Promise<Response> {
   const supabase = await createClient();
   const { data: auth } = (await supabase?.auth.getUser()) ?? { data: null };
   if (!supabase || !auth?.user) return Response.json({ error: "Reconnectez-vous." }, { status: 401 });
+  // « Dropshipping » est un outil interne : seul le propriétaire de Vendia s'en sert.
+  if (!(await getAcces()).interne) return Response.json({ error: "Cette partie n’est pas ouverte." }, { status: 403 });
   try {
     return Response.json(await run());
   } catch (error) {

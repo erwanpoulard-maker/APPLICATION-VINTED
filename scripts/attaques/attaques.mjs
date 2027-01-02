@@ -1,5 +1,6 @@
 // Attaques ciblées contre la copie de Vendia (voir lancer.sh). Chaque essai joue un attaquant :
 // quelqu'un sans compte, ou une autre personne inscrite (B) qui vise les données de A.
+import { execFileSync } from "node:child_process";
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { A, B, cookie, jeton } from "./jetons.mjs";
@@ -176,9 +177,21 @@ if (tables.includes("sourcing_products")) {
   const jpeg = "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAP//2Q==";
   if (!objetA) throw new Error("Objet de A non créé");
   verifier((await site(`/api/recherche/photo?id=${photoA.id}&source=photo`, { headers: { cookie: cB } })).status === 404, "B lit une photo de A");
-  for (const [quoi, corps] of [["une image dans un objet de A", { id: objetA, image: jpeg }], ["une image à la place d'une photo de A", { id: photoA.id, source: "photo", image: jpeg }]]) {
-    const texte = await (await site("/api/recherche/gemini", { method: "POST", body: JSON.stringify(corps), headers: { cookie: cB, "content-type": "application/json" } })).text();
-    verifier(/introuvable/.test(texte), `B glisse ${quoi}`, texte.slice(0, 120));
+  const glisser = (corps) => site("/api/recherche/gemini", { method: "POST", body: JSON.stringify(corps), headers: { cookie: cB, "content-type": "application/json" } });
+  const images = [["une image dans un objet de A", { id: objetA, image: jpeg }], ["une image à la place d'une photo de A", { id: photoA.id, source: "photo", image: jpeg }]];
+  // Le dropshipping est réservé au propriétaire : B est d'abord refusé à la porte…
+  for (const [quoi, corps] of images) verifier((await glisser(corps)).status === 403, `B, sans accès au dropshipping, glisse ${quoi}`);
+  // … puis on lui ouvre la porte sur la copie, pour vérifier que les données de A restent protégées derrière.
+  const statutB = (statut) => execFileSync("psql", [process.env.DATABASE_URL, "-qtAc", `with avant as (select status from public.user_access where user_id = '${B}') update public.user_access set status = '${statut}' where user_id = '${B}' returning (select status from avant)`], { encoding: "utf8" }).trim();
+  const statutAvant = statutB("proprietaire");
+  if (!statutAvant) throw new Error("B n'a pas d'accès enregistré");
+  try {
+    for (const [quoi, corps] of images) {
+      const texte = await (await glisser(corps)).text();
+      verifier(/introuvable/.test(texte), `B glisse ${quoi}`, texte.slice(0, 120));
+    }
+  } finally {
+    statutB(statutAvant);
   }
   const relais = [];
   for (const u of ["http://localhost:54321/rest/v1/items", "http://169.254.169.254/latest/meta-data", "https://img.kwcdn.com@localhost:3000/articles", "https://pirate.test/x.jpg", "file:///etc/passwd", "https://img.kwcdn.com.pirate.test/x.jpg"]) {

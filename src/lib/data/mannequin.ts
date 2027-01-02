@@ -4,6 +4,7 @@ import { createHash, randomUUID } from "node:crypto";
 import { compareMannequin, trouverEntieres } from "@/lib/photos/gemini";
 import { aRegarder, avantArriere, lireApercus, photosUtiles, PROMPT_MANNEQUIN, sansMannequin, type Apercu, type FicheMannequin } from "@/lib/photos/mannequin";
 import { isMannequin } from "@/lib/photos/retouch";
+import { getAcces } from "@/lib/acces/acces";
 import { createClient, getCurrentAccountId } from "@/lib/supabase/server";
 import type { Json } from "@/lib/supabase/database.types";
 import { signPhotoPaths } from "./queries";
@@ -19,6 +20,8 @@ export interface Contexte {
 }
 
 export async function contexteMannequin(): Promise<Contexte | null> {
+  // Outil interne : le prompt et le Gemini sont ceux du propriétaire de Vendia.
+  if (!(await getAcces()).interne) return null;
   const supabase = await createClient();
   const accountId = await getCurrentAccountId();
   return supabase && accountId ? { supabase, accountId } : null;

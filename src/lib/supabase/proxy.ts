@@ -3,7 +3,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { isSupabaseConfigured, supabasePublishableKey, supabaseUrl } from "./env";
 
 // « horloge » : appelée par la base, sans personne de connecté. Elle vérifie son propre jeton.
-const PUBLIC_PATHS = ["/connexion", "/auth", "/api/stock/horloge"];
+const PUBLIC_PATHS = ["/connexion", "/inscription", "/auth", "/api/stock/horloge"];
 
 /** Rafraîchit la session à chaque requête et renvoie vers /connexion si besoin. */
 export async function updateSession(request: NextRequest) {

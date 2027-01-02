@@ -3,10 +3,11 @@
 import Link from "next/link";
 import { Suspense, useEffect, useRef } from "react";
 import { usePathname } from "next/navigation";
+import { useInterne } from "@/components/acces/contexte";
 import { sectionTabs } from "./nav-items";
 
 function Tabs() {
-  const tabs = sectionTabs(usePathname());
+  const tabs = sectionTabs(usePathname(), useInterne());
   const nav = useRef<HTMLElement>(null);
   const current = tabs?.current;
   // Sur téléphone la rangée défile : l'onglet ouvert doit toujours être visible en entier.

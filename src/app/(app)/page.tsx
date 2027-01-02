@@ -7,6 +7,7 @@ import { DerniereSeance } from "@/components/home/derniere-seance";
 import { DernieresVentes } from "@/components/home/dernieres-ventes";
 import { Etapes } from "@/components/home/etapes";
 import { ShopsOverview } from "@/components/home/shops-overview";
+import { getAcces } from "@/lib/acces/acces";
 import { monthName } from "@/lib/advice/seasons";
 import { dernieresVentes } from "@/lib/data/books";
 import { annoncesARevoir } from "@/lib/data/publishing";
@@ -38,7 +39,7 @@ function Attente() {
 async function Home() {
   const rows = await listItems();
   const aujourdhui = jourCourant();
-  const [mois, ventes, revoir] = await Promise.all([chiffresDuMois(aujourdhui.slice(0, 7)), dernieresVentes(5), annoncesARevoir()]);
+  const [mois, ventes, revoir, { interne }] = await Promise.all([chiffresDuMois(aujourdhui.slice(0, 7)), dernieresVentes(5), annoncesARevoir(), getAcces()]);
   const pieces = (rows ?? []).map(pieceDe);
   const stock = pieces.filter((p) => p.etape !== "vendu");
   const photosSansArticle = mois?.photosSansArticle ?? 0;
@@ -56,7 +57,7 @@ async function Home() {
     <>
       <header className="flex flex-col gap-5">
         <h1 className="rv-titre">{plural(stock.length, "article(s)")} en stock</h1>
-        <Etapes stock={stock} vendus={mois?.ventes ?? 0} encaisse={mois?.encaisse ?? 0} mois={monthName(Number(aujourdhui.slice(5, 7)))} />
+        <Etapes interne={interne} stock={stock} vendus={mois?.ventes ?? 0} encaisse={mois?.encaisse ?? 0} mois={monthName(Number(aujourdhui.slice(5, 7)))} />
       </header>
       {photosSansArticle ? (
         <p className="rv-mot">
@@ -69,12 +70,12 @@ async function Home() {
       <div className="rv-colonnes">
         <DerniereSeance {...parJour(stock)[0]} aujourdhui={aujourdhui} />
         <div className="flex min-w-0 flex-col gap-11">
-          <DernieresVentes ventes={ventes} aujourdhui={aujourdhui} />
+          <DernieresVentes interne={interne} ventes={ventes} aujourdhui={aujourdhui} />
           <ARevoir annonces={revoir} />
         </div>
       </div>
       <Shops />
-      <Astuce jour={aujourdhui} />
+      {interne ? <Astuce jour={aujourdhui} /> : null}
     </>
   );
 }

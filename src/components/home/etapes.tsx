@@ -5,7 +5,7 @@ import type { Piece } from "@/lib/revers/piece";
 import { plural } from "@/lib/text/plural";
 
 /** Où en sont les articles : un chiffre par étape, et la porte vers la liste qui va avec. */
-export function Etapes({ stock, vendus, encaisse, mois }: { stock: Piece[]; vendus: number; encaisse: number; mois: string }) {
+export function Etapes({ interne, stock, vendus, encaisse, mois }: { interne: boolean; stock: Piece[]; vendus: number; encaisse: number; mois: string }) {
   const somme = (l: Piece[]) => formatCents(l.reduce((s, p) => s + (p.prix ?? 0), 0), { round: true });
   return (
     <nav aria-label="Vos articles par étape" className="rv-comptes">
@@ -19,7 +19,7 @@ export function Etapes({ stock, vendus, encaisse, mois }: { stock: Piece[]; vend
           </Link>
         );
       })}
-      <Link href="/argent" className="rv-revers" data-st="vendu">
+      <Link href={interne ? "/argent" : "/articles?etape=vendu"} className="rv-revers" data-st="vendu">
         <b className="rv-num">{vendus}</b>
         <span>{plural(vendus, "Vendu(s)").replace(/^\d+ /, "")}</span>
         <small>{vendus ? `${formatCents(encaisse, { round: true })} en ${mois}` : `en ${mois}`}</small>

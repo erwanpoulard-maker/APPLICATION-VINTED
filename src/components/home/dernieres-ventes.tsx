@@ -4,9 +4,9 @@ import { formatCents } from "@/lib/money";
 import { direJour, jourDe } from "@/lib/revers/jours";
 import { Rubrique } from "./rubrique";
 
-export function DernieresVentes({ ventes, aujourdhui }: { ventes: SaleRow[]; aujourdhui: string }) {
+export function DernieresVentes({ interne, ventes, aujourdhui }: { interne: boolean; ventes: SaleRow[]; aujourdhui: string }) {
   return (
-    <Rubrique titre="Dernières ventes" lien={ventes.length ? { href: "/argent", nom: "Voir l’argent" } : undefined}>
+    <Rubrique titre="Dernières ventes" lien={interne && ventes.length ? { href: "/argent", nom: "Voir l’argent" } : undefined}>
       {ventes.length ? (
         <ul className="rv-lignes">
           {ventes.map((v) => (

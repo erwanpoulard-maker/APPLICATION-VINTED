@@ -2,6 +2,7 @@
  * Le menu : une entrée par moment du travail. Les pages qui vont ensemble
  * restent à leur adresse, mais partagent une entrée et des onglets en haut
  * de page (`pages`) : on passe de l'une à l'autre en un clic.
+ * `interne` : réservé au propriétaire de Vendia, invisible pour les autres comptes.
  * `menu` : « barre » = toujours visible en haut ; « aide » = rangé sous « Conseils et aide » ;
  * « bouton » = le bouton bleu « Importer des photos ».
  */
@@ -10,6 +11,7 @@ export const NAV_ITEMS = [
   {
     href: "/recherche",
     label: "Dropshipping",
+    interne: true,
     menu: "barre",
     pages: [
       { href: "/recherche", label: "Objets à mettre en vente" },
@@ -27,7 +29,7 @@ export const NAV_ITEMS = [
       { href: "/articles", label: "Tous les articles" },
       { href: "/articles/a-completer", label: "À compléter" },
       { href: "/mesures", label: "Mesures" },
-      { href: "/articles/mannequin", label: "Photos mannequin" },
+      { href: "/articles/mannequin", label: "Photos mannequin", interne: true },
     ],
   },
   {
@@ -43,6 +45,7 @@ export const NAV_ITEMS = [
   {
     href: "/argent",
     label: "Argent",
+    interne: true,
     menu: "barre",
     pages: [
       { href: "/argent", label: "En vente et vendus" },
@@ -52,6 +55,7 @@ export const NAV_ITEMS = [
   {
     href: "/conseils",
     label: "Conseils",
+    interne: true,
     menu: "aide",
     pages: [
       { href: "/conseils", label: "Fiches conseils" },
@@ -78,6 +82,12 @@ export const NAV_ITEMS = [
     ],
   },
 ] as const;
+
+/** Le menu d'un compte : tout pour le propriétaire, sans les outils internes pour les autres. */
+export function navFor(interne: boolean) {
+  const visible = (x: object) => interne || !("interne" in x);
+  return NAV_ITEMS.filter(visible).map((n) => ({ ...n, pages: (n.pages as readonly NavPage[]).filter(visible) }));
+}
 
 /** Pages hors menu : aucune entrée n'est allumée. */
 const OTHER_PAGES = ["/style"];
@@ -111,9 +121,10 @@ export function activeNav(pathname: string): NavItem | null {
  * Onglets à afficher en haut de la page ouverte : rien si la rubrique n'a qu'une page,
  * ni sur une fiche article (elle a son propre retour).
  */
-export function sectionTabs(pathname: string): { pages: readonly NavPage[]; current: string } | null {
+export function sectionTabs(pathname: string, interne: boolean): { pages: readonly NavPage[]; current: string } | null {
   if (SANS_ONGLETS.includes(pathname) || /^\/articles\/A?[A-Z]+-\d+$/i.test(decodeURIComponent(pathname))) return null;
   const hit = find(pathname);
-  if (!hit || hit.item.pages.length < 2) return null;
-  return { pages: hit.item.pages, current: hit.page.href };
+  const pages = navFor(interne).find((n) => n.href === hit?.item.href)?.pages ?? [];
+  if (!hit || pages.length < 2) return null;
+  return { pages, current: hit.page.href };
 }

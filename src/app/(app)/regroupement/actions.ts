@@ -5,6 +5,7 @@ import { zodOutputFormat } from "@anthropic-ai/sdk/helpers/zod";
 import { refresh } from "next/cache";
 import { z } from "zod";
 import { createClient } from "@/lib/supabase/server";
+import { consumeAi } from "@/lib/acces/ia";
 import { VISION_MODEL } from "@/lib/vision/schema";
 
 export interface MatchCandidate {
@@ -61,6 +62,9 @@ export async function findMatchingItems(photoId: string): Promise<{ matches?: Ma
   const url = new Map((signed ?? []).flatMap((s) => (s.path && s.signedUrl ? [[s.path, s.signedUrl] as const] : [])));
   const target = url.get(photoPath);
   if (!target) return { error: "Photo inaccessible, réessayez." };
+
+  const refus = await consumeAi(15);
+  if (refus) return { error: refus };
 
   const content: Anthropic.ContentBlockParam[] = [
     { type: "text", text: "Photo à ranger :" },

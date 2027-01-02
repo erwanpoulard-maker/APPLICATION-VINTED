@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { useInterne } from "@/components/acces/contexte";
 import { useEnvoi } from "@/components/extension/envoi-vinted";
 import { useExtension } from "@/components/extension/use-extension";
 import { dire } from "@/components/ui/toast";
@@ -32,6 +33,7 @@ export function Selection({
   deja: ReadonlySet<string>;
   choisir: (pieces: readonly Piece[]) => void;
 }) {
+  const interne = useInterne();
   const router = useRouter();
   const ext = useExtension();
   const envoi = useEnvoi();
@@ -90,9 +92,11 @@ export function Selection({
           <Link href={avecCodes("/articles/en-lot", choisis.map((p) => p.code))} className="rv-lien">
             Modifier ensemble
           </Link>
-          <Link href={avecCodes("/articles/mannequin", choisis.map((p) => p.code))} className="rv-lien">
-            Photos mannequin
-          </Link>
+          {interne ? (
+            <Link href={avecCodes("/articles/mannequin", choisis.map((p) => p.code))} className="rv-lien">
+              Photos mannequin
+            </Link>
+          ) : null}
           <button type="button" className="rv-lien" disabled={enCours} onClick={() => supprimer(choisis.map((p) => ({ id: p.id, enVente: p.etape === "vente" })), () => choisir([]))}>
             Supprimer
           </button>
