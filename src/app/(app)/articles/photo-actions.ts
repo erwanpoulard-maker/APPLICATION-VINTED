@@ -133,3 +133,38 @@ export async function loadItemPhotos(code: string): Promise<{ itemId: string; ph
   if (!data?.item) return null;
   return { itemId: data.item.id, photos: data.photos };
 }
+
+/** Jette plusieurs photos d'un coup, à la corbeille. `avant` : l'ordre d'avant, pour annuler. Une image IA ne reste jamais seule. */
+export async function jeterPhotos(itemId: string, photoIds: string[]): Promise<PhotoActionResult & { avant?: string[] }> {
+  const supabase = await client();
+  const { data: photos, error: lecture } = await supabase.from("photos").select("id, retouch").eq("item_id", itemId).neq("state", "corbeille").order("sort_order");
+  if (lecture) return { error: "Photos non jetées, réessayez." };
+  const jetees = new Set(photos.filter((p) => photoIds.includes(p.id)).map((p) => p.id));
+  if (!jetees.size) return { error: "Ces photos ne sont plus dans cet article. Rechargez la page." };
+  const restent = photos.filter((p) => !jetees.has(p.id));
+  if (restent.length && restent.every((p) => isMannequin(p.retouch))) return { error: "Gardez au moins une vraie photo : Vinted demande des photos prises par vous." };
+  const { error } = await supabase
+    .from("photos")
+    .update({ item_id: null, state: "corbeille", sort_order: null, trashed_at: new Date().toISOString(), trash_reason: "retirée de l’article" })
+    .in("id", [...jetees])
+    .eq("item_id", itemId);
+  if (error) return { error: "Photos non jetées, réessayez." };
+  const r = await savePhotoOrder(itemId, restent.map((p) => p.id));
+  return r.error ? r : { avant: photos.map((p) => p.id) };
+}
+
+/** Annule « jeter » : les photos sortent de la corbeille et retrouvent leur place. Ce qui a été ajouté depuis reste à la fin. */
+export async function remettrePhotos(itemId: string, photoIds: string[], avant: string[]): Promise<PhotoActionResult> {
+  const supabase = await client();
+  // Seulement celles qui sont encore à la corbeille : une photo rangée ailleurs depuis n'est pas reprise.
+  const { error } = await supabase
+    .from("photos")
+    .update({ item_id: itemId, state: "attribuee", trashed_at: null, trash_reason: null })
+    .in("id", photoIds)
+    .eq("state", "corbeille")
+    .is("item_id", null);
+  if (error) return { error: "Photos non remises, réessayez." };
+  const { data } = await supabase.from("photos").select("id").eq("item_id", itemId).neq("state", "corbeille").order("sort_order");
+  const ids = (data ?? []).map((p) => p.id);
+  return savePhotoOrder(itemId, [...avant.filter((id) => ids.includes(id)), ...ids.filter((id) => !avant.includes(id))]);
+}

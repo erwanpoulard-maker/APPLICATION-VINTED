@@ -10,6 +10,7 @@ import { Button } from "@/components/ui/button";
 import { cn } from "@/components/ui/cn";
 import { Trait } from "@/components/ui/icons";
 import { EnvoyerPhotos } from "../envoyer-photos";
+import { jeterEnsemble } from "../jeter-ensemble";
 import { attachPhotos, detachPhoto, savePhotoOrder, trashItemPhoto, undoTrashItemPhoto } from "../photo-actions";
 import type { Json } from "@/lib/supabase/database.types";
 import { autoRetouch, saveRetouch } from "@/lib/photos/retouch-render";
@@ -52,7 +53,11 @@ export function ItemPhotos({ itemId, photos, loose, retouchReady = true }: { ite
   const [envoi, setEnvoi] = useState(false);
   const [preview, setPreview] = useState<string | null>(null);
   const [undo, setUndo] = useState<{ id: string; position: number } | null>(null);
+  /** null : on touche une photo à la fois. Sinon, les photos cochées pour être jetées ensemble. */
+  const [cochees, setCochees] = useState<string[] | null>(null);
   const router = useRouter();
+  const estCochee = (id: string) => cochees?.includes(id) ?? false;
+  const aJeter = photos.filter((p) => estCochee(p.id)).map((p) => p.id);
 
   const act = (fn: () => Promise<{ error?: string }>) =>
     start(async () => {
@@ -115,11 +120,13 @@ export function ItemPhotos({ itemId, photos, loose, retouchReady = true }: { ite
             <li key={p.id}>
               <button
                 type="button"
-                aria-pressed={p.id === choisie}
+                aria-pressed={cochees ? estCochee(p.id) : p.id === choisie}
                 aria-label={`Photo ${i + 1}${i === 0 ? ", principale" : ""}`}
-                className={cn("block aspect-[3/4] w-full bg-placeholder p-0", p.id === choisie && "outline-4 -outline-offset-4 outline-pin")}
-                onClick={() => setChoisie(p.id === choisie ? null : p.id)}
-                onDoubleClick={() => setPreview(p.displayUrl)}
+                className={cn("block aspect-[3/4] w-full bg-placeholder p-0", (cochees ? estCochee(p.id) : p.id === choisie) && "outline-4 -outline-offset-4 outline-pin")}
+                onClick={() =>
+                  cochees ? setCochees(estCochee(p.id) ? cochees.filter((id) => id !== p.id) : [...cochees, p.id]) : setChoisie(p.id === choisie ? null : p.id)
+                }
+                onDoubleClick={() => !cochees && setPreview(p.displayUrl)}
               >
                 {p.thumbUrl ? (
                   // eslint-disable-next-line @next/next/no-img-element -- lien signé temporaire vers le stockage privé
@@ -134,7 +141,26 @@ export function ItemPhotos({ itemId, photos, loose, retouchReady = true }: { ite
         </ul>
       )}
 
-      {active ? (
+      {cochees ? (
+        <div className="flex flex-wrap items-center gap-x-5 gap-y-2 bg-sunken px-4 py-3 text-sm">
+          <Button
+            variant="primary"
+            disabled={pending || !aJeter.length}
+            onClick={() =>
+              act(async () => {
+                const r = await jeterEnsemble(itemId, aJeter);
+                if (!r.error) setCochees(null);
+                return r;
+              })
+            }
+          >
+            {aJeter.length ? `Jeter ${plural(aJeter.length, "photo(s)")}` : "Touchez les photos à jeter"}
+          </Button>
+          <button type="button" className="rv-lien" disabled={pending} onClick={() => setCochees(null)}>
+            Annuler
+          </button>
+        </div>
+      ) : active ? (
         <div className="flex flex-wrap items-center gap-x-5 gap-y-1 bg-sunken px-4 py-3 text-sm">
           {actions(active, photos.indexOf(active)).map((a) => (
             <button key={a.label} type="button" title={a.title} disabled={pending} onClick={a.run} className="rv-lien disabled:opacity-40">
@@ -146,7 +172,7 @@ export function ItemPhotos({ itemId, photos, loose, retouchReady = true }: { ite
         <p className="m-0 text-sm text-subtle">Touchez une photo pour la tourner, la retoucher ou l’envoyer vers un autre article.</p>
       ) : null}
 
-      {envoi && active && !isMannequin(active.retouch) ? <EnvoyerPhotos itemId={itemId} photos={photos.filter((p) => !isMannequin(p.retouch))} cochee={active.id} fermer={() => setEnvoi(false)} /> : null}
+      {envoi && active && !cochees && !isMannequin(active.retouch) ? <EnvoyerPhotos itemId={itemId} photos={photos.filter((p) => !isMannequin(p.retouch))} cochee={active.id} fermer={() => setEnvoi(false)} /> : null}
 
       {undo ? (
         <div role="status" className="flex items-center gap-3 bg-sunken px-4 py-3">
@@ -171,6 +197,17 @@ export function ItemPhotos({ itemId, photos, loose, retouchReady = true }: { ite
 
       <div className="flex flex-wrap items-center gap-2">
         <AddPhotosButton itemId={itemId} onDone={() => router.refresh()} />
+        {photos.length > 1 && !cochees ? (
+          <Button
+            disabled={pending}
+            onClick={() => {
+              setChoisie(null);
+              setCochees([]);
+            }}
+          >
+            Jeter plusieurs photos
+          </Button>
+        ) : null}
         {loose.length ? <Button onClick={() => setPicking((v) => !v)}>Prendre dans les photos à trier ({loose.length})</Button> : null}
         {retouchReady && photos.some((p) => !isMannequin(p.retouch) && retouchState(p.retouch) !== "done" && p.displayPath) ? (
           <Button
