@@ -71,6 +71,39 @@ export async function compareArticle(before: { mimeType: string; base64: string 
   }
 }
 
+const EntieresSchema = z.object({
+  face: z.number().int().nullable().describe("Numéro de la photo de face, ou null"),
+  dos: z.number().int().nullable().describe("Numéro de la photo de dos, ou null"),
+});
+
+/** Parmi les photos d'un article, celles qui montrent le vêtement déplié en entier, de face et de dos (rang dans la liste, ou null). */
+export async function trouverEntieres(photos: { mimeType: string; base64: string }[]): Promise<{ face: number | null; dos: number | null }> {
+  const apiKey = process.env.ANTHROPIC_API_KEY;
+  if (!apiKey) throw new GeminiError("Clé ANTHROPIC_API_KEY manquante.");
+  const response = await new Anthropic({ apiKey }).messages.parse({
+    model: VISION_MODEL,
+    max_tokens: 2000,
+    output_config: { effort: "low", format: zodOutputFormat(EntieresSchema) },
+    system:
+      "Tu reçois les photos numérotées d'un seul vêtement de seconde main. Trouve la photo qui le montre EN ENTIER et déplié, à plat ou suspendu, vu de face, et celle qui le montre en entier et déplié, vu de dos. Sur un pantalon : braguette et poches avant pour la face, poches plaquées et patch de ceinture pour le dos ; les deux jambes doivent être visibles de la ceinture jusqu'en bas. Un vêtement plié, coupé par le cadre, porté par quelqu'un ou en gros plan ne compte pas. S'il n'y en a pas, réponds null : ne choisis jamais par défaut. Les deux numéros sont différents.",
+    messages: [
+      {
+        role: "user",
+        content: photos.flatMap((p, k): Anthropic.ContentBlockParam[] => [
+          { type: "text", text: `Photo ${k + 1}` },
+          { type: "image", source: { type: "base64", media_type: p.mimeType as "image/jpeg", data: p.base64 } },
+        ]),
+      },
+    ],
+  });
+  const out = response.parsed_output;
+  if (!out) throw new GeminiError("Les photos n’ont pas pu être lues.");
+  const rang = (n: number | null) => (n !== null && n >= 1 && n <= photos.length ? n - 1 : null);
+  const face = rang(out.face);
+  const dos = rang(out.dos);
+  return { face, dos: dos === face ? null : dos };
+}
+
 const MannequinSchema = z.object({
   differences: z.array(z.string()).describe("Ce qui n'est plus pareil SUR LE VÊTEMENT, en français simple, une différence par phrase courte. Vide si tout correspond."),
 });

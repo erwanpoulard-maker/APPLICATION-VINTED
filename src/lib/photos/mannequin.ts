@@ -20,11 +20,17 @@ export interface FicheMannequin {
   mesures: { label: string; cm: number }[];
 }
 
+const ENFANT = /^e\.(filles|garcons)\.(vetements_d_exterieur|pulls_sweats|chemises_et_t_shirts|pantalons_et_shorts)(\.(?!leggings|shorts)|$)/;
+
+/** Dans les mots du skill : « homme », « femme », « enfant homme », « enfant femme ». */
+const genre = (key: string) => (key.startsWith("e.") ? `enfant ${key.startsWith("e.garcons") ? "homme" : "femme"}` : `${key.startsWith("h.") ? "homme" : "femme"} adulte`);
+
 /** Pourquoi pas de mannequin pour cet article ; null quand c'est possible. */
 export function sansMannequin(categoryKey: string | null): string | null {
   const key = resolveCategory(categoryKey)?.key;
   if (!key) return "Choisissez d’abord sa catégorie.";
-  if (key.startsWith("e.")) return "Vêtement enfant : pas de mannequin.";
+  // Enfants : les hauts, vestes et pantalons d'une photo de catalogue, comme dans le skill. Le reste garde ses vraies photos.
+  if (key.startsWith("e.")) return ENFANT.test(key) ? null : "Pas de mannequin pour ce vêtement.";
   if (!/^[fh]\.vet(\.|$)/.test(key)) return "Seulement pour les vêtements.";
   if (/\.(lingerie|sous_vetements|pyjamas)|^[fh]\.vet\.(?!sport).*maillots/.test(key)) return "Pas de mannequin pour la lingerie, les pyjamas, les sous-vêtements et les maillots de bain.";
   return null;
@@ -50,9 +56,8 @@ export function texteMannequin(prompt: string, f: FicheMannequin): string {
   const cat = resolveCategory(f.categoryKey);
   const cm = (n: number) => `${String(n).replace(".", ",")} cm`;
   const lignes = [
-    cat ? `Vêtement : ${cat.labels.at(-1)}, ${cat.key.startsWith("h.") ? "homme" : "femme"} adulte` : null,
-    // Un petit jean de femme a les mesures d'une ado : sans cette ligne, un prompt qui choisit d'après les mesures se tromperait.
-    "Mannequin : toujours un adulte, jamais un enfant ni un ado, même si les mesures sont petites",
+    cat ? `Vêtement : ${cat.labels.at(-1)}` : null,
+    cat ? `Genre / catégorie : ${genre(cat.key)}` : null,
     f.marque ? `Marque : ${f.marque}` : null,
     f.couleur ? `Couleur : ${f.couleur}` : null,
     f.taille ? `Taille : ${f.taille}` : null,
@@ -78,6 +83,9 @@ export function avantArriere(photos: Vue[]): { avant: string | null; arriere: st
   const arriere = utiles.find((p) => p.view === "dos" && p !== avant) ?? utiles.find((p) => p !== avant && (p.view === "ensemble" || p.view === null)) ?? null;
   return { avant: avant?.id ?? null, arriere: arriere?.id ?? null };
 }
+
+/** Les vues notées à l'import ne disent pas si le vêtement est plié : au-delà d'une face et d'un dos, Vendia regarde les photos. */
+export const aRegarder = (photos: Vue[]): boolean => photos.length > 2 || (photos.length === 2 && photos.some((p) => p.view === null));
 
 /** L'aperçu gardé avec l'article, relu sans croire à sa forme. */
 export interface Apercu {

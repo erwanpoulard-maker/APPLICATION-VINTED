@@ -7,7 +7,7 @@
 
   const STATE = "pliGemini";
   const NEW_CHAT = "https://gemini.google.com/app";
-  const MAX_OBJECTS = 10;
+  const MAX_OBJECTS = 50;
   const PAUSE_SEC = 8;
   const PROBLEMS = ["connexion", "illisible", "photo", "prompt", "sans_image", "lent", "vendia"];
 
