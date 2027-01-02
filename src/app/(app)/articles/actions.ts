@@ -3,18 +3,23 @@
 import { redirect } from "next/navigation";
 import { sizeFromMeasures } from "../mesures/actions";
 import { createClient, getCurrentAccountId } from "@/lib/supabase/server";
+import type { TablesInsert } from "@/lib/supabase/database.types";
 import { parseEurosToCents } from "@/lib/money";
 import { CONDITION_LABELS, type ItemCondition } from "@/lib/domain/status";
 import { ensureCategory } from "@/lib/catalog/ensure";
 import { MEASURE_LABELS, resolveCategory, type MeasureKey } from "@/lib/catalog/vinted";
+import { normaliserNumero } from "@/lib/domain/numero";
+import { colonneAbsente } from "@/lib/supabase/colonnes";
 
 export interface FormState {
   error?: string;
 }
 
+type Fiche = Omit<TablesInsert<"items">, "account_id">;
+
 /**
  * Crée ou met à jour un article depuis la fiche.
- * Le numéro (A-0001…) est attribué par la base, jamais par le navigateur.
+ * L'identifiant (A-0001…) est attribué par la base ; le numéro (« 1.15 ») est celui que la personne tape.
  * Catégorie : clé du catalogue Vinted, créée dans le compte au premier usage.
  */
 export async function saveItem(_prev: FormState, formData: FormData): Promise<FormState> {
@@ -83,7 +88,6 @@ export async function saveItem(_prev: FormState, formData: FormData): Promise<Fo
     color: text("color"),
     material: text("material"),
     condition,
-    storage_location: text("storage_location"),
     purchase_price_cents: purchase,
     notes: text("notes"),
     presentation: text("presentation"),
@@ -91,6 +95,10 @@ export async function saveItem(_prev: FormState, formData: FormData): Promise<Fo
     description: formData.get("description_is_auto") === "1" ? null : text("description"),
   };
   const priceLevels = { target_price_cents: target, floor_price_cents: floor };
+  // Fiche affichée sans la case « N° » : le numéro déjà noté n'est pas touché.
+  const numero = formData.has("numero") ? { numero: normaliserNumero(text("numero")) } : {};
+  // Base pas encore mise à jour (numéro, trois prix) : on enregistre tout ce qu'elle sait garder.
+  const essais: Fiche[] = [{ ...fields, ...priceLevels, ...numero }, { ...fields, ...priceLevels }, fields];
 
   let id = itemId;
   let code: string;
@@ -98,16 +106,17 @@ export async function saveItem(_prev: FormState, formData: FormData): Promise<Fo
   if (itemId) {
     const { data: before } = await supabase.from("items").select("current_price_cents").eq("id", itemId).single();
     previousPrice = before?.current_price_cents ?? null;
-    const save = (values: typeof fields & Partial<typeof priceLevels>) => supabase.from("items").update(values).eq("id", itemId).select("code").single();
-    let { data, error } = await save({ ...fields, ...priceLevels });
-    // Base pas encore mise à jour (colonnes des trois prix absentes) : on enregistre le reste.
-    if (error && isMissingColumn(error)) ({ data, error } = await save(fields));
+    const save = (values: Fiche) => supabase.from("items").update(values).eq("id", itemId).select("code").single();
+    let { data, error } = await save(essais[0]);
+    if (colonneAbsente(error)) ({ data, error } = await save(essais[1]));
+    if (colonneAbsente(error)) ({ data, error } = await save(essais[2]));
     if (error || !data) return { error: "Les modifications n’ont pas pu être enregistrées. Réessayez." };
     code = data.code;
   } else {
-    const create = (values: typeof fields & Partial<typeof priceLevels>) => supabase.from("items").insert({ account_id: accountId, ...values }).select("id, code").single();
-    let { data, error } = await create({ ...fields, ...priceLevels });
-    if (error && isMissingColumn(error)) ({ data, error } = await create(fields));
+    const create = (values: Fiche) => supabase.from("items").insert({ account_id: accountId, ...values }).select("id, code").single();
+    let { data, error } = await create(essais[0]);
+    if (colonneAbsente(error)) ({ data, error } = await create(essais[1]));
+    if (colonneAbsente(error)) ({ data, error } = await create(essais[2]));
     if (error || !data) return { error: "L’article n’a pas pu être créé. Réessayez." };
     id = data.id;
     code = data.code;
@@ -152,10 +161,5 @@ export async function saveItem(_prev: FormState, formData: FormData): Promise<Fo
 
   // Retour vers la liste (article ouvert dans le panneau) si on venait de là.
   const back = text("retour");
-  redirect(back && /^\/(articles|rangement)(?=[/?]|$)/.test(back) ? back : `/articles/${code}`);
-}
-
-/** Colonne inconnue de la base (migration pas encore passée dans Supabase). */
-function isMissingColumn(error: { code?: string; message?: string }): boolean {
-  return error.code === "PGRST204" || error.code === "42703" || /column/i.test(error.message ?? "");
+  redirect(back && /^\/articles(?=[/?]|$)/.test(back) ? back : `/articles/${code}`);
 }

@@ -155,6 +155,32 @@ export function monthPlan(month: number): MonthPlan {
   };
 }
 
+/** « d’avril à juillet », « de septembre à octobre et de mars à mai » */
+const depuis = (months: number[]) =>
+  formatMonths(months)
+    .split(" et ")
+    .map((p) => (/^[aeiouyéèê]/i.test(p) ? `d’${p}` : `de ${p}`))
+    .join(" et ");
+
+/**
+ * Une idée d'achat pour aujourd'hui : ce qui coûte peu maintenant et se vendra bien à sa saison.
+ * Quand le mois en propose plusieurs, elles tournent d'un jour à l'autre.
+ */
+export function astuceDuJour(jour: string): { titre: string; texte: string } {
+  const [, mois, date] = jour.split("-").map(Number);
+  const { buy, publish } = monthPlan(mois);
+  const nom = (g: SeasonGroup) => (g.key === "fetes" ? "tenues de fête et des cadeaux" : g.label.charAt(0).toLowerCase() + g.label.slice(1));
+  if (!buy.length) {
+    const g = publish[date % publish.length];
+    return { titre: `En ${monthName(mois)}, publiez vos ${nom(g).replace(" et des ", " et vos ")}`, texte: `C’est le moment où ça se vend le mieux : ${g.examples}.` };
+  }
+  const g = buy[date % buy.length];
+  return {
+    titre: `En ${monthName(mois)}, cherchez des ${nom(g)}`,
+    texte: g.sell.includes(mois) ? `Ça se vend déjà bien, et jusqu’à la fin de la saison : ${g.examples}.` : `C’est hors saison, donc moins cher. Ça se vend ensuite ${depuis(g.sell)} : ${g.examples}.`,
+  };
+}
+
 /** Groupe de saison d'un article, d'après sa catégorie puis son titre. */
 export function seasonGroupFor(text: { category?: string | null; title?: string | null }): SeasonGroup | null {
   // Du plus précis au plus général : « … > Manteaux et vestes > Vestes en jean » est une veste mi-saison.
@@ -180,32 +206,6 @@ export function formatMonths(months: number[]): string {
     return end === start ? monthName(start) : `${monthName(start)} à ${monthName(end)}`;
   });
   return ranges.join(" et ");
-}
-
-export interface SeasonHint {
-  group: SeasonGroup;
-  inSeason: boolean;
-  text: string;
-}
-
-/** Conseil de saison pour un article, pour le mois donné. */
-export function seasonHint(text: { category?: string | null; title?: string | null }, month: number): SeasonHint | null {
-  const group = seasonGroupFor(text);
-  if (!group) return null;
-  const inSeason = group.sell.includes(month);
-  const now = monthName(month);
-  const peak = formatMonths(group.sell);
-  let line: string;
-  if (group.allYear) {
-    line = inSeason
-      ? `${group.label} : se vendent toute l’année, avec un pic en ce moment (${now}).`
-      : `${group.label} : se vendent toute l’année, avec un pic de ${peak}.`;
-  } else {
-    line = inSeason
-      ? `${group.label} : bonne période pour publier (${now}).`
-      : `${group.label} : hors saison en ${now}. La demande monte de ${peak}. Publiez quand même si le stock doit tourner, avec un prix adapté.`;
-  }
-  return { group, inSeason: inSeason || !!group.allYear, text: line };
 }
 
 /** Premier mois de forte demande après le mois donné (pour « acheter pour … »). */

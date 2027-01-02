@@ -123,18 +123,6 @@ export async function clearSeenAlerts(): Promise<Result> {
   return {};
 }
 
-/** Fréquence des vérifications automatiques de la boutique ouverte. */
-export async function saveStockHours(hours: number): Promise<Result> {
-  const c = await ctx();
-  if (!c) return { error: NO_DB };
-  const h = Math.round(Number(hours));
-  if (![3, 6, 12, 24].includes(h)) return { error: "Choisissez 3, 6, 12 ou 24 heures." };
-  const { error } = await c.supabase.from("account_settings").update({ stock_check_hours: h }).eq("account_id", c.accountId);
-  if (error) return { error: STOCK_NOT_READY };
-  refresh();
-  return {};
-}
-
 // --- Alertes sur le téléphone (Web Push) ---
 
 /** Clé publique à donner au navigateur pour s'abonner (créée au premier usage). */
@@ -178,7 +166,7 @@ export async function sendTestPush(): Promise<{ error?: string; sent?: number; d
   const supabase = await stockClient();
   if (!supabase) return { error: SIGNED_OUT };
   try {
-    return await pushToDevices(supabase, [{ title: "Vendia · alerte d’essai", body: "Les alertes de stock arriveront ici, même Vendia fermé." }], { url: `${await appOrigin()}/recherche/stock` });
+    return await pushToDevices(supabase, [{ title: "Vendia · alerte d’essai", body: "Les alertes de stock arriveront ici, même Vendia fermé.", url: `${await appOrigin()}/recherche/stock` }]);
   } catch {
     return { error: "L’envoi n’a pas abouti, réessayez." };
   }

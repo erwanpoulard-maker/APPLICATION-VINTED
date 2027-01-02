@@ -42,14 +42,8 @@ async function SettingsContent() {
       </Card>
 
       <Card>
-        <CardTitle aside="numérotation et rappels">Articles</CardTitle>
-        <div className="flex flex-col gap-4">
-          <p className="m-0 text-sm">
-            <span className="text-subtle">Numéro des articles : </span>
-            <span className="font-bold">{s ? `${s.item_code_prefix}-0001, prochain n° ${s.next_item_number}` : "A-0001"}</span>
-          </p>
-          <ReminderForm initial={s?.reminder_default_days ?? 21} />
-        </div>
+        <CardTitle aside="quand Vendia vous rappelle une annonce">Rappels</CardTitle>
+        <ReminderForm initial={s?.reminder_default_days ?? 21} />
       </Card>
 
       <Card>
@@ -91,15 +85,6 @@ async function SettingsContent() {
             Mesures à saisir
           </Link>
           {" "}: le fichier à remplir liste vos articles avec leur numéro. Les articles eux-mêmes se créent depuis l’import de photos.
-        </p>
-      </Card>
-
-      <Card>
-        <CardTitle aside="l’animation d’entrée">Ouverture de Vendia</CardTitle>
-        <p className="m-0">
-          <Link href="/?ouverture=1" className="rv-lien">
-            Revoir l’ouverture
-          </Link>
         </p>
       </Card>
     </div>

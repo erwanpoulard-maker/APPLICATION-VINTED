@@ -1,6 +1,8 @@
 "use server";
 
 import { redirect } from "next/navigation";
+import { reprendre } from "@/lib/domain/copie";
+import { designer } from "@/lib/domain/numero";
 import { createClient, getCurrentAccountId } from "@/lib/supabase/server";
 
 /**
@@ -14,27 +16,19 @@ export async function duplicateItem(itemId: string): Promise<{ error?: string }>
   if (!supabase || !accountId) return { error: "Base de données non branchée." };
   const { data: src, error } = await supabase.from("items").select("*").eq("id", itemId).single();
   if (error || !src) return { error: "Article introuvable." };
-  const copy: Record<string, unknown> = {
+  const copy = {
+    ...reprendre(src),
     account_id: accountId,
-    status: "brouillon",
-    title: src.title,
-    description: src.description,
-    brand_id: src.brand_id,
-    category_id: src.category_id,
-    size_label: src.size_label,
-    color: src.color,
-    material: src.material,
+    status: "brouillon" as const,
     condition: src.condition,
-    storage_location: src.storage_location,
     purchase_price_cents: src.purchase_price_cents,
     purchase_date: src.purchase_date,
     purchase_source: src.purchase_source,
-    notes: [`Copie de ${src.code}.`, src.notes].filter(Boolean).join(" "),
+    // Son numéro n'est pas copié : c'est un autre vêtement, il aura le sien.
+    notes: [`Copie de ${designer({ numero: src.numero, titre: src.title })}.`, src.notes].filter(Boolean).join(" "),
+    ...("lot_id" in src ? { lot_id: src.lot_id } : {}),
   };
-  for (const k of ["presentation", "target_price_cents", "floor_price_cents", "listing_template_id", "lot_id"] as const) {
-    if (k in src) copy[k] = (src as Record<string, unknown>)[k];
-  }
-  const { data: created, error: insErr } = await supabase.from("items").insert(copy as never).select("id, code").single();
+  const { data: created, error: insErr } = await supabase.from("items").insert(copy).select("id, code").single();
   if (insErr || !created) return { error: "La copie n’a pas pu être créée. Réessayez." };
   if (src.current_price_cents != null) await supabase.from("price_history").insert({ item_id: created.id, price_cents: src.current_price_cents, kind: "estimation" });
   // Mesures : souvent identiques pour deux exemplaires du même modèle ; modifiables ensuite.

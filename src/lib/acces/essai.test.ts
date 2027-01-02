@@ -19,12 +19,12 @@ describe("essai et remise", () => {
 describe("menu selon le compte", () => {
   it("cache les outils internes aux autres comptes", () => {
     const adresses = navFor(false).flatMap((n) => n.pages.map((p) => p.href as string));
-    for (const p of ["/recherche", "/recherche/stock", "/argent", "/recettes", "/lots", "/performance"]) expect(adresses).not.toContain(p);
+    for (const p of ["/recherche", "/recherche/stock", "/argent", "/recettes", "/conseils", "/articles/mannequin"]) expect(adresses).not.toContain(p);
     for (const p of ["/importer", "/articles", "/publication", "/reglages"]) expect(adresses).toContain(p);
     expect(navFor(true).flatMap((n) => n.pages.map((p) => p.href as string))).toContain("/recherche");
   });
   it("retire aussi les onglets internes", () => {
-    expect(sectionTabs("/publication", false)?.pages.some((p) => p.href === "/performance")).toBe(false);
-    expect(sectionTabs("/publication", true)?.pages.some((p) => p.href === "/performance")).toBe(true);
+    expect(sectionTabs("/articles", false)?.pages.some((p) => p.href === "/articles/mannequin")).toBe(false);
+    expect(sectionTabs("/articles", true)?.pages.some((p) => p.href === "/articles/mannequin")).toBe(true);
   });
 });

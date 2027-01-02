@@ -10,13 +10,13 @@ import { saveMeasures, setItemCategory } from "./actions";
 import { MeasureDiagram, shapeFor } from "./measure-diagram";
 import { measuredSize } from "@/lib/sizing/measured";
 import type { SizeGuide } from "@/lib/sizing/jeans";
-import { Vetement } from "@/components/revers/vetement";
-import { teinte } from "@/lib/revers/champs";
-import type { Vue } from "@/lib/revers/vues";
+import { Photo } from "@/components/revers/photo";
+import { designer } from "@/lib/domain/numero";
 
 export interface MeasureRow {
   id: string;
   code: string;
+  numero: string | null;
   title: string | null;
   category: string | null;
   /** La catégorie est dans le catalogue Vinted (sinon il faut la choisir). */
@@ -46,7 +46,7 @@ const toNumber = (t: string | undefined) => {
   return Number.isFinite(v) && v > 0 ? v : undefined;
 };
 
-export function MeasuresSheet({ rows: initialRows, guides = null, vues = {} }: { rows: MeasureRow[]; guides?: SizeGuide[] | null; vues?: Record<string, Vue> }) {
+export function MeasuresSheet({ rows: initialRows, guides = null }: { rows: MeasureRow[]; guides?: SizeGuide[] | null }) {
   const [rows, setRows] = useState(initialRows);
   const [draft, setDraft] = useState<Record<string, Record<string, string>>>(() =>
     Object.fromEntries(initialRows.map((r) => [r.id, Object.fromEntries(r.fields.map((f) => [f.key, toText(r.values[f.key])]))])),
@@ -110,7 +110,6 @@ export function MeasuresSheet({ rows: initialRows, guides = null, vues = {} }: {
         return (
           <li
             key={r.id}
-            style={vues[r.id] ? teinte(vues[r.id].champ) : undefined}
             onBlur={(e) => {
               // On quitte l'article (pas juste une case) : enregistrement.
               if (!e.currentTarget.contains(e.relatedTarget as Node | null)) void save(r.id);
@@ -118,13 +117,12 @@ export function MeasuresSheet({ rows: initialRows, guides = null, vues = {} }: {
           >
             <Link href={`/articles/${r.code}`} className="rv-quoi" tabIndex={-1}>
               <span className="rv-image">
-                <Vetement piece={vues[r.id] ?? { img: r.thumbUrl, aDetourer: null }} />
+                <Photo src={r.thumbUrl} />
               </span>
               <span className="rv-nom">
                 <b>{r.title ?? "Sans titre"}</b>
                 <span>
-                  {r.code}
-                  {r.size ? `, taille ${r.size}` : ""}
+                  {[r.numero && `N° ${r.numero}`, r.size && `taille ${r.size}`].filter(Boolean).join(", ")}
                 </span>
               </span>
             </Link>
@@ -156,8 +154,7 @@ export function MeasuresSheet({ rows: initialRows, guides = null, vues = {} }: {
                               data-measure
                               inputMode="decimal"
                               autoComplete="off"
-                              placeholder="0"
-                              aria-label={`${f.label} de ${r.code}, en cm`}
+                              aria-label={`${f.label} de ${designer({ numero: r.numero, titre: r.title })}, en cm`}
                               value={draft[r.id]?.[f.key] ?? ""}
                               onChange={(e) => {
                                 const v = e.target.value;
@@ -278,7 +275,7 @@ function SizeFromMeasures({
             value={value}
             onChange={(e) => onChange(e.target.value)}
             placeholder={auto ? result.proposed! : "vide"}
-            aria-label={`Taille de ${row.code}`}
+            aria-label={`Taille de ${designer({ numero: row.numero, titre: row.title })}`}
             className="w-44 font-normal"
           />
         </label>

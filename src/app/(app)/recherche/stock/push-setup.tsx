@@ -1,6 +1,8 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { Button } from "@/components/ui/button";
+import { plural } from "@/lib/text/plural";
 import { pushPublicKey, removePushSubscription, savePushSubscription, sendTestPush } from "./actions";
 
 type State =
@@ -100,7 +102,7 @@ export function PushSetup() {
     setBusy(true);
     const r = await sendTestPush();
     setBusy(false);
-    setNote(r.error ?? (r.sent ? `Alerte d’essai envoyée sur ${r.sent} appareil(s).` : "Aucun appareil abonné ne l’a reçue : désactivez puis réactivez les alertes ici."));
+    setNote(r.error ?? (r.sent ? `Alerte d’essai envoyée sur ${plural(r.sent, "appareil(s)")}.` : "Aucun appareil abonné ne l’a reçue : désactivez puis réactivez les alertes ici."));
   };
 
   const disable = async () => {
@@ -115,48 +117,51 @@ export function PushSetup() {
   };
 
   return (
-    <div className="flex flex-col gap-2 text-sm">
-      {state.kind === "checking" ? <p className="m-0 text-subtle">Lecture…</p> : null}
+    <div className="grid max-w-[46em] gap-3">
+      {state.kind === "checking" ? <p className="ds-note">Lecture…</p> : null}
       {state.kind === "ios-home" ? (
-        <div className="flex flex-col gap-1">
+        <>
           <p className="m-0">Sur iPhone, les alertes arrivent quand Vendia est sur l’écran d’accueil :</p>
-          <ol className="m-0 pl-5">
-            <li>dans Safari, touchez le bouton Partager (carré avec une flèche) ;</li>
-            <li>choisissez « Sur l’écran d’accueil », puis « Ajouter » ;</li>
-            <li>ouvrez Vendia depuis la nouvelle icône, revenez sur cette page et touchez « Recevoir les alertes ».</li>
+          <ol className="m-0 grid gap-1.5 pl-5">
+            <li>dans Safari, touchez Partager (le carré avec une flèche) ;</li>
+            <li>touchez « Sur l’écran d’accueil », puis « Ajouter » ;</li>
+            <li>ouvrez Vendia depuis cette nouvelle icône, revenez ici et touchez « Recevoir les alertes ici ».</li>
           </ol>
-        </div>
+        </>
       ) : null}
-      {state.kind === "unsupported" ? <p className="m-0">Ce navigateur ne reçoit pas les notifications. Sur iPhone : iOS 16.4 ou plus, et Vendia ouvert depuis l’écran d’accueil.</p> : null}
+      {state.kind === "unsupported" ? <p className="m-0">Ce navigateur ne reçoit pas les notifications. Sur iPhone, il faut iOS 16.4 ou plus, et ouvrir Vendia depuis l’écran d’accueil.</p> : null}
       {state.kind === "denied" ? (
         <p className="m-0">
           Les notifications sont refusées pour Vendia sur cet appareil.{" "}
-          {state.ios ? "Réglages de l’iPhone, Notifications, Vendia, Autoriser les notifications, puis revenez ici." : "Cliquez sur le cadenas à gauche de l’adresse, puis sur Notifications, Autoriser, et rechargez la page."}
+          {state.ios ? "Réglages de l’iPhone, Notifications, Vendia, Autoriser les notifications, puis revenez ici." : "Cliquez sur l’icône à gauche de l’adresse, puis sur Notifications, Autoriser, et rechargez la page."}
         </p>
       ) : null}
       {state.kind === "off" ? (
         <>
-          <p className="m-0">Recevez les alertes de stock sur cet appareil, même Vendia fermé.</p>
-          <button type="button" disabled={busy} className="self-start bg-pin px-3 py-1.5 font-bold text-white disabled:opacity-60" onClick={enable}>
+          <p className="m-0">Taille épuisée, objet vendu à recommander, surveillance arrêtée : vous le savez tout de suite, même Vendia fermé.</p>
+          <Button variant="primary" className="w-fit" disabled={busy} onClick={() => void enable()}>
             {busy ? "Activation…" : "Recevoir les alertes ici"}
-          </button>
+          </Button>
         </>
       ) : null}
       {state.kind === "on" ? (
         <>
-          <p className="m-0">Les alertes de stock arrivent sur cet appareil.</p>
-          <div className="flex flex-wrap gap-2">
-            <button type="button" disabled={busy} className="rv-outil no-underline" onClick={test}>
+          <p className="m-0">Les alertes arrivent sur cet appareil.</p>
+          <div className="ds-boutons">
+            <Button disabled={busy} onClick={() => void test()}>
               Envoyer un essai
-            </button>
-            <button type="button" disabled={busy} className="px-3 py-1.5 text-subtle underline hover:text-ink" onClick={disable}>
-              Couper sur cet appareil
+            </Button>
+            <button type="button" disabled={busy} className="rv-lien" onClick={() => void disable()}>
+              Couper ici
             </button>
           </div>
         </>
       ) : null}
-      {note ? <p className="m-0 text-xs text-subtle">{note}</p> : null}
-      <p className="m-0 text-xs text-subtle">Sur le PC, l’extension affiche aussi les alertes (notification Windows et chiffre sur son icône). Le changement de prix reste dans cette page.</p>
+      {note ? (
+        <p className="ds-note" role="status">
+          {note}
+        </p>
+      ) : null}
     </div>
   );
 }

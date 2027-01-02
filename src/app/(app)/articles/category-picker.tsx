@@ -118,7 +118,7 @@ export function CategoryPicker({
       {category ? (
         <span className={`text-sm font-semibold ${category.isLeaf ? "text-pin-ink" : "text-warn-ink"}`}>
           {category.path}
-          {category.isLeaf ? "" : " · précisez si possible"}
+          {category.isLeaf ? "" : ", précisez si possible"}
         </span>
       ) : null}
     </div>

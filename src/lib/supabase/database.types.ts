@@ -72,6 +72,8 @@ export type Database = {
           sourcing_cost_per_sale_cents: number;
           stock_check_hours: number;
           background_prompt: string | null;
+          mannequin_prompt: string | null;
+          dropshipping: Json;
         };
         Insert: {
           account_id: string;
@@ -93,6 +95,8 @@ export type Database = {
           sourcing_cost_per_sale_cents?: number;
           stock_check_hours?: number;
           background_prompt?: string | null;
+          mannequin_prompt?: string | null;
+          dropshipping?: Json;
         };
         Update: {
           account_id?: string;
@@ -114,6 +118,8 @@ export type Database = {
           sourcing_cost_per_sale_cents?: number;
           stock_check_hours?: number;
           background_prompt?: string | null;
+          mannequin_prompt?: string | null;
+          dropshipping?: Json;
         };
         Relationships: [
           {
@@ -787,6 +793,7 @@ export type Database = {
           account_id: string;
           item_number: number;
           code: string;
+          numero: string | null;
           shoot_session_id: string | null;
           shoot_order: number | null;
           status: Database["public"]["Enums"]["item_status"];
@@ -817,12 +824,15 @@ export type Database = {
           photos_complete: boolean;
           label_path: string | null;
           label_saved_at: string | null;
+          sourcing_id: string | null;
+          mannequin: Json | null;
         };
         Insert: {
           id?: string;
           account_id: string;
           item_number?: number;
           code?: string;
+          numero?: string | null;
           shoot_session_id?: string | null;
           shoot_order?: number | null;
           status?: Database["public"]["Enums"]["item_status"];
@@ -853,12 +863,15 @@ export type Database = {
           photos_complete?: boolean;
           label_path?: string | null;
           label_saved_at?: string | null;
+          sourcing_id?: string | null;
+          mannequin?: Json | null;
         };
         Update: {
           id?: string;
           account_id?: string;
           item_number?: number;
           code?: string;
+          numero?: string | null;
           shoot_session_id?: string | null;
           shoot_order?: number | null;
           status?: Database["public"]["Enums"]["item_status"];
@@ -889,6 +902,8 @@ export type Database = {
           photos_complete?: boolean;
           label_path?: string | null;
           label_saved_at?: string | null;
+          sourcing_id?: string | null;
+          mannequin?: Json | null;
         };
         Relationships: [
           {
@@ -1763,6 +1778,10 @@ export type Database = {
           captures: Json;
           capture_facts: Json | null;
           item_id: string | null;
+          units_in_hand: number;
+          units_ordered: number;
+          reorder_since: string | null;
+          keep_online_at: string | null;
         };
         Insert: {
           id?: string;
@@ -1818,6 +1837,10 @@ export type Database = {
           captures?: Json;
           capture_facts?: Json | null;
           item_id?: string | null;
+          units_in_hand?: number;
+          units_ordered?: number;
+          reorder_since?: string | null;
+          keep_online_at?: string | null;
         };
         Update: {
           id?: string;
@@ -1873,6 +1896,10 @@ export type Database = {
           captures?: Json;
           capture_facts?: Json | null;
           item_id?: string | null;
+          units_in_hand?: number;
+          units_ordered?: number;
+          reorder_since?: string | null;
+          keep_online_at?: string | null;
         };
         Relationships: [
           {
@@ -1895,6 +1922,8 @@ export type Database = {
           shop_name: string | null;
           created_at: string;
           seen_at: string | null;
+          item_id: string | null;
+          pushed_at: string | null;
         };
         Insert: {
           id?: string;
@@ -1906,6 +1935,8 @@ export type Database = {
           shop_name?: string | null;
           created_at?: string;
           seen_at?: string | null;
+          item_id?: string | null;
+          pushed_at?: string | null;
         };
         Update: {
           id?: string;
@@ -1917,6 +1948,8 @@ export type Database = {
           shop_name?: string | null;
           created_at?: string;
           seen_at?: string | null;
+          item_id?: string | null;
+          pushed_at?: string | null;
         };
         Relationships: [
           {
@@ -2113,7 +2146,8 @@ export type Database = {
       owner_set_access: { Args: { p_user: string; p_status: string }; Returns: undefined };
       owner_config: { Args: { p_trial_days?: number | null; p_max_trials?: number | null }; Returns: { trial_days: number; max_trials: number }[] };
       stock_watchlist: { Args: Record<PropertyKey, never>; Returns: { id: string; title: string; temu_url: string | null; temu_goods_id: string | null; stock_choice: Json; stock_state: string; stock_checked_at: string | null; check_hours: number }[] };
-      stock_targets: { Args: { p_ids: string[] }; Returns: { id: string; title: string; stock_choice: Json; stock_state: string; stock_left: number | null; stock_price_cents: number | null; stock_checked_at: string | null; stock_watch: boolean }[] };
+      stock_targets: { Args: { p_ids: string[] }; Returns: { id: string; title: string; stock_choice: Json; stock_state: string; stock_left: number | null; stock_price_cents: number | null; stock_checked_at: string | null; stock_watch: boolean; on_sale: number; taille: string | null }[] };
+      horloge_envois: { Args: { p_jeton: string }; Returns: Json };
       stock_record: { Args: { p_id: string; p_checked_at: string; p_prev_state: string; p_state: string | null; p_left: number | null; p_price_cents: number | null; p_snapshot: Json | null; p_problem: string | null; p_alerts: Json | null; p_goods_id?: string | null }; Returns: Database["public"]["Tables"]["stock_alerts"]["Row"][] };
     };
     Enums: {

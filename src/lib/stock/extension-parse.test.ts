@@ -26,6 +26,9 @@ type Plan = {
   dueAt: (p: { id: string; hours?: number }, last: number) => number;
   nextDue: (list: { id: string; url: string; hours?: number; checkedAt?: string | null }[], local: Record<string, number>, now: number) => { id: string } | null;
   retryMark: (p: { id: string; hours?: number }, now: number, delay: number) => number;
+  everyMs: (p: object) => number;
+  mayRead: (s: { lastTemuAt?: number; reads?: number[]; slowUntil?: number }, limits: { spacingMs: number; hourlyCap: number }, now: number) => boolean;
+  late: (p: { id?: string; url?: string; checkedAt?: string | null; hours?: number }, now: number) => boolean;
 };
 
 const P = load<Parse>("temu-parse.js", "VendiaTemuParse");
@@ -139,5 +142,32 @@ describe("calendrier des vérifications (extension)", () => {
     const mark = Plan.retryMark(p, now, 30 * 60e3);
     expect(Plan.nextDue([p], { a: mark }, now + 29 * 60e3)).toBeNull();
     expect(Plan.nextDue([p], { a: mark }, now + 31 * 60e3)?.id).toBe("a");
+  });
+  it("sans réglage : toutes les heures", () => {
+    expect(Plan.everyMs({ id: "a", url: "u" })).toBe(H);
+  });
+  it("une page toutes les 3 minutes au plus, 10 par heure, deux fois moins après une vérification", () => {
+    const limites = { spacingMs: 3 * 60e3, hourlyCap: 10 };
+    const now = 100 * H;
+    const min = 60e3;
+    expect(Plan.mayRead({}, limites, now)).toBe(true);
+    expect(Plan.mayRead({ lastTemuAt: now - 2 * min }, limites, now)).toBe(false);
+    expect(Plan.mayRead({ lastTemuAt: now - 3 * min }, limites, now)).toBe(true);
+    const reads = (n: number) => Array.from({ length: n }, (_, k) => now - (k + 1) * 5 * min);
+    expect(Plan.mayRead({ lastTemuAt: now - 5 * min, reads: reads(9) }, limites, now)).toBe(true);
+    expect(Plan.mayRead({ lastTemuAt: now - 5 * min, reads: reads(10) }, limites, now)).toBe(false);
+    // Les lectures de plus d'une heure ne comptent plus.
+    expect(Plan.mayRead({ lastTemuAt: now - 61 * min, reads: Array(10).fill(now - 61 * min) }, limites, now)).toBe(true);
+    const ralenti = { slowUntil: now + H };
+    expect(Plan.mayRead({ ...ralenti, lastTemuAt: now - 4 * min }, limites, now)).toBe(false);
+    expect(Plan.mayRead({ ...ralenti, lastTemuAt: now - 6 * min }, limites, now)).toBe(true);
+    expect(Plan.mayRead({ ...ralenti, lastTemuAt: now - 6 * min, reads: reads(5) }, limites, now)).toBe(false);
+  });
+  it("très en retard : jamais lu, ou pas depuis deux intervalles", () => {
+    const now = 100 * H;
+    const p = (heures: number) => ({ id: "a", url: "u", hours: 1, checkedAt: new Date(now - heures * H).toISOString() });
+    expect(Plan.late({ id: "a", url: "u", hours: 1, checkedAt: null }, now)).toBe(true);
+    expect(Plan.late(p(1.5), now)).toBe(false);
+    expect(Plan.late(p(2.1), now)).toBe(true);
   });
 });

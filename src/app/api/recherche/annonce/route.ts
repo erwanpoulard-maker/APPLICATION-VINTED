@@ -9,7 +9,7 @@ import { stripFiller } from "@/lib/text/filler";
 import { handle } from "../_auth";
 
 /**
- * Écrit l'annonce d'un article venu de « Trouver des produits », d'après les
+ * Écrit l'annonce d'un article venu de « Dropshipping », d'après les
  * photos prises par la personne. Ne remplit que les champs encore vides : une
  * correction faite à la main n'est jamais écrasée. Rien n'est publié.
  */
@@ -33,7 +33,7 @@ export async function POST(request: Request) {
       .maybeSingle();
     if (!item) return { error: "Article introuvable." };
 
-    const { data: photos } = await supabase.from("photos").select("id, display_path").eq("item_id", itemId).neq("state", "corbeille").not("display_path", "is", null).order("sort_order").limit(12);
+    const { data: photos } = await supabase.from("photos").select("id, display_path").eq("item_id", itemId).or("retouch.is.null,retouch->>mannequin.is.null").neq("state", "corbeille").not("display_path", "is", null).order("sort_order").limit(12);
     const list = photos ?? [];
     if (!list.length) return { error: "Ajoutez vos photos de l’article." };
     const { data: signed } = await supabase.storage.from("photos").createSignedUrls(list.map((p) => p.display_path!), 600);

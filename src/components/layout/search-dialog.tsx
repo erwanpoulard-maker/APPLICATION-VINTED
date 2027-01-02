@@ -4,7 +4,8 @@ import { useImperativeHandle, useMemo, useRef, useState, type KeyboardEvent, typ
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { navFor } from "./nav-items";
-import { teinte } from "@/lib/revers/champs";
+import { chercherArticles, simple } from "@/lib/domain/chercher";
+import { Vignette } from "@/components/revers/photo";
 import { chargerRecherche, type Trouvable } from "./search-actions";
 
 export interface SearchHandle {
@@ -13,14 +14,12 @@ export interface SearchHandle {
 
 const pagesFor = (interne: boolean): { href: string; label: string }[] => [
   ...navFor(interne).flatMap((n) => n.pages.map((p) => ({ href: p.href as string, label: p.label as string }))),
-  { href: "/articles/finir", label: "Finir les articles, une question à la fois" },
+  { href: "/articles?etape=finir&vue=tableau", label: "Articles à finir" },
   { href: "/articles/nouveau", label: "Nouvel article" },
   { href: "/articles/en-lot", label: "Modifier plusieurs articles" },
 ];
 
-const simple = (s: string) => s.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f’']/g, "");
-
-/** Chercher (Ctrl K) : un numéro, un bac, une marque, ou le nom d'une page. */
+/** Chercher (Ctrl K) : un numéro, une marque, ou le nom d'une page. */
 export function SearchDialog({ ref, interne }: { ref: Ref<SearchHandle>; interne: boolean }) {
   const router = useRouter();
   const dialog = useRef<HTMLDialogElement>(null);
@@ -43,7 +42,7 @@ export function SearchDialog({ ref, interne }: { ref: Ref<SearchHandle>; interne
     const q = simple(mot.trim());
     const words = q.split(/\s+/).filter(Boolean);
     const ok = (s: string) => words.every((w) => simple(s).includes(w));
-    return { articles: (items ?? []).filter((i) => ok(i.mots)).slice(0, q ? 8 : 4), pages: pagesFor(interne).filter((p) => ok(p.label)).slice(0, q ? 8 : 6) };
+    return { articles: chercherArticles(items ?? [], mot.trim()).slice(0, q ? 8 : 4), pages: pagesFor(interne).filter((p) => ok(p.label)).slice(0, q ? 8 : 6) };
   }, [items, mot, interne]);
   const hrefs = [...articles.map((a) => `/articles/${encodeURIComponent(a.code)}`), ...pages.map((p) => p.href)];
 
@@ -74,7 +73,7 @@ export function SearchDialog({ ref, interne }: { ref: Ref<SearchHandle>; interne
           setMot(e.target.value);
           setIci(0);
         }}
-        placeholder="Marque, numéro, bac"
+        placeholder="Numéro, marque, titre"
         aria-label="Chercher un article ou une page"
         autoComplete="off"
         autoFocus
@@ -83,13 +82,8 @@ export function SearchDialog({ ref, interne }: { ref: Ref<SearchHandle>; interne
         {articles.map((a, i) => (
           <li key={a.code}>
             <Link href={hrefs[i]} onClick={fermer} className={i === ici ? "rv-la" : undefined}>
-              <i style={teinte(a.champ)}>
-                {a.mini ? (
-                  // eslint-disable-next-line @next/next/no-img-element -- lien signé temporaire
-                  <img src={a.mini} alt="" />
-                ) : null}
-              </i>
-              {a.titre}
+              <Vignette src={a.mini} />
+              <span>{a.titre}</span>
               <small>{a.detail}</small>
             </Link>
           </li>

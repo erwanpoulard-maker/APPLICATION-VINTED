@@ -9,7 +9,7 @@ import { CategoryPicker } from "../../articles/category-picker";
 import { deleteListingTemplate, saveListingTemplate, type FormState } from "../actions";
 
 const EXAMPLE = itemTemplateValues({
-  code: "A-0042",
+  numero: "1.4",
   title: "Jean Levi's 501 coupe droite bleu brut",
   type: "Jeans coupe droite",
   brand: "Levi's",

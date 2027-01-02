@@ -44,8 +44,8 @@ export function renderTemplate(template: string, values: TemplateValues): string
 
 /** Valeurs disponibles pour les modèles, à partir d'un article. */
 export interface ItemForText {
-  /** Numéro de l'article (« A-0012 »). */
-  code?: string | null;
+  /** Numéro écrit sur le vêtement (« 1.15 »). */
+  numero?: string | null;
   /** Titre court de la fiche (« T-shirt Bisbee vert »). */
   title?: string | null;
   type?: string | null;
@@ -64,7 +64,7 @@ export function itemTemplateValues(item: ItemForText): TemplateValues {
   const fmt = new Intl.NumberFormat("fr-FR", { maximumFractionDigits: 1 });
   return {
     titre: item.title,
-    numero: item.code,
+    numero: item.numero,
     type: item.type,
     marque: item.brand,
     couleur: item.color?.toLowerCase(),
@@ -82,7 +82,7 @@ export function itemTemplateValues(item: ItemForText): TemplateValues {
 /** Champs utilisables dans les modèles, affichés dans les réglages. */
 export const TEMPLATE_FIELDS: { key: string; label: string }[] = [
   { key: "titre", label: "titre court de la fiche (« T-shirt Bisbee vert »)" },
-  { key: "numero", label: "numéro de l’article (« A-0012 »), pour retrouver le bac" },
+  { key: "numero", label: "votre numéro d’article (« 1.15 »), vide s’il n’en a pas" },
   { key: "type", label: "catégorie (« T-shirts »)" },
   { key: "marque", label: "marque" },
   { key: "couleur", label: "couleur" },

@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { Trait } from "@/components/ui/icons";
+import { CANAL, ICI } from "@/components/ui/toast";
 import { createClient } from "@/lib/supabase/client";
 import { plural } from "@/lib/text/plural";
 
@@ -78,10 +79,15 @@ export function LiveSync() {
     };
     document.addEventListener("input", onInput, true);
     document.addEventListener("submit", onSubmit, true);
+    // « Enregistré » : une case du tableau remplie au clavier, sans bouton ni formulaire.
+    window.addEventListener(CANAL, onSubmit);
+    window.addEventListener(ICI, onSubmit);
     document.addEventListener("click", onClick, true);
     return () => {
       document.removeEventListener("input", onInput, true);
       document.removeEventListener("submit", onSubmit, true);
+      window.removeEventListener(CANAL, onSubmit);
+      window.removeEventListener(ICI, onSubmit);
       document.removeEventListener("click", onClick, true);
     };
   }, [pathname]);

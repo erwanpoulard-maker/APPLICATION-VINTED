@@ -7,8 +7,8 @@ import { listOpenReminders } from "@/lib/data/queries";
 import { dueBucket } from "@/lib/domain/reminders";
 import { formatCents } from "@/lib/money";
 import { getLifecycleToDo } from "@/lib/data/publishing";
+import { lesNumeros } from "@/lib/data/numeros";
 import { ruleLabel } from "@/lib/domain/lifecycle";
-import { vuesParId } from "@/lib/revers/vues";
 import { LifecycleRow } from "./lifecycle-row";
 import { LifecycleRulesForm } from "./lifecycle-rules-form";
 import { ReminderButtons } from "./reminder-buttons";
@@ -40,7 +40,7 @@ export default function RemindersPage() {
 }
 
 async function ReminderList() {
-  const [result, cycle] = await Promise.all([listOpenReminders(), getLifecycleToDo().catch(() => null)]);
+  const [result, cycle, { par }] = await Promise.all([listOpenReminders(), getLifecycleToDo().catch(() => null), lesNumeros()]);
   // Un article déjà proposé par le cycle de vie n'apparaît pas une deuxième fois ici.
   const inCycle = new Set((cycle?.rows ?? []).map((r) => r.itemId));
   const rows = (result?.rows ?? []).filter((r) => !r.item_id || !inCycle.has(r.item_id));
@@ -71,7 +71,8 @@ async function ReminderList() {
                   <Link href={`/articles/${r.items?.code}`} className="flex flex-1 flex-col no-underline">
                     <span className="font-bold">{r.items?.title ?? "Article"}</span>
                     <span className="text-xs text-subtle">
-                      {r.items?.code} · {formatCents(r.items?.current_price_cents)}
+                      {r.item_id && par.get(r.item_id) ? `N° ${par.get(r.item_id)}, ` : ""}
+                      {formatCents(r.items?.current_price_cents)}
                     </span>
                   </Link>
                   <span className="text-xs text-subtle">
@@ -90,7 +91,7 @@ async function ReminderList() {
 
 /** Cycle de vie : Vendia propose une baisse ou une republication, vous la faites sur Vinted, puis vous cliquez. */
 async function Lifecycle() {
-  const [data, vues] = await Promise.all([getLifecycleToDo(), vuesParId()]);
+  const [data, { par }] = await Promise.all([getLifecycleToDo(), lesNumeros()]);
   if (!data) return null;
   return (
     <Card>
@@ -102,10 +103,10 @@ async function Lifecycle() {
           {data.rows.map((r) => (
             <LifecycleRow
               key={`${r.listingId}:${r.proposal.rule.day}`}
-              vue={vues[r.itemId]}
               r={{
                 itemId: r.itemId,
                 code: r.code,
+                numero: par.get(r.itemId) ?? null,
                 title: r.title,
                 priceCents: r.priceCents,
                 listingId: r.listingId,

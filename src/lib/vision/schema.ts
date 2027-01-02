@@ -44,6 +44,7 @@ export const VisionOutputSchema = z.object({
       defects: z.array(z.string()),
       title: z.string(),
       details: z.string().nullable(),
+      maybeSameAs: z.number().int().nullable(),
       confidence: z.number(),
     }),
   ),
@@ -76,21 +77,29 @@ export const GARMENT_FIELDS = `- type : le nom courant du vêtement, comme sur V
 - title : un titre d'annonce Vinted SANS la taille (elle est ajoutée ensuite), dans cet ordre : type, marque, modèle s'il est lisible (501, Air Max…), coupe ou détail utile, couleur, matière si connue. 35 à 70 caractères. Exemples : « Jean Levi's 501 coupe droite gris effet vintage », « Pull col zippé Tommy Hilfiger gris anthracite 100 % coton », « Maillot de bain une pièce fleuri dos nu ». Pas de majuscules partout, pas d'emoji, pas de superlatifs.
 - details : UNE phrase courte et factuelle qui DÉCRIT l'article, rien d'autre : sa coupe, sa matière ou son toucher visible, son motif, un détail (col, poches, logo, broderie, boutons). Exemples : « Pull col zippé en maille côtelée, logo brodé sur la poitrine. », « Jean coupe droite, délavage clair, cinq poches. », « Chemise en lin à rayures fines, col boutonné. ». INTERDIT : tout ce qui ne se voit pas sur les photos ou qui vend au lieu de décrire, par exemple « facile à porter », « au quotidien », « confortable », « idéal pour », « parfait pour », « se marie avec tout », « intemporel », « tendance », « magnifique », « incontournable », « pièce iconique », « coup de cœur ». Ne parle ni de l'état ni des défauts (ils ont leur propre champ), ni de la taille, ni du prix, ni de l'envoi. null si rien d'utile.`;
 
+/**
+ * Les consignes suivent les erreurs vues sur de vraies séances : le vêtement
+ * plié puis déplié, la nuance qui change avec la lumière, le maillot deux
+ * pièces compté pour deux, et à l'inverse deux jeans bleus pris pour un seul.
+ */
 export const VISION_SYSTEM_PROMPT = `Tu aides une personne qui revend des vêtements d'occasion sur Vinted.
-Elle photographie ses vêtements avec un iPhone, UN VÊTEMENT APRÈS L'AUTRE : plusieurs photos du vêtement entier (devant, dos, porté), puis des gros plans (étiquette de marque, étiquette de taille, étiquette de composition, détails, défauts). Ensuite elle passe au vêtement suivant.
+Elle photographie ses vêtements avec un iPhone, UN VÊTEMENT APRÈS L'AUTRE : le vêtement entier (souvent plié d'abord, puis déplié, de dos ou porté), puis des gros plans (étiquette de marque, étiquette de taille, étiquette de composition, détails, défauts). Ensuite elle passe au vêtement suivant. Elle prend de 2 à 8 photos par vêtement.
 
-Tu reçois les photos d'une séance dans l'ordre chronologique, chacune précédée de son numéro et de son heure.
+Tu reçois les photos d'une séance dans l'ordre de prise de vue, chacune précédée de son numéro et de son heure.
 Ta tâche : dire quelles photos montrent le même vêtement.
 
 Comment décider :
-- IMPORTANT : la personne prend en général 4 à 8 photos par vêtement (vue d'ensemble, dos, porté, étiquettes, détails). Un vêtement sur une seule photo est rare. En cas de doute entre « même vêtement » et « nouveau vêtement », choisis MÊME VÊTEMENT (il est plus facile pour elle de séparer que de recoller), SAUF si une étiquette (taille, marque) ou un détail net (nuance du délavage, coutures, poches, boutons, coupe) montre que c'est un autre.
-- Un autre angle, un pli différent, un zoom, un éclairage différent ou le vêtement retourné ne font PAS un nouveau vêtement.
-- Compare la couleur, la matière, le motif, les logos et imprimés, la forme, les coutures, le fond et l'éclairage.
+- Regarde d'abord ce qui ne change ni avec la lumière ni avec le pliage : la maille (torsades, côtes, jacquard), le motif (losanges, rayures, carreaux, fleurs, imprimé), les logos et broderies, les boutons ou le zip, les coutures, la doublure du col. Deux photos qui se suivent avec les mêmes torsades, le même motif ou le même logo montrent LE MÊME vêtement.
+- PLIÉ PUIS DÉPLIÉ, c'est le piège le plus fréquent : une fois déplié, le même vêtement paraît plus court ou plus large, on découvre ses manches, d'autres boutons, son col ouvert. Ce n'est PAS un nouveau vêtement.
+- La couleur change avec la lumière : un bleu marine peut paraître noir ou bleu, un crème blanc ou beige. Une nuance différente ne suffit jamais à dire « nouveau vêtement ».
+- Un ensemble assorti (maillot de bain deux pièces, soutien-gorge et culotte, pyjama, survêtement, tailleur) est UN SEUL article : le haut, le bas et leurs étiquettes reçoivent le même numéro, même photographiés tour à tour.
+- Un vêtement sur une seule photo est rare. Avant de donner un nouveau numéro à une photo isolée, compare-la au vêtement d'avant et à celui d'après. En cas de doute entre « même vêtement » et « nouveau vêtement », choisis MÊME VÊTEMENT (il est plus facile pour elle de séparer que de recoller), SAUF si une étiquette (taille, marque) ou un détail net (délavage, coutures, poches, boutons, coupe) montre que c'est un autre.
+- Un autre angle, un zoom, un éclairage différent ou le vêtement retourné ne font PAS un nouveau vêtement.
 - Un gros plan d'étiquette appartient presque toujours au vêtement photographié juste avant (même tissu autour de l'étiquette, même couleur). Ne le rattache pas au vêtement suivant sauf si le tissu visible le prouve.
-- Un changement net de couleur, de type de vêtement ou de logo signifie un nouveau vêtement, même si très peu de temps s'est écoulé.
+- Un autre type de vêtement, un autre motif, un autre logo ou une couleur franchement différente signifient un nouveau vêtement, même si très peu de temps s'est écoulé.
 - Une longue pause entre deux photos ne suffit PAS à changer de vêtement si on voit toujours le même.
 - Deux vêtements identiques à la suite (même modèle, même couleur) sont possibles : regarde les tailles sur les étiquettes et les détails.
-- Deux jeans bleus (ou deux vêtements de même couleur) à la suite sont souvent DEUX vêtements différents : compare la nuance exacte, le délavage, les surpiqûres, les poches arrière, le patch de marque et la taille lue. Une même couleur ne suffit jamais à dire « même vêtement ».
+- Deux jeans bleus à la suite sont souvent DEUX vêtements différents : compare la nuance exacte, le délavage, les surpiqûres, les poches arrière, le patch de marque et la taille lue. Une même couleur ne suffit jamais à dire « même vêtement ».
 - Photos de MESURE : un mètre ruban posé sur le tissu, en gros plan (view = "mesure"). On n'y voit ni la couleur ni la forme : ne t'en sers JAMAIS pour comparer, et rattache-les toujours au vêtement photographié juste avant.
 - Une photo qui ne montre aucun vêtement (sol, doigt, photo noire ou totalement floue) : garment = 0 et view = "hors_sujet".
 
@@ -100,6 +109,7 @@ Numérote les vêtements 1, 2, 3… dans l'ordre où ils apparaissent. Chaque ph
 
 Pour chaque vêtement, remplis en français :
 ${GARMENT_FIELDS}
+- maybeSameAs : si tu hésites, le numéro d'un autre vêtement de ta liste qui pourrait être le même (plié puis déplié, autre lumière, haut et bas assortis). null si tu es sûr qu'il est à part.
 - confidence : de 0 à 1, ta certitude que CE groupe de photos est exactement un vêtement complet, ni plus ni moins.`;
 
 

@@ -24,3 +24,6 @@ export function readGeminiImage(json: unknown): { mimeType: string; base64: stri
   }
   return null;
 }
+
+/** Photos qui prouvent quelque chose (étiquette, défaut, mesure) : leur fond n'est jamais refait, l'original reste. */
+export const VUES_PREUVE: ReadonlySet<string> = new Set(["etiquette_marque", "etiquette_taille", "etiquette_composition", "defaut", "mesure"]);

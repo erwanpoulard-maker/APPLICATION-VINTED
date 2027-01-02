@@ -7,6 +7,7 @@ import { Vendu, type AVendre } from "@/components/revers/vendu";
 import { dire } from "@/components/ui/toast";
 import type { ItemStatus } from "@/lib/domain/status";
 import { direManque, etapeDe } from "@/lib/revers/etapes";
+import { aRepondre } from "@/lib/revers/questions";
 import { moveItem } from "../status-actions";
 
 const NOTE: Partial<Record<ItemStatus, string>> = {
@@ -16,12 +17,22 @@ const NOTE: Partial<Record<ItemStatus, string>> = {
   vendu: "Noté : à expédier.",
 };
 
+/** Le mot du bouton : « Remplir le prix », « Ajouter des photos ». */
+function remplir(manque: readonly string[]): string {
+  const photos = manque.some((m) => m.startsWith("photos"));
+  if (manque.length > (photos ? 1 : 2)) return "Compléter cet article";
+  return photos ? "Ajouter des photos" : `Remplir ${direManque(manque)}`;
+}
+
 /** La barre du bas de la fiche : la seule chose à faire maintenant, en gros. */
 export function Action({ code, statut, manque, article }: { code: string; statut: ItemStatus; manque: string[]; article: AVendre }) {
   const router = useRouter();
   const [vend, setVend] = useState(false);
   const [pending, start] = useTransition();
   const etape = etapeDe(statut);
+  const fiche = `/articles/${encodeURIComponent(code)}`;
+  // Le prix se tape déjà plus haut sur la fiche : pas besoin d'un deuxième chemin s'il ne manque que lui.
+  const seulementLePrix = manque.length === 1 && manque[0] === "prix";
   const aller = (to: ItemStatus, retour?: ItemStatus) =>
     start(async () => {
       const r = await moveItem(article.id, to);
@@ -32,10 +43,16 @@ export function Action({ code, statut, manque, article }: { code: string; statut
 
   return (
     <div className="rv-action">
-      {etape === "finir" ? (
-        <Link className="rv-btn rv-k rv-revers" href={`/articles/finir?d=${encodeURIComponent(code)}`}>
-          {manque.length ? (manque.length > 2 ? "Finir cet article" : `Remplir ${direManque(manque)}`) : "Finir cet article"}
-        </Link>
+      {etape === "finir" && manque.length && !seulementLePrix ? (
+        aRepondre(manque).length ? (
+          <Link className="rv-btn rv-k rv-revers" href={`/articles/finir?d=${encodeURIComponent(code)}`}>
+            {remplir(manque)}
+          </Link>
+        ) : (
+          <Link className="rv-btn rv-k rv-revers" href={`${fiche}/modifier`}>
+            {remplir(manque)}
+          </Link>
+        )
       ) : null}
       {etape === "pret" ? (
         <>
@@ -72,8 +89,8 @@ export function Action({ code, statut, manque, article }: { code: string; statut
           Pas encore expédié
         </button>
       ) : null}
-      <Link className="rv-lien ml-auto" href={`/articles/${encodeURIComponent(code)}/modifier`}>
-        Modifier la fiche
+      <Link className="rv-lien ml-auto" href={`${fiche}/modifier`}>
+        Modifier<span className="max-md:hidden"> la fiche</span>
       </Link>
       {vend ? <Vendu article={article} onClose={() => setVend(false)} /> : null}
     </div>

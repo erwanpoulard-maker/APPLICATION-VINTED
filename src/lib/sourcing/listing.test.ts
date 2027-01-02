@@ -1,15 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { askingPriceCents, isUsedCondition, orderedSize, readCaptures, readFacts, toCheck } from "./listing";
+import { isUsedCondition, orderedSize, readCaptures, readFacts, readGemini, toCheck, writeImages } from "./listing";
 
 const facts = { material: "100 % coton", dimensions: null, sizes: null, color: null, features: [] };
 const seen = { material: null, size: "M", brand: null, title: "Pull col roulé beige" };
 
 describe("du produit à l'annonce", () => {
-  it("laisse de la place aux offres et arrondit à l'euro", () => {
-    expect(askingPriceCents(1700)).toBe(2000);
-    expect(askingPriceCents(null)).toBeNull();
-    expect(askingPriceCents(0)).toBeNull();
-  });
   it("n'accepte que les états d'occasion", () => {
     expect(isUsedCondition("tres_bon")).toBe(true);
     expect(isUsedCondition("neuf")).toBe(false);
@@ -28,5 +23,11 @@ describe("du produit à l'annonce", () => {
     expect(readCaptures("x")).toEqual([]);
     expect(readFacts({ features: [] })).toBeNull();
     expect(orderedSize({ Couleur: "Noir", Taille: "M" })).toBe("M");
+  });
+  it("range les captures et les images de Gemini ensemble, sans les mélanger", () => {
+    const rangees = writeImages([{ path: "c", sha: "1" }], [{ path: "g", sha: "2" }]);
+    expect(rangees).toEqual([{ path: "c", sha: "1" }, { path: "g", sha: "2", gemini: true }]);
+    expect(readCaptures(rangees)).toEqual([{ path: "c", sha: "1" }]);
+    expect(readGemini(rangees)).toEqual([{ path: "g", sha: "2" }]);
   });
 });

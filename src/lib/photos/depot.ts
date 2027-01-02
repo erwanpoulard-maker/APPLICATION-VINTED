@@ -1,3 +1,6 @@
+/** Une photo de la séance qu'on glisse d'un vêtement à l'autre, par son empreinte. */
+export const PHOTO_GLISSEE = "text/x-photo-id";
+
 /**
  * Fichiers lâchés sur la page. Un dossier (celui de LocalSend, par exemple) n'arrive pas
  * comme une liste de photos : il faut l'ouvrir, sous-dossiers compris.

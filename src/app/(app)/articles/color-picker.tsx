@@ -26,7 +26,7 @@ export function ColorPicker({ name, value, onChange }: { name: string; value: st
   return (
     <fieldset className="m-0 flex flex-col gap-1.5 border-0 p-0">
       <legend className="mb-1.5 text-sm font-bold">
-        Couleur <span className="font-normal text-subtle">· deux au plus, comme sur Vinted{chosen.length ? ` · choisi : ${chosen.join(", ")}` : ""}</span>
+        Couleur <span className="ml-1 font-normal text-subtle">{chosen.length ? chosen.join(", ") : "deux au plus, comme sur Vinted"}</span>
       </legend>
       <input type="hidden" name={name} value={chosen.join(", ")} />
       <div className="flex flex-wrap gap-1">

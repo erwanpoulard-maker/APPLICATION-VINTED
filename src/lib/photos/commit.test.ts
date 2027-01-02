@@ -1,9 +1,10 @@
 import { describe, expect, it } from "vitest";
 import { commitSession, uploadWithRetry, type CommitPhoto } from "./commit";
+import { dejaRangees } from "./deja";
 import type { EditableGroup } from "./group-edit";
 
 /** Faux Supabase en mémoire : juste ce que commitSession utilise. */
-function fakeSupabase() {
+function fakeSupabase({ sansNumero = false } = {}) {
   const tables: Record<string, Record<string, unknown>[]> = {
     account_members: [{ account_id: "acc" }],
     photo_imports: [],
@@ -23,6 +24,8 @@ function fakeSupabase() {
     const filters: ((r: Record<string, unknown>) => boolean)[] = [];
     let single = false;
     const run = () => {
+      if (sansNumero && table === "items" && op !== "select" && "numero" in payload)
+        return { data: null, error: { code: "PGRST204", message: "Could not find the 'numero' column of 'items' in the schema cache" } };
       if (op === "insert" || op === "upsert") {
         const list = Array.isArray(payload) ? payload : [payload];
         const out = list.map((p) => {
@@ -57,6 +60,8 @@ function fakeSupabase() {
       eq: (c: string, v: unknown) => (filters.push((r) => r[c] === v), q),
       in: (c: string, v: unknown[]) => (filters.push((r) => v.includes(r[c])), q),
       neq: (c: string, v: unknown) => (filters.push((r) => r[c] !== v), q),
+      not: (c: string, _op: string, v: unknown) => (filters.push((r) => (r[c] ?? null) !== v), q),
+      order: () => q,
       limit: () => q,
       single: () => ((single = true), q),
       maybeSingle: () => ((single = true), q),
@@ -90,8 +95,6 @@ describe("commitSession", () => {
   const tshirt = { type: "t-shirt", audience: null, color: "vert", brand: "Bisbee", size: "M", material: "100 % coton", distinctive: null, defects: ["petite tache"] };
   const input = () => ({
     photos,
-    grouping: { groups: [], trash: [] },
-    unplaced: [],
     targets: [
       { group: group("g1", [ids[0], ids[1]], tshirt), itemId: null as string | null },
       { group: group("g2", [ids[2]]), itemId: null as string | null },
@@ -124,7 +127,31 @@ describe("commitSession", () => {
     expect(uploads).toHaveLength(6);
     expect(tables.items).toHaveLength(2);
     expect(tables.photos).toHaveLength(3);
-    expect(r.items.every((i) => !i.created)).toBe(true);
+    // Pour la personne, ce sont toujours les deux articles de sa séance.
+    expect(r.items.map((x) => x.created)).toEqual([true, true]);
+  });
+
+  it("garde le numéro écrit par la personne, et laisse les autres sans numéro", async () => {
+    const { client, tables } = fakeSupabase();
+    const i = input();
+    i.targets[0].group.numero = "1.1";
+    const r = await commitSession(client, i);
+    expect(tables.items.map((x) => x.numero)).toEqual(["1.1", undefined]);
+    expect(r.items.map((x) => x.numero)).toEqual(["1.1", null]);
+    // Relancée avec le deuxième numéro tapé entre-temps : pas de doublon, le numéro arrive.
+    i.targets[1].group.numero = "1.2";
+    await commitSession(client, i);
+    expect(tables.items.map((x) => x.numero)).toEqual(["1.1", "1.2"]);
+  });
+
+  it("crée l'article même si la base n'a pas encore la case du numéro", async () => {
+    const { client, tables } = fakeSupabase({ sansNumero: true });
+    const i = input();
+    i.targets[0].group.numero = "1.1";
+    const r = await commitSession(client, i);
+    expect(r.items).toHaveLength(2);
+    expect(tables.items).toHaveLength(2);
+    expect(tables.photos.every((p) => p.item_id)).toBe(true);
   });
 
   it("rattache à un article saisi avant la séance au lieu d'en créer un", async () => {
@@ -146,6 +173,48 @@ describe("commitSession", () => {
     await commitSession(client, i);
     expect(tables.photos.find((p) => p.original_sha256 === ids[2])).toMatchObject({ item_id: "old", sort_order: 1 });
     expect(tables.items.find((x) => x.id === "old")?.main_photo_id).toBe("p0");
+  });
+
+  it("refait un article avec les photos d'un article supprimé, au lieu de les lui rendre", async () => {
+    const { client, tables } = fakeSupabase();
+    await commitSession(client, input());
+    const [supprime] = tables.items;
+    supprime.deleted_at = "2026-12-28T20:20:00Z";
+    const r = await commitSession(client, input());
+    expect(tables.items).toHaveLength(3);
+    expect(r.items.map((x) => x.itemId)).not.toContain(supprime.id);
+    expect(tables.photos.filter((p) => p.item_id === supprime.id)).toEqual([]);
+    // Restauré plus tard, l'ancien article ne montre pas la photo d'un autre.
+    expect(supprime.main_photo_id).toBeNull();
+  });
+
+  it("une photo d'un article d'avant n'en bouge pas : les nouvelles rejoignent son article", async () => {
+    const { client, tables, uploads } = fakeSupabase();
+    tables.items.push({ id: "a", code: "A-0001", title: "Pull", main_photo_id: "pa" }, { id: "b", code: "A-0002", title: "Jean", main_photo_id: "pb" });
+    tables.photos.push(
+      { id: "pa", item_id: "a", state: "attribuee", sort_order: 0, original_sha256: ids[0], import_id: "avant" },
+      { id: "pb", item_id: "b", state: "attribuee", sort_order: 0, original_sha256: ids[1], import_id: "avant" },
+    );
+    const i = input();
+    i.targets = [{ group: group("g", ids), itemId: null }];
+    const r = await commitSession(client, i);
+    expect(uploads).toHaveLength(2);
+    expect(tables.items).toHaveLength(2);
+    expect(r.items).toMatchObject([{ itemId: "a", created: false, photoCount: 2 }]);
+    expect(tables.photos.map((p) => p.item_id)).toEqual(["a", "b", "a"]);
+    expect(tables.items.map((x) => x.main_photo_id)).toEqual(["pa", "pb"]);
+  });
+});
+
+describe("dejaRangees", () => {
+  it("reconnaît les photos déjà dans un article, pas celles d'un article supprimé", async () => {
+    const lignes = [
+      { original_sha256: "1", article: { numero: "A8", deleted_at: null } },
+      { original_sha256: "2", article: { numero: null, deleted_at: null } },
+      { original_sha256: "3", article: { numero: "A9", deleted_at: "2026-12-28" } },
+    ];
+    const q = { select: () => q, in: () => q, neq: () => q, not: async () => ({ data: lignes }) };
+    expect(await dejaRangees({ from: () => q } as never, ["1", "2", "3", "4"])).toEqual(new Map([["1", "A8"], ["2", null]]));
   });
 });
 

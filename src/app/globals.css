@@ -2,9 +2,12 @@
 @import "./revers.css";
 @import "./cadre.css";
 @import "./motion.css";
+@import "./clair.css";
+@import "./dropshipping.css";
+@import "./importer.css";
 
 /*
- * Charte « Le revers » (24 décembre 2026) : blanc, encre, bleu Klein, et des aplats francs
+ * Charte « Le revers » (24 décembre 2026) : blanc crème, encre, bleu Klein, et des aplats francs
  * (rouge, rose, jaune, lilas, ciel). Pas d'arrondi, pas de dégradé, pas d'ombre floue.
  * Grands mots en Special Gothic Expanded One, texte en Special Gothic.
  * Les noms de jetons d'origine sont gardés : les pages n'ont rien à changer.
@@ -22,11 +25,13 @@
   --text-base: 17px;
   --text-base--line-height: 1.5;
 
-  --color-ground: #ffffff;
-  --color-surface: #ffffff;
-  --color-sunken: #f4f4f7;
-  --color-placeholder: #e6e6ec;
-  --color-line: #dcdce4;
+  /* Le papier : un blanc crème très clair, partout. Le blanc pur ne sert plus qu'aux champs où l'on écrit. */
+  --color-ground: #fefdf9;
+  --color-surface: #fefdf9;
+  --color-sunken: #f7f4ec;
+  --color-placeholder: #eeeadf;
+  --color-line: #e4dfd3;
+  --color-trait: #bbb4a5;
   --color-line-strong: #0a0a14;
   --color-ink: #0a0a14;
   --color-muted: #3a3a46;
@@ -54,7 +59,7 @@
   --color-forest-chip: #23232f;
   --color-forest-line: #33333f;
   --color-forest-text: #ffffff;
-  --color-forest-muted: #c9c9d6;
+  --color-forest-muted: #d2ccbf;
 
   /* « À remplir » : jaune franc, texte encre. */
   --color-warn-ink: #0a0a14;
@@ -86,7 +91,7 @@
 
 @layer base {
   html {
-    background: #fff;
+    background: var(--color-ground);
     color: var(--color-ink);
     font-family: var(--font-sans);
     font-size: 16px;
@@ -170,12 +175,12 @@
 
 /* Étiquettes de statut : un aplat, un mot, et le coin replié quand l'article a avancé. */
 @layer components {
-  .tone-neutral { --c: #ededf2; --ct: #0a0a14; --rev: #0a0a14; }
+  .tone-neutral { --c: var(--color-placeholder); --ct: #0a0a14; --rev: #0a0a14; }
   .tone-blue { --c: #1d33f0; --ct: #fff; --rev: #b9d3ff; }
   .tone-green { --c: #b9d3ff; --ct: #0a0a14; --rev: #0a0a14; }
   .tone-orange { --c: #ffd91a; --ct: #0a0a14; --rev: #0a0a14; }
   .tone-teal { --c: #0a0a14; --ct: #fff; --rev: #1d33f0; }
-  .tone-slate { --c: #ededf2; --ct: #0a0a14; --rev: #0a0a14; }
+  .tone-slate { --c: var(--color-placeholder); --ct: #0a0a14; --rev: #0a0a14; }
   .tone-violet { --c: #c7b5ff; --ct: #0a0a14; --rev: #0a0a14; }
 }
 

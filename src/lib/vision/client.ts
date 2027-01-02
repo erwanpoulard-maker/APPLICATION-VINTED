@@ -1,6 +1,6 @@
 import { blobToBase64 } from "@/lib/photos/decode";
-import { newGroupKey, type EditableGroup } from "@/lib/photos/group-edit";
-import { nextChunkStart, reconcileSegments, settledSegments, VISION_CHUNK_SIZE } from "./segments";
+import { newGroupKey, principaleDabord, type EditableGroup } from "@/lib/photos/group-edit";
+import { finDuLot, nextChunkStart, reconcileSegments, reunirMemesNumeros, settledSegments } from "./segments";
 import type { PhotoView, Rotation, VisionErrorCode, VisionResponse, VisionSegment } from "./types";
 
 /**
@@ -31,6 +31,24 @@ export interface VisionResult {
   rotations: Record<string, Exclude<Rotation, 0>>;
 }
 
+/** Un raté passager : réseau du téléphone, service saturé. */
+const PASSAGER = [429, 500, 502];
+
+/** Envoie un lot. Un raté passager ne renvoie pas la personne au tri à la main : on redemande une fois. */
+async function demander(corps: string, signal?: AbortSignal): Promise<VisionResponse> {
+  for (let essai = 1; ; essai++) {
+    const response = await fetch("/api/vision/regrouper", { method: "POST", headers: { "content-type": "application/json" }, body: corps, signal }).catch(() => null);
+    if (signal?.aborted) throw signal.reason;
+    const json = (await response?.json().catch(() => null)) as (VisionResponse & { error?: { code: VisionErrorCode; message: string } }) | null | undefined;
+    if (response?.ok && json && !json.error) return json;
+    if (essai === 2 || (response && !PASSAGER.includes(response.status))) {
+      throw new VisionError(json?.error?.code ?? "erreur_modele", json?.error?.message ?? "Le service d’analyse ne répond pas.");
+    }
+    await new Promise((r) => setTimeout(r, response?.status === 429 ? 5000 : 1500));
+    if (signal?.aborted) throw signal.reason;
+  }
+}
+
 export async function runVision(
   photos: VisionPhoto[],
   options: { expectedGarments?: number; defaultBrand?: string; onProgress?: (done: number, total: number) => void; signal?: AbortSignal } = {},
@@ -38,9 +56,9 @@ export async function runVision(
   const segments: VisionSegment[] = [];
   const offTopic = new Set<number>();
   let start = 0;
-  while (start < photos.length) {
+  for (let lot = 0; start < photos.length; lot++) {
     options.onProgress?.(start, photos.length);
-    const end = Math.min(start + VISION_CHUNK_SIZE, photos.length);
+    const end = finDuLot(photos.map((p) => p.analysis.size), start);
     const slice = photos.slice(start, end);
     const body = {
       photos: await Promise.all(
@@ -50,19 +68,13 @@ export async function runVision(
       expectedGarments: start === 0 && end === photos.length ? options.expectedGarments : undefined,
       defaultBrand: options.defaultBrand?.trim() || undefined,
     };
-    const response = await fetch("/api/vision/regrouper", {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify(body),
-      signal: options.signal,
-    });
-    const json = (await response.json().catch(() => null)) as (VisionResponse & { error?: { code: VisionErrorCode; message: string } }) | null;
-    if (!response.ok || !json || json.error) {
-      throw new VisionError(json?.error?.code ?? "erreur_modele", json?.error?.message ?? "Le service d’analyse ne répond pas.");
-    }
-    const next = nextChunkStart(start, end, photos.length, json.segments);
-    segments.push(...settledSegments(json.segments, next));
-    for (const i of json.offTopic) if (next == null || i < next) offTopic.add(i);
+    const reponse = await demander(JSON.stringify(body), options.signal);
+    // Chaque lot renumérote ses vêtements à partir de 1 : le 1 d'ici n'est pas celui du lot d'avant.
+    const ici = (n: number | null | undefined) => (n ? lot * 1000 + n : null);
+    const trouves = reunirMemesNumeros(reponse.segments.map((s) => ({ ...s, garment: ici(s.garment) ?? undefined, maybeSameAs: ici(s.maybeSameAs) })));
+    const next = nextChunkStart(start, end, photos.length, trouves);
+    segments.push(...settledSegments(trouves, next));
+    for (const i of reponse.offTopic) if (next == null || i < next) offTopic.add(i);
     start = next ?? photos.length;
   }
   options.onProgress?.(photos.length, photos.length);
@@ -81,7 +93,7 @@ export async function runVision(
     groups: merged.map((s) => {
       const views: Record<string, PhotoView> = {};
       s.indices.forEach((i, k) => (views[photos[i].id] = s.views[k] ?? "detail"));
-      return {
+      return principaleDabord({
         key: newGroupKey(),
         photoIds: s.indices.map((i) => photos[i].id),
         confidence: s.confidence,
@@ -89,7 +101,7 @@ export async function runVision(
         info: brand && !s.info.brand ? { ...s.info, brand } : s.info,
         views,
         notes: s.warnings,
-      };
+      });
     }),
     offTopic: [...offTopic].sort((a, b) => a - b).map((i) => photos[i].id),
   };

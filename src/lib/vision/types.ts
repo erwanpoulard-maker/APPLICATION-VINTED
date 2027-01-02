@@ -75,6 +75,10 @@ export interface VisionSegment {
   rotations?: Rotation[];
   /** Remarques sur ce groupe (photo réattribuée, vêtement revu plus loin…). */
   warnings: string[];
+  /** Numéro donné par l'IA : le même numéro plus loin désigne le même vêtement. */
+  garment?: number;
+  /** Autre numéro qui pourrait bien être le même vêtement (plié puis déplié), d'après l'IA. */
+  maybeSameAs?: number | null;
 }
 
 export interface VisionResponse {

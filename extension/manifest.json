@@ -2,14 +2,16 @@
   "manifest_version": 3,
   "name": "Vendia · Remplir l'annonce Vinted",
   "short_name": "Vendia",
-  "version": "1.12.0",
-  "description": "Remplit vos brouillons Vinted, garde vos bordereaux, note produits Temu et prix Vinted, suit leur stock. Vous publiez vous-même.",
+  "version": "1.18.0",
+  "description": "Remplit vos brouillons Vinted, cherche vos objets Temu, les envoie à votre Gemini, suit leur stock. Vous publiez.",
   "permissions": [
     "storage",
     "unlimitedStorage",
     "alarms",
     "notifications",
-    "idle"
+    "idle",
+    "power",
+    "background"
   ],
   "host_permissions": [
     "https://www.temu.com/*",
@@ -51,10 +53,12 @@
         "https://www.vinted.lu/*"
       ],
       "js": [
+        "panneau.js",
         "vinted-account.js",
         "vinted-fill.js",
         "vinted-sale.js",
-        "vinted-prices.js"
+        "vinted-prices.js",
+        "vinted-retrait.js"
       ],
       "run_at": "document_idle"
     },
@@ -63,9 +67,22 @@
         "https://www.temu.com/*"
       ],
       "js": [
+        "panneau.js",
         "temu-parse.js",
+        "temu-scan.js",
         "temu-stock.js",
+        "temu-chasse.js",
         "temu-capture.js"
+      ],
+      "run_at": "document_idle"
+    },
+    {
+      "matches": [
+        "https://gemini.google.com/*"
+      ],
+      "js": [
+        "panneau.js",
+        "gemini-envoi.js"
       ],
       "run_at": "document_idle"
     },

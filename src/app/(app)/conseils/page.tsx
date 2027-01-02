@@ -1,7 +1,7 @@
 import { Suspense } from "react";
 import { ButtonLink } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/empty-state";
-import { IconCalendar, IconPlus } from "@/components/ui/icons";
+import { IconPlus } from "@/components/ui/icons";
 import { PageHeader } from "@/components/ui/page-header";
 import { getAdviceLibrary } from "@/lib/data/advice";
 import { AdviceIndex } from "./advice-index";
@@ -16,16 +16,10 @@ export default function AdvicePage() {
         title="Conseils"
         description="Vos guides rangés par thème, en version courte. Vous pouvez modifier chaque fiche ou en ajouter."
         actions={
-          <>
-            <ButtonLink href="/saisons">
-              <IconCalendar size={16} />
-              Calendrier des saisons
-            </ButtonLink>
-            <ButtonLink href="/conseils/nouvelle" variant="primary">
-              <IconPlus />
-              Nouvelle fiche
-            </ButtonLink>
-          </>
+          <ButtonLink href="/conseils/nouvelle">
+            <IconPlus />
+            Nouvelle fiche
+          </ButtonLink>
         }
       />
       <Suspense fallback={<Skeleton className="h-[420px]" />}>

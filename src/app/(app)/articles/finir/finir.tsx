@@ -1,165 +1,112 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { ChampPrix } from "@/components/revers/champ-prix";
 import { Metre } from "@/components/revers/metre";
-import { Vetement } from "@/components/revers/vetement";
-import { cn } from "@/components/ui/cn";
+import { Photo } from "@/components/revers/photo";
+import { Trait } from "@/components/ui/icons";
 import { dire } from "@/components/ui/toast";
+import { normaliserNumero } from "@/lib/domain/numero";
 import { formatEuroShort } from "@/lib/domain/pricing";
 import { CONDITION_LABELS, type ItemCondition } from "@/lib/domain/status";
 import { formatCentsShort, parseEurosToCents } from "@/lib/money";
-import { CHAMPS, teinte } from "@/lib/revers/champs";
 import { direManque } from "@/lib/revers/etapes";
 import type { Piece } from "@/lib/revers/piece";
-import { nomBac } from "@/lib/revers/piece";
-import { murDeBacs, prixHabituel, questionsDe, resteAilleurs, taillesProposees, type Question } from "@/lib/revers/questions";
-import { calme } from "@/lib/ui/mouvement";
+import { prixHabituel, resteAilleurs, taillesProposees, type Question } from "@/lib/revers/questions";
 import { saisir } from "../saisie-actions";
 
-type Etape = { code: string; q: Question | "ailleurs" };
-
-/** Finir les articles, une seule question à la fois, sans jamais ouvrir de formulaire. */
-export function Finir({ pieces: depart, debut }: { pieces: Piece[]; debut: string | null }) {
+/**
+ * Compléter UN article, une question à la fois, puis retour à sa fiche.
+ * Les autres articles ne s'enchaînent pas, et rien n'est mis en vente.
+ */
+export function Finir({ piece, tous, questions: aPoser, idee }: { piece: Piece; tous: Piece[]; questions: Question[]; idee: string | null }) {
   const router = useRouter();
-  const [pieces, setPieces] = useState(depart);
-  // La file est décidée à l'arrivée : l'ordre ne bouge plus pendant qu'on répond.
-  const [file, setFile] = useState(() => {
-    const l = depart.filter((p) => p.etape === "finir" || (p.code === debut && p.etape === "pret" && !p.bac)).map((p) => p.code);
-    return debut && l.includes(debut) ? [debut, ...l.filter((c) => c !== debut)] : l;
-  });
-  const [sautees, setSautees] = useState<Set<string>>(new Set());
-  const [pile, setPile] = useState<Etape[]>([]);
-  const [retour, setRetour] = useState<Etape | null>(null);
-  const vetement = useRef<HTMLDivElement>(null);
-  const occupe = useRef(false);
+  const [p, setP] = useState(piece);
+  // Décidées à l'arrivée : la page qui se relit pendant qu'on répond ne change pas la suite.
+  const [questions] = useState(aPoser);
+  const [rang, setRang] = useState(0);
+  const enAttente = useRef<Promise<boolean>[]>([]);
+  const parti = useRef(false);
+  const fiche = `/articles/${encodeURIComponent(piece.code)}`;
+  const q = questions[rang];
 
-  const par = useMemo(() => new Map(pieces.map((p) => [p.code, p])), [pieces]);
-  const etapeSuivante = useCallback(
-    (code: string): Etape | null => {
-      const p = par.get(code);
-      if (!p) return null;
-      const q = questionsDe(p).find((x) => !sautees.has(`${code}/${x}`));
-      if (q) return { code, q };
-      return resteAilleurs(p).length && !sautees.has(`${code}/ailleurs`) ? { code, q: "ailleurs" } : null;
-    },
-    [par, sautees],
-  );
-  const etape = retour ?? file.map(etapeSuivante).find((e) => e) ?? null;
-  const p = etape ? par.get(etape.code)! : null;
-  const fini = !etape;
-  useEffect(() => {
-    if (fini) router.refresh();
-  }, [fini, router]);
-
-  /** Le vêtement s'envole quand sa dernière question est répondue. */
-  const envol = async (code: string, apres: Piece) => {
-    const reste = questionsDe(apres).some((x) => !sautees.has(`${code}/${x}`)) || resteAilleurs(apres).length;
-    const el = vetement.current?.querySelector("img");
-    if (reste || !el || calme()) return;
-    await el
-      .animate([{ transform: "none" }, { transform: "scale(1.08) rotate(-4deg)", offset: 0.4 }, { transform: "translateY(-130%) rotate(7deg)" }], {
-        duration: 380,
-        easing: "cubic-bezier(.6,0,.7,.2)",
-        fill: "forwards",
-      })
-      .finished.catch(() => {});
-  };
-
-  const repondre = async (valeur: string) => {
-    if (!etape || !p || etape.q === "ailleurs" || occupe.current) return;
-    occupe.current = true;
-    const { q } = etape;
-    const cle = q === "etat" ? "état" : q;
-    const nouvelle: Piece = {
-      ...p,
-      manque: p.manque.filter((m) => m !== cle),
-      ...(q === "taille" ? { taille: valeur } : q === "bac" ? { bac: valeur } : q === "etat" ? { condition: valeur as ItemCondition } : { prix: parseEurosToCents(valeur) }),
-    };
-    // On n'attend pas la base pour passer à la suite ; si elle refuse, on revient à la question.
-    const envoi = saisir(p.id, q, valeur);
-    if (!retour) await envol(p.code, nouvelle);
-    setPieces((l) => l.map((x) => (x.code === p.code ? nouvelle : x)));
-    setPile((l) => [...l, etape]);
-    setRetour(null);
-    occupe.current = false;
-    const r = await envoi.catch(() => ({ error: "Connexion perdue : ce n’est pas enregistré." }) as Awaited<ReturnType<typeof saisir>>);
-    if (r.error) {
-      dire(r.error);
-      setPieces((l) => l.map((x) => (x.code === p.code ? { ...x, manque: q === "bac" ? x.manque : [...x.manque, cle], ...(q === "bac" ? { bac: null } : {}) } : x)));
-      setRetour({ code: p.code, q });
-    } else if (r.texte && (q === "taille" || q === "bac")) setPieces((l) => l.map((x) => (x.code === p.code ? { ...x, [q]: r.texte } : x)));
-  };
-
-  const plusTard = () => {
-    if (!etape) return;
-    setRetour(null);
-    // Le bac se passe tout seul ; le reste renvoie l'article à la fin de la file, une fois.
-    if (etape.q === "bac") return setSautees((s) => new Set(s).add(`${etape.code}/bac`));
-    setSautees((s) => {
-      const n = new Set(s);
-      for (const q of ["taille", "etat", "prix", "bac", "ailleurs"]) n.add(`${etape.code}/${q}`);
-      return n;
+  const suite = (n: number, manque: string[]) => {
+    if (n < questions.length) return setRang(n);
+    if (parti.current) return;
+    parti.current = true;
+    void Promise.all(enAttente.current).then((ok) => {
+      if (ok.length && ok.every(Boolean))
+        dire(
+          manque.length
+            ? `Enregistré. Il reste ${direManque(manque)}, quand vous voulez.`
+            : "Enregistré. Cet article est prêt, publiez-le quand vous voulez.",
+        );
+      router.push(fiche);
+      router.refresh();
     });
-    setFile((l) => [...l.filter((c) => c !== etape.code), etape.code]);
-  };
-  const revenir = () => {
-    const l = [...pile];
-    const e = l.pop();
-    setPile(l);
-    if (e) setRetour(e);
   };
 
-  if (!etape || !p) return <Fini pieces={pieces} faits={pile.length} restent={file.filter((c) => par.get(c)!.manque.length).length} />;
+  const repondre = (valeur: string) => {
+    const cle = q === "etat" ? "état" : q;
+    const manque = p.manque.filter((m) => m !== cle);
+    const reponse = q === "numero" ? { numero: normaliserNumero(valeur) } : q === "taille" ? { taille: valeur } : q === "etat" ? { condition: valeur as ItemCondition } : { prix: parseEurosToCents(valeur) };
+    setP({ ...p, ...reponse, manque });
+    // On n'attend pas la base pour montrer la question suivante ; si elle refuse, on revient à celle-ci.
+    const ici = rang;
+    enAttente.current.push(
+      saisir(p.id, q, valeur)
+        .catch(() => ({ error: "Connexion perdue : ce n’est pas enregistré." }) as Awaited<ReturnType<typeof saisir>>)
+        .then((r) => {
+          if (r.error) dire(r.error);
+          if (r.error && !parti.current) setRang(ici);
+          return !r.error;
+        }),
+    );
+    suite(rang + 1, manque);
+  };
 
-  const faits = file.filter((c) => !par.get(c)!.manque.length).length;
   return (
-    <div className="rv-suite-couleur">
-      <div key={p.code} className="rv-poser" style={teinte(p.champ)} data-champ={p.champ}>
-        <div className="rv-bas">
-          <div className="rv-file" role="img" aria-label={`${faits} sur ${file.length} finis`}>
-            {file.slice(0, 24).map((c) => {
-              const x = par.get(c)!;
-              const fond = CHAMPS[x.champ].fond;
-              return <i key={c} className={cn("rv-revers", c === p.code && "rv-la", !x.manque.length && "rv-ok")} style={{ "--c1": x.champ === p.champ ? "#fff" : fond } as React.CSSProperties} />;
-            })}
-          </div>
-          <div className="rv-fin">
-            {pile.length ? (
-              <button type="button" className="rv-lien" onClick={revenir}>
-                Revenir
-              </button>
-            ) : null}
-            <button type="button" className="rv-lien" onClick={plusTard}>
-              {etape.q === "bac" ? "Pas de bac" : "Plus tard"}
+    <div className="rv-poser">
+      <div className="rv-bas">
+        <Link className="rv-fermer" href={fiche}>
+          <Trait name="fermer" size={18} />
+          Fermer
+        </Link>
+        <div className="rv-fin">
+          {rang > 0 ? (
+            <button type="button" className="rv-lien" onClick={() => setRang(rang - 1)}>
+              Revenir
             </button>
-          </div>
-        </div>
-        <div className="rv-g" ref={vetement}>
-          <Vetement piece={p} />
-          <p className="rv-qui">
-            <Link href={`/articles/${encodeURIComponent(p.code)}`}>{p.titre}</Link>
-            <small>{[p.code, p.condition ? CONDITION_LABELS[p.condition] : null, p.taille].filter(Boolean).join(", ")}</small>
-          </p>
-        </div>
-        <div className="rv-q" key={`${p.code}/${etape.q}`}>
-          {etape.q === "taille" ? <Taille p={p} ok={repondre} /> : null}
-          {etape.q === "etat" ? <EtatDe p={p} ok={repondre} /> : null}
-          {etape.q === "prix" ? <PrixDe p={p} tous={pieces} ok={repondre} /> : null}
-          {etape.q === "bac" ? <Bac p={p} tous={pieces} ok={repondre} /> : null}
-          {etape.q === "ailleurs" ? (
-            <>
-              <h1>Il manque {direManque(resteAilleurs(p))}</h1>
-              <p className="rv-aide">Ça se règle sur la fiche. Vous revenez ici juste après.</p>
-              <div className="rv-saisir">
-                <Link className={cn("rv-btn rv-revers", p.champ === "klein" && "rv-b")} href={`/articles/${encodeURIComponent(p.code)}${resteAilleurs(p).every((m) => m.startsWith("photos")) ? "" : "/modifier"}`}>
-                  Ouvrir la fiche
-                </Link>
-              </div>
-            </>
           ) : null}
+          <button type="button" className="rv-lien" onClick={() => suite(rang + 1, p.manque)}>
+            {q === "numero" ? "Sans numéro" : "Plus tard"}
+          </button>
         </div>
+      </div>
+      <div className="rv-g">
+        <Photo src={p.img} />
+        <p className="rv-qui">
+          <Link href={fiche}>{p.titre}</Link>
+          <small>{[p.numero && `N° ${p.numero}`, p.condition ? CONDITION_LABELS[p.condition] : null, p.taille].filter(Boolean).join(", ")}</small>
+        </p>
+      </div>
+      <div className="rv-q" key={q}>
+        {questions.length > 1 ? (
+          <p className="rv-rang">
+            Question {rang + 1} sur {questions.length}
+          </p>
+        ) : null}
+        {q === "taille" ? <Taille p={p} ok={repondre} /> : null}
+        {q === "etat" ? <EtatDe p={p} ok={repondre} /> : null}
+        {q === "prix" ? <PrixDe p={p} tous={tous} ok={repondre} /> : null}
+        {q === "numero" ? <NumeroDe p={p} idee={idee} ok={repondre} /> : null}
+        {resteAilleurs(p).length ? (
+          <p className="rv-aide">
+            Il manque aussi {direManque(resteAilleurs(p))} : ça se règle sur <Link href={resteAilleurs(p).every((m) => m.startsWith("photos")) ? fiche : `${fiche}/modifier`}>sa fiche</Link>, quand vous voulez.
+          </p>
+        ) : null}
       </div>
     </div>
   );
@@ -168,8 +115,8 @@ export function Finir({ pieces: depart, debut }: { pieces: Piece[]; debut: strin
 type Reponse = { p: Piece; ok: (valeur: string) => void };
 
 /** Écrire une réponse qui n'est pas dans les boutons. */
-function Autre({ nom, p, ok, initial = "" }: Reponse & { nom: string; initial?: string }) {
-  const [v, setV] = useState(initial);
+function Autre({ nom, ok }: { nom: string; ok: Reponse["ok"] }) {
+  const [v, setV] = useState("");
   return (
     <form
       className="rv-saisir"
@@ -179,7 +126,7 @@ function Autre({ nom, p, ok, initial = "" }: Reponse & { nom: string; initial?: 
       }}
     >
       <input className="rv-nu" value={v} onChange={(e) => setV(e.target.value)} placeholder={nom} aria-label={nom} autoComplete="off" />
-      {v.trim() ? <button className={cn("rv-btn rv-revers", p.champ === "klein" && "rv-b")}>Valider</button> : null}
+      {v.trim() ? <button className="rv-btn rv-revers">Valider</button> : null}
     </form>
   );
 }
@@ -203,7 +150,7 @@ function Taille({ p, ok }: Reponse) {
           })}
         </div>
       ) : null}
-      <Autre nom="Autre taille" p={p} ok={ok} />
+      <Autre nom="Autre taille" ok={ok} />
     </>
   );
 }
@@ -226,143 +173,55 @@ function EtatDe({ p, ok }: Reponse) {
 
 function PrixDe({ p, tous, ok }: Reponse & { tous: Piece[] }) {
   const habituel = useMemo(() => prixHabituel(p, tous), [p, tous]);
-  const [v, setV] = useState(p.prix ?? habituel?.cents ?? 15_00);
-  const [ecrit, setEcrit] = useState<string | null>(null);
+  const depart = p.prix ?? habituel?.cents ?? 15_00;
+  const [v, setV] = useState<number | null>(depart);
   const max = Math.max(40, Math.ceil(((p.prix ?? habituel?.cents ?? 0) / 100) * 2 / 10) * 10);
-  const envoyer = () => {
-    const c = ecrit != null ? parseEurosToCents(ecrit.replace("€", "")) : v;
-    if (c && c > 0) ok(formatCentsShort(c));
-  };
   return (
     <form
       onSubmit={(e) => {
         e.preventDefault();
-        envoyer();
+        if (v) ok(formatCentsShort(v));
       }}
     >
       <h1>Quel prix ?</h1>
       <p className="rv-aide">
         {habituel ? `${habituel.nombre > 1 ? `Vos ${habituel.nombre} articles du même genre sont` : "Votre article du même genre est"} à ${formatEuroShort(habituel.cents)}${habituel.nombre > 1 ? " en moyenne" : ""}. ` : ""}
-        Glissez le ruban, ou tapez le prix.
+        Glissez le ruban, ou tapez le prix. Rien n’est mis en vente.
       </p>
-      <Metre valeur={v} max={max} onChange={(c) => { setEcrit(null); setV(c); }} autoFocus>
+      <Metre valeur={v ?? depart} max={max} onChange={setV} autoFocus>
         <output className="rv-num">
-          <input
-            className="rv-nu"
-            inputMode="decimal"
-            aria-label="Prix, à taper"
-            value={ecrit ?? formatEuroShort(v)}
-            onFocus={(e) => {
-              setEcrit(formatCentsShort(v));
-              const el = e.currentTarget;
-              requestAnimationFrame(() => el.select());
-            }}
-            onChange={(e) => {
-              setEcrit(e.target.value);
-              const c = parseEurosToCents(e.target.value.replace("€", ""));
-              if (c && c > 0) setV(c);
-            }}
-            onBlur={() => setEcrit(null)}
-          />
+          <ChampPrix aria-label="Prix, à taper" cents={v} onCents={setV} />
         </output>
       </Metre>
       <div className="rv-saisir">
-        <button className={cn("rv-btn rv-revers", p.champ === "klein" && "rv-b")}>Garder ce prix</button>
+        <button className="rv-btn rv-revers" disabled={v == null}>
+          Garder ce prix
+        </button>
       </div>
     </form>
   );
 }
 
-function Bac({ p, tous, ok }: Reponse & { tous: Piece[] }) {
-  const { cases, libre, autres } = useMemo(() => murDeBacs(tous.filter((x) => x.id !== p.id)), [tous, p.id]);
-  useEffect(() => {
-    if (!libre) return;
-    const k = (e: KeyboardEvent) => {
-      if (e.key !== "Enter" || document.querySelector("dialog[open]") || (e.target as Element).closest("button,a,input")) return;
-      ok(libre);
-    };
-    window.addEventListener("keydown", k);
-    return () => window.removeEventListener("keydown", k);
-  }, [libre, ok]);
+/** Le numéro écrit sur le vêtement : Vendia propose, on corrige si le papier dit autre chose. */
+function NumeroDe({ p, idee, ok }: Reponse & { idee: string | null }) {
+  const [v, setV] = useState(p.numero ?? idee ?? "");
+  const champ = useRef<HTMLInputElement>(null);
+  useEffect(() => champ.current?.select(), []);
   return (
-    <>
-      <h1>Quel bac ?</h1>
-      <p className="rv-aide">
-        {libre ? (
-          <>
-            Le premier libre est {libre}.<span className="max-md:hidden"> Entrée pour le prendre.</span>
-          </>
-        ) : (
-          "Où l’avez-vous rangé ?"
-        )}
-      </p>
-      {cases.length ? (
-        <div className="rv-choix rv-bacs">
-          {cases.map((c) => (
-            <button
-              key={c.nom}
-              type="button"
-              className={cn(c.nom === libre && "rv-libre", c.occupants.length > 0 && "rv-pris")}
-              title={c.occupants.length ? `Déjà dedans : ${c.occupants.map((x) => x.titre).join(", ")}` : undefined}
-              onClick={() => ok(c.nom)}
-            >
-              {c.nom}
-              {c.occupants.length > 1 ? <small>{c.occupants.length}</small> : null}
-              {c.occupants[0]?.mini ? (
-                // eslint-disable-next-line @next/next/no-img-element -- lien signé temporaire vers le stockage privé
-                <img src={c.occupants[0].mini} alt="" />
-              ) : null}
-            </button>
-          ))}
-        </div>
-      ) : autres.length ? (
-        <div className="rv-choix rv-deux">
-          {autres.map((a) => (
-            <button key={a} type="button" onClick={() => ok(a)}>
-              {a}
-            </button>
-          ))}
-        </div>
-      ) : null}
-      <Autre nom="Autre endroit" p={p} ok={ok} initial={p.bac ? (nomBac(p.bac) ?? "") : ""} />
-    </>
-  );
-}
-
-function Fini({ pieces, faits, restent }: { pieces: Piece[]; faits: number; restent: number }) {
-  // Pendant la série, `manque` est tenu à jour ici : pas besoin d'attendre la base.
-  const prets = pieces.filter((p) => p.etape === "pret" || (p.etape === "finir" && !p.manque.length));
-  return (
-    <div className="rv-fini rv-pile">
-      {prets
-        .filter((p) => p.img)
-        .slice(0, 6)
-        .map((p, k) => (
-          // eslint-disable-next-line @next/next/no-img-element -- lien signé temporaire vers le stockage privé
-          <img key={p.id} src={p.img!} alt="" className={cn(p.aDetourer && "rv-entiere")} style={{ "--k": k, "--a": k % 3, "--b": k >> 1, rotate: `${((k * 47) % 30) - 15}deg` } as React.CSSProperties} />
-        ))}
-      <h1>{prets.length ? `${prets.length} ${prets.length > 1 ? "prêts" : "prêt"}` : "Rien à finir"}</h1>
-      <p>
-        {restent
-          ? `${restent > 1 ? `${restent} articles attendent` : "Un article attend"} encore une réponse. Les autres peuvent partir dans vos brouillons Vinted.`
-          : prets.length
-            ? `${faits ? "Plus rien à remplir." : "Tout est déjà rempli."} Il reste à les envoyer dans vos brouillons Vinted.`
-            : "Importez une séance photo, et vos articles arriveront ici."}
-      </p>
-      <div className="rv-btns">
-        {prets.length ? (
-          <Link className="rv-btn rv-b rv-revers" href="/publication">
-            Préparer les brouillons
-          </Link>
-        ) : (
-          <Link className="rv-btn rv-b rv-revers" href="/importer">
-            Importer des photos
-          </Link>
-        )}
-        <Link className="rv-lien" href="/articles">
-          Voir les articles
-        </Link>
+    <form
+      onSubmit={(e) => {
+        e.preventDefault();
+        if (normaliserNumero(v)) ok(v);
+      }}
+    >
+      <h1>Quel numéro ?</h1>
+      <p className="rv-aide">Celui que vous avez écrit dessus.{idee ? " Vendia propose le suivant, corrigez-le si besoin." : ""}</p>
+      <div className="rv-saisir rv-grand-numero">
+        <input ref={champ} className="rv-nu rv-num" value={v} onChange={(e) => setV(e.target.value)} placeholder="1.1" aria-label="Numéro de l’article" autoComplete="off" autoFocus maxLength={24} enterKeyHint="done" />
+        <button className="rv-btn rv-revers" disabled={!normaliserNumero(v)}>
+          Garder ce numéro
+        </button>
       </div>
-    </div>
+    </form>
   );
 }

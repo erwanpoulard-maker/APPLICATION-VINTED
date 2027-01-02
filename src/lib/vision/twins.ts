@@ -3,7 +3,8 @@ import { z } from "zod";
 /**
  * Même vêtement photographié deux fois : une séance « en entier + étiquettes »,
  * puis une autre (mesures, oubli…), ou un article déjà en stock rephotographié.
- * L'IA ne fait que PROPOSER : la fusion ou le rattachement se fait d'un clic.
+ * Dans la séance, une ressemblance sûre est réunie d'office (avec « Annuler ») ;
+ * un article déjà enregistré ne reçoit jamais de photo sans un clic.
  */
 
 export const TwinsRequestSchema = z.object({
@@ -47,6 +48,7 @@ export interface TwinSuggestion {
 export const TWINS_PROMPT = `Tu aides une personne qui revend des vêtements d'occasion. Elle photographie parfois le même vêtement en plusieurs séances : par exemple d'abord le vêtement entier avec ses étiquettes, puis un autre jour le même vêtement avec un mètre ruban pour les mesures. Les étiquettes (taille W/L, modèle, marque) sont le meilleur indice : un jean vu de loin sans étiquette peut correspondre aux étiquettes d'un autre groupe. Elle a aussi parfois rephotographié un vêtement déjà enregistré comme article.
 Tu reçois les vêtements d'une séance d'import, numérotés dans l'ordre de prise de vue (« Vêtement 1 », « Vêtement 2 »…), avec une à trois photos chacun (photo d'ensemble, puis détails ou mesures : sur les photos de mesure, regarde le tissu, le délavage, les coutures), puis éventuellement les articles déjà en stock (code + photo principale).
 Viennent ensuite éventuellement des « Photo seule N » : des photos isolées, souvent la photo d'ensemble d'un vêtement dont les gros plans (étiquettes, mesures) sont dans un des vêtements de la liste. Pour une photo seule, sameAsGroup peut désigner N'IMPORTE QUEL vêtement de la liste (avant ou après), jamais une autre photo seule.
+Le même vêtement peut être PLIÉ dans un groupe et DÉPLIÉ dans l'autre : il paraît alors plus court ou plus large, avec d'autres boutons visibles et une nuance différente. Fie-toi à la maille (torsades, côtes), au motif, au logo, aux coutures. Un haut et un bas assortis (maillot deux pièces, survêtement, pyjama) sont un seul article.
 Pour chaque vêtement (ou photo seule) qui est le MÊME vêtement physique qu'un vêtement plus haut dans la liste (numéro plus petit) ou qu'un article en stock, renvoie :
 - group : son numéro,
 - sameAsGroup : le numéro du vêtement plus haut identique, sinon null,

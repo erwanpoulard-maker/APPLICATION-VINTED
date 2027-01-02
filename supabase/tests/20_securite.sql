@@ -32,11 +32,12 @@ select pg_temp.check_none(
   'aucune vue ne contourne les règles RLS');
 
 -- Pour une nouvelle fonction : « revoke execute on function … from public, anon; ».
+-- horloge_envois : appelée par Vendia sans connexion, ne répond qu'au jeton de l'horloge (vérifié dans 10_behaviour.sql).
 select pg_temp.check_none(
   (select string_agg(p.oid::regprocedure::text, ', ') from pg_proc p
     where p.pronamespace = 'public'::regnamespace and p.prokind = 'f'
       and p.prorettype not in ('trigger'::regtype, 'event_trigger'::regtype)
-      and p.proname not in ('signup_info', 'subscription_offer') and has_function_privilege('anon', p.oid, 'execute')),
+      and p.proname not in ('signup_info', 'subscription_offer', 'horloge_envois') and has_function_privilege('anon', p.oid, 'execute')),
   'une personne non connectée n''appelle aucune fonction');
 
 select pg_temp.check_none(

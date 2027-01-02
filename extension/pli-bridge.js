@@ -7,6 +7,11 @@
   const reply = (msg) => window.postMessage({ source: "pli-extension", ...msg }, location.origin);
   const str = (v, max) => (typeof v === "string" ? v.slice(0, max) : "");
 
+  /** Où en est la recherche sur Temu ou l'envoi à Gemini : seulement ce que la page affiche. */
+  const only = (s, keys) => (s ? Object.fromEntries(keys.map((k) => [k, s[k]])) : null);
+  const chasseView = (s) => only(s, ["id", "etat", "raison", "i", "total", "at", "recherches"]);
+  const envoiView = (s) => s && { ...only(s, ["id", "etat", "raison", "i", "at"]), objets: s.objets.map((o) => only(o, ["id", "nom", "etat", "source", "raison"])) };
+
   const mark = () => document.documentElement && (document.documentElement.dataset.pliExtension = VERSION);
   mark();
   document.addEventListener("DOMContentLoaded", mark);
@@ -16,6 +21,10 @@
     if (area === "local" && changes.pliSeries) reply({ type: "series", series: changes.pliSeries.newValue || null });
     if (area === "local" && changes.pliLabels) reply({ type: "labels-changed" });
     if (area === "local" && changes.pliVintedSeen) reply({ type: "seen-changed" });
+    // La recherche sur Temu avance (une page lue, une vérification demandée, la fin).
+    if (area === "local" && changes.pliChasse) reply({ type: "chasse", chasse: chasseView(changes.pliChasse.newValue) });
+    // Votre Gemini a rendu une image, ou demande quelque chose.
+    if (area === "local" && changes.pliGemini) reply({ type: "gemini", envoi: envoiView(changes.pliGemini.newValue) });
     // Suivi du stock : un relevé vient d'arriver dans Vendia, la page peut se mettre à jour.
     if (area === "local" && changes.pliStock) {
       const before = changes.pliStock.oldValue || {};
@@ -138,7 +147,28 @@
       return;
     }
     if (data.type === "temu-done") {
-      chrome.storage.local.remove("pliTemu").then(() => reply({ type: "temu-done", requestId: data.requestId }));
+      const ids = Array.isArray(data.ids) ? data.ids.filter((x) => typeof x === "string").slice(0, 400) : null;
+      const done = () => reply({ type: "temu-done", requestId: data.requestId });
+      chrome.runtime.sendMessage({ type: "temu-done", ids }).then(done, done);
+      return;
+    }
+    // Recherche d'objets sur Temu : lancée, arrêtée ou suivie depuis Vendia. L'onglet s'ouvre devant vous.
+    if (data.type === "chasse-start" || data.type === "chasse-stop" || data.type === "chasse-etat") {
+      const answer = (r) => reply({ type: "chasse", requestId: data.requestId, chasse: (r && r.chasse) || null, error: (r && r.error) || null });
+      const recherches = Array.isArray(data.recherches) ? data.recherches.slice(0, 10) : [];
+      chrome.runtime.sendMessage({ type: data.type, recherches }).then(answer, (err) => answer({ error: String((err && err.message) || err) }));
+      return;
+    }
+    // Envoi à votre Gemini : lancé, arrêté ou suivi depuis Vendia. Le prompt part tel que vous l'avez écrit.
+    if (data.type === "gemini-start" || data.type === "gemini-stop" || data.type === "gemini-etat") {
+      const answer = (r) => reply({ type: "gemini", requestId: data.requestId, envoi: (r && r.envoi) || null, error: (r && r.error) || null });
+      const objets = Array.isArray(data.objets) ? data.objets.slice(0, 10) : [];
+      chrome.runtime.sendMessage({ type: data.type, objets, prompt: data.prompt, page: data.page }).then(answer, (err) => answer({ error: String((err && err.message) || err) }));
+      return;
+    }
+    // Vous ouvrez une recherche Vinted depuis Vendia pour ses prix : cette page-là, et elle seule, est relevée.
+    if (data.type === "prices-want") {
+      chrome.storage.local.set({ pliPricesWanted: { query: str(data.query, 120), at: Date.now() } }).then(() => reply({ type: "prices-want", requestId: data.requestId }));
       return;
     }
     if (data.type === "prices-get") {
@@ -147,6 +177,12 @@
     }
     if (data.type === "prices-done") {
       chrome.storage.local.remove("pliVintedPrices").then(() => reply({ type: "prices-done", requestId: data.requestId }));
+      return;
+    }
+    // Temu n'en a plus : l'annonce à retirer, montrée sur Vinted dans l'onglet que vous venez d'ouvrir. C'est vous qui appuyez.
+    if (data.type === "retrait-want") {
+      const id = (str(data.url, 300).match(/^https:\/\/www\.vinted\.[a-z]{2,3}\/items\/(\d{4,20})/) || [])[1] || null;
+      chrome.storage.local.set({ pliRetrait: { titre: str(data.titre, 200), id, at: Date.now() } }).then(() => reply({ type: "retrait-want", requestId: data.requestId }));
       return;
     }
     if (data.type !== "listing" || !data.listing) return;

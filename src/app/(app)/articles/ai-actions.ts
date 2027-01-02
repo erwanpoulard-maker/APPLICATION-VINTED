@@ -1,5 +1,6 @@
 "use server";
 
+import { isMannequin } from "@/lib/photos/retouch";
 import Anthropic from "@anthropic-ai/sdk";
 import { zodOutputFormat } from "@anthropic-ai/sdk/helpers/zod";
 import { createClient } from "@/lib/supabase/server";
@@ -33,12 +34,12 @@ export async function proposeFromPhotos(itemId: string): Promise<{ proposal?: It
 
   const { data: photos } = await supabase
     .from("photos")
-    .select("display_path, thumb_path")
+    .select("display_path, thumb_path, retouch")
     .eq("item_id", itemId)
     .neq("state", "corbeille")
     .order("sort_order")
-    .limit(10);
-  const paths = (photos ?? []).map((p) => p.display_path ?? p.thumb_path).filter((p): p is string => !!p);
+    .limit(12);
+  const paths = (photos ?? []).filter((p) => !isMannequin(p.retouch)).slice(0, 10).map((p) => p.display_path ?? p.thumb_path).filter((p): p is string => !!p);
   if (paths.length === 0) return { error: "Cet article n’a pas encore de photo." };
   const { data: signed } = await supabase.storage.from("photos").createSignedUrls(paths, 600);
   const urls = (signed ?? []).flatMap((s) => (s.signedUrl ? [s.signedUrl] : []));

@@ -19,6 +19,8 @@ self.addEventListener("push", (event) => {
       badge: "/icons/icon-192.png",
       lang: "fr",
       data: { url },
+      // Le bouton sous l'alerte (« Retirer de Vinted ») ouvre la même page que l'alerte.
+      actions: (Array.isArray(n.actions) ? n.actions : []).slice(0, 1).map((a) => ({ action: "ouvrir", title: String((a && a.title) || "Ouvrir") })),
     }),
   ];
   if (typeof data.app_badge === "number" && self.navigator && "setAppBadge" in self.navigator) tasks.push(self.navigator.setAppBadge(data.app_badge).catch(() => {}));

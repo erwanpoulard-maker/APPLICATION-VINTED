@@ -30,6 +30,8 @@ function Field({ label, children, hint }: { label: string; children: React.React
 export interface ItemFormValues {
   itemId?: string;
   code?: string;
+  /** Le numéro écrit sur le vêtement (« 1.15 »). */
+  numero?: string | null;
   title?: string | null;
   categoryKey?: string | null;
   size?: string | null;
@@ -37,7 +39,6 @@ export interface ItemFormValues {
   color?: string | null;
   material?: string | null;
   condition?: string | null;
-  storageLocation?: string | null;
   purchasePrice?: string | null;
   price?: string | null;
   targetPrice?: string | null;
@@ -53,7 +54,26 @@ export interface ItemFormValues {
 
 const OTHER = "__autre__";
 
-
+/** Le numéro écrit sur le vêtement. Vendia en propose un, on le prend d'un clic ou on tape le sien. */
+function Numero({ initial, idee }: { initial?: string | null; idee?: string | null }) {
+  const [valeur, setValeur] = useState(initial ?? "");
+  return (
+    <div className="flex flex-col gap-1.5">
+      <label htmlFor="numero" className="text-sm font-bold">
+        Numéro
+      </label>
+      <span className="flex flex-wrap items-center gap-2">
+        <input id="numero" name="numero" value={valeur} onChange={(e) => setValeur(e.target.value)} maxLength={24} autoComplete="off" spellCheck={false} className="w-[150px] font-bold tabular-nums" />
+        {idee && !valeur.trim() ? (
+          <button type="button" className="rv-outil" onClick={() => setValeur(idee)}>
+            Mettre {idee}
+          </button>
+        ) : null}
+      </span>
+      <span className="text-xs text-subtle">Celui que vous avez écrit sur le vêtement.</span>
+    </div>
+  );
+}
 
 export function ItemForm({
   initial = {},
@@ -62,6 +82,7 @@ export function ItemForm({
   returnTo,
   minMarginCents = 0,
   nextCode,
+  numero,
 }: {
   initial?: ItemFormValues;
   /** Modèle de description du compte (réglages). */
@@ -73,6 +94,8 @@ export function ItemForm({
   minMarginCents?: number;
   /** Article suivant : « Enregistrer et passer au suivant » enchaîne les fiches. */
   nextCode?: string | null;
+  /** Numéro à proposer (null : rien à proposer) ; absent tant que la base n'a pas cette case. */
+  numero?: { idee: string | null };
 }) {
   const [state, action, pending] = useActionState<FormState, FormData>(saveItem, {});
   const formRef = useRef<HTMLFormElement>(null);
@@ -184,8 +207,8 @@ export function ItemForm({
       {descriptionAuto ? <input type="hidden" name="description_is_auto" value="1" /> : null}
 
       {initial.itemId && hasPhotos ? (
-        <div className="rv-lot" data-on>
-          <Button type="button" className="rv-b" onClick={() => void askAi()} disabled={ai.running}>
+        <div className="rv-lot">
+          <Button type="button" onClick={() => void askAi()} disabled={ai.running}>
             {ai.running ? "Analyse des photos…" : "Remplir d’après les photos"}
           </Button>
           <span className="max-w-[34em] flex-[1_1_240px] text-sm">
@@ -212,6 +235,7 @@ export function ItemForm({
       ) : null}
 
       <h2>L’article</h2>
+      {numero ? <Numero initial={initial.numero} idee={numero.idee} /> : null}
       <fieldset className="m-0 flex flex-col gap-2 border-0 p-0">
         <legend className="mb-1.5 text-sm font-bold">Catégorie Vinted</legend>
         <CategoryPicker
@@ -317,15 +341,12 @@ export function ItemForm({
         </Field>
       </div>
 
-      <h2>Prix et rangement</h2>
+      <h2>Prix</h2>
       <div className="grid gap-x-6 gap-y-6 sm:grid-cols-2">
         <PriceFields
           minMarginCents={minMarginCents}
           initial={{ purchase: initial.purchasePrice, price: initial.price, target: initial.targetPrice, floor: initial.floorPrice }}
         />
-        <Field label="Emplacement" hint="Bac, étagère…">
-          <input name="storage_location" defaultValue={initial.storageLocation ?? ""} placeholder="Bac B" className={INPUT} />
-        </Field>
       </div>
 
       {category?.measures.length ? (
@@ -423,7 +444,7 @@ export function ItemForm({
               if (afterRef.current) afterRef.current.value = nextCode;
             }}
           >
-            Enregistrer et passer à {nextCode}
+            Enregistrer et passer au suivant
           </Button>
         ) : null}
         {initial.code ? <Link href={returnTo ?? `/articles/${initial.code}`} className="rv-lien">Annuler</Link> : null}

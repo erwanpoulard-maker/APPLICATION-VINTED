@@ -70,3 +70,68 @@ export async function compareArticle(before: { mimeType: string; base64: string 
     throw new GeminiError("Le contrôle de l’article n’a pas abouti, réessayez.");
   }
 }
+
+const EntieresSchema = z.object({
+  photos: z.array(
+    z.object({
+      numero: z.number().int(),
+      cadrage: z
+        .enum(["entier_deplie", "plie", "porte", "gros_plan"])
+        .describe("entier_deplie : tout le vêtement est étalé et visible. plie : une partie est repliée sur l'autre. porte : une personne le porte. gros_plan : une partie dépasse du cadre."),
+      cote: z.enum(["face", "dos", "inconnu"]),
+    }),
+  ),
+});
+
+/** Parmi les photos d'un article, celles qui montrent le vêtement déplié en entier, de face et de dos (rang dans la liste, ou null). */
+export async function trouverEntieres(photos: { mimeType: string; base64: string }[]): Promise<{ face: number | null; dos: number | null }> {
+  const apiKey = process.env.ANTHROPIC_API_KEY;
+  if (!apiKey) throw new GeminiError("Clé ANTHROPIC_API_KEY manquante.");
+  const response = await new Anthropic({ apiKey }).messages.parse({
+    model: VISION_MODEL,
+    max_tokens: 2000,
+    output_config: { effort: "low", format: zodOutputFormat(EntieresSchema) },
+    system:
+      "Tu reçois les photos numérotées d'un seul vêtement de seconde main. Décris chaque photo : son cadrage, puis le côté montré. Le piège est le vêtement PLIÉ, photographié en entier : il compte comme plié. Un pantalon est entier_deplie seulement si on voit la ceinture sur toute sa largeur et les DEUX jambes côte à côte, droites, jusqu'aux deux ourlets ; une seule jambe visible, des jambes superposées ou repliées en biais : plie. Un haut est entier_deplie seulement si ses deux manches sont étalées de chaque côté ; replié en carré ou en rectangle : plie. Face d'un pantalon : braguette, bouton, poches en biais. Dos : deux poches plaquées, patch de ceinture.",
+    messages: [
+      {
+        role: "user",
+        content: photos.flatMap((p, k): Anthropic.ContentBlockParam[] => [
+          { type: "text", text: `Photo ${k + 1}` },
+          { type: "image", source: { type: "base64", media_type: p.mimeType as "image/jpeg", data: p.base64 } },
+        ]),
+      },
+    ],
+  });
+  const out = response.parsed_output;
+  if (!out) throw new GeminiError("Les photos n’ont pas pu être lues.");
+  const entiere = (cote: "face" | "dos") => {
+    const n = out.photos.find((p) => p.cadrage === "entier_deplie" && p.cote === cote)?.numero ?? 0;
+    return n >= 1 && n <= photos.length ? n - 1 : null;
+  };
+  return { face: entiere("face"), dos: entiere("dos") };
+}
+
+const MannequinSchema = z.object({
+  differences: z.array(z.string()).describe("Ce qui n'est plus pareil SUR LE VÊTEMENT, en français simple, une différence par phrase courte. Vide si tout correspond."),
+});
+
+/** Photo mannequin : le vêtement porté est-il bien celui des vraies photos ? Ne juge ni le mannequin, ni le décor, ni les autres habits. */
+export async function compareMannequin(vraies: { mimeType: string; base64: string }[], image: { mimeType: string; base64: string }): Promise<string[]> {
+  const apiKey = process.env.ANTHROPIC_API_KEY;
+  if (!apiKey) throw new GeminiError("Le contrôle de la photo n’est pas activé (clé ANTHROPIC_API_KEY manquante).");
+  const block = (i: { mimeType: string; base64: string }): Anthropic.ContentBlockParam => ({
+    type: "image",
+    source: { type: "base64", media_type: i.mimeType as "image/jpeg", data: i.base64 },
+  });
+  const response = await new Anthropic({ apiKey }).messages.parse({
+    model: VISION_MODEL,
+    max_tokens: 4000,
+    output_config: { effort: "medium", format: zodOutputFormat(MannequinSchema) },
+    system:
+      "Tu contrôles une image créée par IA : un mannequin porte un vêtement de seconde main. Compare CE vêtement avec ses vraies photos, prises à plat : couleur et délavage, coupe, longueur, poches, coutures, boutons, fermeture, logos, étiquettes, motifs, trous ou taches visibles. Signale seulement ce qui tromperait un acheteur. Les plis du tissu porté, la lumière, le fond, le mannequin et ses autres habits ne comptent pas, ni ce qui est caché par la pose.",
+    messages: [{ role: "user", content: [{ type: "text", text: "Vraies photos :" }, ...vraies.map(block), { type: "text", text: "Image créée :" }, block(image)] }],
+  });
+  if (!response.parsed_output) throw new GeminiError("Le contrôle de la photo n’a pas abouti.");
+  return response.parsed_output.differences.map((d) => d.trim()).filter(Boolean);
+}

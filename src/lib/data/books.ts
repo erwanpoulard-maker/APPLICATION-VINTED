@@ -1,43 +1,20 @@
 import "server-only";
 
+import { lesNumeros } from "@/lib/data/numeros";
 import { createClient } from "@/lib/supabase/server";
-import { lotStats, type PurchaseRow, type SaleRow } from "@/lib/domain/books";
+import type { PurchaseRow, SaleRow } from "@/lib/domain/books";
 
 /**
- * Lectures pour l'argent : lots fournisseur, livre des recettes, registre des
- * achats, articles à expédier. Tant que ajout-argent.sql n'est pas passé, les
- * lots sont vides et le livre des recettes marche sans nom d'acheteur.
+ * Lectures pour l'argent : ventes, mises en ligne, registre des achats. Tant que
+ * ajout-argent.sql n'est pas passé, le livre des recettes marche sans nom d'acheteur.
  */
-
-export async function listLots() {
-  const supabase = await createClient();
-  if (!supabase) return { lots: [], dbReady: false };
-  const { data, error } = await supabase
-    .from("supplier_lots")
-    .select("id, code, supplier, bought_at, total_cost_cents, notes, items(id, code, title, status, purchase_price_cents, deleted_at, sales(sale_price_cents))")
-    .order("bought_at", { ascending: false, nullsFirst: false })
-    .order("created_at", { ascending: false });
-  if (error) return { lots: [], dbReady: false };
-  const lots = (data ?? []).map((l) => {
-    const items = (l.items ?? []).filter((i) => !i.deleted_at).sort((a, b) => a.code.localeCompare(b.code));
-    const sale = (i: (typeof items)[number]) => (Array.isArray(i.sales) ? i.sales[0] : i.sales)?.sale_price_cents ?? null;
-    return {
-      ...l,
-      items: items.map((i) => ({ id: i.id, code: i.code, title: i.title, status: i.status, purchaseCents: i.purchase_price_cents, saleCents: sale(i) })),
-      stats: lotStats(l.total_cost_cents, items.map((i) => ({ status: i.status, purchaseCents: i.purchase_price_cents, saleCents: sale(i) }))),
-    };
-  });
-  return { lots, dbReady: true };
-}
-
-export type LotWithStats = Awaited<ReturnType<typeof listLots>>["lots"][number];
 
 function yearBounds(year: number) {
   // Bornes larges en UTC ; le tri par mois se fait ensuite à l'heure de Paris.
   return { from: new Date(Date.UTC(year - 1, 11, 31, 22)).toISOString(), to: new Date(Date.UTC(year, 11, 31, 23)).toISOString() };
 }
 
-export async function listSales(year: number): Promise<{ rows: SaleRow[]; itemIds: string[]; withBuyer: boolean } | null> {
+export async function listSales(year: number): Promise<{ rows: SaleRow[]; withBuyer: boolean } | null> {
   const supabase = await createClient();
   if (!supabase) return null;
   const { from, to } = yearBounds(year);
@@ -62,20 +39,43 @@ export async function listSales(year: number): Promise<{ rows: SaleRow[]; itemId
     if (basic.error) throw basic.error;
     data = basic.data;
   }
+  const { par } = await lesNumeros();
   const rows = (data ?? []).filter((s) => new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Paris", year: "numeric" }).format(new Date(s.sold_at)) === String(year));
   return {
     rows: rows.map((s) => ({
+      itemId: s.item_id,
       soldAt: s.sold_at,
       code: s.items?.code ?? "?",
+      numero: par.get(s.item_id) ?? null,
       title: s.items?.title ?? null,
       buyer: s.buyer_name ?? null,
       payment: s.payment_method ?? "Vinted",
       amountCents: s.sale_price_cents,
       purchaseCents: s.items?.purchase_price_cents ?? null,
     })),
-    itemIds: rows.map((s) => s.item_id),
     withBuyer,
   };
+}
+
+/** Les dernières ventes, quelle que soit l'année. */
+export async function dernieresVentes(combien: number): Promise<SaleRow[]> {
+  const supabase = await createClient();
+  if (!supabase) return [];
+  const [{ data }, { par }] = await Promise.all([
+    supabase.from("sales").select("item_id, sold_at, sale_price_cents, items(code, title, purchase_price_cents)").order("sold_at", { ascending: false }).limit(combien),
+    lesNumeros(),
+  ]);
+  return (data ?? []).map((s) => ({
+    itemId: s.item_id,
+    soldAt: s.sold_at,
+    code: s.items?.code ?? "?",
+    numero: par.get(s.item_id) ?? null,
+    title: s.items?.title ?? null,
+    buyer: null,
+    payment: "Vinted",
+    amountCents: s.sale_price_cents,
+    purchaseCents: s.items?.purchase_price_cents ?? null,
+  }));
 }
 
 /** Registre des achats : chaque lot (coût total), plus les articles achetés seuls. */
@@ -84,12 +84,13 @@ export async function listPurchases(year: number): Promise<PurchaseRow[]> {
   if (!supabase) return [];
   const y = String(year);
   const itemQuery = (cols: string) => supabase.from("items").select(cols).is("deleted_at", null).not("purchase_price_cents", "is", null).limit(5000);
-  const [lots, withLot] = await Promise.all([
+  const [lots, withLot, { par }] = await Promise.all([
     supabase.from("supplier_lots").select("id, code, supplier, bought_at, total_cost_cents, created_at"),
-    itemQuery("code, title, purchase_date, purchase_price_cents, purchase_source, created_at, lot_id"),
+    itemQuery("id, code, title, purchase_date, purchase_price_cents, purchase_source, created_at, lot_id"),
+    lesNumeros(),
   ]);
   // Base pas encore à jour : pas de colonne lot_id, on lit sans.
-  const items = withLot.error ? await itemQuery("code, title, purchase_date, purchase_price_cents, purchase_source, created_at") : withLot;
+  const items = withLot.error ? await itemQuery("id, code, title, purchase_date, purchase_price_cents, purchase_source, created_at") : withLot;
   const lotRows = lots.error ? [] : (lots.data ?? []);
   const costedLots = new Set(lotRows.filter((l) => l.total_cost_cents != null).map((l) => l.id));
   const out: PurchaseRow[] = [];
@@ -97,26 +98,19 @@ export async function listPurchases(year: number): Promise<PurchaseRow[]> {
     const date = l.bought_at ?? l.created_at.slice(0, 10);
     if (l.total_cost_cents != null && date.startsWith(y)) out.push({ date, reference: l.code, label: "Lot fournisseur", supplier: l.supplier, amountCents: l.total_cost_cents });
   }
-  type ItemRow = { code: string; title: string | null; purchase_date: string | null; purchase_price_cents: number | null; purchase_source: string | null; created_at: string; lot_id?: string | null };
+  type ItemRow = { id: string; code: string; title: string | null; purchase_date: string | null; purchase_price_cents: number | null; purchase_source: string | null; created_at: string; lot_id?: string | null };
   for (const i of (items.error ? [] : (items.data ?? [])) as unknown as ItemRow[]) {
     if (i.lot_id && costedLots.has(i.lot_id)) continue; // déjà compté dans le lot
     const date = i.purchase_date ?? i.created_at.slice(0, 10);
-    if (date.startsWith(y)) out.push({ date, reference: i.code, label: i.title ?? "Article", supplier: i.purchase_source, amountCents: i.purchase_price_cents });
+    if (date.startsWith(y)) out.push({ date, numero: par.get(i.id), reference: i.code, label: i.title ?? "Article", supplier: i.purchase_source, amountCents: i.purchase_price_cents });
   }
   return out.sort((a, b) => (b.date ?? "").localeCompare(a.date ?? ""));
 }
 
-/** Articles vendus à expédier, pour la fiche de préparation des colis. */
-export async function listItemsToShip() {
+/** Depuis quand chaque article est en ligne : sa mise en vente encore ouverte, par identifiant d'article. */
+export async function misesEnLigne(): Promise<Map<string, string>> {
   const supabase = await createClient();
-  if (!supabase) return [];
-  const { data } = await supabase
-    .from("items")
-    .select("id, code, title, size_label, storage_location, sales(sold_at)")
-    .is("deleted_at", null)
-    .eq("status", "vendu")
-    .limit(200);
-  return (data ?? [])
-    .map((i) => ({ id: i.id, code: i.code, title: i.title, size: i.size_label, bin: i.storage_location, soldAt: (Array.isArray(i.sales) ? i.sales[0] : i.sales)?.sold_at ?? null }))
-    .sort((a, b) => (a.soldAt ?? "").localeCompare(b.soldAt ?? ""));
+  if (!supabase) return new Map();
+  const { data } = await supabase.from("listings").select("item_id, listed_at").is("ended_at", null).order("listed_at").limit(5000);
+  return new Map((data ?? []).map((l) => [l.item_id, l.listed_at]));
 }

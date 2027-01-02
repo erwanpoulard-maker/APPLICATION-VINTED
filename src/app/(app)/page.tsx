@@ -1,134 +1,81 @@
-import { Suspense, type ReactNode } from "react";
+import { Suspense } from "react";
 import Link from "next/link";
+import { ARevoir } from "@/components/home/a-revoir";
+import { Astuce } from "@/components/home/astuce";
 import { Bienvenue } from "@/components/home/bienvenue";
+import { DerniereSeance } from "@/components/home/derniere-seance";
+import { DernieresVentes } from "@/components/home/dernieres-ventes";
+import { Etapes } from "@/components/home/etapes";
 import { ShopsOverview } from "@/components/home/shops-overview";
-import { ButtonLink } from "@/components/ui/button";
-import { cn } from "@/components/ui/cn";
-import { Defile } from "@/components/revers/defile";
-import { DetourageAuto } from "@/components/revers/detourage-auto";
-import { Ouverture } from "@/components/revers/ouverture";
 import { getAcces } from "@/lib/acces/acces";
-import { currentMonth, monthName, monthPlan, seasonGroupFor } from "@/lib/advice/seasons";
-import { getDashboardStats, listItems } from "@/lib/data/queries";
-import { getPublishingSummary } from "@/lib/data/publishing";
-import { pieceDe, type Piece } from "@/lib/revers/piece";
-import { teinte, type Champ } from "@/lib/revers/champs";
-import { formatCents } from "@/lib/money";
+import { monthName } from "@/lib/advice/seasons";
+import { dernieresVentes } from "@/lib/data/books";
+import { annoncesARevoir } from "@/lib/data/publishing";
+import { chiffresDuMois, listItems } from "@/lib/data/queries";
+import { jourCourant, parJour } from "@/lib/revers/jours";
+import { pieceDe } from "@/lib/revers/piece";
 import { plural } from "@/lib/text/plural";
 
 export const metadata = { title: "Accueil" };
 
 export default function HomePage() {
   return (
-    <>
-      <h1 className="sr-only">Accueil</h1>
-      <Suspense fallback={<div className="rv-defile rv-plein bg-placeholder!" aria-hidden="true" />}>
-        <Home />
-      </Suspense>
-    </>
+    <Suspense fallback={<Attente />}>
+      <Home />
+    </Suspense>
+  );
+}
+
+function Attente() {
+  return (
+    <div className="flex flex-col gap-9" aria-hidden="true">
+      <div className="h-12 w-72 bg-sunken" />
+      <div className="h-32 bg-sunken" />
+      <div className="h-80 bg-sunken" />
+    </div>
   );
 }
 
 async function Home() {
-  const [rows, stats, pub, { interne }] = await Promise.all([listItems(), getDashboardStats(), getPublishingSummary(), getAcces()]);
+  const rows = await listItems();
+  const aujourdhui = jourCourant();
+  const [mois, ventes, revoir, { interne }] = await Promise.all([chiffresDuMois(aujourdhui.slice(0, 7)), dernieresVentes(5), annoncesARevoir(), getAcces()]);
   const pieces = (rows ?? []).map(pieceDe);
-  const photosToSort = stats?.photosToSort ?? 0;
+  const stock = pieces.filter((p) => p.etape !== "vendu");
+  const photosSansArticle = mois?.photosSansArticle ?? 0;
 
   // Premier passage : rien dans Vendia. Une seule chose à montrer, par où commencer.
-  if (!pieces.some((p) => p.etape !== "vendu"))
+  if (!stock.length)
     return (
       <>
-        <Bienvenue photosToSort={photosToSort} />
+        <Bienvenue photosToSort={photosSansArticle} />
         <Shops />
       </>
     );
 
-  const enVente = pieces.filter((p) => p.etape === "vente");
-  // Un article proposé par le cycle de vie ET par le rappel ne compte qu'une fois.
-  const aRevoir = new Set([...pub.lifecycleItemIds, ...(stats?.dueReminderItemIds ?? [])]);
-  const month = currentMonth();
-  // On met en avant la famille de saison la mieux représentée dans le stock : le nombre annoncé est le sien.
-  const parFamille = monthPlan(month).publish.map((g) => ({
-    g,
-    miens: pieces.filter((p) => p.etape !== "vendu" && g.key === seasonGroupFor({ category: p.categorie, title: p.titre })?.key),
-  }));
-  const { g: vedette, miens: deSaison } = parFamille.reduce((a, b) => (b.miens.length > a.miens.length ? b : a));
-  const autres = parFamille.filter((f) => f.g !== vedette).map((f) => f.g.label.toLowerCase());
-  const revoir = pieces.filter((p) => aRevoir.has(p.id));
-  const aPublier = pub.toPublishToday;
-
-  const blocs: ReactNode[] = [];
-  if (photosToSort)
-    blocs.push(
-      <Bloc key="photos" champ="rose" titre={`${plural(photosToSort, "photo(s)")} à trier`} texte="Elles n’ont pas encore trouvé leur article.">
-        <ButtonLink href="/regroupement" variant="primary" className="rv-noir">
-          Les trier
-        </ButtonLink>
-      </Bloc>,
-    );
-  if (aRevoir.size)
-    blocs.push(
-      <Bloc
-        key="revoir"
-        champ="jaune"
-        titre={`${plural(aRevoir.size, "annonce(s)")} à réexaminer`}
-        texte={pub.lifecycle ? "En ligne depuis un moment. C’est le moment de revoir leur prix ou de les republier." : "Un rappel est arrivé à son jour."}
-        deco={revoir.slice(0, 1)}
-      >
-        <ButtonLink href="/rappels" variant="primary" className="rv-noir">
-          Les revoir
-        </ButtonLink>
-      </Bloc>,
-    );
-  else if (aPublier)
-    blocs.push(
-      <Bloc key="publier" champ="jaune" titre={`${plural(aPublier, "annonce(s)")} à publier aujourd’hui`} texte={`Vers ${pub.time.replace(":", " h ").replace(/ 00$/, "")}, d’après votre planning.`} deco={pieces.filter((p) => p.etape === "pret").slice(0, 1)}>
-        <ButtonLink href="/publication" variant="primary" className="rv-noir">
-          Voir la série
-        </ButtonLink>
-      </Bloc>,
-    );
-  blocs.push(
-    <Bloc
-      key="saison"
-      champ="klein"
-      titre={`En ${monthName(month)}, ${vedette.label.toLowerCase()}`}
-      texte={
-        deSaison.length
-          ? `Ça se vend très bien en ce moment, et vous en avez ${deSaison.length}. ${autres.length ? `Aussi : ${autres.slice(0, 2).join(", ")}.` : ""}`
-          : `C’est ce qui se vend le mieux en ce moment. Vous n’en avez pas encore en stock.`
-      }
-      deco={deSaison.filter((p) => !revoir.slice(0, 1).includes(p)).slice(0, 2)}
-    >
-      <ButtonLink href="/saisons" className="rv-b">
-        Voir la saison
-      </ButtonLink>
-    </Bloc>,
-  );
-
   return (
     <>
-      <Ouverture images={pieces.filter((p) => !p.aDetourer && p.img && /jean|pantalon/i.test(`${p.categorie} ${p.titre}`)).map((p) => p.img!)} />
-      <Defile pieces={pieces.filter((p) => p.etape !== "vendu")} />
-      <div className="rv-suite rv-plein">
-        <span>
-          <b>{formatCents(enVente.reduce((s, p) => s + (p.prix ?? 0), 0), { round: true })}</b> en vitrine
-        </span>
-        <span>
-          <b>{formatCents(stats?.revenueThisMonthCents ?? 0, { round: true })}</b> gagnés ce mois
-        </span>
-        <span>
-          <b>{enVente.length}</b> {enVente.length > 1 ? "annonces" : "annonce"} en ligne
-        </span>
-        {interne ? (
-          <Link href="/argent" className="rv-lien">
-            Voir l’argent
+      <header className="flex flex-col gap-5">
+        <h1 className="rv-titre">{plural(stock.length, "article(s)")} en stock</h1>
+        <Etapes interne={interne} stock={stock} vendus={mois?.ventes ?? 0} encaisse={mois?.encaisse ?? 0} mois={monthName(Number(aujourdhui.slice(5, 7)))} />
+      </header>
+      {photosSansArticle ? (
+        <p className="rv-mot">
+          <b>{plural(photosSansArticle, "photo(s)")}</b> sans article.{" "}
+          <Link href="/regroupement" className="rv-lien">
+            Les ranger
           </Link>
-        ) : null}
+        </p>
+      ) : null}
+      <div className="rv-colonnes">
+        <DerniereSeance {...parJour(stock)[0]} aujourdhui={aujourdhui} />
+        <div className="flex min-w-0 flex-col gap-11">
+          <DernieresVentes interne={interne} ventes={ventes} aujourdhui={aujourdhui} />
+          <ARevoir annonces={revoir} />
+        </div>
       </div>
       <Shops />
-      <div className={cn("rv-rangees rv-plein", blocs.length === 1 && "rv-une", blocs.length === 3 && "rv-trois")}>{blocs}</div>
-      <DetourageAuto photos={pieces.map((p) => p.aDetourer)} />
+      {interne ? <Astuce jour={aujourdhui} /> : null}
     </>
   );
 }
@@ -138,21 +85,5 @@ function Shops() {
     <Suspense fallback={null}>
       <ShopsOverview />
     </Suspense>
-  );
-}
-
-function Bloc({ champ, titre, texte, deco = [], children }: { champ: Champ; titre: string; texte: string; deco?: Piece[]; children: ReactNode }) {
-  return (
-    <section className="rv-bloc" style={teinte(champ)}>
-      <h2>{titre}</h2>
-      <p>{texte}</p>
-      <div className="rv-act">{children}</div>
-      {deco.map((p, i) =>
-        p.img ? (
-          // eslint-disable-next-line @next/next/no-img-element -- lien signé temporaire
-          <img key={p.code} className="rv-deco" src={p.img} alt="" data-i={i} />
-        ) : null,
-      )}
-    </section>
   );
 }

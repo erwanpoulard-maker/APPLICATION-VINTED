@@ -1,15 +1,15 @@
 "use server";
 
 import { listItems } from "@/lib/data/queries";
+import { direNumero } from "@/lib/domain/numero";
 import { pieceDe } from "@/lib/revers/piece";
-import type { Champ } from "@/lib/revers/champs";
 
 export interface Trouvable {
   code: string;
+  numero: string | null;
   titre: string;
   detail: string;
   mini: string | null;
-  champ: Champ;
   /** Tout ce qui se cherche, en une ligne. */
   mots: string;
 }
@@ -21,11 +21,11 @@ export async function chargerRecherche(): Promise<Trouvable[]> {
     const p = pieceDe(r);
     return {
       code: p.code,
+      numero: p.numero,
       titre: p.titre,
-      detail: p.bac ? `Bac ${p.bac.replace(/^bac\s+/i, "")}` : p.code,
+      detail: direNumero(p.numero),
       mini: p.mini,
-      champ: p.champ,
-      mots: [p.titre, p.code, p.n, p.marque, p.taille, p.bac, p.bac ? `bac ${p.bac}` : null, p.categorie, r.color].filter(Boolean).join(" "),
+      mots: [p.numero && `n° ${p.numero}`, p.titre, p.marque, p.taille, p.categorie, r.color].filter(Boolean).join(" "),
     };
   });
 }

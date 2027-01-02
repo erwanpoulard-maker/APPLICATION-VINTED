@@ -41,7 +41,7 @@ const fonctions = Object.keys(plan.paths).filter((p) => p.startsWith("/rpc/"));
 if (tables.length < 30 || fonctions.length < 5) throw new Error("La copie n'est pas complète, les essais ne prouveraient rien");
 
 titre(`Base, sans compte : ${tables.length} tables, ${fonctions.length} fonctions`);
-const PUBLIQUES = ["/rpc/signup_info", "/rpc/subscription_offer"]; // page d'inscription et prix affiché
+const PUBLIQUES = ["/rpc/signup_info", "/rpc/subscription_offer", "/rpc/horloge_envois"]; // page d'inscription, prix affiché, et l'horloge, qui ne répond qu'à son jeton (essai plus bas)
 const lues = [];
 for (const t of tables) if ((await base(`/${t}?limit=1`)).code < 400) lues.push(t);
 verifier(!lues.length, "lire n'importe quelle table", lues.join(", "));
@@ -56,6 +56,11 @@ for (const f of appelees) {
   if (![401, 403].includes(r.code)) vraies.push(`${f} (${r.code})`);
 }
 verifier(!vraies.length, "appeler n'importe quelle fonction", vraies.join(", "));
+if (fonctions.includes("/rpc/horloge_envois")) {
+  const reponses = [];
+  for (const p_jeton of ["x", "", "0".repeat(64), "' or '1'='1"]) reponses.push((await base("/rpc/horloge_envois", { methode: "POST", corps: { p_jeton } })).texte);
+  verifier(reponses.every((t) => t === "null" || t === ""), "deviner le jeton de l'horloge", reponses.join(" ").slice(0, 200));
+}
 
 titre("Base, avec un faux jeton");
 for (const [nom, token] of [
@@ -119,7 +124,7 @@ const fichiers = readdirSync(racine, { recursive: true }).map(String);
 const adresse = (f) => "/" + f.split("/").slice(0, -1).filter((x) => !x.startsWith("(")).map((x) => (x.startsWith("[") ? articleA.code : x)).join("/");
 const routes = fichiers.filter((f) => /(^|\/)route\.ts$/.test(f)).map((f) => ({ chemin: adresse(f), methodes: [...readFileSync(join(racine, f), "utf8").matchAll(/export async function (GET|POST|PUT|PATCH|DELETE)/g)].map((m) => m[1]) }));
 const pages = [...new Set(fichiers.filter((f) => f.startsWith("(") && f.endsWith("/page.tsx")).map(adresse))];
-const OUVERTES = ["/auth/callback", "/auth/confirm", "/api/stripe"]; // Stripe signe ses messages : sans signature, refus vérifié plus bas
+const OUVERTES = ["/auth/callback", "/auth/confirm", "/api/stripe", "/api/stock/horloge"]; // Stripe signe ses messages et l'horloge donne son jeton : refus vérifiés plus bas
 
 titre(`Site, sans compte : ${pages.length} pages, ${routes.length} adresses techniques`);
 const ouvertes = [];
@@ -136,6 +141,11 @@ if (routes.some((r) => r.chemin === "/api/stripe")) {
   const r = await site("/api/stripe", { method: "POST", body: '{"type":"checkout.session.completed"}', headers: { "stripe-signature": "t=1,v1=00" } });
   verifier(r.status >= 400, "envoyer un faux message de paiement", String(r.status));
 }
+if (routes.some((r) => r.chemin === "/api/stock/horloge")) {
+  const codes = [];
+  for (const j of [undefined, "", "x", "0".repeat(64), "f".repeat(64)]) codes.push((await site("/api/stock/horloge", { method: "POST", body: "{}", headers: j === undefined ? {} : { "x-vendia-jeton": j } })).status);
+  verifier(codes.every((c) => c === 404), "faire partir les alertes de quelqu'un", codes.join(", "));
+}
 verifier(versConnexion(await site("/articles", { headers: { cookie: cookie(A, { cle: "autre-cle-autre-cle-autre-cle-autre-cle-00" }) } })), "entrer avec un faux cookie");
 verifier(versConnexion(await site("/articles", { headers: { cookie: cookie(A, { alg: "none" }) } })), "entrer avec un cookie sans signature");
 for (const v of ["middleware", "src/middleware", "proxy", "src/proxy", Array(5).fill("src/middleware").join(":")])
@@ -144,7 +154,7 @@ for (const p of ["/articles.html", "/reglages/x.png", "//articles", "/connexion/
   const t = await (await site(p)).text();
   verifier(!t.includes(articleA.title), `détourner l'adresse ${p}`);
 }
-for (const p of ["/../.env", "/.env", "/.env.local", "/.git/config", "/package.json", "/_next/static/../../.env", "/detourage/..%2f..%2f.env", "/detourage/%2e%2e/%2e%2e/package.json"]) {
+for (const p of ["/../.env", "/.env", "/.env.local", "/.git/config", "/package.json", "/_next/static/../../.env", "/icons/..%2f..%2f.env", "/icons/%2e%2e/%2e%2e/package.json"]) {
   const r = await site(p);
   verifier(r.status !== 200 || !/JWT|SUPABASE|repositoryformat|"dependencies"/.test(await r.text()), `lire un fichier du serveur ${p}`);
 }
@@ -159,6 +169,24 @@ verifier((await site("/api/stock/liste", { headers: { cookie: cA, origin: "https
 const autre = await site("/articles", { headers: { cookie: cA, origin: "https://pirate.test" } });
 verifier(!autre.headers.get("access-control-allow-origin"), "un autre site lit les pages de A");
 verifier((await site("/articles", { headers: { cookie: cookie(B) } }).then((r) => r.text())).includes(articleA.id) === false, "B voit un article de A dans sa liste");
+if (tables.includes("sourcing_products")) {
+  const objet = async (qui, boutique, image_url) => (await base("/sourcing_products", { qui, methode: "POST", corps: { account_id: boutique, title: "Objet d'essai", image_url } })).data?.[0]?.id;
+  const objetA = await objet(A, boutiqueA, "https://img.kwcdn.com/product/x.jpg");
+  const cB = cookie(B);
+  const jpeg = "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAP//2Q==";
+  if (!objetA) throw new Error("Objet de A non créé");
+  verifier((await site(`/api/recherche/photo?id=${photoA.id}&source=photo`, { headers: { cookie: cB } })).status === 404, "B lit une photo de A");
+  for (const [quoi, corps] of [["une image dans un objet de A", { id: objetA, image: jpeg }], ["une image à la place d'une photo de A", { id: photoA.id, source: "photo", image: jpeg }]]) {
+    const texte = await (await site("/api/recherche/gemini", { method: "POST", body: JSON.stringify(corps), headers: { cookie: cB, "content-type": "application/json" } })).text();
+    verifier(/introuvable/.test(texte), `B glisse ${quoi}`, texte.slice(0, 120));
+  }
+  const relais = [];
+  for (const u of ["http://localhost:54321/rest/v1/items", "http://169.254.169.254/latest/meta-data", "https://img.kwcdn.com@localhost:3000/articles", "https://pirate.test/x.jpg", "file:///etc/passwd", "https://img.kwcdn.com.pirate.test/x.jpg"]) {
+    const id = await objet(A, boutiqueA, u);
+    if (id && (await site(`/api/recherche/photo?id=${id}`, { headers: { cookie: cA } })).status !== 404) relais.push(u);
+  }
+  verifier(!relais.length, "se servir de Vendia pour lire une adresse interne", relais.join(", "));
+}
 for (const h of ["content-security-policy", "x-frame-options", "x-content-type-options"]) verifier(autre.headers.has(h), `page sans protection ${h}`);
 const plantes = [];
 for (const r of routes.filter((r) => r.methodes.includes("POST") && !OUVERTES.includes(r.chemin)))

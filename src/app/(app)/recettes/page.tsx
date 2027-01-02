@@ -1,155 +1,150 @@
-import { plural } from "@/lib/text/plural";
 import { Suspense } from "react";
 import Link from "next/link";
 import { connection } from "next/server";
-import { Card, Kpi } from "@/components/ui/card";
-import { EmptyState, Skeleton } from "@/components/ui/empty-state";
-import { PageHeader } from "@/components/ui/page-header";
-import { Trait } from "@/components/ui/icons";
-import { listPurchases, listSales } from "@/lib/data/books";
-import { DAC7, dac7Progress, dayKey, monthKey, totalsByMonth } from "@/lib/domain/books";
-import { formatCents } from "@/lib/money";
-import { BuyerCell } from "./buyer-cell";
 import { AllShopsMoney } from "@/components/shops/all-shops-money";
+import { Chiffres } from "@/components/ui/chiffres";
+import { EmptyState, Skeleton } from "@/components/ui/empty-state";
+import { Trait } from "@/components/ui/icons";
+import { PageHeader } from "@/components/ui/page-header";
+import { listPurchases, listSales } from "@/lib/data/books";
+import { DAC7, dac7Progress, monthKey, totalsByMonth } from "@/lib/domain/books";
+import { formatCents } from "@/lib/money";
+import { jourCourant, minuitA } from "@/lib/revers/jours";
+import { plural } from "@/lib/text/plural";
+import { BuyerCell } from "./buyer-cell";
 
 export const metadata = { title: "Livre des recettes" };
 
 const monthFmt = new Intl.DateTimeFormat("fr-FR", { month: "long", year: "numeric", timeZone: "UTC" });
+const direMois = (mois: string) => {
+  const t = monthFmt.format(new Date(`${mois}-15T12:00:00Z`));
+  return t[0].toUpperCase() + t.slice(1);
+};
 const dateFmt = new Intl.DateTimeFormat("fr-FR", { day: "2-digit", month: "2-digit", timeZone: "Europe/Paris" });
+const rond = (cents: number) => formatCents(cents, { round: true });
 
 export default function BooksPage({ searchParams }: PageProps<"/recettes">) {
   return (
-    <>
-      <PageHeader
-        title="Livre des recettes"
-        description="Chaque vente, dans l’ordre, avec l’acheteur et le règlement. À télécharger pour Excel, avec le registre des achats."
-      />
-      <Suspense fallback={<Skeleton className="h-96" />}>
-        <Books searchParams={searchParams} />
-      </Suspense>
-    </>
+    <Suspense
+      fallback={
+        <>
+          <PageHeader title="Livre des recettes" />
+          <Skeleton className="h-96" />
+        </>
+      }
+    >
+      <Books searchParams={searchParams} />
+    </Suspense>
   );
 }
 
 async function Books({ searchParams }: { searchParams: PageProps<"/recettes">["searchParams"] }) {
-  const params = await searchParams;
-  const nowMs = await currentTime();
-  const thisYear = Number(dayKey(nowMs).slice(0, 4));
-  const year = Number(params.annee) || thisYear;
+  const { annee } = await searchParams;
+  await connection(); // la date du jour se lit à la visite, jamais à la construction du site
+  const thisYear = Number(jourCourant().slice(0, 4));
+  const year = Math.min(Number(annee) || thisYear, thisYear);
   const [sales, purchases] = await Promise.all([listSales(year), listPurchases(year)]);
   const rows = sales?.rows ?? [];
   const months = totalsByMonth(rows);
-  const today = dayKey(nowMs);
-  const month = today.slice(0, 7);
-  const sum = (list: typeof rows) => list.reduce((s, r) => s + r.amountCents, 0);
-  const todayTotal = sum(rows.filter((r) => dayKey(r.soldAt) === today));
-  const monthRow = months.find((m) => m.month === month);
-  const yearTotal = sum(rows);
-  const purchaseTotal = purchases.reduce((s, p) => s + (p.amountCents ?? 0), 0);
+  const sansAchat = months.reduce((s, m) => s + m.missingPurchase, 0);
   const dac7 = dac7Progress(rows);
+  const part = Math.min(1, Math.max(dac7.count / DAC7.sales, dac7.amount / DAC7.amountCents));
 
   return (
-    <div className="flex flex-col gap-12">
-      <div className="flex flex-wrap items-center gap-2">
-        <Link href={`/recettes?annee=${year - 1}`} className="rv-puce">
-          <Trait name="gauche" size={18} /> {year - 1}
-        </Link>
-        <span className="rv-puce" data-on>
-          {year}
-        </span>
-        {year < thisYear ? (
-          <Link href={`/recettes?annee=${year + 1}`} className="rv-puce">
-            {year + 1} <Trait name="droite" size={18} />
-          </Link>
-        ) : null}
-        <span className="flex w-full flex-wrap gap-2 sm:ml-auto sm:w-auto">
-          <a href={`/recettes/export?annee=${year}`} className="rv-btn rv-k rv-revers no-underline">
-            Télécharger le livre des recettes
-          </a>
-          <a href={`/recettes/export?annee=${year}&type=achats`} className="rv-btn rv-c2 rv-revers no-underline">
-            Registre des achats
-          </a>
-        </span>
+    <>
+      <PageHeader
+        title="Livre des recettes"
+        actions={
+          <nav aria-label="Changer d’année" className="rv-pas">
+            <Link href={`/recettes?annee=${year - 1}`} aria-label={`Année ${year - 1}`}>
+              <Trait name="gauche" size={20} />
+            </Link>
+            <b>{year}</b>
+            {year < thisYear ? (
+              <Link href={`/recettes?annee=${year + 1}`} aria-label={`Année ${year + 1}`}>
+                <Trait name="droite" size={20} />
+              </Link>
+            ) : null}
+          </nav>
+        }
+      />
+      <Chiffres
+        liste={[
+          { nom: `Ventes ${year}`, valeur: rond(dac7.amount), note: rows.length ? plural(rows.length, "vente(s)") : "aucune vente" },
+          { nom: "Bénéfice", valeur: rond(months.reduce((s, m) => s + m.profit, 0)), note: sansAchat ? `sans compter ${plural(sansAchat, "vente(s)")} au prix d’achat inconnu` : null },
+          { nom: "Achats notés", valeur: rond(purchases.reduce((s, p) => s + (p.amountCents ?? 0), 0)), note: plural(purchases.length, "achat(s)") },
+        ]}
+      />
+      <div className="rv-suivre">
+        <a href={`/recettes/export?annee=${year}`} className="rv-btn rv-k rv-revers">
+          Télécharger pour Excel
+        </a>
+        <a href={`/recettes/export?annee=${year}&type=achats`} className="rv-lien">
+          Registre des achats
+        </a>
       </div>
 
-      <AllShopsMoney period={`année ${year}`} from={`${year}-01-01T00:00:00+01:00`} to={`${year + 1}-01-01T00:00:00+01:00`} />
+      <AllShopsMoney period={`année ${year}`} from={minuitA(`${year}-01-01`)} to={minuitA(`${year + 1}-01-01`)} />
 
-      <section className="grid grid-cols-2 gap-x-8 gap-y-8 lg:grid-cols-[repeat(auto-fit,minmax(220px,1fr))]">
-        {year === thisYear ? <Kpi label="Aujourd’hui" value={formatCents(todayTotal, { round: true })} hint={`${plural(rows.filter((r) => dayKey(r.soldAt) === today).length, "vente(s)")}`} /> : null}
-        {year === thisYear ? (
-          <Kpi
-            label="Ce mois-ci"
-            value={formatCents(monthRow?.revenue ?? 0, { round: true })}
-            hint={monthRow ? `bénéfice ${formatCents(monthRow.profit, { round: true })}${monthRow.missingPurchase ? ` (${monthRow.missingPurchase} sans prix d’achat)` : ""}` : "aucune vente"}
-          />
-        ) : null}
-        <Kpi dark label={`Chiffre d’affaires ${year}`} value={formatCents(yearTotal, { round: true })} hint={`${plural(rows.length, "vente(s)")} · achats ${formatCents(purchaseTotal, { round: true })}`} />
-        <Kpi
-          label="Seuil DAC7"
-          value={`${dac7.count}/${DAC7.sales}`}
-          hint={dac7.reached ? "ventes, seuil atteint : Vinted transmet vos ventes au fisc" : `ventes, ou ${formatCents(DAC7.amountCents, { round: true })} : ${formatCents(dac7.amount, { round: true })} cette année`}
-        />
-      </section>
-
-      {months.length === 0 ? (
-        <EmptyState title={`Aucune vente en ${year}`}>Une vente s’ajoute ici dès que vous cliquez « C’est vendu » sur un article.</EmptyState>
+      {rows.length === 0 ? (
+        <EmptyState title={`Aucune vente en ${year}`}>Une vente s’ajoute ici dès que vous touchez « C’est vendu » sur un article.</EmptyState>
       ) : (
-        months.map((m) => {
-          const list = rows.filter((r) => monthKey(r.soldAt) === m.month);
-          return (
-            <Card key={m.month}>
-              <details open={m.month === month || months[0].month === m.month}>
-                <summary className="flex cursor-pointer flex-wrap items-center gap-3 text-[20px] font-bold">
-                  <span className="first-letter:uppercase">{monthFmt.format(new Date(`${m.month}-15T12:00:00Z`))}</span>
-                  <span className="text-sm font-medium text-subtle">
-                    {plural(m.count, "vente(s)")} · {formatCents(m.revenue)} · bénéfice {formatCents(m.profit)}
+        <table className="rv-registre rv-recettes">
+          <thead>
+            <tr>
+              <th>Date</th>
+              <th>N°</th>
+              <th>Article</th>
+              <th>Acheteur</th>
+              <th>Règlement</th>
+              <th className="rv-somme">Montant</th>
+            </tr>
+          </thead>
+          {months.map((m) => (
+            <tbody key={m.month}>
+              <tr className="rv-jour">
+                <th colSpan={6} scope="rowgroup">
+                  {direMois(m.month)}{" "}
+                  <span>
+                    {plural(m.count, "vente(s)")}, {rond(m.revenue)}
                   </span>
-                </summary>
-                <table className="mt-4 block w-full border-collapse md:table">
-                  <thead className="hidden md:table-header-group">
-                    <tr className="text-left text-xs">
-                      <th className="py-1 font-bold">Date</th>
-                      <th className="py-1 font-bold">N°</th>
-                      <th className="py-1 font-bold">Article</th>
-                      <th className="py-1 font-bold">Acheteur</th>
-                      <th className="py-1 font-bold">Règlement</th>
-                      <th className="py-1 text-right font-bold">Montant</th>
-                    </tr>
-                  </thead>
-                  <tbody className="block md:table-row-group">
-                    {list.map((r) => (
-                      <tr key={`${r.code}-${r.soldAt}`} className="flex flex-wrap items-center gap-x-2.5 gap-y-1 border-t border-line py-2.5 md:table-row md:py-0">
-                        <td className="order-1 tabular-nums md:py-3">{dateFmt.format(new Date(r.soldAt))}</td>
-                        <td className="order-2 text-xs md:py-3">
-                          <Link href={`/articles/${r.code}`}>{r.code}</Link>
-                        </td>
-                        <td className="order-4 w-full truncate md:w-auto md:max-w-[260px] md:py-3">{r.title}</td>
-                        <td className="order-5 md:py-3">
-                          <BuyerCell code={r.code} buyer={r.buyer} payment={r.payment} editable={!!sales?.withBuyer} />
-                        </td>
-                        <td className="order-6 text-subtle md:py-3">{r.payment}</td>
-                        <td className="order-3 ml-auto font-bold tabular-nums md:ml-0 md:py-3 md:text-right ">{formatCents(r.amountCents)}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </details>
-            </Card>
-          );
-        })
+                </th>
+              </tr>
+              {rows
+                .filter((r) => monthKey(r.soldAt) === m.month)
+                .map((r) => (
+                  <tr key={`${r.code}-${r.soldAt}`}>
+                    <td className="rv-quand rv-num">{dateFmt.format(new Date(r.soldAt))}</td>
+                    <td className="rv-no rv-num">{r.numero ?? "–"}</td>
+                    <td className="rv-ti">
+                      <Link href={`/articles/${encodeURIComponent(r.code)}`}>{r.title ?? "Sans titre"}</Link>
+                    </td>
+                    <td className="rv-ac">
+                      <BuyerCell code={r.code} buyer={r.buyer} payment={r.payment} editable={!!sales?.withBuyer} />
+                    </td>
+                    <td className="rv-st">{r.payment}</td>
+                    <td className="rv-pr rv-somme rv-num">{rond(r.amountCents)}</td>
+                  </tr>
+                ))}
+            </tbody>
+          ))}
+        </table>
       )}
 
-      <p className="m-0 max-w-[60em] text-sm text-subtle">
-        En micro-entreprise d’achat-revente, le livre des recettes et le registre des achats sont obligatoires : date, référence, client, montant, mode de règlement.
-        Vendia les tient à partir de ce que vous notez ; vérifiez-les avant de les utiliser. C’est une aide, pas un conseil fiscal : en cas de doute, voyez un comptable
-        ou l’URSSAF. {!sales?.withBuyer ? "Pour noter le nom des acheteurs, passez d’abord ajout-argent.sql dans Supabase." : null}
-      </p>
-    </div>
+      <section className="rv-seuil">
+        <p>
+          <b>Déclaration Vinted (DAC7).</b> Vinted transmet vos ventes au fisc à partir de {DAC7.sales} ventes ou {rond(DAC7.amountCents)} dans l’année.{" "}
+          {dac7.reached ? `C’est atteint en ${year} :` : `En ${year}, vous en êtes à`} {plural(dac7.count, "vente(s)")} et {rond(dac7.amount)}.
+        </p>
+        <div className="rv-avance" aria-hidden="true">
+          <i style={{ transform: `scaleX(${part})` }} />
+        </div>
+        <p>
+          En micro-entreprise d’achat-revente, le livre des recettes et le registre des achats sont obligatoires : date, référence, client, montant, mode de règlement. Vendia les
+          tient à partir de ce que vous notez ; vérifiez-les avant de les utiliser. C’est une aide, pas un conseil fiscal : en cas de doute, voyez un comptable ou l’URSSAF.
+          {!sales?.withBuyer ? " Pour noter le nom des acheteurs, passez d’abord ajout-argent.sql dans Supabase." : null}
+        </p>
+      </section>
+    </>
   );
-}
-
-/** Heure du calcul (la page est rendue à chaque visite). */
-async function currentTime(): Promise<number> {
-  await connection();
-  return Date.now();
 }

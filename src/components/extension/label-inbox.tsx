@@ -1,12 +1,12 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import Link from "next/link";
 import { askExtension } from "@/lib/extension/bridge";
 import { createClient } from "@/lib/supabase/client";
+import { designer } from "@/lib/domain/numero";
 import { storeLabel } from "@/lib/labels/store";
 import { splitLabelsByShop, type ShopRef } from "@/lib/labels/shop-split";
-import { findSaleItem, markSoldFromLabel } from "@/app/(app)/bordereaux/actions";
+import { findSaleItem, markSoldFromLabel } from "@/app/(app)/articles/bordereau-actions";
 import { linkVinted } from "@/app/(app)/boutiques/actions";
 
 type Pending = { id: string; at: number; vintedId: string; title: string; pdf: string; vintedMemberId?: string };
@@ -17,13 +17,13 @@ const toBytes = (b64: string) => Uint8Array.from(atob(b64), (c) => c.charCodeAt(
 /**
  * Les bordereaux que l'extension a gardés quand vous les avez téléchargés sur Vinted :
  * Vendia retrouve l'article, range le bordereau sur sa fiche et le marque vendu. Rien à déposer.
- * Ce qui ne trouve pas son article reste ici, avec un lien vers la page Bordereaux.
+ * Quand l'article ne se retrouve pas, Vendia le dit : la vente se note alors d'un clic sur l'article.
  * Avec plusieurs boutiques, un bordereau ne va que dans la boutique de son compte Vinted.
  * Enregistre aussi les comptes Vinted que vous avez confirmés sur Vinted pour une boutique.
  */
 export function LabelInbox() {
   const [done, setDone] = useState<string[]>([]);
-  const [lost, setLost] = useState<string[]>([]);
+  const [lost, setLost] = useState<{ id: string; titre: string }[]>([]);
   const [waiting, setWaiting] = useState<Record<string, number>>({});
   const [linked, setLinked] = useState<string[]>([]);
   const [off, setOff] = useState(false);
@@ -60,11 +60,11 @@ export function LabelInbox() {
       setWaiting(elsewhere);
       const ok: string[] = [];
       const names: string[] = [];
-      const missing: string[] = [];
+      const missing: { id: string; titre: string }[] = [];
       for (const l of here) {
         const item = await findSaleItem(l.vintedId ?? "", l.title ?? "");
         if (!item) {
-          missing.push(l.title || "une vente");
+          missing.push({ id: l.id, titre: l.title });
           continue;
         }
         const r = await storeLabel(supabase, item.id, toBytes(l.pdf));
@@ -75,7 +75,7 @@ export function LabelInbox() {
         if (r !== "ok") continue;
         await markSoldFromLabel(item.id);
         ok.push(l.id);
-        names.push(item.code);
+        names.push(designer({ numero: item.numero, titre: item.title }));
       }
       if (ok.length) await askExtension({ type: "labels-done", ids: ok }, ["labels-done"], 1500);
       setDone((d) => [...d, ...names]);
@@ -96,6 +96,11 @@ export function LabelInbox() {
       window.removeEventListener("message", onMessage);
     };
   }, [run]);
+
+  const compris = () => {
+    void askExtension({ type: "labels-done", ids: lost.map((l) => l.id) }, ["labels-done"], 1500);
+    setLost([]);
+  };
 
   const waitingList = Object.entries(waiting);
   if (!done.length && !lost.length && !off && !waitingList.length && !linked.length) return null;
@@ -118,7 +123,11 @@ export function LabelInbox() {
       ))}
       {lost.length ? (
         <p className="m-0">
-          Bordereau reçu de Vinted sans article retrouvé dans cette boutique ({lost.join(", ")}). Il reste gardé : <Link href="/bordereaux" className="underline">choisissez l’article</Link>.
+          Vendu sur Vinted, mais Vendia n’a pas retrouvé l’article{lost.some((l) => l.titre) ? ` (${lost.map((l) => l.titre).filter(Boolean).join(", ")})` : ""}. Ouvrez-le et touchez « C’est
+          vendu ».{" "}
+          <button type="button" className="rv-lien" onClick={compris}>
+            J’ai compris
+          </button>
         </p>
       ) : null}
       {off ? <p className="m-0">Des bordereaux attendent, mais la base de Vendia n’est pas encore prête à les garder.</p> : null}

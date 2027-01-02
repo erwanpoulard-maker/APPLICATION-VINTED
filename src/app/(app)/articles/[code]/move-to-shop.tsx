@@ -18,7 +18,7 @@ export function MoveToShop({ itemId, current, others }: { itemId: string; curren
   if (done)
     return (
       <span className="flex flex-wrap items-center gap-2 bg-ciel px-2.5 py-1.5 text-sm text-ink">
-        Déplacé dans la boutique de {done.target.name}, sous le n° <b>{done.code}</b>.
+        Déplacé dans la boutique de {done.target.name}.
         <form action={switchShop}>
           <input type="hidden" name="shop" value={done.target.id} />
           <input type="hidden" name="back" value={`/articles/${done.code}`} />

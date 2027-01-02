@@ -4,17 +4,18 @@ import { AddPhotosButton } from "../add-photos-button";
 import { plural } from "@/lib/text/plural";
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { garderEntiere, oublierDecoupe } from "@/lib/photos/detourage/detourer";
 import { rotateStoredPhoto } from "@/lib/photos/rotate-stored";
 import { createClient } from "@/lib/supabase/client";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/components/ui/cn";
 import { Trait } from "@/components/ui/icons";
+import { EnvoyerPhotos } from "../envoyer-photos";
+import { jeterEnsemble } from "../jeter-ensemble";
 import { attachPhotos, detachPhoto, savePhotoOrder, trashItemPhoto, undoTrashItemPhoto } from "../photo-actions";
 import type { Json } from "@/lib/supabase/database.types";
 import { autoRetouch, saveRetouch } from "@/lib/photos/retouch-render";
 import { PhotoRetouch } from "./photo-retouch";
-import { hasGeminiBackground, retouchState } from "@/lib/photos/retouch";
+import { hasGeminiBackground, isMannequin, retouchState } from "@/lib/photos/retouch";
 import { GeminiBackground } from "./gemini-background";
 
 export interface ItemPhoto {
@@ -40,7 +41,7 @@ export interface LoosePhoto {
 const timeFmt = new Intl.DateTimeFormat("fr-FR", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", timeZone: "Europe/Paris" });
 
 /** Photos de la fiche : on touche une photo, ses actions s'affichent dessous en toutes lettres. Ordre, photo principale, retrait, ajout depuis « à trier ». */
-export function ItemPhotos({ itemId, photos, loose, retouchReady = true, cut = false }: { itemId: string; photos: ItemPhoto[]; loose: LoosePhoto[]; retouchReady?: boolean; cut?: boolean }) {
+export function ItemPhotos({ itemId, photos, loose, retouchReady = true }: { itemId: string; photos: ItemPhoto[]; loose: LoosePhoto[]; retouchReady?: boolean }) {
   const [retouching, setRetouching] = useState<string | null>(null);
   const [background, setBackground] = useState(false);
   const [bulk, setBulk] = useState<string | null>(null);
@@ -49,9 +50,14 @@ export function ItemPhotos({ itemId, photos, loose, retouchReady = true, cut = f
   const [picking, setPicking] = useState(false);
   const [selected, setSelected] = useState<string[]>([]);
   const [choisie, setChoisie] = useState<string | null>(null);
+  const [envoi, setEnvoi] = useState(false);
   const [preview, setPreview] = useState<string | null>(null);
   const [undo, setUndo] = useState<{ id: string; position: number } | null>(null);
+  /** null : on touche une photo à la fois. Sinon, les photos cochées pour être jetées ensemble. */
+  const [cochees, setCochees] = useState<string[] | null>(null);
   const router = useRouter();
+  const estCochee = (id: string) => cochees?.includes(id) ?? false;
+  const aJeter = photos.filter((p) => estCochee(p.id)).map((p) => p.id);
 
   const act = (fn: () => Promise<{ error?: string }>) =>
     start(async () => {
@@ -76,36 +82,22 @@ export function ItemPhotos({ itemId, photos, loose, retouchReady = true, cut = f
     });
   const actions = (p: ItemPhoto, i: number): { label: string; title?: string; run: () => void }[] => [
     { label: "Agrandir", run: () => setPreview(p.displayUrl) },
-    ...(i > 0 ? [{ label: "Mettre en premier", title: "C’est elle qui fait cliquer sur l’annonce", run: () => move(i, 0) }] : []),
+    ...(i > 0 && !isMannequin(p.retouch) ? [{ label: "Mettre en premier", title: "C’est elle qui fait cliquer sur l’annonce", run: () => move(i, 0) }] : []),
     ...(i > 1 ? [{ label: "Avancer", run: () => move(i, i - 1) }] : []),
     ...(i < photos.length - 1 ? [{ label: "Reculer", run: () => move(i, i + 1) }] : []),
-    { label: "Tourner à gauche", run: () => tourner(p, 270) },
-    { label: "Tourner à droite", run: () => tourner(p, 90) },
-    ...(retouchReady && p.displayPath ? [{ label: "Retoucher", title: "Lumière, couleur, cadrage", run: () => setRetouching(p.id) }] : []),
-    ...(i === 0 && cut && p.displayPath && p.originalUrl
-      ? [
-          {
-            label: "Ne pas détourer",
-            title: "Montrer la photo entière dans Vendia. Vinted reçoit toujours vos vraies photos.",
-            run: () =>
-              act(async () => {
-                const ok = await garderEntiere({ displayPath: p.displayPath!, url: p.originalUrl! });
-                if (ok) router.refresh();
-                return ok ? {} : { error: "Non enregistré, réessayez." };
-              }),
-          },
-          {
-            label: "Refaire le détourage",
-            run: () =>
-              act(async () => {
-                await oublierDecoupe(p.displayPath!);
-                router.refresh();
-                return {};
-              }),
-          },
-        ]
-      : []),
-    { label: "Retirer de l’article", title: "Elle retourne dans les photos à trier", run: () => act(() => detachPhoto(itemId, p.id)) },
+    ...(isMannequin(p.retouch)
+      ? []
+      : [
+          { label: "Tourner à gauche", run: () => tourner(p, 270) },
+          { label: "Tourner à droite", run: () => tourner(p, 90) },
+        ]),
+    ...(retouchReady && p.displayPath && !isMannequin(p.retouch) ? [{ label: "Retoucher", title: "Lumière, couleur, cadrage", run: () => setRetouching(p.id) }] : []),
+    ...(isMannequin(p.retouch)
+      ? []
+      : [
+          { label: "Envoyer vers un autre article", run: () => setEnvoi(true) },
+          { label: "Retirer de l’article", title: "Elle retourne dans les photos à trier", run: () => act(() => detachPhoto(itemId, p.id)) },
+        ]),
     {
       label: "Jeter",
       title: "Corbeille, annulable",
@@ -128,11 +120,13 @@ export function ItemPhotos({ itemId, photos, loose, retouchReady = true, cut = f
             <li key={p.id}>
               <button
                 type="button"
-                aria-pressed={p.id === choisie}
+                aria-pressed={cochees ? estCochee(p.id) : p.id === choisie}
                 aria-label={`Photo ${i + 1}${i === 0 ? ", principale" : ""}`}
-                className={cn("block aspect-[3/4] w-full bg-placeholder p-0", p.id === choisie && "outline-4 -outline-offset-4 outline-pin")}
-                onClick={() => setChoisie(p.id === choisie ? null : p.id)}
-                onDoubleClick={() => setPreview(p.displayUrl)}
+                className={cn("block aspect-[3/4] w-full bg-placeholder p-0", (cochees ? estCochee(p.id) : p.id === choisie) && "outline-4 -outline-offset-4 outline-pin")}
+                onClick={() =>
+                  cochees ? setCochees(estCochee(p.id) ? cochees.filter((id) => id !== p.id) : [...cochees, p.id]) : setChoisie(p.id === choisie ? null : p.id)
+                }
+                onDoubleClick={() => !cochees && setPreview(p.displayUrl)}
               >
                 {p.thumbUrl ? (
                   // eslint-disable-next-line @next/next/no-img-element -- lien signé temporaire vers le stockage privé
@@ -140,14 +134,33 @@ export function ItemPhotos({ itemId, photos, loose, retouchReady = true, cut = f
                 ) : null}
               </button>
               <span className="mt-1 block truncate text-xs">
-                {[i === 0 ? "Principale" : null, retouchState(p.retouch) === "done" ? (hasGeminiBackground(p.retouch) ? "fond Gemini" : "retouchée") : null].filter(Boolean).join(", ") || <>&nbsp;</>}
+                {[i === 0 ? "Principale" : null, isMannequin(p.retouch) ? "image IA" : null, retouchState(p.retouch) === "done" ? (hasGeminiBackground(p.retouch) ? "fond Gemini" : "retouchée") : null].filter(Boolean).join(", ") || <>&nbsp;</>}
               </span>
             </li>
           ))}
         </ul>
       )}
 
-      {active ? (
+      {cochees ? (
+        <div className="flex flex-wrap items-center gap-x-5 gap-y-2 bg-sunken px-4 py-3 text-sm">
+          <Button
+            variant="primary"
+            disabled={pending || !aJeter.length}
+            onClick={() =>
+              act(async () => {
+                const r = await jeterEnsemble(itemId, aJeter);
+                if (!r.error) setCochees(null);
+                return r;
+              })
+            }
+          >
+            {aJeter.length ? `Jeter ${plural(aJeter.length, "photo(s)")}` : "Touchez les photos à jeter"}
+          </Button>
+          <button type="button" className="rv-lien" disabled={pending} onClick={() => setCochees(null)}>
+            Annuler
+          </button>
+        </div>
+      ) : active ? (
         <div className="flex flex-wrap items-center gap-x-5 gap-y-1 bg-sunken px-4 py-3 text-sm">
           {actions(active, photos.indexOf(active)).map((a) => (
             <button key={a.label} type="button" title={a.title} disabled={pending} onClick={a.run} className="rv-lien disabled:opacity-40">
@@ -156,8 +169,10 @@ export function ItemPhotos({ itemId, photos, loose, retouchReady = true, cut = f
           ))}
         </div>
       ) : photos.length ? (
-        <p className="m-0 text-sm text-subtle">Touchez une photo pour la tourner, la déplacer ou la retoucher.</p>
+        <p className="m-0 text-sm text-subtle">Touchez une photo pour la tourner, la retoucher ou l’envoyer vers un autre article.</p>
       ) : null}
+
+      {envoi && active && !cochees && !isMannequin(active.retouch) ? <EnvoyerPhotos itemId={itemId} photos={photos.filter((p) => !isMannequin(p.retouch))} cochee={active.id} fermer={() => setEnvoi(false)} /> : null}
 
       {undo ? (
         <div role="status" className="flex items-center gap-3 bg-sunken px-4 py-3">
@@ -182,15 +197,26 @@ export function ItemPhotos({ itemId, photos, loose, retouchReady = true, cut = f
 
       <div className="flex flex-wrap items-center gap-2">
         <AddPhotosButton itemId={itemId} onDone={() => router.refresh()} />
+        {photos.length > 1 && !cochees ? (
+          <Button
+            disabled={pending}
+            onClick={() => {
+              setChoisie(null);
+              setCochees([]);
+            }}
+          >
+            Jeter plusieurs photos
+          </Button>
+        ) : null}
         {loose.length ? <Button onClick={() => setPicking((v) => !v)}>Prendre dans les photos à trier ({loose.length})</Button> : null}
-        {retouchReady && photos.some((p) => retouchState(p.retouch) !== "done" && p.displayPath) ? (
+        {retouchReady && photos.some((p) => !isMannequin(p.retouch) && retouchState(p.retouch) !== "done" && p.displayPath) ? (
           <Button
             variant="ghost"
             disabled={bulk != null || pending}
             title="Retouche douce automatique de chaque photo pas encore retouchée. Les originaux sont gardés."
             onClick={async () => {
               setError(null);
-              const todo = photos.filter((p) => retouchState(p.retouch) !== "done" && p.displayPath && p.originalUrl);
+              const todo = photos.filter((p) => !isMannequin(p.retouch) && retouchState(p.retouch) !== "done" && p.displayPath && p.originalUrl);
               const supabase = createClient();
               try {
                 for (const [i, p] of todo.entries()) {
@@ -280,7 +306,7 @@ export function ItemPhotos({ itemId, photos, loose, retouchReady = true, cut = f
             return (
               <PhotoRetouch
                 photo={asRetouchable(current)}
-                others={photos.filter((p) => p.id !== current.id && p.displayPath).map(asRetouchable)}
+                others={photos.filter((p) => p.id !== current.id && p.displayPath && !isMannequin(p.retouch)).map(asRetouchable)}
                 onClose={() => setRetouching(null)}
                 onSaved={() => {
                   setRetouching(null);
@@ -293,7 +319,7 @@ export function ItemPhotos({ itemId, photos, loose, retouchReady = true, cut = f
 
       {background ? (
         <GeminiBackground
-          photos={photos.filter((p) => p.displayPath && p.originalUrl)}
+          photos={photos.filter((p) => p.displayPath && p.originalUrl && !isMannequin(p.retouch))}
           onClose={() => setBackground(false)}
           onSaved={() => router.refresh()}
         />

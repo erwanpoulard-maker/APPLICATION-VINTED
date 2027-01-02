@@ -15,13 +15,20 @@ interface Photo {
   thumbUrl: string | null;
 }
 
+interface Rangeable {
+  id: string;
+  numero: string | null;
+  title: string | null;
+}
+const direRangeable = (i: Rangeable) => [i.numero && `N° ${i.numero}`, i.title ?? "Sans titre"].filter(Boolean).join(", ");
+
 const timeFmt = new Intl.DateTimeFormat("fr-FR", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", timeZone: "Europe/Paris" });
 
 /**
  * Photos en attente : chaque photo peut être cherchée par l'IA parmi les
  * articles existants, ou rangée à la main. Rien n'est rattaché sans un clic.
  */
-export function UnsortedBoard({ photos, items }: { photos: Photo[]; items: { id: string; code: string; title: string | null }[] }) {
+export function UnsortedBoard({ photos, items }: { photos: Photo[]; items: Rangeable[] }) {
   const [selected, setSelected] = useState<string[]>([]);
   const [target, setTarget] = useState("");
   const [pending, start] = useTransition();
@@ -53,7 +60,7 @@ export function UnsortedBoard({ photos, items }: { photos: Photo[]; items: { id:
               <option value="">Ranger dans…</option>
               {items.map((i) => (
                 <option key={i.id} value={i.id}>
-                  {i.code} · {i.title ?? "sans titre"}
+                  {direRangeable(i)}
                 </option>
               ))}
             </select>
@@ -91,7 +98,7 @@ function UnsortedCard({
   onToggle,
 }: {
   photo: Photo;
-  items: { id: string; code: string; title: string | null }[];
+  items: Rangeable[];
   selected: boolean;
   onToggle: () => void;
 }) {
@@ -139,7 +146,7 @@ function UnsortedCard({
               <option value="">Ranger dans…</option>
               {items.map((i) => (
                 <option key={i.id} value={i.id}>
-                  {i.code} · {i.title ?? "sans titre"}
+                  {direRangeable(i)}
                 </option>
               ))}
             </select>
@@ -177,9 +184,8 @@ function UnsortedCard({
                 <span className="flex min-w-0 flex-1 flex-col text-sm">
                   <span className="truncate font-bold">
                     <Link href={`/articles/${m.code}`} target="_blank">
-                      {m.code}
-                    </Link>{" "}
-                    · {m.title ?? "sans titre"}
+                      {m.title ?? "Sans titre"}
+                    </Link>
                   </span>
                   <span className={cn(m.confidence >= 0.8 ? "text-pin-ink" : "text-warn-ink")}>
                     {Math.round(m.confidence * 100)} % · {m.reason}

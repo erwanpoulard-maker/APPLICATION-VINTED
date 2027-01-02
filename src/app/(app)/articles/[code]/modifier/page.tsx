@@ -3,7 +3,9 @@ import { notFound } from "next/navigation";
 import { EmptyState, Skeleton } from "@/components/ui/empty-state";
 import { PageHeader } from "@/components/ui/page-header";
 import { getItemByCode, getItemNeighbours, getTextTemplates } from "@/lib/data/queries";
+import { lesNumeros } from "@/lib/data/numeros";
 import { getMinMarginCents } from "@/lib/data/pricing-settings";
+import { proposerNumero } from "@/lib/domain/numero";
 import { listingTexts } from "@/lib/text/item-text";
 import { formatCentsInput } from "@/lib/money";
 import { ItemForm } from "../../item-form";
@@ -21,15 +23,15 @@ export default function EditItemPage({ params, searchParams }: PageProps<"/artic
 
 async function Edit({ params, searchParams }: Pick<PageProps<"/articles/[code]/modifier">, "params" | "searchParams">) {
   const [{ code }, query] = await Promise.all([params, searchParams]);
-  const retour = typeof query.retour === "string" && /^\/(articles|rangement)(?=[/?]|$)/.test(query.retour) ? query.retour : undefined;
+  const retour = typeof query.retour === "string" && /^\/articles(?=[/?]|$)/.test(query.retour) ? query.retour : undefined;
   const [data, templates, minMarginCents] = await Promise.all([getItemByCode(decodeURIComponent(code)), getTextTemplates(), getMinMarginCents()]);
   if (data === null) return <EmptyState title="Base de données non branchée">La fiche sera modifiable dès que Supabase sera configuré.</EmptyState>;
   if (!data.item) notFound();
   const { item, measures, defects } = data;
-  const { next } = await getItemNeighbours(item.item_number);
+  const [{ next }, numeros] = await Promise.all([getItemNeighbours(item.item_number), lesNumeros()]);
   return (
     <>
-      <PageHeader title={`Modifier ${item.code}`} description={item.title ?? undefined} />
+      <PageHeader title="Modifier" description={[item.numero && `N° ${item.numero}`, item.title].filter(Boolean).join(", ") || undefined} />
       <div className="flex flex-col-reverse gap-8 lg:gap-14 lg:flex-row lg:items-start">
       <ItemForm
         descriptionTemplate={templates.description}
@@ -37,6 +39,7 @@ async function Edit({ params, searchParams }: Pick<PageProps<"/articles/[code]/m
         returnTo={retour}
         nextCode={next}
         minMarginCents={minMarginCents}
+        numero={numeros.pret ? { idee: proposerNumero(numeros.articles, item.id) } : undefined}
         initial={{
           ...(() => {
             const texts = listingTexts(data, templates);
@@ -44,6 +47,7 @@ async function Edit({ params, searchParams }: Pick<PageProps<"/articles/[code]/m
           })(),
           itemId: item.id,
           code: item.code,
+          numero: item.numero,
           title: item.title,
           categoryKey: item.categories?.key ?? null,
           size: item.size_label,
@@ -51,7 +55,6 @@ async function Edit({ params, searchParams }: Pick<PageProps<"/articles/[code]/m
           color: item.color,
           material: item.material,
           condition: item.condition,
-          storageLocation: item.storage_location,
           purchasePrice: formatCentsInput(item.purchase_price_cents),
           price: formatCentsInput(item.current_price_cents),
           targetPrice: formatCentsInput(item.target_price_cents),

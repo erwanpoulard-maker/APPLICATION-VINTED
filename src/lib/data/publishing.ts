@@ -1,7 +1,11 @@
 import "server-only";
 
 import { createClient } from "@/lib/supabase/server";
-import { retouchPathsOf, signPhotoPaths } from "./queries";
+import { formatCents } from "@/lib/money";
+import { jourDe, minuitA } from "@/lib/revers/jours";
+import { plural } from "@/lib/text/plural";
+import { lesNumeros } from "./numeros";
+import { listOpenReminders, retouchPathsOf, signPhotoPaths } from "./queries";
 import { retouchState } from "@/lib/photos/retouch";
 import type { Json } from "@/lib/supabase/database.types";
 import { normalizePublishSettings, planPublishing, type PublishSettings } from "@/lib/domain/publish-plan";
@@ -42,19 +46,6 @@ export async function getPublishingSettings(): Promise<PublishingSettings> {
   return { publish: normalizePublishSettings(data), lifecycle: parseLifecycleRules(data.lifecycle_rules), dbReady: true };
 }
 
-/** Début du jour (Paris) en ISO, pour compter ce qui a été publié aujourd'hui. */
-function startOfTodayIso(nowMs: number): string {
-  const d = new Intl.DateTimeFormat("en-CA", { timeZone: TZ, year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date(nowMs));
-  // Minuit à Paris : on part de minuit UTC et on corrige de l'écart du moment.
-  const offset = new Intl.DateTimeFormat("en-US", { timeZone: TZ, timeZoneName: "shortOffset" })
-    .formatToParts(new Date(nowMs))
-    .find((p) => p.type === "timeZoneName")
-    ?.value.replace("GMT", "");
-  const sign = offset?.startsWith("-") ? "-" : "+";
-  const hours = Math.abs(Number(offset || 0));
-  return new Date(`${d}T00:00:00${sign}${String(hours).padStart(2, "0")}:00`).toISOString();
-}
-
 export interface PlanItem {
   id: string;
   code: string;
@@ -82,7 +73,7 @@ export async function getPublishPlan() {
       .in("status", CREATION)
       .order("item_number")
       .limit(500),
-    supabase.from("listings").select("id", { count: "exact", head: true }).gte("listed_at", startOfTodayIso(nowMs)),
+    supabase.from("listings").select("id", { count: "exact", head: true }).gte("listed_at", minuitA(jourDe(nowMs))),
   ]);
   if (items.error) throw items.error;
   const mainIds = (items.data ?? []).flatMap((r) => (r.main_photo?.id ? [r.main_photo.id] : []));
@@ -227,16 +218,47 @@ export async function getSimilarItems(itemId: string) {
   return findSimilar(target, all);
 }
 
-/** Pour le tableau de bord : combien à publier aujourd'hui, combien d'étapes de cycle de vie. */
-export async function getPublishingSummary() {
-  const [plan, cycle] = await Promise.all([getPublishPlan().catch(() => null), getLifecycleToDo().catch(() => null)]);
-  const today = plan?.plan.days.find((d) => d.isToday);
-  return {
-    toPublishToday: today?.items.length ?? 0,
-    /** Annonces prêtes (titre, prix, catégorie, photo), quel que soit le statut. */
-    ready: plan?.readyCount ?? 0,
-    time: plan?.settings.publish.time ?? "17:00",
-    lifecycle: cycle?.rows.length ?? 0,
-    lifecycleItemIds: (cycle?.rows ?? []).map((r) => r.itemId),
+export interface AnnonceARevoir {
+  itemId: string;
+  numero: string | null;
+  titre: string;
+  prix: number | null;
+  /** « En ligne depuis 32 jours » */
+  depuis: string;
+  /** « Proposé : 9 € » */
+  propose: string | null;
+}
+
+const JOUR = new Intl.DateTimeFormat("fr-FR", { day: "numeric", month: "long", timeZone: TZ });
+
+/** Pour l'accueil : les annonces en ligne depuis un moment, puis les rappels arrivés à leur jour. Chaque article une seule fois. */
+export async function annoncesARevoir(): Promise<AnnonceARevoir[]> {
+  const [cycle, rappels, { par }] = await Promise.all([getLifecycleToDo().catch(() => null), listOpenReminders().catch(() => null), lesNumeros()]);
+  const vus = new Set<string>();
+  const annonces: AnnonceARevoir[] = [];
+  const ajouter = (a: AnnonceARevoir) => {
+    if (vus.has(a.itemId)) return;
+    vus.add(a.itemId);
+    annonces.push(a);
   };
+  for (const { itemId, title, priceCents, proposal: p } of cycle?.rows ?? [])
+    ajouter({
+      itemId,
+      numero: par.get(itemId) ?? null,
+      titre: title ?? "Sans titre",
+      prix: priceCents,
+      depuis: `En ligne depuis ${plural(p.age, "jour(s)")}`,
+      propose: p.rule.action === "republier" ? "À republier" : p.suggestedCents != null ? `Proposé : ${formatCents(p.suggestedCents, { round: true })}` : null,
+    });
+  for (const r of rappels?.rows ?? [])
+    if (r.item_id && Date.parse(r.due_at) <= rappels!.now)
+      ajouter({
+        itemId: r.item_id,
+        numero: par.get(r.item_id) ?? null,
+        titre: r.items?.title ?? "Sans titre",
+        prix: r.items?.current_price_cents ?? null,
+        depuis: `Rappel du ${JOUR.format(new Date(r.due_at))}`,
+        propose: null,
+      });
+  return annonces;
 }

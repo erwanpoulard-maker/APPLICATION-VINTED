@@ -12,7 +12,6 @@ const base: CompletionItem = {
   description: null,
   condition: "tres_bon",
   priceCents: 2500,
-  storage: "B3",
   measureCount: 3,
   photoCount: 5,
 };
@@ -23,9 +22,9 @@ describe("articles à compléter", () => {
   });
 
   it("sépare ce que l'IA peut lire de ce qui reste au vendeur", () => {
-    const gaps = completionGaps({ ...base, brand: null, color: "", condition: null, priceCents: null, storage: null, measureCount: 0 });
+    const gaps = completionGaps({ ...base, brand: null, color: "", condition: null, priceCents: null, measureCount: 0 });
     expect(gaps.ai).toEqual(["marque", "couleur"]);
-    expect(gaps.own).toEqual(["état", "prix", "bac", "mesures"]);
+    expect(gaps.own).toEqual(["état", "prix", "mesures"]);
   });
 
   it("un titre égal à la catégorie est un titre par défaut", () => {
@@ -69,9 +68,9 @@ describe("propositions de l'IA", () => {
     expect(other?.checked).toBe(false);
   });
 
-  it("ne propose jamais prix, bac ou mesures ; un état vide reçoit seulement « Très bon état »", () => {
-    const s = suggestionsFor({ ...base, condition: null, priceCents: null, storage: null, measureCount: 0 }, reading);
-    expect(s.some((x) => ["prix", "bac", "mesures"].includes(x.field))).toBe(false);
+  it("ne propose jamais prix ou mesures ; un état vide reçoit seulement « Très bon état »", () => {
+    const s = suggestionsFor({ ...base, condition: null, priceCents: null, measureCount: 0 }, reading);
+    expect(s.some((x) => ["prix", "mesures"].includes(x.field))).toBe(false);
     expect(s.find((x) => x.field === "état")).toMatchObject({ proposed: "tres_bon", checked: true });
     expect(suggestionsFor({ ...base, condition: "bon" }, reading).find((x) => x.field === "état")).toBeUndefined();
   });
