@@ -1,6 +1,6 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/lib/supabase/database.types";
-import { estimateJeanSize, normalizeBrand, parseWrittenJeanSize, pickGuide, formatJeanSize, type JeanSize, type SizeGuide, type SizeGuideData } from "./jeans";
+import { estimateJeanSize, jambeInterieure, normalizeBrand, parseWrittenJeanSize, pickGuide, formatJeanSize, type JeanSize, type SizeGuide, type SizeGuideData } from "./jeans";
 
 type Client = SupabaseClient<Database>;
 
@@ -50,7 +50,7 @@ export function sizingForItem(
   const { guide, sameBrand } = picked;
   const estimate = estimateJeanSize(
     guide.data,
-    { waistCm: measures.tour_taille, inseamCm: measures.entrejambe, legOpeningCm: measures.bas_jambe },
+    { waistCm: measures.tour_taille, inseamCm: jambeInterieure(measures).cm, legOpeningCm: measures.bas_jambe },
     { suggestModel: sameBrand && normalizeBrand(item.brand) === "levi's" },
   );
   if (!estimate) return null;

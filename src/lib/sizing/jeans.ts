@@ -46,6 +46,8 @@ export interface ModelHint {
 export interface JeanSize {
   /** Un W, ou deux quand la ceinture tombe entre deux tailles. */
   w: number[];
+  /** Le W le plus proche de la ceinture mesurée, même entre deux tailles. */
+  proche: { w: number; fr: string | null } | null;
   l: number | null;
   fr: string | null;
   /** « W33/L34 - 42FR », « W31/W32 - 40/42FR », « W33 - 42FR ». */
@@ -81,6 +83,7 @@ export function parseWrittenJeanSize(written: string | null | undefined): { w: n
 export function estimateJeanSize(guide: SizeGuideData, m: JeanMeasures, opts: { suggestModel?: boolean } = {}): JeanSize | null {
   const notes: string[] = [];
   let w: number[] = [];
+  let proche: JeanSize["proche"] = null;
 
   if (m.waistCm && m.waistCm > 0) {
     const flat = m.waistCm >= FLAT_OR_FULL_LIMIT ? m.waistCm / 2 : m.waistCm;
@@ -88,6 +91,7 @@ export function estimateJeanSize(guide: SizeGuideData, m: JeanMeasures, opts: { 
     const rows = [...guide.waist].sort((a, b) => Math.abs(a.flat_cm - flat) - Math.abs(b.flat_cm - flat));
     const [first, second] = rows;
     if (first && Math.abs(first.flat_cm - flat) <= 2) {
+      proche = { w: first.w, fr: first.fr };
       // Plus de 0,4 cm d'écart (≈ un tiers de pouce) : on est entre deux tailles.
       if (Math.abs(first.flat_cm - flat) > 0.4 && second && Math.abs(second.flat_cm - flat) <= 1.3) {
         w = [first.w, second.w].sort((a, b) => a - b);
@@ -116,7 +120,7 @@ export function estimateJeanSize(guide: SizeGuideData, m: JeanMeasures, opts: { 
   const fr = w.length && frList.every(Boolean) ? [...new Set(frList)].join("/") : null;
 
   const model = opts.suggestModel ? modelHint(guide, m.legOpeningCm, w) : null;
-  return { w, l, fr, label: formatJeanSize(w, l, fr), notes, model };
+  return { w, proche, l, fr, label: formatJeanSize(w, l, fr), notes, model };
 }
 
 export function formatJeanSize(w: number[], l: number | null, fr: string | null): string {
@@ -141,6 +145,16 @@ function modelHint(guide: SizeGuideData, legOpening: number | null | undefined, 
 
 function fmt(n: number) {
   return new Intl.NumberFormat("fr-FR", { maximumFractionDigits: 1 }).format(n);
+}
+
+/**
+ * L'« entrejambe » se mesure de deux façons. Sur un jean de 102 cm, 24 cm est la fourche (ceinture → entrejambe) :
+ * la jambe intérieure, qui donne le L, est alors la longueur totale moins la fourche.
+ */
+export function jambeInterieure(m: Record<string, number | undefined>): { cm: number | undefined; fourche: boolean } {
+  const { entrejambe, longueur } = m;
+  if (entrejambe && longueur && longueur >= 60 && entrejambe <= longueur * 0.45) return { cm: Math.round((longueur - entrejambe) * 10) / 10, fourche: true };
+  return { cm: entrejambe, fourche: false };
 }
 
 /** Ajoute le modèle au titre après la marque (« Jean Levi's coupe droite » → « Jean Levi's 501 coupe droite »). */

@@ -6,17 +6,17 @@ import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { rotateStoredPhoto } from "@/lib/photos/rotate-stored";
 import { createClient } from "@/lib/supabase/client";
-import { Button } from "@/components/ui/button";
+import { Button, ButtonLink } from "@/components/ui/button";
 import { cn } from "@/components/ui/cn";
 import { Trait } from "@/components/ui/icons";
 import { EnvoyerPhotos } from "../envoyer-photos";
 import { jeterEnsemble } from "../jeter-ensemble";
+import { avecCodes } from "../vue";
 import { attachPhotos, detachPhoto, savePhotoOrder, trashItemPhoto, undoTrashItemPhoto } from "../photo-actions";
 import type { Json } from "@/lib/supabase/database.types";
 import { autoRetouch, saveRetouch } from "@/lib/photos/retouch-render";
 import { PhotoRetouch } from "./photo-retouch";
 import { hasGeminiBackground, isMannequin, retouchState } from "@/lib/photos/retouch";
-import { GeminiBackground } from "./gemini-background";
 
 export interface ItemPhoto {
   id: string;
@@ -41,9 +41,8 @@ export interface LoosePhoto {
 const timeFmt = new Intl.DateTimeFormat("fr-FR", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", timeZone: "Europe/Paris" });
 
 /** Photos de la fiche : on touche une photo, ses actions s'affichent dessous en toutes lettres. Ordre, photo principale, retrait, ajout depuis « à trier ». */
-export function ItemPhotos({ itemId, photos, loose, retouchReady = true }: { itemId: string; photos: ItemPhoto[]; loose: LoosePhoto[]; retouchReady?: boolean }) {
+export function ItemPhotos({ itemId, code, photos, loose, retouchReady = true }: { itemId: string; code: string; photos: ItemPhoto[]; loose: LoosePhoto[]; retouchReady?: boolean }) {
   const [retouching, setRetouching] = useState<string | null>(null);
-  const [background, setBackground] = useState(false);
   const [bulk, setBulk] = useState<string | null>(null);
   const [pending, start] = useTransition();
   const [error, setError] = useState<string | null>(null);
@@ -196,6 +195,11 @@ export function ItemPhotos({ itemId, photos, loose, retouchReady = true }: { ite
       ) : null}
 
       <div className="flex flex-wrap items-center gap-2">
+        {photos.length ? (
+          <ButtonLink variant="primary" href={avecCodes("/articles/mannequin", [code])}>
+            Mesures et photos mannequin
+          </ButtonLink>
+        ) : null}
         <AddPhotosButton itemId={itemId} onDone={() => router.refresh()} />
         {photos.length > 1 && !cochees ? (
           <Button
@@ -235,11 +239,6 @@ export function ItemPhotos({ itemId, photos, loose, retouchReady = true }: { ite
             }}
           >
             {bulk ?? "Retoucher toutes les photos"}
-          </Button>
-        ) : null}
-        {retouchReady && photos.some((p) => p.displayPath) ? (
-          <Button variant="ghost" disabled={pending} onClick={() => setBackground(true)}>
-            Fond avec Gemini
           </Button>
         ) : null}
         {error ? <span role="alert" className="text-sm font-bold text-danger">{error}</span> : null}
@@ -316,14 +315,6 @@ export function ItemPhotos({ itemId, photos, loose, retouchReady = true }: { ite
             );
           })()
         : null}
-
-      {background ? (
-        <GeminiBackground
-          photos={photos.filter((p) => p.displayPath && p.originalUrl && !isMannequin(p.retouch))}
-          onClose={() => setBackground(false)}
-          onSaved={() => router.refresh()}
-        />
-      ) : null}
 
       {preview ? (
         <div role="dialog" aria-label="Aperçu" className="fixed inset-0 z-50 flex cursor-zoom-out items-center justify-center bg-ink p-4" onClick={() => setPreview(null)}>

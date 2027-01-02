@@ -1,7 +1,7 @@
 "use server";
 
 import { refresh } from "next/cache";
-import { ajouterMannequin, contexteMannequin, jeterMannequin, MANNEQUIN_NOT_READY, regarderPhotos, type Contexte } from "@/lib/data/mannequin";
+import { ajouterMannequin, contexteMannequin, demanderMannequin, jeterMannequin, MANNEQUIN_NOT_READY, noterDemandes, prendreDemandes, regarderPhotos, type Contexte } from "@/lib/data/mannequin";
 
 const ID = /^[0-9a-f-]{36}$/i;
 
@@ -34,4 +34,29 @@ export async function enregistrerPrompt(prompt: string): Promise<{ error?: strin
   if (error) return { error: MANNEQUIN_NOT_READY };
   refresh();
   return {};
+}
+
+const ids = (v: unknown): string[] => (Array.isArray(v) ? v.filter((id): id is string => typeof id === "string" && ID.test(id)).slice(0, 100) : []);
+
+/** Le téléphone demande, le PC fera. */
+export async function demander(liste: { id: string; photos: string[] }[]): Promise<{ error?: string }> {
+  const propre = (Array.isArray(liste) ? liste : []).slice(0, 100).flatMap((d) => (ids([d?.id]).length ? [{ id: d.id, photos: ids(d.photos) }] : []));
+  const c = await contexteMannequin();
+  if (!c) return { error: "Reconnectez-vous." };
+  if (!propre.length) return { error: "Choisissez au moins un article." };
+  const r = await demanderMannequin(c, propre);
+  refresh();
+  return r;
+}
+
+export async function prendre(): ReturnType<typeof prendreDemandes> {
+  const c = await contexteMannequin();
+  return c ? prendreDemandes(c) : { objets: [], prompt: "" };
+}
+
+export async function noter(itemIds: string[], fin: "rate" | "attente" | "oublier"): Promise<void> {
+  const c = await contexteMannequin();
+  if (!c || !["rate", "attente", "oublier"].includes(fin)) return;
+  await noterDemandes(c, ids(itemIds), fin);
+  refresh();
 }

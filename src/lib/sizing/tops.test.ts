@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { estimateTopSize } from "./tops";
-import { measuredSize } from "./measured";
+import { measuredSize, tailleEcrite } from "./measured";
 
 describe("taille d'un haut d'après la largeur", () => {
   it("donne une lettre au milieu d'une plage", () => {
@@ -50,9 +50,9 @@ describe("taille progressive", () => {
   ];
   const jean = { categoryKey: "h.vet.jeans.jeans_coupe_droite", brand: "Levi's", sizeLabel: null };
 
-  it("jean : la ceinture seule donne une taille approximative, pas remplie seule", () => {
+  it("jean : la ceinture seule donne une taille approximative, mise dans la case vide", () => {
     const r = measuredSize(guides, jean, { tour_taille: 42 });
-    expect(r).toMatchObject({ label: "W33 - 42FR", precise: false, autoFill: false });
+    expect(r).toMatchObject({ label: "W33 - 42FR", precise: false, autoFill: true });
     expect(r?.missing.join()).toMatch(/entrejambe/);
   });
   it("jean : la longueur totale approche le L", () => {
@@ -62,9 +62,19 @@ describe("taille progressive", () => {
   it("jean : ceinture + entrejambe = taille sûre, remplie seule", () => {
     expect(measuredSize(guides, jean, { tour_taille: 42, entrejambe: 86 })).toMatchObject({ label: "W33/L34 - 42FR", precise: true, autoFill: true });
   });
+  it("jean : longueur et fourche donnent la jambe intérieure, donc le L", () => {
+    expect(measuredSize(guides, jean, { tour_taille: 42, entrejambe: 24, longueur: 105 })).toMatchObject({ proposed: "W33/L32 - 42FR", precise: true, autoFill: true });
+  });
+  it("jean : entre deux tailles, la plus proche se met seule, sans passer pour sûre", () => {
+    expect(measuredSize(guides, jean, { tour_taille: 42.4 })).toMatchObject({ proposed: "W33 - 42FR", precise: false, autoFill: true });
+  });
+  it("une taille venue des mesures les suit, une taille d'étiquette reste", () => {
+    expect(tailleEcrite(guides, { ...jean, sizeLabel: "W33 - 42FR" }, { tour_taille: 42 })).toBeNull();
+    expect(tailleEcrite(guides, { ...jean, sizeLabel: "W34" }, { tour_taille: 42 })).toBe("W34");
+  });
   it("haut : largeur seule approximative, largeur + épaules + longueur qui concordent = sûre", () => {
     const sweat = { categoryKey: "h.vet.sweats", brand: null, sizeLabel: null };
-    expect(measuredSize(null, sweat, { aisselle_aisselle: 53 })).toMatchObject({ precise: false, autoFill: false, proposed: "M" });
+    expect(measuredSize(null, sweat, { aisselle_aisselle: 53 })).toMatchObject({ precise: false, autoFill: true, proposed: "M" });
     expect(measuredSize(null, sweat, { aisselle_aisselle: 53, epaules: 46, longueur: 71 })).toMatchObject({ precise: true, autoFill: true });
     expect(measuredSize(null, sweat, { aisselle_aisselle: 53, epaules: 50, longueur: 71 })?.precise).toBe(false);
   });

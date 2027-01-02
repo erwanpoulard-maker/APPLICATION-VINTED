@@ -4,6 +4,7 @@ import { SetupNotice } from "@/components/layout/setup-notice";
 import { isSupabaseConfigured } from "@/lib/supabase/env";
 import { EnvoiVinted } from "@/components/extension/envoi-vinted";
 import { ExtensionBanner } from "@/components/extension/extension-banner";
+import { MannequinEnAttente } from "@/components/extension/mannequin-en-attente";
 import { LabelInbox } from "@/components/extension/label-inbox";
 import { SerieBandeau } from "@/components/extension/serie-bandeau";
 import { VintedAccountWatch } from "@/components/extension/vinted-account-watch";
@@ -48,6 +49,7 @@ export default function AppLayout({ children }: LayoutProps<"/">) {
           </Suspense>
           <VintedAccountWatch />
           <LabelInbox />
+          {isSupabaseConfigured ? <MannequinEnAttente /> : null}
         </div>
         <SectionTabs />
         {children}

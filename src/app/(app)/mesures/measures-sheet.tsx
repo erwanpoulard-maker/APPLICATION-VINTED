@@ -1,14 +1,15 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
+import { ICI } from "@/components/ui/toast";
 import { cn } from "@/components/ui/cn";
 import { MEASURE_HELP, resolveCategory, type MeasureKey } from "@/lib/catalog/vinted";
 import { CategoryPicker } from "../articles/category-picker";
 import { saveMeasures, setItemCategory } from "./actions";
 import { MeasureDiagram, shapeFor } from "./measure-diagram";
-import { measuredSize } from "@/lib/sizing/measured";
+import { measuredSize, tailleEcrite } from "@/lib/sizing/measured";
 import type { SizeGuide } from "@/lib/sizing/jeans";
 import { Photo } from "@/components/revers/photo";
 import { designer } from "@/lib/domain/numero";
@@ -46,7 +47,13 @@ const toNumber = (t: string | undefined) => {
   return Number.isFinite(v) && v > 0 ? v : undefined;
 };
 
-export function MeasuresSheet({ rows: initialRows, guides = null }: { rows: MeasureRow[]; guides?: SizeGuide[] | null }) {
+export function MeasuresSheet({ rows: initialRows, guides = null, seul = false, onSaved }: {
+  rows: MeasureRow[];
+  guides?: SizeGuide[] | null;
+  /** Un seul article, déjà présenté par la page : ni photo ni titre, et tout s'enregistre pendant la saisie. */
+  seul?: boolean;
+  onSaved?: () => void;
+}) {
   const [rows, setRows] = useState(initialRows);
   const [draft, setDraft] = useState<Record<string, Record<string, string>>>(() =>
     Object.fromEntries(initialRows.map((r) => [r.id, Object.fromEntries(r.fields.map((f) => [f.key, toText(r.values[f.key])]))])),
@@ -58,26 +65,44 @@ export function MeasuresSheet({ rows: initialRows, guides = null }: { rows: Meas
   const [picking, setPicking] = useState<Record<string, string | null>>({});
   const listRef = useRef<HTMLOListElement>(null);
 
+  const dernier = useRef({ draft, sizeDraft });
+  useEffect(() => {
+    dernier.current = { draft, sizeDraft };
+  });
+
   const save = async (id: string) => {
     if (!dirty.has(id)) return;
+    const envoye = { mesures: draft[id], taille: sizeDraft[id] };
     setState((s) => ({ ...s, [id]: "saving" }));
     const r = await saveMeasures(id, draft[id], id in sizeDraft ? sizeDraft[id] : undefined);
     setState((s) => ({ ...s, [id]: r.error ? { error: r.error } : r.size ? { size: r.size } : "saved" }));
-    if (!r.error) {
-      if (id in sizeDraft || r.size) setRows((all) => all.map((x) => (x.id === id ? { ...x, size: id in sizeDraft ? sizeDraft[id].trim() || null : (r.size ?? x.size) } : x)));
+    if (r.error) return;
+    const values = Object.fromEntries(Object.entries(envoye.mesures).flatMap(([k, v]) => (toNumber(v) ? [[k, toNumber(v)!]] : [])));
+    setRows((all) => all.map((x) => (x.id === id ? { ...x, values, size: id in sizeDraft ? sizeDraft[id].trim() || null : (r.size ?? x.size) } : x)));
+    window.dispatchEvent(new Event(ICI));
+    onSaved?.();
+    // Tapé pendant l'enregistrement : ce n'est pas encore enregistré.
+    if (dernier.current.draft[id] === envoye.mesures && dernier.current.sizeDraft[id] === envoye.taille) {
       setSizeDraft((d) => {
         const n = { ...d };
         delete n[id];
         return n;
       });
-    }
-    if (!r.error)
       setDirty((d) => {
         const n = new Set(d);
         n.delete(id);
         return n;
       });
+    }
   };
+
+  // Sur le téléphone, toucher un bouton ne quitte pas toujours la case : on n'attend pas.
+  useEffect(() => {
+    if (!seul || !dirty.size) return;
+    const t = setTimeout(() => [...dirty].forEach((id) => void save(id)), 1200);
+    return () => clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- seulement quand la saisie change
+  }, [seul, draft, sizeDraft, dirty]);
 
   const chooseCategory = async (row: MeasureRow, key: string | null) => {
     setPicking((p) => ({ ...p, [row.id]: key }));
@@ -89,6 +114,7 @@ export function MeasuresSheet({ rows: initialRows, guides = null }: { rows: Meas
     setState((s) => ({ ...s, [row.id]: "idle" }));
     setRows((all) => all.map((x) => (x.id === row.id ? { ...x, category: r.category ?? x.category, categoryKey: key, categoryKnown: true, fields: r.fields! } : x)));
     setDraft((d) => ({ ...d, [row.id]: Object.fromEntries(r.fields!.map((f) => [f.key, d[row.id]?.[f.key] ?? ""])) }));
+    onSaved?.();
   };
 
   const focusNext = (from: HTMLInputElement, back = false) => {
@@ -102,7 +128,7 @@ export function MeasuresSheet({ rows: initialRows, guides = null }: { rows: Meas
   };
 
   return (
-    <ol ref={listRef} className="rv-mesures">
+    <ol ref={listRef} className={cn("rv-mesures", seul && "rv-seul")}>
       {rows.map((r) => {
         const st = state[r.id];
         const shape = shapeFor(r.fields.map((f) => f.key));
@@ -115,7 +141,7 @@ export function MeasuresSheet({ rows: initialRows, guides = null }: { rows: Meas
               if (!e.currentTarget.contains(e.relatedTarget as Node | null)) void save(r.id);
             }}
           >
-            <Link href={`/articles/${r.code}`} className="rv-quoi" tabIndex={-1}>
+            {seul ? null : <Link href={`/articles/${r.code}`} className="rv-quoi" tabIndex={-1}>
               <span className="rv-image">
                 <Photo src={r.thumbUrl} />
               </span>
@@ -125,7 +151,7 @@ export function MeasuresSheet({ rows: initialRows, guides = null }: { rows: Meas
                   {[r.numero && `N° ${r.numero}`, r.size && `taille ${r.size}`].filter(Boolean).join(", ")}
                 </span>
               </span>
-            </Link>
+            </Link>}
 
             <div className="rv-saisie">
               {r.fields.length === 0 && r.categoryKnown ? (
@@ -241,11 +267,12 @@ function SizeFromMeasures({
   draft: string | undefined;
   onChange: (v: string) => void;
 }) {
-  const result = measuredSize(guides, { categoryKey: row.categoryKey, brand: row.brand, sizeLabel: row.size }, measures);
+  const item = { categoryKey: row.categoryKey, brand: row.brand, sizeLabel: row.size };
+  const result = measuredSize(guides, { ...item, sizeLabel: tailleEcrite(guides, item, row.values) }, measures);
   if (!result) return null;
-  const value = draft ?? row.size ?? "";
-  // Taille sûre et case pas touchée : elle s'enregistre toute seule avec les mesures.
+  // Case pas touchée : la taille s'enregistre toute seule avec les mesures.
   const auto = result.autoFill && draft === undefined && !!result.proposed;
+  const value = draft ?? (auto ? result.proposed! : (row.size ?? ""));
   const offer = result.proposed && value !== result.proposed && !auto ? result.proposed : null;
   return (
     <div className="flex flex-col gap-2 bg-sunken p-4">
@@ -274,7 +301,7 @@ function SizeFromMeasures({
           <input
             value={value}
             onChange={(e) => onChange(e.target.value)}
-            placeholder={auto ? result.proposed! : "vide"}
+            placeholder="vide"
             aria-label={`Taille de ${designer({ numero: row.numero, titre: row.title })}`}
             className="w-44 font-normal"
           />
@@ -285,7 +312,7 @@ function SizeFromMeasures({
             {result.precise ? "" : " (approx.)"}
           </Button>
         ) : null}
-        {auto ? <span className="text-xs text-subtle">s’enregistrera toute seule : {result.proposed} (vous pouvez la changer)</span> : null}
+        {auto ? <span className="text-xs text-subtle">mise toute seule, vous pouvez la changer</span> : null}
       </span>
     </div>
   );

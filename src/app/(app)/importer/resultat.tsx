@@ -1,10 +1,11 @@
 "use client";
 
 import Link from "next/link";
-import { Button } from "@/components/ui/button";
+import { Button, ButtonLink } from "@/components/ui/button";
 import type { Piece } from "@/lib/revers/piece";
 import { plural } from "@/lib/text/plural";
 import { Tableau } from "../articles/tableau";
+import { avecCodes } from "../articles/vue";
 import type { Enregistre } from "./use-enregistrer";
 
 /** Après l'enregistrement : les articles, déjà dans le tableau, prêts à recevoir taille et prix. */
@@ -30,10 +31,15 @@ export function Resultat({
       <header className="rv-tete" role="status">
         <div>
           <h1>{dits.join(", ") || "C’est enregistré"}</h1>
-          <p>Taille et prix se tapent directement ici, maintenant ou plus tard. Rien n’est publié sur Vinted.</p>
+          <p>Tapez les longueurs pour trouver la taille, puis lancez les photos mannequin. Rien n’est publié sur Vinted.</p>
         </div>
         <div className="rv-droite">
-          <Button variant="primary" onClick={encore}>
+          {montres.length ? (
+            <ButtonLink variant="primary" href={avecCodes("/articles/mannequin", montres.map((p) => p.code))}>
+              Mesures et photos mannequin
+            </ButtonLink>
+          ) : null}
+          <Button onClick={encore}>
             Importer d’autres photos
           </Button>
           <Link href="/articles" className="rv-lien">
