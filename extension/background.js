@@ -555,6 +555,36 @@ const base64Of = (bytes) => {
   return btoa(raw);
 };
 
+/** Les photos à joindre, toutes ou rien : une seule d'habitude, l'avant et l'arrière pour une photo mannequin. */
+async function objectPhotos(origin, o) {
+  const wanted = o.photos ? o.photos.map((id) => ({ id, source: "photo" })) : [o];
+  const photos = await Promise.all(wanted.map((w) => objectPhoto(origin, w)));
+  return photos.every(Boolean) ? photos : null;
+}
+
+/** Écrit sur l'image, en bas, qu'elle est créée par IA : l'acheteur doit le savoir sans rien lire d'autre. */
+async function labelled(dataUrl) {
+  const bitmap = await createImageBitmap(await (await fetch(dataUrl)).blob());
+  // 1600 px au plus, comme vos autres photos dans Vendia.
+  const k = Math.min(1, 1600 / Math.max(bitmap.width, bitmap.height));
+  const canvas = new OffscreenCanvas(Math.round(bitmap.width * k), Math.round(bitmap.height * k));
+  const ctx = canvas.getContext("2d");
+  ctx.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+  const band = Math.round(canvas.height * 0.055);
+  const words = "Image créée par IA. Vraies photos dans l’annonce.";
+  ctx.fillStyle = "#ffffff";
+  ctx.fillRect(0, canvas.height - band, canvas.width, band);
+  ctx.fillStyle = "#0a0a14";
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  let size = Math.round(band * 0.55);
+  const font = () => (ctx.font = `600 ${size}px system-ui, sans-serif`);
+  for (font(); size > 8 && ctx.measureText(words).width > canvas.width * 0.94; font()) size -= 1;
+  ctx.fillText(words, canvas.width / 2, canvas.height - band / 2);
+  const blob = await canvas.convertToBlob({ type: "image/jpeg", quality: 0.9 });
+  return `data:image/jpeg;base64,${base64Of(new Uint8Array(await blob.arrayBuffer()))}`;
+}
+
 /** La vraie photo de l'objet (ou la vôtre), lue dans Vendia avec votre connexion. */
 async function objectPhoto(origin, o) {
   const res = await fetch(`${origin}/api/recherche/photo?id=${encodeURIComponent(o.id)}${o.source ? `&source=${o.source}` : ""}`, { credentials: "include", redirect: "manual", cache: "no-store" }).catch(() => null);
@@ -577,7 +607,7 @@ async function startSend(msg, sender) {
   const origin = appOf(sender);
   if (!origin) return { error: "origine" };
   const before = await readSend();
-  const s = Envoi.create(msg.objets, msg.prompt, origin, Date.now());
+  const s = Envoi.create(msg.objets, msg.prompt, origin, Date.now(), msg.page);
   if (!s) return { error: "vide" };
   if (Envoi.active(before) && before.tabId != null) {
     await saveSend(Envoi.stop(before, "vous", Date.now()));
@@ -594,20 +624,23 @@ async function sendHello(msg, sender) {
   const s = await mySend(sender);
   // Déjà envoyé (page Gemini rechargée après coup) : on n'envoie pas deux fois le même objet.
   if (!s || s.objets[s.i].etat !== "attente") return { active: false };
-  return { active: true, pauseSec: Envoi.PAUSE_SEC, envoi: Envoi.view(s), prompt: s.prompt, photo: await objectPhoto(s.origin, s.objets[s.i]) };
+  return { active: true, pauseSec: Envoi.PAUSE_SEC, envoi: Envoi.view(s), prompt: Envoi.textOf(s), photos: await objectPhotos(s.origin, s.objets[s.i]) };
 }
 
 async function sendImage(msg, sender) {
   const s = await mySend(sender);
   if (!s || msg.i !== s.i || typeof msg.image !== "string") return { active: false };
-  const { id, source } = s.objets[s.i];
-  const vignette = source ? await smaller(msg.image, 400).catch(() => undefined) : undefined;
+  const { id, source, photos } = s.objets[s.i];
+  // Sans la mention « créée par IA », une photo mannequin n'est pas rangée.
+  const image = source === "mannequin" ? await labelled(msg.image).catch(() => null) : msg.image;
+  if (!image) return { active: true, range: false };
+  const vignette = source ? await smaller(image, 400).catch(() => undefined) : undefined;
   const res = await fetch(`${s.origin}/api/recherche/gemini`, {
     method: "POST",
     credentials: "include",
     redirect: "manual",
     headers: { "content-type": "application/json" },
-    body: JSON.stringify({ id, source, image: msg.image, vignette }),
+    body: JSON.stringify({ id, source, photos, image, vignette }),
   }).catch(() => null);
   const json = res && res.ok ? await res.json().catch(() => null) : null;
   if (!json || json.error) return { active: true, range: false };
@@ -630,7 +663,7 @@ async function sendNext(msg, sender) {
   const next = Envoi.next(s, msg.i, Date.now());
   if (next === s) return { active: true, envoi: Envoi.view(s) };
   await saveSend(next);
-  if (next.etat === "finie") await backToVendia(next, "/recherche/mise-en-vente");
+  if (next.etat === "finie") await backToVendia(next, next.page || "/recherche/mise-en-vente");
   else await chrome.tabs.update(next.tabId, { url: Envoi.NEW_CHAT }).catch(() => {});
   return { active: next.etat !== "finie", envoi: Envoi.view(next) };
 }
@@ -650,7 +683,7 @@ async function stopSend() {
   if (!Envoi.active(s)) return { envoi: Envoi.view(s) };
   const next = Envoi.stop(s, "vous", Date.now());
   await saveSend(next);
-  await backToVendia(next, "/recherche/mise-en-vente");
+  await backToVendia(next, next.page || "/recherche/mise-en-vente");
   return { envoi: Envoi.view(next) };
 }
 

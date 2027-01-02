@@ -54,6 +54,7 @@ export type Database = {
           sourcing_cost_per_sale_cents: number;
           stock_check_hours: number;
           background_prompt: string | null;
+          mannequin_prompt: string | null;
           dropshipping: Json;
         };
         Insert: {
@@ -76,6 +77,7 @@ export type Database = {
           sourcing_cost_per_sale_cents?: number;
           stock_check_hours?: number;
           background_prompt?: string | null;
+          mannequin_prompt?: string | null;
           dropshipping?: Json;
         };
         Update: {
@@ -98,6 +100,7 @@ export type Database = {
           sourcing_cost_per_sale_cents?: number;
           stock_check_hours?: number;
           background_prompt?: string | null;
+          mannequin_prompt?: string | null;
           dropshipping?: Json;
         };
         Relationships: [
@@ -771,6 +774,7 @@ export type Database = {
           label_path: string | null;
           label_saved_at: string | null;
           sourcing_id: string | null;
+          mannequin: Json | null;
         };
         Insert: {
           id?: string;
@@ -809,6 +813,7 @@ export type Database = {
           label_path?: string | null;
           label_saved_at?: string | null;
           sourcing_id?: string | null;
+          mannequin?: Json | null;
         };
         Update: {
           id?: string;
@@ -847,6 +852,7 @@ export type Database = {
           label_path?: string | null;
           label_saved_at?: string | null;
           sourcing_id?: string | null;
+          mannequin?: Json | null;
         };
         Relationships: [
           {

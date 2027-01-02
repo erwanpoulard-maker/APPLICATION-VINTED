@@ -10,7 +10,7 @@
   /** Où en est la recherche sur Temu ou l'envoi à Gemini : seulement ce que la page affiche. */
   const only = (s, keys) => (s ? Object.fromEntries(keys.map((k) => [k, s[k]])) : null);
   const chasseView = (s) => only(s, ["id", "etat", "raison", "i", "total", "at", "recherches"]);
-  const envoiView = (s) => only(s, ["id", "etat", "raison", "i", "at", "objets"]);
+  const envoiView = (s) => s && { ...only(s, ["id", "etat", "raison", "i", "at"]), objets: s.objets.map((o) => only(o, ["id", "nom", "etat", "source", "raison"])) };
 
   const mark = () => document.documentElement && (document.documentElement.dataset.pliExtension = VERSION);
   mark();
@@ -163,7 +163,7 @@
     if (data.type === "gemini-start" || data.type === "gemini-stop" || data.type === "gemini-etat") {
       const answer = (r) => reply({ type: "gemini", requestId: data.requestId, envoi: (r && r.envoi) || null, error: (r && r.error) || null });
       const objets = Array.isArray(data.objets) ? data.objets.slice(0, 10) : [];
-      chrome.runtime.sendMessage({ type: data.type, objets, prompt: data.prompt }).then(answer, (err) => answer({ error: String((err && err.message) || err) }));
+      chrome.runtime.sendMessage({ type: data.type, objets, prompt: data.prompt, page: data.page }).then(answer, (err) => answer({ error: String((err && err.message) || err) }));
       return;
     }
     // Vous ouvrez une recherche Vinted depuis Vendia pour ses prix : cette page-là, et elle seule, est relevée.

@@ -82,8 +82,13 @@ export function defaultSettings(a: RetouchAnalysis): RetouchSettings {
  * (« garder l'original », on ne la repropose plus), ou retouchée.
  */
 export function retouchState(raw: unknown): "none" | "declined" | "done" {
-  if (!raw || typeof raw !== "object") return "none";
+  if (!raw || typeof raw !== "object" || isMannequin(raw)) return "none";
   return (raw as Record<string, unknown>).declined === true ? "declined" : "done";
+}
+
+/** Vrai pour une photo mannequin créée par IA : jamais la photo principale, jamais retouchée, jamais relue comme une vraie photo. */
+export function isMannequin(raw: unknown): boolean {
+  return !!raw && typeof raw === "object" && (raw as Record<string, unknown>).mannequin === true;
 }
 
 /** Vrai si la version en ligne a un fond refait par Gemini. */

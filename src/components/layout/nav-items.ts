@@ -27,6 +27,7 @@ export const NAV_ITEMS = [
       { href: "/articles", label: "Tous les articles" },
       { href: "/articles/a-completer", label: "À compléter" },
       { href: "/mesures", label: "Mesures" },
+      { href: "/articles/mannequin", label: "Photos mannequin" },
     ],
   },
   {

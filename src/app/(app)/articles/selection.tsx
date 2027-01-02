@@ -90,6 +90,9 @@ export function Selection({
           <Link href={avecCodes("/articles/en-lot", choisis.map((p) => p.code))} className="rv-lien">
             Modifier ensemble
           </Link>
+          <Link href={avecCodes("/articles/mannequin", choisis.map((p) => p.code))} className="rv-lien">
+            Photos mannequin
+          </Link>
           <button type="button" className="rv-lien" disabled={enCours} onClick={() => supprimer(choisis.map((p) => ({ id: p.id, enVente: p.etape === "vente" })), () => choisir([]))}>
             Supprimer
           </button>

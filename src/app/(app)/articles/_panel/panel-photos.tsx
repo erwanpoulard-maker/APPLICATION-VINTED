@@ -6,6 +6,7 @@ import { Trait } from "@/components/ui/icons";
 import { savePhotoOrder, trashItemPhoto, undoTrashItemPhoto } from "../photo-actions";
 import { AddPhotosButton } from "../add-photos-button";
 import { EnvoyerPhotos } from "../envoyer-photos";
+import { isMannequin } from "@/lib/photos/retouch";
 import { rotateStoredPhoto, type StoredPhoto } from "@/lib/photos/rotate-stored";
 
 interface Photo extends Partial<StoredPhoto> {
@@ -237,13 +238,13 @@ export function PanelPhotos({
         <div className="flex flex-wrap items-center gap-2">
           <button
             type="button"
-            disabled={pending || index === 0}
+            disabled={pending || index === 0 || isMannequin(shown.retouch)}
             onClick={() => moveTo(index, 0)}
             className="rv-outil"
           >
             <Trait name="etoile" /> {index === 0 ? "Photo principale" : "En faire la photo principale"}
           </button>
-          {canTurn ? (
+          {canTurn && !isMannequin(shown.retouch) ? (
             <>
               <button
                 type="button"
@@ -274,16 +275,20 @@ export function PanelPhotos({
           >
             <Trait name="corbeille" /> Jeter
           </button>
-          <button type="button" disabled={pending} onClick={() => setEnvoi(true)} className="rv-outil">
-            <Trait name="deplacer" /> Envoyer vers un autre article
-          </button>
+          {isMannequin(shown.retouch) ? (
+            <span className="text-sm text-subtle">Image créée par IA, pour cet article seulement</span>
+          ) : (
+            <button type="button" disabled={pending} onClick={() => setEnvoi(true)} className="rv-outil">
+              <Trait name="deplacer" /> Envoyer vers un autre article
+            </button>
+          )}
           <AddPhotosButton itemId={itemId} onDone={onChange} />
           <span className="ml-auto text-xs text-subtle tabular-nums">
             {index + 1} / {photos.length}
           </span>
         </div>
       ) : null}
-      {envoi && itemId ? <EnvoyerPhotos itemId={itemId} photos={photos} cochee={shown.id} fermer={() => setEnvoi(false)} fait={onChange} /> : null}
+      {envoi && itemId && !isMannequin(shown.retouch) ? <EnvoyerPhotos itemId={itemId} photos={photos.filter((p) => !isMannequin(p.retouch))} cochee={shown.id} fermer={() => setEnvoi(false)} fait={onChange} /> : null}
       {undoBar}
       {error ? <p role="alert" className="m-0 text-sm text-warn-ink">{error}</p> : null}
       {zoom ? (

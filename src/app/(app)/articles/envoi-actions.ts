@@ -2,6 +2,7 @@
 
 import { listItems } from "@/lib/data/queries";
 import { plusProches, preparerEnvoi } from "@/lib/photos/envoi";
+import { isMannequin } from "@/lib/photos/retouch";
 import { etiquette, pieceDe } from "@/lib/revers/piece";
 import { createClient } from "@/lib/supabase/server";
 import { savePhotoOrder } from "./photo-actions";
@@ -54,13 +55,15 @@ export async function envoyerPhotos(de: string, vers: string, photos: string[], 
   if (!supabase || de === vers) return { error: RIEN };
   const [article, lignes] = await Promise.all([
     supabase.from("items").select("id").eq("id", vers).is("deleted_at", null).maybeSingle(),
-    supabase.from("photos").select("id, item_id").in("item_id", [de, vers]).neq("state", "corbeille").order("sort_order"),
+    supabase.from("photos").select("id, item_id, retouch").in("item_id", [de, vers]).neq("state", "corbeille").order("sort_order"),
   ]);
   if (article.error || lignes.error) return { error: RIEN };
   if (!article.data) return { error: "Cet article n’existe plus : rien n’a bougé." };
   const dans = (id: string) => lignes.data.filter((p) => p.item_id === id).map((p) => p.id);
   const avant = dans(de);
-  const { partent, restent, arrivee } = preparerEnvoi({ depart: avant, cible: dans(vers), photos, place });
+  // Une image mannequin ne vaut que pour son vêtement : elle ne change jamais d'article.
+  const ia = new Set(lignes.data.filter((p) => isMannequin(p.retouch)).map((p) => p.id));
+  const { partent, restent, arrivee } = preparerEnvoi({ depart: avant, cible: dans(vers), photos: photos.filter((id) => !ia.has(id)), place });
   if (!partent.length) return { error: "Ces photos ne sont plus dans cet article. Rechargez la page." };
 
   // D'un seul coup, toutes ou aucune. Sans rang, elles se lisent déjà à la fin de l'article d'arrivée.

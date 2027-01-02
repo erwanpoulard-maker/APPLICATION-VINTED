@@ -1,0 +1,77 @@
+import { resolveCategory } from "@/lib/catalog/vinted";
+import { VUES_PREUVE } from "./gemini-format";
+
+/** Photos mannequin : ce qui part à Gemini, sans dépendance au serveur ni au navigateur (testé tel quel). */
+
+export const PROMPT_MANNEQUIN = `Voici les photos d'un même vêtement : l'avant, puis l'arrière.
+
+Crée une seule photo réaliste, en pied, d'un mannequin adulte fictif qui porte exactement ce vêtement, vu de face, debout, sur un fond clair et uni.
+
+Le vêtement doit rester identique : même couleur, même délavage, mêmes coutures, poches, boutons, logos et étiquettes, et mêmes traces d'usure. N'ajoute rien, n'efface rien, n'embellis rien.
+
+Respecte les mesures données ci-dessous pour la coupe, la largeur des jambes et la longueur. Le reste de la tenue est simple et uni, sans marque.`;
+
+export interface FicheMannequin {
+  categoryKey: string | null;
+  marque: string | null;
+  taille: string | null;
+  couleur: string | null;
+  /** Dans l'ordre de la fiche : « Tour de taille », 41. */
+  mesures: { label: string; cm: number }[];
+}
+
+/** Pourquoi pas de mannequin pour cet article ; null quand c'est possible. */
+export function sansMannequin(categoryKey: string | null): string | null {
+  const key = resolveCategory(categoryKey)?.key;
+  if (!key) return "Choisissez d’abord sa catégorie.";
+  if (key.startsWith("e.")) return "Vêtement enfant : pas de mannequin.";
+  if (!/^[fh]\.vet(\.|$)/.test(key)) return "Seulement pour les vêtements.";
+  if (/\.(lingerie|sous_vetements|pyjamas)|^[fh]\.vet\.(?!sport).*maillots/.test(key)) return "Pas de mannequin pour la lingerie, les sous-vêtements et les maillots de bain.";
+  return null;
+}
+
+/** Votre prompt mot pour mot, puis ce que la fiche sait du vêtement. */
+export function texteMannequin(prompt: string, f: FicheMannequin): string {
+  const cat = resolveCategory(f.categoryKey);
+  const cm = (n: number) => `${String(n).replace(".", ",")} cm`;
+  const lignes = [
+    cat ? `Vêtement : ${cat.labels.at(-1)}, ${cat.key.startsWith("h.") ? "homme" : "femme"}` : null,
+    f.marque ? `Marque : ${f.marque}` : null,
+    f.couleur ? `Couleur : ${f.couleur}` : null,
+    f.taille ? `Taille : ${f.taille}` : null,
+    ...f.mesures.map((m) => `${m.label} : ${cm(m.cm)}`),
+  ].filter(Boolean);
+  return lignes.length ? `${prompt.trimEnd()}\n\nCe vêtement (mesures prises à plat) :\n${lignes.map((l) => `- ${l}`).join("\n")}` : prompt;
+}
+
+interface Vue {
+  id: string;
+  view: string | null;
+}
+
+/** Les photos qu'on peut montrer à Gemini : le vêtement seul. Ni étiquette, ni défaut, ni mesure, ni photo portée par quelqu'un. */
+export const photosUtiles = <P extends Vue>(photos: P[]): P[] => photos.filter((p) => !VUES_PREUVE.has(p.view ?? "") && p.view !== "porte");
+
+/** L'avant et l'arrière, devinés d'après les vues notées à l'import ; sinon les deux premières photos. */
+export function avantArriere(photos: Vue[]): { avant: string | null; arriere: string | null } {
+  const utiles = photosUtiles(photos);
+  const avant = utiles.find((p) => p.view === "ensemble") ?? utiles.find((p) => p.view !== "dos") ?? null;
+  const arriere = utiles.find((p) => p.view === "dos" && p !== avant) ?? utiles.find((p) => p !== avant && (p.view === "ensemble" || p.view === null)) ?? null;
+  return { avant: avant?.id ?? null, arriere: arriere?.id ?? null };
+}
+
+/** L'aperçu gardé avec l'article, relu sans croire à sa forme. */
+export interface Apercu {
+  id: string;
+  path: string;
+  thumb: string;
+  at: string;
+  /** Ce que le contrôle a vu de différent ; null : le contrôle n'a pas abouti. */
+  differences: string[] | null;
+}
+export function lireApercu(raw: unknown): Apercu | null {
+  const r = raw && typeof raw === "object" ? (raw as Record<string, unknown>) : {};
+  const { id, path, thumb, at, differences } = r;
+  if (typeof id !== "string" || typeof path !== "string" || typeof thumb !== "string") return null;
+  return { id, path, thumb, at: typeof at === "string" ? at : "", differences: Array.isArray(differences) ? differences.filter((d): d is string => typeof d === "string") : null };
+}
