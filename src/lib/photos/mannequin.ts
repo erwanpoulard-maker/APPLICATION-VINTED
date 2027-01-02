@@ -26,8 +26,23 @@ export function sansMannequin(categoryKey: string | null): string | null {
   if (!key) return "Choisissez d’abord sa catégorie.";
   if (key.startsWith("e.")) return "Vêtement enfant : pas de mannequin.";
   if (!/^[fh]\.vet(\.|$)/.test(key)) return "Seulement pour les vêtements.";
-  if (/\.(lingerie|sous_vetements|pyjamas)|^[fh]\.vet\.(?!sport).*maillots/.test(key)) return "Pas de mannequin pour la lingerie, les sous-vêtements et les maillots de bain.";
+  if (/\.(lingerie|sous_vetements|pyjamas)|^[fh]\.vet\.(?!sport).*maillots/.test(key)) return "Pas de mannequin pour la lingerie, les pyjamas, les sous-vêtements et les maillots de bain.";
   return null;
+}
+
+/**
+ * Sur un pantalon long, un « entrejambe » de 24 cm est la hauteur de la ceinture à l'entrejambe, pas la longueur
+ * intérieure de la jambe : sans le dire, Gemini dessinerait un pantalon très court.
+ */
+function mesuresClaires(mesures: FicheMannequin["mesures"]): FicheMannequin["mesures"] {
+  const longueur = mesures.find((m) => m.label === "Longueur")?.cm ?? 0;
+  return mesures.flatMap((m) => {
+    if (m.label !== "Entrejambe" || longueur < 80 || m.cm > longueur * 0.45) return [m];
+    return [
+      { label: "Hauteur de la ceinture à l'entrejambe", cm: m.cm },
+      { label: "Longueur intérieure de la jambe, environ", cm: Math.round(longueur - m.cm) },
+    ];
+  });
 }
 
 /** Votre prompt mot pour mot, puis ce que la fiche sait du vêtement. */
@@ -39,7 +54,7 @@ export function texteMannequin(prompt: string, f: FicheMannequin): string {
     f.marque ? `Marque : ${f.marque}` : null,
     f.couleur ? `Couleur : ${f.couleur}` : null,
     f.taille ? `Taille : ${f.taille}` : null,
-    ...f.mesures.map((m) => `${m.label} : ${cm(m.cm)}`),
+    ...mesuresClaires(f.mesures).map((m) => `${m.label} : ${cm(m.cm)}`),
   ].filter(Boolean);
   return lignes.length ? `${prompt.trimEnd()}\n\nCe vêtement (mesures prises à plat) :\n${lignes.map((l) => `- ${l}`).join("\n")}` : prompt;
 }
@@ -52,9 +67,11 @@ interface Vue {
 /** Les photos qu'on peut montrer à Gemini : le vêtement seul. Ni étiquette, ni défaut, ni mesure, ni photo portée par quelqu'un. */
 export const photosUtiles = <P extends Vue>(photos: P[]): P[] => photos.filter((p) => !VUES_PREUVE.has(p.view ?? "") && p.view !== "porte");
 
-/** L'avant et l'arrière, devinés d'après les vues notées à l'import ; sinon les deux premières photos. */
+/** L'avant et l'arrière, devinés d'après les vues notées à l'import ; sinon les deux premières photos.
+ * Une photo sans vue parmi d'autres qui en ont une a été ajoutée à la main (souvent déjà portée) : elle n'est pas choisie d'office. */
 export function avantArriere(photos: Vue[]): { avant: string | null; arriere: string | null } {
-  const utiles = photosUtiles(photos);
+  const connues = photos.some((p) => p.view !== null);
+  const utiles = photosUtiles(photos).filter((p) => !connues || p.view !== null);
   const avant = utiles.find((p) => p.view === "ensemble") ?? utiles.find((p) => p.view !== "dos") ?? null;
   const arriere = utiles.find((p) => p.view === "dos" && p !== avant) ?? utiles.find((p) => p !== avant && (p.view === "ensemble" || p.view === null)) ?? null;
   return { avant: avant?.id ?? null, arriere: arriere?.id ?? null };

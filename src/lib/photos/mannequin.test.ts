@@ -25,6 +25,18 @@ describe("photo mannequin", () => {
     expect(avantArriere([v("p", "porte"), v("m", "mesure")])).toEqual({ avant: null, arriere: null });
   });
 
+  it("une photo ajoutée à la main parmi des photos reconnues n'est pas choisie d'office", () => {
+    expect(avantArriere([v("a", "ensemble"), v("x", null)])).toEqual({ avant: "a", arriere: null });
+    expect(avantArriere([v("d", "dos")])).toEqual({ avant: null, arriere: "d" });
+  });
+
+  it("pantalon long : un petit entrejambe est une hauteur, pas une longueur de jambe", () => {
+    const mesures = [{ label: "Longueur", cm: 102 }, { label: "Entrejambe", cm: 24 }];
+    const t = texteMannequin("P", { ...jean, mesures });
+    expect(t).toContain("- Hauteur de la ceinture à l'entrejambe : 24 cm\n- Longueur intérieure de la jambe, environ : 78 cm");
+    expect(texteMannequin("P", { ...jean, mesures: [{ label: "Longueur", cm: 45 }, { label: "Entrejambe", cm: 15 }] })).toContain("- Entrejambe : 15 cm");
+  });
+
   it("une image IA n'est jamais prise pour une vraie photo retouchée", () => {
     expect([isMannequin({ mannequin: true }), retouchState({ mannequin: true })]).toEqual([true, "none"]);
     expect([isMannequin({ v: 1 }), isMannequin(null)]).toEqual([false, false]);
