@@ -9,14 +9,16 @@ describe("photo mannequin", () => {
   it("garde le prompt mot pour mot, puis ajoute la taille et les mesures", () => {
     const t = texteMannequin("Mon  prompt.\n", jean);
     expect(t.startsWith("Mon  prompt.\n\nCe vêtement")).toBe(true);
-    for (const l of ["- Marque : Levi's", "- Taille : W33 - 42FR", "- Tour de taille : 41,5 cm", "- Entrejambe : 80 cm", "homme adulte", "jamais un enfant ni un ado"]) expect(t).toContain(l);
+    for (const l of ["- Marque : Levi's", "- Taille : W33 - 42FR", "- Tour de taille : 41,5 cm", "- Entrejambe : 80 cm", "- Genre / catégorie : homme adulte"]) expect(t).toContain(l);
     expect(PROMPT_MANNEQUIN).toContain("adulte");
   });
 
-  it("seulement les vêtements d'adulte, hors lingerie et maillots de bain", () => {
+  it("les vêtements, hors lingerie, pyjamas et maillots de bain", () => {
     expect(sansMannequin("h.vet.jeans")).toBeNull();
     expect(sansMannequin("h.vet.sport.maillots")).toBeNull();
-    for (const k of [null, "e.garcons", "e.filles.sous_vetements", "f.vet.lingerie.culottes", "f.vet.maillots", "h.vet.maillots", "h.vet.sous_vetements", "h.vet.pyjamas"]) expect(sansMannequin(k), String(k)).not.toBeNull();
+    for (const k of ["e.garcons.pantalons_et_shorts.jeans", "e.filles.vetements_d_exterieur.vestes.doudounes", "e.filles.pantalons_et_shorts"]) expect(sansMannequin(k), k).toBeNull();
+    expect(texteMannequin("P", { ...jean, categoryKey: "e.garcons.pantalons_et_shorts.jeans" })).toContain("- Genre / catégorie : enfant homme");
+    for (const k of [null, "e.garcons", "e.filles.sous_vetements", "e.filles.equipements_de_natation", "e.garcons.pyjamas", "e.filles.pantalons_et_shorts.leggings", "e.garcons.bebe_garcons", "f.vet.lingerie.culottes", "f.vet.maillots", "h.vet.maillots", "h.vet.sous_vetements", "h.vet.pyjamas"]) expect(sansMannequin(k), String(k)).not.toBeNull();
   });
 
   it("trouve l'avant et l'arrière, jamais une étiquette ni une photo portée", () => {
