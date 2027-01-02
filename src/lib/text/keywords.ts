@@ -181,8 +181,8 @@ const SYNONYMS: Record<string, Partial<Record<0 | 1 | 2 | 3 | 4 | 5, string[]>>>
 
 const SECOND_HAND: Langs = ["seconde main", "second hand", "gebraucht", "segunda mano", "seconda mano", "segunda mão"];
 
-/** Rayon de la catégorie, écrit après la taille : « homme », « femme », « fille »… Null hors vêtements. */
-export function audienceOf(categoryKey: string | null | undefined): string | null {
+/** Rayon de la catégorie : « homme », « femme », « fille »… Null hors vêtements. */
+function audienceOf(categoryKey: string | null | undefined): string | null {
   if (!categoryKey) return null;
   if (categoryKey.startsWith("h.")) return "homme";
   if (categoryKey.startsWith("f.")) return "femme";

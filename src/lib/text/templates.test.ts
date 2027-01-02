@@ -38,7 +38,7 @@ describe("modèles par défaut (formulation de l'utilisateur)", () => {
     conditionLabel: "Très bon état",
   };
 
-  it("un jean complet : avantage, état, mesures, envoi, mots-clés en six langues", () => {
+  it("un jean complet : présentation, état, mesures, envoi, mots-clés en six langues", () => {
     const text = renderTemplate(
       DEFAULT_DESCRIPTION_TEMPLATE,
       itemTemplateValues({
@@ -54,19 +54,18 @@ describe("modèles par défaut (formulation de l'utilisateur)", () => {
     );
     expect(text).toBe(
       [
-        "🎁 Réduction pour les abonnés et pour les lots",
-        "",
         "Jean coupe droite, cinq poches.",
+        "⚠ À noter : petite tache au genou. Regarde bien les photos.",
         "",
-        "➡️ État : Très bon état, lavé avant envoi",
-        "⚠️ À noter : petite tache au genou (voir les photos)",
-        "",
-        "📏 Taille : W30/L34 - 40FR (homme)",
-        "Largeur à la taille à plat → 40,5 cm",
-        "Longueur totale → 111 cm",
-        "Largeur cheville → 20,5 cm",
+        "➡ État : Très bon état, lavé avant envoi",
+        "📏 Taille : W30/L34 - 40FR",
+        "- Tour de taille : 40,5 cm",
+        "- Longueur : 111 cm",
+        "- Bas de jambe : 20,5 cm",
         "",
         "📦 Envoi rapide et soigné",
+        "Prix négociable raisonnablement.",
+        "🎁 Réduction si tu t’abonnes à ma boutique ou si tu prends un lot de plusieurs articles.",
         "",
         "────────────────",
         "",
@@ -89,7 +88,7 @@ describe("modèles par défaut (formulation de l'utilisateur)", () => {
 
   it("sans état, taille ni type connu, les lignes restent correctes", () => {
     const text = renderTemplate(DEFAULT_DESCRIPTION_TEMPLATE, itemTemplateValues({ title: "Objet" }));
-    expect(text).toBe("🎁 Réduction pour les abonnés et pour les lots\n\n➡️ État : lavé avant envoi\n\n📦 Envoi rapide et soigné");
+    expect(text).toBe("➡ État : lavé avant envoi\n\n📦 Envoi rapide et soigné\nPrix négociable raisonnablement.\n🎁 Réduction si tu t’abonnes à ma boutique ou si tu prends un lot de plusieurs articles.");
   });
 
   it("remplace les anciens modèles enregistrés à l'inscription", () => {

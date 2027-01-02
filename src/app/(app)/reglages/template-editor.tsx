@@ -29,7 +29,7 @@ export function TemplateEditor({ title, description }: { title: string; descript
   const [t, setT] = useState(title);
   const [d, setD] = useState(description);
   const [withMeasures, setWithMeasures] = useState(true);
-  const values = withMeasures ? EXAMPLE : { ...EXAMPLE, mesures: null, mesures_annonce: null };
+  const values = withMeasures ? EXAMPLE : { ...EXAMPLE, mesures: null };
 
   return (
     <form action={action} className="flex flex-col gap-4">
