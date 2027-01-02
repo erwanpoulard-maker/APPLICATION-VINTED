@@ -30,7 +30,7 @@ export function Atelier({ articles, prompt, page }: { articles: ArticleMannequin
 
   const possibles = articles.filter((a) => !a.refus);
   /** Déjà une image, ou un seul côté du vêtement : seulement si c'est demandé. */
-  const aDemander = (a: ArticleMannequin) => !!a.apercu || a.dansAnnonce || !(a.avant && a.arriere);
+  const aDemander = (a: ArticleMannequin) => a.apercus.length > 0 || a.dansAnnonce || !(a.avant && a.arriere);
   const coche = (a: ArticleMannequin) => (aDemander(a) ? refaire.has(a.id) : !ecartes.has(a.id));
   const partants = possibles.filter((a) => coche(a) && photosDe(a).length);
   const basculer = (a: ArticleMannequin) => {
@@ -93,9 +93,9 @@ function Ligne({ a, coche, basculer, choix, toucher }: { a: ArticleMannequin; co
   const [erreur, setErreur] = useState<string | null>(null);
   const encadrees = [choix.avant, choix.arriere].filter((id): id is string => !!id);
   const jeterPlat = () => start(async () => setErreur((await jeterEnsemble(a.id, encadrees)).error ?? null));
-  const faire = (geste: (id: string) => Promise<{ error?: string }>, mot: string) =>
+  const faire = (apercuId: string, geste: (id: string, apercuId: string) => Promise<{ error?: string }>, mot: string) =>
     start(async () => {
-      const r = await geste(a.id).catch(() => ({ error: "Connexion perdue, réessayez." }));
+      const r = await geste(a.id, apercuId).catch(() => ({ error: "Connexion perdue, réessayez." }));
       setErreur(r.error ?? null);
       if (!r.error) dire(mot);
     });
@@ -146,23 +146,25 @@ function Ligne({ a, coche, basculer, choix, toucher }: { a: ArticleMannequin; co
         {(!a.refus || !a.photos.length) && !(choix.avant && choix.arriere) ? <AddPhotosButton itemId={a.id} onDone={() => router.refresh()} /> : null}
       </div>
 
-      {a.apercu ? (
-        <div className="grid content-start gap-3 sm:grid-cols-[200px_minmax(0,1fr)] sm:gap-5">
-          {a.apercu.url ? (
-            <a href={a.apercu.url} target="_blank" rel="noreferrer" className="block w-full max-w-[200px]">
-              {/* eslint-disable-next-line @next/next/no-img-element -- lien signé temporaire */}
-              <img src={a.apercu.url} alt={`Image mannequin créée par IA de ${a.titre}`} className="w-full bg-placeholder" />
-            </a>
-          ) : null}
-          <div className="grid content-start gap-3">
-            {a.apercu.differences === null ? (
-              <p className="ds-averifier">Vendia n’a pas pu contrôler cette image. Comparez-la avec vos photos.</p>
-            ) : a.apercu.differences.length ? (
-              <div className="ds-averifier">
-                <b>À vérifier, le vêtement semble différent :</b>
-                <ul className="m-0 list-disc pl-5">
-                  {a.apercu.differences.map((d) => (
-                    <li key={d}>{d}</li>
+      {a.apercus.length ? (
+        <div className="grid content-start gap-6">
+          {a.apercus.map((x) => (
+            <div key={x.id} className="grid content-start gap-3 sm:grid-cols-[200px_minmax(0,1fr)] sm:gap-5">
+              {x.url ? (
+                <a href={x.url} target="_blank" rel="noreferrer" className="block w-full max-w-[200px]">
+                  {/* eslint-disable-next-line @next/next/no-img-element -- lien signé temporaire */}
+                  <img src={x.url} alt={`Image mannequin créée par IA de ${a.titre}`} className="w-full bg-placeholder" />
+                </a>
+              ) : null}
+              <div className="grid content-start gap-3">
+                {x.differences === null ? (
+                  <p className="ds-averifier">Vendia n’a pas pu contrôler cette image. Comparez-la avec vos photos.</p>
+                ) : x.differences.length ? (
+                  <div className="ds-averifier">
+                    <b>À vérifier, le vêtement semble différent :</b>
+                    <ul className="m-0 list-disc pl-5">
+                      {x.differences.map((d) => (
+                        <li key={d}>{d}</li>
                   ))}
                 </ul>
               </div>
@@ -170,19 +172,21 @@ function Ligne({ a, coche, basculer, choix, toucher }: { a: ArticleMannequin; co
               <p className="ds-note">Vendia ne voit pas de différence. Comparez vous-même avant d’ajouter.</p>
             )}
             <div className="ds-boutons">
-              <Button variant="primary" disabled={enCours} onClick={() => faire(ajouter, "Ajoutée à la fin des photos de l’article.")}>
+              <Button variant="primary" disabled={enCours} onClick={() => faire(x.id, ajouter, "Ajoutée à la fin des photos de l’article.")}>
                 Ajouter à l’annonce
               </Button>
-              <button type="button" className="rv-lien" disabled={enCours} onClick={() => faire(jeter, "Image jetée.")}>
+              <button type="button" className="rv-lien" disabled={enCours} onClick={() => faire(x.id, jeter, "Image jetée.")}>
                 Jeter
               </button>
             </div>
-            <p className="ds-note">Pour la refaire, cochez l’article.</p>
           </div>
+        </div>
+          ))}
+          <p className="ds-note">Pour refaire, cochez l’article.</p>
         </div>
       ) : a.dansAnnonce ? (
         <div className="grid content-start justify-items-start gap-3">
-          <p className="ds-note">Sa photo mannequin est dans l’annonce, en dernier. Cochez l’article pour en refaire une.</p>
+          <p className="ds-note">La photo mannequin est dans l’annonce, après les vraies. Cochez l’article pour en refaire une.</p>
           {encadrees.length ? (
             <>
               <Button disabled={enCours} onClick={jeterPlat}>

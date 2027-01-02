@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { avantArriere, lireApercu, PROMPT_MANNEQUIN, sansMannequin, texteMannequin } from "./mannequin";
+import { avantArriere, lireApercus, PROMPT_MANNEQUIN, sansMannequin, texteMannequin } from "./mannequin";
 import { isMannequin, retouchState } from "./retouch";
 
 const jean = { categoryKey: "h.vet.jeans", marque: "Levi's", taille: "W33 - 42FR", couleur: "Bleu", mesures: [{ label: "Tour de taille", cm: 41.5 }, { label: "Entrejambe", cm: 80 }] };
@@ -9,7 +9,7 @@ describe("photo mannequin", () => {
   it("garde le prompt mot pour mot, puis ajoute la taille et les mesures", () => {
     const t = texteMannequin("Mon  prompt.\n", jean);
     expect(t.startsWith("Mon  prompt.\n\nCe vêtement")).toBe(true);
-    for (const l of ["- Marque : Levi's", "- Taille : W33 - 42FR", "- Tour de taille : 41,5 cm", "- Entrejambe : 80 cm", "homme"]) expect(t).toContain(l);
+    for (const l of ["- Marque : Levi's", "- Taille : W33 - 42FR", "- Tour de taille : 41,5 cm", "- Entrejambe : 80 cm", "homme adulte", "jamais un enfant ni un ado"]) expect(t).toContain(l);
     expect(PROMPT_MANNEQUIN).toContain("adulte");
   });
 
@@ -33,7 +33,7 @@ describe("photo mannequin", () => {
   it("pantalon long : un petit entrejambe est une hauteur, pas une longueur de jambe", () => {
     const mesures = [{ label: "Longueur", cm: 102 }, { label: "Entrejambe", cm: 24 }];
     const t = texteMannequin("P", { ...jean, mesures });
-    expect(t).toContain("- Hauteur de la ceinture à l'entrejambe : 24 cm\n- Longueur intérieure de la jambe, environ : 78 cm");
+    expect(t).toContain("- Entrejambe / fourche (de la ceinture à l'entrejambe) : 24 cm\n- Longueur intérieure de la jambe, environ : 78 cm");
     expect(texteMannequin("P", { ...jean, mesures: [{ label: "Longueur", cm: 45 }, { label: "Entrejambe", cm: 15 }] })).toContain("- Entrejambe : 15 cm");
   });
 
@@ -43,8 +43,9 @@ describe("photo mannequin", () => {
   });
 
   it("relit l'aperçu sans croire à sa forme", () => {
-    expect(lireApercu({ id: "x" })).toBeNull();
-    expect(lireApercu({ id: "x", path: "p", thumb: "t", differences: ["poche", 3] })).toEqual({ id: "x", path: "p", thumb: "t", at: "", differences: ["poche"] });
-    expect(lireApercu({ id: "x", path: "p", thumb: "t" })!.differences).toBeNull();
+    const a = { id: "x", path: "p", thumb: "t" };
+    expect([lireApercus(null), lireApercus({ id: "x" }), lireApercus([3, { id: "x" }])]).toEqual([[], [], []]);
+    expect(lireApercus({ ...a, differences: ["poche", 3] })).toEqual([{ ...a, at: "", differences: ["poche"] }]);
+    expect(lireApercus([a, { ...a, id: "y" }, { ...a, id: "z" }]).map((x) => [x.id, x.differences])).toEqual([["x", null], ["y", null]]);
   });
 });

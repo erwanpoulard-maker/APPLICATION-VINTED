@@ -2,7 +2,7 @@ import "server-only";
 
 import { createHash, randomUUID } from "node:crypto";
 import { compareMannequin } from "@/lib/photos/gemini";
-import { avantArriere, lireApercu, photosUtiles, PROMPT_MANNEQUIN, sansMannequin, type Apercu, type FicheMannequin } from "@/lib/photos/mannequin";
+import { avantArriere, lireApercus, photosUtiles, PROMPT_MANNEQUIN, sansMannequin, type Apercu, type FicheMannequin } from "@/lib/photos/mannequin";
 import { isMannequin } from "@/lib/photos/retouch";
 import { createClient, getCurrentAccountId } from "@/lib/supabase/server";
 import type { Json } from "@/lib/supabase/database.types";
@@ -35,7 +35,7 @@ export interface ArticleMannequin extends FicheMannequin {
   avant: string | null;
   arriere: string | null;
   /** `differences` : voir Apercu. */
-  apercu: { url: string | null; differences: string[] | null } | null;
+  apercus: { id: string; url: string | null; differences: string[] | null }[];
   /** Une image mannequin est déjà parmi les photos de l'article. */
   dansAnnonce: boolean;
 }
@@ -57,13 +57,12 @@ export async function listerMannequin(codes: string[]): Promise<{ articles: Arti
   const { data: photos } = ids.length
     ? await c.supabase.from("photos").select("id, item_id, view, retouch, thumb_path, display_path").in("item_id", ids).neq("state", "corbeille").order("sort_order").limit(1000)
     : { data: [] };
-  const apercus = new Map((items ?? []).map((i) => [i.id, lireApercu(i.mannequin)]));
-  const signed = await signPhotoPaths(c.supabase, [...(photos ?? []).map((p) => p.thumb_path), ...[...apercus.values()].map((a) => a?.path ?? null)]);
+  const apercus = new Map((items ?? []).map((i) => [i.id, lireApercus(i.mannequin)]));
+  const signed = await signPhotoPaths(c.supabase, [...(photos ?? []).map((p) => p.thumb_path), ...[...apercus.values()].flat().map((a) => a.path)]);
 
   const articles = (items ?? []).map((i): ArticleMannequin => {
     const siennes = (photos ?? []).filter((p) => p.item_id === i.id);
     const vraies = photosUtiles(siennes.filter((p) => !isMannequin(p.retouch) && p.display_path));
-    const a = apercus.get(i.id) ?? null;
     const categoryKey = i.categories?.key ?? null;
     return {
       id: i.id,
@@ -80,7 +79,7 @@ export async function listerMannequin(codes: string[]): Promise<{ articles: Arti
       refus: sansMannequin(categoryKey) ?? (vraies.length ? null : "Ajoutez d’abord ses photos."),
       photos: vraies.slice(0, 8).map((p) => ({ id: p.id, url: signed.get(p.thumb_path) ?? null })),
       ...avantArriere(vraies.slice(0, 8)),
-      apercu: a ? { url: signed.get(a.path) ?? null, differences: a.differences } : null,
+      apercus: (apercus.get(i.id) ?? []).map((a) => ({ id: a.id, url: signed.get(a.path) ?? null, differences: a.differences })),
       dansAnnonce: siennes.some((p) => isMannequin(p.retouch)),
     };
   });
@@ -89,8 +88,8 @@ export async function listerMannequin(codes: string[]): Promise<{ articles: Arti
 
 const fichiers = (a: Apercu) => [a.path, a.thumb];
 
-/** Une image vient d'être rendue par Gemini : contrôlée, puis gardée en aperçu à la place du précédent. */
-export async function rangerMannequin({ supabase, accountId }: Contexte, itemId: string, photoIds: string[], image: Buffer, vignette: Buffer) {
+/** Les images rendues par Gemini (la face, puis le dos) : contrôlées, puis gardées en aperçu à la place des précédentes. */
+export async function rangerMannequin({ supabase, accountId }: Contexte, itemId: string, photoIds: string[], images: { image: Buffer; vignette: Buffer }[]) {
   const { data: item, error: lecture } = await supabase.from("items").select("id, mannequin, categories(key)").eq("id", itemId).is("deleted_at", null).maybeSingle();
   if (lecture) return { error: MANNEQUIN_NOT_READY };
   if (!item) return { error: "Article introuvable." };
@@ -107,31 +106,43 @@ export async function rangerMannequin({ supabase, accountId }: Contexte, itemId:
       }),
     )
   ).flat();
-  // Un contrôle qui n'aboutit pas ne fait pas perdre l'image : la page dit alors de comparer soi-même.
-  const differences = vraies.length
-    ? await compareMannequin(vraies, { mimeType: "image/jpeg", base64: image.toString("base64") }).catch((e) => {
-        console.error("contrôle mannequin:", e);
-        return null;
-      })
-    : null;
-
-  const id = randomUUID();
-  const apercu: Apercu = { id, path: `${accountId}/${id}/display.jpg`, thumb: `${accountId}/${id}/thumb.jpg`, at: new Date().toISOString(), differences: differences?.slice(0, 5) ?? null };
-  for (const [path, b] of [[apercu.path, image], [apercu.thumb, vignette]] as const) {
-    const { error } = await depot.upload(path, b, { contentType: "image/jpeg" });
-    if (error) return { error: "Image non enregistrée, réessayez." };
-  }
-  const { error } = await supabase.from("items").update({ mannequin: apercu as unknown as Json }).eq("id", itemId);
-  const avant = lireApercu(item.mannequin);
-  const enTrop = error ? fichiers(apercu) : avant ? fichiers(avant) : [];
+  const at = new Date().toISOString();
+  const apercus = await Promise.all(
+    images.map(async ({ image }): Promise<Apercu> => {
+      // Un contrôle qui n'aboutit pas ne fait pas perdre l'image : la page dit alors de comparer soi-même.
+      const differences = vraies.length
+        ? await compareMannequin(vraies, { mimeType: "image/jpeg", base64: image.toString("base64") }).catch((e) => {
+            console.error("contrôle mannequin:", e);
+            return null;
+          })
+        : null;
+      const id = randomUUID();
+      return { id, path: `${accountId}/${id}/display.jpg`, thumb: `${accountId}/${id}/thumb.jpg`, at, differences: differences?.slice(0, 5) ?? null };
+    }),
+  );
+  const envois = await Promise.all(
+    apercus.flatMap((a, k) => [
+      depot.upload(a.path, images[k].image, { contentType: "image/jpeg" }),
+      depot.upload(a.thumb, images[k].vignette, { contentType: "image/jpeg" }),
+    ]),
+  );
+  const rate = envois.some((e) => e.error) || !!(await supabase.from("items").update({ mannequin: apercus as unknown as Json }).eq("id", itemId)).error;
+  const enTrop = (rate ? apercus : lireApercus(item.mannequin)).flatMap(fichiers);
   if (enTrop.length) await depot.remove(enTrop);
-  return error ? { error: "Image non enregistrée, réessayez." } : { ok: true };
+  return rate ? { error: "Image non enregistrée, réessayez." } : { ok: true };
 }
 
-/** L'aperçu entre dans les photos de l'article, tout à la fin, marqué « image IA ». Une seule par article. */
-export async function ajouterMannequin({ supabase, accountId }: Contexte, itemId: string): Promise<{ error?: string }> {
+/** Ce qui reste à choisir, une fois cette image ajoutée ou jetée. */
+const reste = (apercus: Apercu[], id: string) => {
+  const autres = apercus.filter((a) => a.id !== id);
+  return autres.length ? (autres as unknown as Json) : null;
+};
+
+/** L'aperçu entre dans les photos de l'article, tout à la fin, marqué « image IA ». La face et le dos créés ensemble restent ensemble. */
+export async function ajouterMannequin({ supabase, accountId }: Contexte, itemId: string, apercuId: string): Promise<{ error?: string }> {
   const { data: item } = await supabase.from("items").select("mannequin").eq("id", itemId).is("deleted_at", null).maybeSingle();
-  const a = lireApercu(item?.mannequin);
+  const apercus = lireApercus(item?.mannequin);
+  const a = apercus.find((x) => x.id === apercuId);
   if (!a) return { error: "Cette image n’est plus là, rechargez la page." };
   const { data: photos } = await supabase.from("photos").select("id, retouch, sort_order").eq("item_id", itemId).neq("state", "corbeille");
   if (!(photos ?? []).some((p) => !isMannequin(p.retouch))) return { error: "Ajoutez d’abord vos vraies photos." };
@@ -156,19 +167,20 @@ export async function ajouterMannequin({ supabase, accountId }: Contexte, itemId
     retouch: { mannequin: true, at: a.at },
   });
   if (error) return { error: "Photo non ajoutée, réessayez." };
-  await supabase.from("items").update({ mannequin: null }).eq("id", itemId);
-  // La précédente image IA laisse sa place.
-  const anciennes = (photos ?? []).filter((p) => isMannequin(p.retouch)).map((p) => p.id);
+  await supabase.from("items").update({ mannequin: reste(apercus, a.id) }).eq("id", itemId);
+  // Les images IA d'un essai précédent laissent leur place.
+  const anciennes = (photos ?? []).filter((p) => isMannequin(p.retouch) && (p.retouch as { at?: unknown }).at !== a.at).map((p) => p.id);
   if (anciennes.length)
     await supabase.from("photos").update({ item_id: null, state: "corbeille", sort_order: null, trashed_at: new Date().toISOString(), trash_reason: "remplacée par une nouvelle image IA" }).in("id", anciennes);
   return {};
 }
 
-export async function jeterMannequin({ supabase }: Contexte, itemId: string): Promise<{ error?: string }> {
+export async function jeterMannequin({ supabase }: Contexte, itemId: string, apercuId: string): Promise<{ error?: string }> {
   const { data: item } = await supabase.from("items").select("mannequin").eq("id", itemId).maybeSingle();
-  const a = lireApercu(item?.mannequin);
+  const apercus = lireApercus(item?.mannequin);
+  const a = apercus.find((x) => x.id === apercuId);
   if (!a) return {};
-  const { error } = await supabase.from("items").update({ mannequin: null }).eq("id", itemId);
+  const { error } = await supabase.from("items").update({ mannequin: reste(apercus, a.id) }).eq("id", itemId);
   if (error) return { error: "Image non jetée, réessayez." };
   await supabase.storage.from("photos").remove(fichiers(a));
   return {};

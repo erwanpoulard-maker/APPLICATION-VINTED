@@ -28,8 +28,18 @@
     [...document.querySelectorAll("button")].find((b) => /^(envoyer un message|send message)$/i.test(b.getAttribute("aria-label") || "") && !b.disabled && b.getAttribute("aria-disabled") !== "true");
   const question = () => document.querySelector("user-query");
   const signedOut = () => !!document.querySelector('a[href*="ServiceLogin"]');
-  const answered = () => document.querySelector("model-response message-actions button");
-  const picture = () => [...document.querySelectorAll("model-response img")].find((i) => i.complete && Math.min(i.naturalWidth, i.naturalHeight) >= 256);
+  /** La réponse à la dernière demande est finie. */
+  const answered = () => {
+    const replies = document.querySelectorAll("model-response");
+    return replies.length >= document.querySelectorAll("user-query").length && !!replies[replies.length - 1]?.querySelector("message-actions button");
+  };
+  /** Les images créées, dans l'ordre : la face, puis le dos pour une photo mannequin. */
+  const pictures = () => {
+    const seen = new Set();
+    return [...document.querySelectorAll("model-response img")].filter((i) => i.complete && Math.min(i.naturalWidth, i.naturalHeight) >= 256 && !seen.has(i.src) && seen.add(i.src));
+  };
+  const picture = () => pictures()[0];
+  const SUITE = "Crée maintenant la deuxième photo : la vue de dos du même mannequin, avec le même vêtement et dans le même décor. Montre l'arrière exact du vêtement.";
 
   const TELL = {
     connexion: ["Connectez-vous à Gemini", "Connectez-vous dans cet onglet, puis cliquez sur « Réessayer »."],
@@ -63,7 +73,8 @@
     box.dispatchEvent(new ClipboardEvent("paste", { clipboardData: data, bubbles: true, cancelable: true }));
   }
 
-  const letters = (t) => t.replace(/\s+/g, "");
+  /** Le texte sans ses espaces ni ses débuts de liste (« - », « 1. ») : Gemini en fait de vraies listes, sans rien perdre du reste. */
+  const letters = (t) => t.replace(/^[ \t]*([-*+•]|\d+[.)])[ \t]+/gm, "").replace(/\s+/g, "");
   const written = (prompt) => !!composer() && letters(composer().innerText) === letters(prompt);
 
   /** Pose le prompt et vérifie qu'il est bien là, entier : juste après la photo, Gemini efface parfois le premier essai. */
@@ -83,6 +94,20 @@
       if (written(prompt)) return true;
     }
     return false;
+  }
+
+  /** Gemini ne rend parfois que la face : Vendia lui demande le dos une fois, dans la même discussion. Sans réponse, la face suffit. */
+  async function backView() {
+    await until(() => pictures().length > 1 || answered(), 180_000);
+    if (await until(() => pictures().length > 1, 6_000)) return;
+    const asked = document.querySelectorAll("user-query").length;
+    if (stopped || !(await write(SUITE))) return;
+    const button = await until(() => written(SUITE) && sendButton(), 10_000);
+    if (!button) return;
+    button.click();
+    if (!(await until(() => document.querySelectorAll("user-query").length > asked, 8_000))) return;
+    await until(() => pictures().length > 1 || answered(), 240_000);
+    await until(() => pictures().length > 1, 6_000);
   }
 
   async function run() {
@@ -143,9 +168,15 @@
       // La réponse est là : l'image peut arriver un instant après le texte.
       const created = await until(picture, 6_000);
       if (created) {
+        if (photos.length > 1) {
+          show("La face est prête, Gemini crée le dos…", 0.7);
+          await backView();
+        }
+        if (stopped) return;
         await wait(1200);
-        const shot = picture() || created;
-        const r = await ask({ type: "gemini-image", i, image: canvasOf(shot, shot.naturalWidth, shot.naturalHeight).toDataURL("image/jpeg", 0.92) });
+        const jpeg = (shot) => shot && canvasOf(shot, shot.naturalWidth, shot.naturalHeight).toDataURL("image/jpeg", 0.92);
+        const [face = created, dos] = pictures();
+        const r = await ask({ type: "gemini-image", i, image: jpeg(face), dos: photos.length > 1 ? jpeg(dos) : undefined });
         envoi = r && r.range ? r.envoi : await trouble("vendia");
       } else envoi = await trouble("sans_image");
     } else envoi = await trouble("lent");

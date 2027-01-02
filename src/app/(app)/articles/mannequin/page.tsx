@@ -10,7 +10,7 @@ export const metadata = { title: "Photos mannequin" };
 export default function MannequinPage({ searchParams }: PageProps<"/articles/mannequin">) {
   return (
     <>
-      <PageHeader title="Photos mannequin" description="Votre Gemini crée une photo portée à partir de l’avant, de l’arrière et des mesures. Vous comparez, puis vous choisissez." />
+      <PageHeader title="Photos mannequin" description="Votre Gemini crée deux photos portées, de face et de dos, à partir de l’avant, de l’arrière et des mesures. Vous comparez, puis vous choisissez." />
       <Suspense fallback={<Skeleton className="h-96" />}>
         <Articles searchParams={searchParams} />
       </Suspense>

@@ -65,14 +65,22 @@ async function fond({ supabase }: Contexte, id: string, image: Buffer, vignette:
 
 export async function POST(request: Request) {
   return handle(async () => {
-    const { id: brut, source, image, vignette, photos } = await corps(request);
+    const { id: brut, source, image, vignette, dos, photos } = await corps(request);
     const id = idDe(brut);
     const jpeg = jpegDe(image);
     const c = await sourcingContext();
     if (!id || !c) return { error: "Objet inconnu." };
     if (!jpeg) return { error: "Image illisible ou trop lourde." };
     try {
-      if (source === "mannequin") return await rangerMannequin(c, id, (Array.isArray(photos) ? photos : []).flatMap((p) => idDe(p) ?? []), jpeg, jpegDe(vignette) ?? jpeg);
+      if (source === "mannequin") {
+        // La face, puis le dos quand Gemini a rendu les deux.
+        const d = dos && typeof dos === "object" ? (dos as { image?: unknown; vignette?: unknown }) : {};
+        const images = [[image, vignette], [d.image, d.vignette]].flatMap(([i, v]) => {
+          const grande = jpegDe(i);
+          return grande ? [{ image: grande, vignette: jpegDe(v) ?? grande }] : [];
+        });
+        return await rangerMannequin(c, id, (Array.isArray(photos) ? photos : []).flatMap((p) => idDe(p) ?? []), images);
+      }
       return source === "photo" ? await fond(c, id, jpeg, jpegDe(vignette)) : await apercu(c, id, jpeg);
     } catch (error) {
       if (error instanceof GeminiError) return { error: error.message };
