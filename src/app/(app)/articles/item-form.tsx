@@ -147,8 +147,10 @@ export function ItemForm({
       renderTemplate(
         descriptionTemplate,
         itemTemplateValues({
+          numero: get("numero"),
           title: get("title"),
           type: cat?.labels.at(-1),
+          categoryKey: get("category_key"),
           brand: get("brand"),
           color: get("color"),
           size: get("size"),

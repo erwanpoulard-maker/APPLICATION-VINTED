@@ -12,6 +12,7 @@ const EXAMPLE = itemTemplateValues({
   numero: "1.4",
   title: "Jean Levi's 501 coupe droite bleu brut",
   type: "Jeans coupe droite",
+  categoryKey: "h.vet.jeans.jeans_coupe_droite",
   brand: "Levi's",
   color: "Bleu",
   size: "W33/L34 - 42FR",

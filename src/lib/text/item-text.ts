@@ -23,6 +23,7 @@ export function listingTexts(data: ItemData, templates: { titre: string; descrip
     numero: item.numero,
     title: item.title,
     type: item.categories?.name ?? null,
+    categoryKey: item.categories?.key,
     defects,
     brand: item.brands?.name,
     color: item.color,

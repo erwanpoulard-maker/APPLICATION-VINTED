@@ -1,4 +1,6 @@
 import { stripFiller } from "./filler";
+import { completeTitle, keywordsFor } from "./keywords";
+
 /**
  * Titres et descriptions générés par règles, sans IA.
  *
@@ -49,6 +51,8 @@ export interface ItemForText {
   /** Titre court de la fiche (« T-shirt Bisbee vert »). */
   title?: string | null;
   type?: string | null;
+  /** Clé de catégorie (« h.vet.jeans… ») : sert aux mots-clés. */
+  categoryKey?: string | null;
   brand?: string | null;
   color?: string | null;
   size?: string | null;
@@ -64,6 +68,7 @@ export function itemTemplateValues(item: ItemForText): TemplateValues {
   const fmt = new Intl.NumberFormat("fr-FR", { maximumFractionDigits: 1 });
   return {
     titre: item.title,
+    titre_complet: completeTitle(item),
     numero: item.numero,
     type: item.type,
     marque: item.brand,
@@ -76,12 +81,14 @@ export function itemTemplateValues(item: ItemForText): TemplateValues {
     presentation: stripFiller(item.presentation),
     defauts: item.defects?.length ? item.defects.join(", ") : null,
     mesures: item.measures?.length ? item.measures.map((m) => `- ${m.label} : ${fmt.format(m.valueCm)} cm`).join("\n") : null,
+    mots_cles: keywordsFor(item),
   };
 }
 
 /** Champs utilisables dans les modèles, affichés dans les réglages. */
 export const TEMPLATE_FIELDS: { key: string; label: string }[] = [
   { key: "titre", label: "titre court de la fiche (« T-shirt Bisbee vert »)" },
+  { key: "titre_complet", label: "titre court, avec la marque et la couleur ajoutées si elles manquent" },
   { key: "numero", label: "votre numéro d’article (« 1.15 »), vide s’il n’en a pas" },
   { key: "type", label: "catégorie (« T-shirts »)" },
   { key: "marque", label: "marque" },
@@ -93,15 +100,16 @@ export const TEMPLATE_FIELDS: { key: string; label: string }[] = [
   { key: "etat", label: "état (« Très bon état »)" },
   { key: "defauts", label: "défauts, séparés par des virgules" },
   { key: "mesures", label: "mesures, une par ligne (vide si aucune mesure saisie)" },
+  { key: "mots_cles", label: "mots-clés en français, anglais, allemand, espagnol, italien et portugais" },
 ];
 
-/** Titre façon Vinted : « Pull col zippé Tommy Hilfiger gris anthracite – Taille XL ». */
-export const DEFAULT_TITLE_TEMPLATE = "{titre}{taille_courte? - Taille }{taille_courte}";
+/** Titre façon gros vendeur : « Jean Levi's 501 coupe droite bleu délavé - Taille W30/L34 - 40FR / #A12 ». */
+export const DEFAULT_TITLE_TEMPLATE = "{titre_complet}{taille_courte? - Taille }{taille_courte}{numero? / #}{numero}";
 
 /**
  * Description par défaut, dans le style de l'utilisateur : une phrase simple
- * sur le vêtement, les défauts dits franchement, puis état, taille et envoi.
- * Sobre, quelques émojis discrets. Modifiable dans les réglages.
+ * sur le vêtement, les défauts dits franchement, puis état, taille et envoi ;
+ * à la fin, les mots-clés en six langues. Modifiable dans les réglages.
  */
 export const DEFAULT_DESCRIPTION_TEMPLATE = `{presentation}{defauts?
 ⚠ À noter : }{defauts}{defauts?. Regarde bien les photos.}
@@ -113,10 +121,30 @@ Matière : }{matiere}{mesures?
 
 📦 Envoi rapide et soigné
 Prix négociable raisonnablement.
-🎁 Réduction si tu t’abonnes à ma boutique ou si tu prends un lot de plusieurs articles.`;
+🎁 Réduction si tu t’abonnes à ma boutique ou si tu prends un lot de plusieurs articles.{mots_cles?
+
+────────────────
+
+Mots-clés :
+
+}{mots_cles}`;
 
 /** Anciens modèles copiés dans les comptes à l'inscription : remplacés par les nouveaux. */
 const LEGACY_TEMPLATES = new Set([
+  // Titre par défaut du 10 décembre au 2 janvier (sans le numéro).
+  "{titre}{taille_courte? - Taille }{taille_courte}",
+  // Modèle par défaut du 11 décembre au 2 janvier (phrase d'abord, sans mots-clés).
+  `{presentation}{defauts?
+⚠ À noter : }{defauts}{defauts?. Regarde bien les photos.}
+
+➡ État : {etat}{etat?, }lavé avant envoi
+{taille?📏 Taille : }{taille}{matiere?
+Matière : }{matiere}{mesures?
+}{mesures}
+
+📦 Envoi rapide et soigné
+Prix négociable raisonnablement.
+🎁 Réduction si tu t’abonnes à ma boutique ou si tu prends un lot de plusieurs articles.`,
   // Modèle par défaut du 11 décembre au matin (« Regardez » au lieu de « Regarde »).
   `{presentation}{defauts?
 ⚠ À noter : }{defauts}{defauts?. Regardez bien les photos.}
