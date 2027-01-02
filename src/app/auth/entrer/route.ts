@@ -30,5 +30,10 @@ export async function POST(request: NextRequest) {
   else if (intent === "nouveau") result = await saveNewPassword(formData);
   else result = await signInWithPassword(formData);
 
+  // Bouton touché avant la fin du chargement : le navigateur envoie le formulaire lui-même et attend une page.
+  if (request.headers.get("accept")?.includes("text/html")) {
+    const path = result.done ? "/" : `/connexion?erreur=${result.reason ?? "panne"}`;
+    return NextResponse.redirect(new URL(path, origin), 303);
+  }
   return NextResponse.json(result, { headers: { "Cache-Control": "no-store" } });
 }
