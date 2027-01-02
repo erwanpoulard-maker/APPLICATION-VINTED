@@ -1,15 +1,16 @@
 "use client";
 
 import Link from "next/link";
-import { useActionState, useEffect, useState } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import { Button } from "@/components/ui/button";
 import { readLinkHash, type LinkContent } from "@/lib/auth/messages";
-import { saveNewPassword, type NewPasswordState } from "../actions";
+import { sendAuth } from "@/lib/auth/send";
 import { PasswordInput } from "../password-input";
 
 export function NewPasswordForm() {
   const [link, setLink] = useState<LinkContent | null>(null);
-  const [state, action, pending] = useActionState<NewPasswordState, FormData>(saveNewPassword, {});
+  const [state, setState] = useState<{ done?: boolean; error?: string }>({});
+  const [pending, setPending] = useState(false);
   const [password, setPassword] = useState("");
 
   useEffect(() => {
@@ -20,7 +21,15 @@ export function NewPasswordForm() {
     setLink((current) => current ?? content);
   }, []);
 
-  if (state.saved) {
+  async function save(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (pending || !link?.ok) return;
+    setPending(true);
+    setState(await sendAuth("nouveau", { password, access_token: link.accessToken, refresh_token: link.refreshToken }));
+    setPending(false);
+  }
+
+  if (state.done) {
     return (
       <div className="flex flex-col gap-4">
         <p role="status" className="m-0 text-base">
@@ -46,9 +55,7 @@ export function NewPasswordForm() {
     );
   }
   return (
-    <form action={action} className="flex flex-col gap-3">
-      <input type="hidden" name="access_token" value={link.accessToken} />
-      <input type="hidden" name="refresh_token" value={link.refreshToken} />
+    <form method="post" onSubmit={save} className="flex flex-col gap-3">
       {link.email ? (
         <label className="flex flex-col gap-1.5 text-base font-bold">
           Votre compte
