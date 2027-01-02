@@ -1,5 +1,5 @@
 import { stripFiller } from "./filler";
-import { audienceOf, keywordsFor } from "./keywords";
+import { audienceOf, completeTitle, keywordsFor } from "./keywords";
 
 /**
  * Titres et descriptions générés par règles, sans IA.
@@ -81,6 +81,7 @@ export function itemTemplateValues(item: ItemForText): TemplateValues {
   const rayon = audienceOf(item.categoryKey);
   return {
     titre: item.title,
+    titre_complet: completeTitle(item),
     numero: item.numero,
     type: item.type,
     marque: item.brand,
@@ -103,6 +104,7 @@ export function itemTemplateValues(item: ItemForText): TemplateValues {
 /** Champs utilisables dans les modèles, affichés dans les réglages. */
 export const TEMPLATE_FIELDS: { key: string; label: string }[] = [
   { key: "titre", label: "titre court de la fiche (« T-shirt Bisbee vert »)" },
+  { key: "titre_complet", label: "titre court, avec la marque et la couleur ajoutées si elles manquent" },
   { key: "numero", label: "votre numéro d’article (« 1.15 »), vide s’il n’en a pas" },
   { key: "type", label: "catégorie (« T-shirts »)" },
   { key: "marque", label: "marque" },
@@ -120,8 +122,8 @@ export const TEMPLATE_FIELDS: { key: string; label: string }[] = [
   { key: "mots_cles", label: "mots-clés en français, anglais, allemand, espagnol, italien et portugais" },
 ];
 
-/** Titre façon Vinted : « Pull col zippé Tommy Hilfiger gris anthracite – Taille XL ». */
-export const DEFAULT_TITLE_TEMPLATE = "{titre}{taille_courte? - Taille }{taille_courte}";
+/** Titre façon gros vendeur : « Jean Levi's 501 coupe droite bleu délavé - Taille W30/L34 - 40FR / #A12 ». */
+export const DEFAULT_TITLE_TEMPLATE = "{titre_complet}{taille_courte? - Taille }{taille_courte}{numero? / #}{numero}";
 
 /**
  * Description par défaut, calquée sur les annonces d'un gros vendeur du même
@@ -149,6 +151,8 @@ Mots-clés :
 
 /** Anciens modèles copiés dans les comptes à l'inscription : remplacés par les nouveaux. */
 const LEGACY_TEMPLATES = new Set([
+  // Titre par défaut du 10 décembre au 2 janvier (sans le numéro).
+  "{titre}{taille_courte? - Taille }{taille_courte}",
   // Modèle par défaut du 11 décembre au 2 janvier (phrase d'abord, sans mots-clés).
   `{presentation}{defauts?
 ⚠ À noter : }{defauts}{defauts?. Regarde bien les photos.}

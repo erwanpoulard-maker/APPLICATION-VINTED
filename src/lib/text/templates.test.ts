@@ -18,6 +18,15 @@ describe("modèles par défaut (formulation de l'utilisateur)", () => {
 
   it("titre façon Vinted avec la taille courte", () => {
     expect(renderTemplate(DEFAULT_TITLE_TEMPLATE, itemTemplateValues(base))).toBe("T-shirt Bisbee vert - Taille M");
+    expect(
+      renderTemplate(DEFAULT_TITLE_TEMPLATE, itemTemplateValues({ title: "Jean Levi’s 501 coupe droite bleu délavé", brand: "Levi's", color: "Bleu", size: "W30/L34 - 40FR", numero: "A12" })),
+    ).toBe("Jean Levi’s 501 coupe droite bleu délavé - Taille W30/L34 - 40FR / #A12");
+  });
+
+  it("complète un titre sans marque ni couleur, sans toucher aux mots écrits", () => {
+    expect(itemTemplateValues({ title: "Jean droit", brand: "Levi's", color: "Bleu" }).titre_complet).toBe("Jean droit Levi's bleu");
+    expect(itemTemplateValues({ title: "Jean Denizen brut", brand: "Denizen from Levi's", color: "Bleu" }).titre_complet).toBe("Jean Denizen brut bleu");
+    expect(itemTemplateValues({ title: "Pull jacquard rouge", brand: "Vintage Dressing", color: "Rouge" }).titre_complet).toBe("Pull jacquard rouge");
   });
 
   const jean = {
@@ -63,17 +72,17 @@ describe("modèles par défaut (formulation de l'utilisateur)", () => {
         "",
         "Mots-clés :",
         "",
-        "Jean, levi's, levis, levi's 501, 501, coupe droite, bleu délavé, homme, friperie, seconde main, W30 L34",
+        "Jean, levi's, levis, levi's 501, 501, coupe droite, droit, bleu délavé, homme, jeans, pantalon, denim, streetwear, casual, friperie, seconde main, W30 L34",
         "",
-        "Jeans, levi's 501, straight fit, washed blue, men, second hand",
+        "Jeans, levi's 501, straight fit, washed blue, men, denim, streetwear, casual, thrift, second hand",
         "",
-        "Jeans, gerade, blau verwaschen, herren, gebraucht",
+        "Jeans, gerade, blau verwaschen, herren, jeanshose, denim, gebraucht",
         "",
-        "Vaqueros, recto, azul desgastado, hombre, segunda mano",
+        "Vaqueros, recto, azul desgastado, hombre, pantalón vaquero, tejanos, segunda mano",
         "",
-        "Jeans, dritto, blu slavato, uomo, seconda mano",
+        "Jeans, dritto, blu slavato, uomo, pantaloni, denim, seconda mano",
         "",
-        "Calças de ganga, reto, azul desbotado, homem, segunda mão",
+        "Calças de ganga, reto, azul desbotado, homem, jeans, denim, segunda mão",
       ].join("\n"),
     );
   });

@@ -6,6 +6,7 @@ import { DEFAULT_DESCRIPTION_TEMPLATE, DEFAULT_TITLE_TEMPLATE, itemTemplateValue
 import { saveTemplates, type TemplateFormState } from "./actions";
 
 const EXAMPLE = itemTemplateValues({
+  numero: "A12",
   title: "T-shirt Bisbee vert",
   type: "T-shirts",
   categoryKey: "h.vet.hauts.t_shirts",
