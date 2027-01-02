@@ -1,5 +1,6 @@
 import { Suspense } from "react";
 import { LogoV } from "@/components/ui/icons";
+import { messageForReason } from "@/lib/auth/messages";
 import { isSupabaseConfigured } from "@/lib/supabase/env";
 import { LoginForm } from "./login-form";
 
@@ -9,7 +10,7 @@ type SearchParams = Promise<{ erreur?: string }>;
 
 async function LoginFormWithError({ searchParams }: { searchParams: SearchParams }) {
   const { erreur } = await searchParams;
-  return <LoginForm linkFailed={erreur === "lien"} />;
+  return <LoginForm linkFailed={erreur === "lien"} initialError={messageForReason(erreur)} />;
 }
 
 export default function LoginPage({ searchParams }: { searchParams: SearchParams }) {

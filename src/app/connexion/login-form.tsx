@@ -7,11 +7,11 @@ import { PasswordInput } from "./password-input";
 
 const INPUT = "h-12 border-2 bg-white px-3.5 text-base";
 
-export function LoginForm({ linkFailed = false }: { linkFailed?: boolean }) {
+export function LoginForm({ linkFailed = false, initialError }: { linkFailed?: boolean; initialError?: string }) {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [busy, setBusy] = useState<"connexion" | "email" | null>(null);
-  const [loginError, setLoginError] = useState<string>();
+  const [loginError, setLoginError] = useState(initialError);
   const [emailError, setEmailError] = useState<string>();
   const [sent, setSent] = useState(false);
 
@@ -41,7 +41,7 @@ export function LoginForm({ linkFailed = false }: { linkFailed?: boolean }) {
   }
 
   return (
-    <form method="post" onSubmit={login} className="flex flex-col gap-3">
+    <form method="post" action="/auth/entrer" onSubmit={login} className="flex flex-col gap-3">
       {linkFailed ? (
         <p className="m-0 border border-warn-line bg-warn-soft px-3 py-2 text-sm text-warn-ink">
           Ce lien n’est plus valable : il ne sert qu’une fois. Tapez votre adresse, puis « Choisir un nouveau mot de passe ».
