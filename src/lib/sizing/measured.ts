@@ -1,6 +1,6 @@
 import { matchSize, resolveCategory } from "@/lib/catalog/vinted";
 import { sizingForItem } from "./for-item";
-import { formatJeanSize, type SizeGuide } from "./jeans";
+import { formatJeanSize, jambeInterieure, type SizeGuide } from "./jeans";
 import { estimateTopSize, topIndex, TOP_CHART } from "./tops";
 
 /**
@@ -24,7 +24,7 @@ export interface MeasuredSize {
   precise: boolean;
   /** Mesures utiles qui manquent pour une taille sûre. */
   missing: string[];
-  /** À remplir tout seul dans la case Taille (sûre, et case vide). */
+  /** À remplir tout seul dans la case Taille : la case est vide, ou c'est un jean dont l'étiquette ne dit pas le L. */
   autoFill: boolean;
 }
 
@@ -68,20 +68,20 @@ export function measuredSize(
     const label = formatJeanSize(w, l, fr);
     const precise = w.length === 1 && !!measures.entrejambe && l != null && !s?.conflict;
     // Taille déjà saisie : on garde son W (étiquette) ; les mesures ne font qu'ajouter L et FR, si elles sont sûres.
-    const proposed = current ? (precise ? (s?.proposed ?? null) : null) : w.length ? label : null;
+    const proposed = current ? (precise ? (s?.proposed ?? null) : null) : s?.estimate.proche ? formatJeanSize([s.estimate.proche.w], s.estimate.l, s.estimate.proche.fr) : null;
     return {
       proposed,
       label,
       source: s?.otherBrandGuide
         ? `Barème ${s.otherBrandGuide} (pas encore de barème pour ${item.brand?.trim() || "cette marque"}) : W et L sont des pouces, communs à toutes les marques ; le FR est indicatif.`
-        : `Barème ${item.brand?.trim() || "jeans"} : ceinture à plat pour le W, entrejambe pour le L.`,
+        : `Barème ${item.brand?.trim() || "jeans"} : ceinture à plat pour le W, ${jambeInterieure(measures).fourche ? "longueur moins fourche" : "entrejambe"} pour le L.`,
       notes: [...notes, ...(s?.estimate.model ? [s.estimate.model.text] : [])],
       conflict: s?.conflict ?? null,
       kind: "jean",
       precise,
       missing,
-      // Jean : une taille d'étiquette garde son W et reçoit seulement L et FR sûrs.
-      autoFill: precise && !!proposed,
+      // Case vide : la taille la plus proche se met seule. Une taille d'étiquette garde son W et reçoit seulement L et FR sûrs.
+      autoFill: !!proposed && (precise || !current),
     };
   }
 
@@ -121,8 +121,15 @@ export function measuredSize(
     kind: "haut",
     precise,
     missing,
-    autoFill: precise && !current && !!value,
+    autoFill: !current && !!value,
   };
+}
+
+/** La taille écrite à la main ou lue sur l'étiquette ; null si elle venait déjà de ces mesures : elle les suit alors. */
+export function tailleEcrite(guides: SizeGuide[] | null, item: Parameters<typeof measuredSize>[1], mesures: Record<string, number | undefined>): string | null {
+  const taille = item.sizeLabel?.trim() || null;
+  const r = taille ? measuredSize(guides, { ...item, sizeLabel: null }, mesures) : null;
+  return r?.autoFill && r.proposed === taille ? null : taille;
 }
 
 function fmt(n: number) {

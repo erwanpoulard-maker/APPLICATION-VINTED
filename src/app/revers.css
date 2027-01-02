@@ -470,6 +470,9 @@ background:var(--rev,var(--color-pin));clip-path:polygon(calc(var(--f)) 0,calc(v
   .rv-mesures .rv-cm .rv-nu:focus { outline: 0; box-shadow: none; }
   .rv-mesures .rv-suivi { grid-column: 2; display: flex; align-items: center; justify-content: flex-end; gap: 18px; padding-bottom: 14px; font-size: 15px; }
   .rv-mesures .rv-suivi:not(:has(span:not(:empty))) { display: none; }
+  .rv-mesures.rv-seul, .rv-mesures.rv-seul > li { border: 0; min-height: 0; grid-template-columns: minmax(0, 1fr); }
+  .rv-mesures.rv-seul .rv-saisie, .rv-mesures.rv-seul .rv-suivi { grid-column: 1; padding-left: 0; }
+  .rv-mesures.rv-seul .rv-cases { grid-template-columns: minmax(0, 1fr); }
   @media (max-width: 767px) {
     .rv-mesures > li { grid-template-columns: minmax(0, 1fr); }
     .rv-mesures .rv-quoi { flex-direction: row; align-items: center; gap: 16px; margin-inline: calc(-1 * var(--gouttiere)); padding: 12px var(--gouttiere); }

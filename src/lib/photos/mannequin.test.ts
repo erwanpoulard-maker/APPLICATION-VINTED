@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { aRegarder, avantArriere, lireApercus, PROMPT_MANNEQUIN, sansMannequin, texteMannequin } from "./mannequin";
+import { aRegarder, avantArriere, lireApercus, lireDemande, PROMPT_MANNEQUIN, sansMannequin, texteMannequin } from "./mannequin";
 import { isMannequin, retouchState } from "./retouch";
 
 const jean = { categoryKey: "h.vet.jeans", marque: "Levi's", taille: "W33 - 42FR", couleur: "Bleu", mesures: [{ label: "Tour de taille", cm: 41.5 }, { label: "Entrejambe", cm: 80 }] };
@@ -53,5 +53,15 @@ describe("photo mannequin", () => {
     expect([lireApercus(null), lireApercus({ id: "x" }), lireApercus([3, { id: "x" }])]).toEqual([[], [], []]);
     expect(lireApercus({ ...a, differences: ["poche", 3] })).toEqual([{ ...a, at: "", differences: ["poche"] }]);
     expect(lireApercus([a, { ...a, id: "y" }, { ...a, id: "z" }]).map((x) => [x.id, x.differences])).toEqual([["x", null], ["y", null]]);
+  });
+});
+
+describe("demande du téléphone", () => {
+  const d = { demande: true, at: "x", photos: ["a", "b"], pris: null, rate: false };
+  it("vit à côté des aperçus sans être prise pour l'un d'eux", () => {
+    const raw = [{ id: "i", path: "p", thumb: "t", at: "", differences: null }, d];
+    expect(lireDemande(raw)).toEqual(d);
+    expect(lireApercus(raw)).toHaveLength(1);
+    expect(lireDemande(raw.slice(0, 1))).toBeNull();
   });
 });

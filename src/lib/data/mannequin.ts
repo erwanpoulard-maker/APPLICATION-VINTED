@@ -2,7 +2,8 @@ import "server-only";
 
 import { createHash, randomUUID } from "node:crypto";
 import { compareMannequin, trouverEntieres } from "@/lib/photos/gemini";
-import { aRegarder, avantArriere, lireApercus, photosUtiles, PROMPT_MANNEQUIN, sansMannequin, type Apercu, type FicheMannequin } from "@/lib/photos/mannequin";
+import { aRegarder, avantArriere, lireApercus, lireDemande, photosUtiles, PROMPT_MANNEQUIN, sansMannequin, texteMannequin, type Apercu, type Demande, type FicheMannequin } from "@/lib/photos/mannequin";
+import { MEASURE_LABELS, resolveCategory } from "@/lib/catalog/vinted";
 import { isMannequin } from "@/lib/photos/retouch";
 import { createClient, getCurrentAccountId } from "@/lib/supabase/server";
 import type { Json } from "@/lib/supabase/database.types";
@@ -38,11 +39,16 @@ export interface ArticleMannequin extends FicheMannequin {
   aRegarder: boolean;
   /** `differences` : voir Apercu. */
   apercus: { id: string; url: string | null; differences: string[] | null }[];
+  /** Pour saisir ses mesures ici même. */
+  champs: { key: string; label: string }[];
+  valeurs: Record<string, number>;
+  /** Demandées depuis le téléphone : en attente du PC, en cours, ou sans résultat. */
+  demande: { at: string; etat: "attente" | "cours" | "rate" } | null;
   /** Une image mannequin est déjà parmi les photos de l'article. */
   dansAnnonce: boolean;
 }
 
-const SELECT = "id, code, numero, title, size_label, color, mannequin, brands(name), categories(key), item_measurements(value_cm, measure_definitions(label, sort_order))";
+const SELECT = "id, code, numero, title, size_label, color, mannequin, brands(name), categories(key), item_measurements(value_cm, measure_definitions(key, label, sort_order))";
 
 /** Les articles demandés (par code), sinon ceux qui ne sont pas encore en ligne. */
 export async function listerMannequin(codes: string[]): Promise<{ articles: ArticleMannequin[]; prompt: string; pret: boolean } | null> {
@@ -83,10 +89,78 @@ export async function listerMannequin(codes: string[]): Promise<{ articles: Arti
       ...avantArriere(vraies.slice(0, 8)),
       aRegarder: aRegarder(vraies.slice(0, 8)),
       apercus: (apercus.get(i.id) ?? []).map((a) => ({ id: a.id, url: signed.get(a.path) ?? null, differences: a.differences })),
+      champs: (resolveCategory(categoryKey)?.measures ?? []).map((key) => ({ key, label: MEASURE_LABELS[key] })),
+      valeurs: Object.fromEntries((i.item_measurements ?? []).flatMap((m) => (m.measure_definitions?.key ? [[m.measure_definitions.key, Number(m.value_cm)]] : []))),
+      demande: etatDemande(lireDemande(i.mannequin)),
       dansAnnonce: siennes.some((p) => isMannequin(p.retouch)),
     };
   });
   return { articles, prompt: reglages?.mannequin_prompt ?? PROMPT_MANNEQUIN, pret: true };
+}
+
+/** Une demande prise depuis trois heures sans image revenue n'aboutira plus : on peut la refaire. */
+const etatDemande = (d: Demande | null): ArticleMannequin["demande"] =>
+  d && { at: d.at, etat: d.rate || (d.pris && Date.now() - Date.parse(d.pris) > 3 * 3_600_000) ? "rate" : d.pris ? "cours" : "attente" };
+
+/** Réécrit la demande d'un article, sans toucher à ses aperçus. */
+const ecrireDemande = ({ supabase }: Contexte, item: { id: string; mannequin: Json | null }, d: Demande | null) => {
+  const tout = [...lireApercus(item.mannequin), ...(d ? [d] : [])];
+  return supabase.from("items").update({ mannequin: tout.length ? (tout as unknown as Json) : null }).eq("id", item.id);
+};
+
+/** Depuis le téléphone : ces articles partiront au Gemini de la personne dès que son PC les verra. */
+export async function demanderMannequin(c: Contexte, liste: { id: string; photos: string[] }[]): Promise<{ error?: string }> {
+  const ids = liste.map((d) => d.id);
+  const [{ data: items, error }, { data: photos }] = await Promise.all([
+    c.supabase.from("items").select("id, mannequin").in("id", ids).is("deleted_at", null),
+    c.supabase.from("photos").select("id, item_id").in("item_id", ids).neq("state", "corbeille").limit(1000),
+  ]);
+  if (error || !items?.length) return { error: error ? MANNEQUIN_NOT_READY : "Article introuvable." };
+  const at = new Date().toISOString();
+  const faits = await Promise.all(
+    items.map((i) => {
+      const siennes = liste.find((d) => d.id === i.id)!.photos.filter((p) => photos?.some((x) => x.id === p && x.item_id === i.id));
+      return siennes.length ? ecrireDemande(c, i, { demande: true, at, photos: siennes.slice(0, 2), pris: null, rate: false }) : { error: true };
+    }),
+  );
+  return faits.some((f) => f.error) ? { error: "Certains articles ne sont pas partis, réessayez." } : {};
+}
+
+const DEMANDES = JSON.stringify([{ demande: true }]);
+
+/** Le PC prend les demandes en attente, avec les mesures et la taille du moment. */
+export async function prendreDemandes(c: Contexte) {
+  const { data } = await c.supabase.from("items").select("id, code, mannequin").is("deleted_at", null).contains("mannequin", DEMANDES).limit(200);
+  const attente = (data ?? []).flatMap((i) => {
+    const d = lireDemande(i.mannequin);
+    return d && !d.pris && !d.rate ? [{ item: i, d }] : [];
+  }).slice(0, 50);
+  if (!attente.length) return { objets: [], prompt: "" };
+  const r = await listerMannequin(attente.map((x) => x.item.code));
+  const pris = new Date().toISOString();
+  const objets = (
+    await Promise.all(
+      attente.map(async ({ item, d }) => {
+        const a = r?.articles.find((x) => x.id === item.id);
+        const photos = d.photos.filter((p) => a?.photos.some((x) => x.id === p));
+        const bon = !!a && !a.refus && photos.length > 0;
+        const { error } = await ecrireDemande(c, item, { ...d, pris, rate: !bon });
+        return bon && !error ? [{ id: a.id, nom: a.titre, source: "mannequin" as const, photos, texte: texteMannequin(r!.prompt, a) }] : [];
+      }),
+    )
+  ).flat();
+  return { objets, prompt: r?.prompt ?? "" };
+}
+
+/** « rate » : Gemini n'a pas rendu d'image. « attente » : l'envoi n'a pas pu partir, le PC réessaiera. « oublier » : la personne annule. */
+export async function noterDemandes(c: Contexte, ids: string[], fin: "rate" | "attente" | "oublier") {
+  const { data } = await c.supabase.from("items").select("id, mannequin").in("id", ids);
+  await Promise.all(
+    (data ?? []).map((i) => {
+      const d = lireDemande(i.mannequin);
+      return d ? ecrireDemande(c, i, fin === "oublier" ? null : { ...d, pris: fin === "attente" ? null : d.pris, rate: fin === "rate" }) : null;
+    }),
+  );
 }
 
 /** La photo de face et la photo de dos où l'on voit le vêtement en entier. Un article absent de la réponse n'a pas pu être regardé. */
@@ -163,8 +237,9 @@ export async function rangerMannequin({ supabase, accountId }: Contexte, itemId:
 }
 
 /** Ce qui reste à choisir, une fois cette image ajoutée ou jetée. */
-const reste = (apercus: Apercu[], id: string) => {
-  const autres = apercus.filter((a) => a.id !== id);
+const reste = (raw: unknown, id: string) => {
+  const d = lireDemande(raw);
+  const autres = [...lireApercus(raw).filter((a) => a.id !== id), ...(d ? [d] : [])];
   return autres.length ? (autres as unknown as Json) : null;
 };
 
@@ -197,7 +272,7 @@ export async function ajouterMannequin({ supabase, accountId }: Contexte, itemId
     retouch: { mannequin: true, at: a.at },
   });
   if (error) return { error: "Photo non ajoutée, réessayez." };
-  await supabase.from("items").update({ mannequin: reste(apercus, a.id) }).eq("id", itemId);
+  await supabase.from("items").update({ mannequin: reste(item?.mannequin, a.id) }).eq("id", itemId);
   // Les images IA d'un essai précédent laissent leur place.
   const anciennes = (photos ?? []).filter((p) => isMannequin(p.retouch) && (p.retouch as { at?: unknown }).at !== a.at).map((p) => p.id);
   if (anciennes.length)
@@ -210,7 +285,7 @@ export async function jeterMannequin({ supabase }: Contexte, itemId: string, ape
   const apercus = lireApercus(item?.mannequin);
   const a = apercus.find((x) => x.id === apercuId);
   if (!a) return {};
-  const { error } = await supabase.from("items").update({ mannequin: reste(apercus, a.id) }).eq("id", itemId);
+  const { error } = await supabase.from("items").update({ mannequin: reste(item?.mannequin, a.id) }).eq("id", itemId);
   if (error) return { error: "Image non jetée, réessayez." };
   await supabase.storage.from("photos").remove(fichiers(a));
   return {};

@@ -87,6 +87,28 @@ export function avantArriere(photos: Vue[]): { avant: string | null; arriere: st
 /** Les vues notées à l'import ne disent pas si le vêtement est plié ou porté : dès deux photos, Vendia les regarde. */
 export const aRegarder = (photos: Vue[]): boolean => photos.length > 1;
 
+/** Demandé depuis le téléphone : le PC s'en charge dès que Vendia y est ouvert. Gardé à côté des aperçus. */
+export interface Demande {
+  demande: true;
+  at: string;
+  /** L'avant, puis l'arrière. */
+  photos: string[];
+  /** Quand le PC l'a prise. */
+  pris: string | null;
+  rate: boolean;
+}
+export function lireDemande(raw: unknown): Demande | null {
+  const r = (Array.isArray(raw) ? raw : []).find((x) => x && typeof x === "object" && (x as Demande).demande === true) as Partial<Demande> | undefined;
+  if (!r) return null;
+  return {
+    demande: true,
+    at: typeof r.at === "string" ? r.at : "",
+    photos: Array.isArray(r.photos) ? r.photos.filter((p): p is string => typeof p === "string").slice(0, 2) : [],
+    pris: typeof r.pris === "string" ? r.pris : null,
+    rate: r.rate === true,
+  };
+}
+
 /** L'aperçu gardé avec l'article, relu sans croire à sa forme. */
 export interface Apercu {
   /** Aussi l'identifiant de la photo, une fois dans l'annonce. */

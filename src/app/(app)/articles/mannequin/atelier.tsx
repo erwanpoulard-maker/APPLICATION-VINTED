@@ -6,26 +6,30 @@ import { useEffect, useRef, useState, useTransition } from "react";
 import { Button } from "@/components/ui/button";
 import { dire } from "@/components/ui/toast";
 import type { ArticleMannequin } from "@/lib/data/mannequin";
+import { useExtension } from "@/components/extension/use-extension";
+import type { SizeGuide } from "@/lib/sizing/jeans";
 import { texteMannequin } from "@/lib/photos/mannequin";
 import { plural } from "@/lib/text/plural";
 import { AddPhotosButton } from "../add-photos-button";
 import { jeterEnsemble } from "../jeter-ensemble";
 import { EnvoiGemini } from "../../recherche/envoi-gemini";
-import { ajouter, enregistrerPrompt, jeter, regarder } from "./actions";
+import { MeasuresSheet } from "../../mesures/measures-sheet";
+import { ajouter, demander, enregistrerPrompt, jeter, noter, regarder } from "./actions";
 
 type Choix = { avant: string | null; arriere: string | null };
 
 const PAR_APPEL = 12;
 /** Une coche vaut pour l'article tel qu'il est : dès que ses images reviennent, elle tombe, et rien n'est refait par erreur. */
-const cocheDe = (a: ArticleMannequin) => [a.id, a.dansAnnonce, ...a.apercus.map((x) => x.id)].join(" ");
+const cocheDe = (a: ArticleMannequin) => [a.id, a.dansAnnonce, a.demande?.at, ...a.apercus.map((x) => x.id)].join(" ");
 
 /** Cocher, envoyer à votre Gemini, comparer avec la vraie photo, puis ajouter à l'annonce ou jeter. */
-export function Atelier({ articles, prompt, page, choisis }: { articles: ArticleMannequin[]; prompt: string; page: string; choisis: boolean }) {
+export function Atelier({ articles, prompt, page, choisis, guides }: { articles: ArticleMannequin[]; prompt: string; page: string; choisis: boolean; guides: SizeGuide[] | null }) {
   const [vues, setVues] = useState<Record<string, Choix>>({});
   const [coches, setCoches] = useState<ReadonlySet<string>>(new Set());
   const [cherche, setCherche] = useState(false);
   const [pasVus, setPasVus] = useState(0);
   const regardes = useRef(new Set<string>());
+  const telephone = useExtension().kind === "phone";
   const choixDe = (a: ArticleMannequin): Choix => {
     const c = vues[a.id] ?? { avant: a.avant, arriere: a.arriere };
     // Une photo jetée entre-temps ne compte plus.
@@ -36,9 +40,10 @@ export function Atelier({ articles, prompt, page, choisis }: { articles: Article
 
   const possibles = articles.filter((a) => !a.refus);
   const complet = (a: ArticleMannequin) => photosDe(a).length === 2;
+  const neuf = (a: ArticleMannequin) => !a.apercus.length && !a.dansAnnonce && (!a.demande || a.demande.etat === "rate");
   /** « Tout sélectionner » : ceux qui ont la face et le dos, et pas encore d'image mannequin. */
-  const aFaire = possibles.filter((a) => !a.apercus.length && !a.dansAnnonce && complet(a));
-  const sansDeux = possibles.filter((a) => !a.apercus.length && !a.dansAnnonce && !complet(a)).length;
+  const aFaire = possibles.filter((a) => neuf(a) && complet(a));
+  const sansDeux = possibles.filter((a) => neuf(a) && !complet(a)).length;
   const partants = possibles.filter((a) => coches.has(cocheDe(a)) && photosDe(a).length);
   const toutes = aFaire.length > 0 && aFaire.every((a) => coches.has(cocheDe(a)));
 
@@ -72,7 +77,7 @@ export function Atelier({ articles, prompt, page, choisis }: { articles: Article
   const toutBasculer = () => {
     if (toutes) return setCoches(new Set());
     // Un article dont aucune paire n'est devinée peut quand même en avoir une : Vendia la cherche aussi.
-    const liste = possibles.filter((a) => !a.apercus.length && !a.dansAnnonce && (complet(a) || (a.aRegarder && !regardes.current.has(a.id))));
+    const liste = possibles.filter((a) => neuf(a) && (complet(a) || (a.aRegarder && !regardes.current.has(a.id))));
     setCoches(new Set(liste.map(cocheDe)));
     void regarderCeux(liste, true);
   };
@@ -112,6 +117,9 @@ export function Atelier({ articles, prompt, page, choisis }: { articles: Article
         ) : sansDeux ? (
           <p className="ds-note">{plural(sansDeux, "article(s)")} sans photo de face ou de dos en entier.</p>
         ) : null}
+        {telephone ? (
+          <DepuisLeTelephone liste={(cherche ? [] : partants).map((a) => ({ id: a.id, photos: photosDe(a) }))} />
+        ) : (
         <EnvoiGemini
           objets={(cherche ? [] : partants).map((a) => ({ id: a.id, nom: a.titre, source: "mannequin", photos: photosDe(a), texte: texteMannequin(prompt, a) }))}
           prompt={prompt}
@@ -121,6 +129,7 @@ export function Atelier({ articles, prompt, page, choisis }: { articles: Article
           pour={articles.map((a) => a.id)}
           page={page}
         />
+        )}
         <p className="ds-note">
           Vinted demande des photos prises par vous. Vos vraies photos restent donc devant, et l’image porte la mention « créée par IA ». Une annonce peut quand même être refusée : essayez d’abord sur une ou deux.
         </p>
@@ -128,14 +137,50 @@ export function Atelier({ articles, prompt, page, choisis }: { articles: Article
 
       <ul className="m-0 grid list-none p-0">
         {articles.map((a) => (
-          <Ligne key={a.id} a={a} coche={!a.refus && coches.has(cocheDe(a))} basculer={() => basculer(a)} choix={choixDe(a)} toucher={(id) => toucher(a, id)} />
+          <Ligne key={a.id} a={a} guides={guides} ouvert={choisis} coche={!a.refus && coches.has(cocheDe(a))} basculer={() => basculer(a)} choix={choixDe(a)} toucher={(id) => toucher(a, id)} />
         ))}
       </ul>
     </div>
   );
 }
 
-function Ligne({ a, coche, basculer, choix, toucher }: { a: ArticleMannequin; coche: boolean; basculer: () => void; choix: Choix; toucher: (id: string) => void }) {
+/** Le téléphone n'a pas l'extension : il garde la demande, et le PC l'envoie à Gemini. */
+function DepuisLeTelephone({ liste }: { liste: { id: string; photos: string[] }[] }) {
+  const [enCours, start] = useTransition();
+  const [erreur, setErreur] = useState<string | null>(null);
+  return (
+    <div className="grid gap-2">
+      <Button
+        variant="primary"
+        className="w-full"
+        disabled={enCours || !liste.length}
+        onClick={() =>
+          start(async () => {
+            const r = await demander(liste).catch(() => ({ error: "Connexion perdue, réessayez." }));
+            setErreur(r.error ?? null);
+            if (!r.error) dire("C’est noté. Votre PC s’en charge.");
+          })
+        }
+      >
+        {liste.length ? `Créer les photos mannequin (${liste.length})` : "Cochez un article"}
+      </Button>
+      <p className="ds-note">Votre PC les crée avec votre Gemini : laissez Chrome ouvert sur Vendia. S’il est éteint, elles se feront à la prochaine ouverture.</p>
+      {erreur ? (
+        <p role="alert" className="ds-note text-danger">
+          {erreur}
+        </p>
+      ) : null}
+    </div>
+  );
+}
+
+const DEMANDE = {
+  attente: "En attente de votre PC : ouvrez Vendia dans Chrome.",
+  cours: "Votre PC crée les images avec Gemini.",
+  rate: "Gemini n’a pas rendu d’image. Cochez l’article pour réessayer.",
+};
+
+function Ligne({ a, guides, ouvert, coche, basculer, choix, toucher }: { a: ArticleMannequin; guides: SizeGuide[] | null; ouvert: boolean; coche: boolean; basculer: () => void; choix: Choix; toucher: (id: string) => void }) {
   const router = useRouter();
   const [enCours, start] = useTransition();
   const [erreur, setErreur] = useState<string | null>(null);
@@ -148,6 +193,8 @@ function Ligne({ a, coche, basculer, choix, toucher }: { a: ArticleMannequin; co
       if (!r.error) dire(mot);
     });
   const mesures = a.mesures.map((m) => `${m.label} ${String(m.cm).replace(".", ",")} cm`).join(", ");
+  // Décidé à l'arrivée : la saisie ne se referme pas sous les doigts dès que la première longueur est enregistrée.
+  const [deplie] = useState(ouvert && !mesures);
 
   return (
     <li className="grid gap-4 border-t border-line py-5 md:grid-cols-2 md:gap-8">
@@ -165,6 +212,16 @@ function Ligne({ a, coche, basculer, choix, toucher }: { a: ArticleMannequin; co
             {!a.refus && !mesures && a.taille ? <p className="ds-note">Sans mesures : la coupe sera devinée.</p> : null}
           </div>
         </div>
+        {a.demande ? (
+          <p className="ds-averifier" role="status">
+            {DEMANDE[a.demande.etat]}{" "}
+            {a.demande.etat === "attente" ? (
+              <button type="button" className="rv-lien" disabled={enCours} onClick={() => start(() => noter([a.id], "oublier"))}>
+                Annuler
+              </button>
+            ) : null}
+          </p>
+        ) : null}
         {a.refus || (choix.avant && choix.arriere) ? null : coche ? (
           <p className="ds-averifier">Une seule photo part : Gemini inventera l’autre côté.</p>
         ) : (
@@ -192,6 +249,15 @@ function Ligne({ a, coche, basculer, choix, toucher }: { a: ArticleMannequin; co
             })}
           </ul>
         )}
+        <details open={deplie}>
+          <summary className="cursor-pointer font-semibold">Mesures et taille</summary>
+          <MeasuresSheet
+            seul
+            guides={guides}
+            onSaved={() => router.refresh()}
+            rows={[{ id: a.id, code: a.code, numero: a.numero, title: a.titre, category: null, categoryKnown: !!a.categoryKey, categoryKey: a.categoryKey, brand: a.marque, size: a.taille, thumbUrl: null, fields: a.champs, values: a.valeurs }]}
+          />
+        </details>
         {/* Sans photo ou avec un seul côté, on l'ajoute ici, sans ouvrir la fiche. */}
         {(!a.refus || !a.photos.length) && !(choix.avant && choix.arriere) ? <AddPhotosButton itemId={a.id} onDone={() => router.refresh()} /> : null}
       </div>

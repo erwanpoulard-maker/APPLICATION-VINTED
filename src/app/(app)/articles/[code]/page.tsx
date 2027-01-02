@@ -241,7 +241,7 @@ async function ItemSheet({ params }: { params: PageProps<"/articles/[code]">["pa
               {photos.length > 1 ? <span className="text-sm font-normal text-subtle">La première est la photo principale</span> : null}
             </h2>
             <div className="mt-3.5 flex flex-col gap-3">
-              <ItemPhotos itemId={item.id} photos={photos} loose={loose ?? []} retouchReady={data.retouchReady} />
+              <ItemPhotos itemId={item.id} code={item.code} photos={photos} loose={loose ?? []} retouchReady={data.retouchReady} />
               {readiness?.photoCheck?.forced ? <PhotoCheckNote itemId={item.id} sentence="" forced /> : null}
             </div>
           </section>
