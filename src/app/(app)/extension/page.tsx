@@ -47,7 +47,7 @@ export default function ExtensionPage() {
                 Dropshipping, sur Temu : quand vous touchez « Chercher sur Temu », elle ouvre Temu devant vous et note les objets <em>affichés</em>. Elle n’achète rien.
               </li>
               <li>Dropshipping, dans Gemini : quand vous touchez « Envoyer à Gemini », elle ouvre une nouvelle discussion dans votre Gemini, y colle la photo et votre prompt, et rapporte l’image créée.</li>
-              <li>Photos mannequin : même chose avec l’avant et l’arrière du vêtement et ses mesures. Elle écrit sur l’image qu’elle est créée par IA.</li>
+              <li>Photos mannequin : même chose avec l’avant et l’arrière du vêtement et ses mesures. Elle rapporte la vue de face et la vue de dos, et écrit sur chaque image qu’elle est créée par IA.</li>
               <li>
                 Suivi du stock : elle relit la page Temu de chaque objet que vous avez pris, une fois par heure, tant que Chrome tourne sur votre PC, même fenêtre fermée. Elle vous prévient quand votre taille ou l’objet n’est plus en stock. Si Temu demande une vérification, elle s’arrête : c’est vous qui la
                 faites.

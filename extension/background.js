@@ -631,16 +631,20 @@ async function sendImage(msg, sender) {
   const s = await mySend(sender);
   if (!s || msg.i !== s.i || typeof msg.image !== "string") return { active: false };
   const { id, source, photos } = s.objets[s.i];
+  const mannequin = source === "mannequin";
   // Sans la mention « créée par IA », une photo mannequin n'est pas rangée.
-  const image = source === "mannequin" ? await labelled(msg.image).catch(() => null) : msg.image;
+  const image = mannequin ? await labelled(msg.image).catch(() => null) : msg.image;
   if (!image) return { active: true, range: false };
   const vignette = source ? await smaller(image, 400).catch(() => undefined) : undefined;
+  // Le dos du vêtement porté, quand Gemini l'a créé aussi.
+  const arriere = mannequin && typeof msg.dos === "string" ? await labelled(msg.dos).catch(() => null) : null;
+  const dos = arriere ? { image: arriere, vignette: await smaller(arriere, 400).catch(() => undefined) } : undefined;
   const res = await fetch(`${s.origin}/api/recherche/gemini`, {
     method: "POST",
     credentials: "include",
     redirect: "manual",
     headers: { "content-type": "application/json" },
-    body: JSON.stringify({ id, source, photos, image, vignette }),
+    body: JSON.stringify({ id, source, photos, image, vignette, dos }),
   }).catch(() => null);
   const json = res && res.ok ? await res.json().catch(() => null) : null;
   if (!json || json.error) return { active: true, range: false };

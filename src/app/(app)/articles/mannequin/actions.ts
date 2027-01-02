@@ -5,17 +5,17 @@ import { ajouterMannequin, contexteMannequin, jeterMannequin, MANNEQUIN_NOT_READ
 
 const ID = /^[0-9a-f-]{36}$/i;
 
-async function agir(itemId: string, geste: (c: Contexte, id: string) => Promise<{ error?: string }>): Promise<{ error?: string }> {
+async function agir(itemId: string, apercuId: string, geste: (c: Contexte, id: string, apercuId: string) => Promise<{ error?: string }>): Promise<{ error?: string }> {
   const c = await contexteMannequin();
   if (!c) return { error: "Reconnectez-vous." };
-  if (typeof itemId !== "string" || !ID.test(itemId)) return { error: "Article inconnu." };
-  const r = await geste(c, itemId);
+  if (![itemId, apercuId].every((id) => typeof id === "string" && ID.test(id))) return { error: "Article inconnu." };
+  const r = await geste(c, itemId, apercuId);
   refresh();
   return r;
 }
 
-export const ajouter = async (itemId: string) => agir(itemId, ajouterMannequin);
-export const jeter = async (itemId: string) => agir(itemId, jeterMannequin);
+export const ajouter = async (itemId: string, apercuId: string) => agir(itemId, apercuId, ajouterMannequin);
+export const jeter = async (itemId: string, apercuId: string) => agir(itemId, apercuId, jeterMannequin);
 
 /** Enregistré tel qu'il est écrit : aucune correction, aucun ajout. */
 export async function enregistrerPrompt(prompt: string): Promise<{ error?: string }> {

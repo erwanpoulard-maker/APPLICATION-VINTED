@@ -39,7 +39,7 @@ function mesuresClaires(mesures: FicheMannequin["mesures"]): FicheMannequin["mes
   return mesures.flatMap((m) => {
     if (m.label !== "Entrejambe" || longueur < 80 || m.cm > longueur * 0.45) return [m];
     return [
-      { label: "Hauteur de la ceinture à l'entrejambe", cm: m.cm },
+      { label: "Entrejambe / fourche (de la ceinture à l'entrejambe)", cm: m.cm },
       { label: "Longueur intérieure de la jambe, environ", cm: Math.round(longueur - m.cm) },
     ];
   });
@@ -50,7 +50,9 @@ export function texteMannequin(prompt: string, f: FicheMannequin): string {
   const cat = resolveCategory(f.categoryKey);
   const cm = (n: number) => `${String(n).replace(".", ",")} cm`;
   const lignes = [
-    cat ? `Vêtement : ${cat.labels.at(-1)}, ${cat.key.startsWith("h.") ? "homme" : "femme"}` : null,
+    cat ? `Vêtement : ${cat.labels.at(-1)}, ${cat.key.startsWith("h.") ? "homme" : "femme"} adulte` : null,
+    // Un petit jean de femme a les mesures d'une ado : sans cette ligne, un prompt qui choisit d'après les mesures se tromperait.
+    "Mannequin : toujours un adulte, jamais un enfant ni un ado, même si les mesures sont petites",
     f.marque ? `Marque : ${f.marque}` : null,
     f.couleur ? `Couleur : ${f.couleur}` : null,
     f.taille ? `Taille : ${f.taille}` : null,
@@ -79,14 +81,19 @@ export function avantArriere(photos: Vue[]): { avant: string | null; arriere: st
 
 /** L'aperçu gardé avec l'article, relu sans croire à sa forme. */
 export interface Apercu {
+  /** Aussi l'identifiant de la photo, une fois dans l'annonce. */
   id: string;
   path: string;
   thumb: string;
+  /** Le même pour la face et le dos rendus ensemble. */
   at: string;
   /** Ce que le contrôle a vu de différent ; null : le contrôle n'a pas abouti. */
   differences: string[] | null;
 }
-export function lireApercu(raw: unknown): Apercu | null {
+/** La face, puis le dos. Une image seule, gardée par une version d'avant, est relue aussi. */
+export const lireApercus = (raw: unknown): Apercu[] => (Array.isArray(raw) ? raw : [raw]).flatMap((a) => lireApercu(a) ?? []).slice(0, 2);
+
+function lireApercu(raw: unknown): Apercu | null {
   const r = raw && typeof raw === "object" ? (raw as Record<string, unknown>) : {};
   const { id, path, thumb, at, differences } = r;
   if (typeof id !== "string" || typeof path !== "string" || typeof thumb !== "string") return null;
