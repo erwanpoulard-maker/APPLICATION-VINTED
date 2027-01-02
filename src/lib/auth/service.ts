@@ -1,19 +1,12 @@
-"use server";
+import "server-only";
 
 import { createClient as createPlainClient } from "@supabase/supabase-js";
-import { headers } from "next/headers";
-import { redirect } from "next/navigation";
-import { loginErrorMessage, resetErrorMessage } from "@/lib/auth/messages";
+import { loginErrorMessage, resetErrorMessage } from "./messages";
 import { isSupabaseConfigured, supabasePublishableKey, supabaseUrl } from "@/lib/supabase/env";
 import { createClient } from "@/lib/supabase/server";
 
-export interface LoginState {
-  sent?: boolean;
-  error?: string;
-}
-
-export interface NewPasswordState {
-  saved?: boolean;
+export interface AuthResult {
+  done?: boolean;
   error?: string;
 }
 
@@ -25,7 +18,7 @@ function readEmail(formData: FormData): string {
 }
 
 /** Connexion par e-mail et mot de passe, sur ordinateur comme sur téléphone. */
-export async function signInWithPassword(_prev: LoginState, formData: FormData): Promise<LoginState> {
+export async function signInWithPassword(formData: FormData): Promise<AuthResult> {
   const email = readEmail(formData);
   const password = String(formData.get("password") ?? "");
   if (!EMAIL_RE.test(email)) return { error: "Adresse e-mail invalide." };
@@ -39,7 +32,7 @@ export async function signInWithPassword(_prev: LoginState, formData: FormData):
     ({ error } = await supabase.auth.signInWithPassword({ email, password: password.trim() }));
   }
   if (error) return { error: loginErrorMessage(error) };
-  redirect("/");
+  return { done: true };
 }
 
 /**
@@ -48,24 +41,22 @@ export async function signInWithPassword(_prev: LoginState, formData: FormData):
  * Avec le client habituel (PKCE), il ne marche que dans le navigateur qui l'a demandé, donc jamais
  * quand la demande vient de Vendia installé sur l'écran d'accueil de l'iPhone.
  */
-export async function sendPasswordEmail(_prev: LoginState, formData: FormData): Promise<LoginState> {
+export async function sendPasswordEmail(formData: FormData, origin: string): Promise<AuthResult> {
   const email = readEmail(formData);
   if (!EMAIL_RE.test(email)) return { error: "Tapez d’abord votre adresse e-mail, en haut." };
   if (!isSupabaseConfigured) return { error: NOT_CONFIGURED };
 
-  const h = await headers();
-  const origin = h.get("origin") ?? `https://${h.get("host")}`;
   const supabase = createPlainClient(supabaseUrl, supabasePublishableKey, {
     auth: { flowType: "implicit", persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
   });
   // Seule adresse de retour autorisée dans Supabase ; elle renvoie ensuite vers /connexion/nouveau.
   const { error } = await supabase.auth.resetPasswordForEmail(email, { redirectTo: `${origin}/auth/callback` });
   if (error) return { error: resetErrorMessage(error) };
-  return { sent: true };
+  return { done: true };
 }
 
 /** Enregistre le mot de passe choisi après le lien reçu par e-mail, et connecte ce navigateur. */
-export async function saveNewPassword(_prev: NewPasswordState, formData: FormData): Promise<NewPasswordState> {
+export async function saveNewPassword(formData: FormData): Promise<AuthResult> {
   const password = String(formData.get("password") ?? "");
   if (password !== password.trim()) return { error: "Le mot de passe ne doit pas commencer ou finir par une espace." };
   if (password.length < 8) return { error: "Choisissez au moins 8 caractères." };
@@ -83,5 +74,5 @@ export async function saveNewPassword(_prev: NewPasswordState, formData: FormDat
     if (error.code === "weak_password") return { error: "Mot de passe trop simple, choisissez-en un plus long." };
     return { error: "Mot de passe non enregistré, réessayez dans un instant." };
   }
-  return { saved: true };
+  return { done: true };
 }

@@ -6,7 +6,7 @@ interface AuthProblem {
 /** Dit ce qui s'est vraiment passé, sans accuser le mot de passe quand le problème est ailleurs. */
 export function loginErrorMessage({ code, status }: AuthProblem): string {
   if (code === "invalid_credentials") {
-    return "Ce mot de passe n’est pas celui enregistré pour cette adresse. Vous l’avez oublié, ou jamais choisi ? Appuyez sur « Choisir un nouveau mot de passe » juste en dessous.";
+    return "Ce mot de passe n’est pas celui enregistré pour cette adresse. Vous l’avez oublié, ou jamais choisi ? Appuyez sur « Choisir un nouveau mot de passe » juste en dessous. Ou, sur l’ordinateur où Vendia est déjà ouvert : Réglages, puis « Mot de passe ».";
   }
   if (status === 429 || code === "over_request_rate_limit") return "Trop d’essais à la suite. Attendez quelques minutes, puis réessayez.";
   if (code === "email_not_confirmed") return "Cette adresse n’est pas encore confirmée. Appuyez sur « Choisir un nouveau mot de passe » pour recevoir un e-mail.";
