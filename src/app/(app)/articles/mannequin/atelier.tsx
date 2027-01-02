@@ -1,11 +1,15 @@
 "use client";
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import { Button } from "@/components/ui/button";
 import { dire } from "@/components/ui/toast";
 import type { ArticleMannequin } from "@/lib/data/mannequin";
 import { texteMannequin } from "@/lib/photos/mannequin";
+import { plural } from "@/lib/text/plural";
+import { AddPhotosButton } from "../add-photos-button";
+import { jeterEnsemble } from "../jeter-ensemble";
 import { EnvoiGemini } from "../../recherche/envoi-gemini";
 import { ajouter, enregistrerPrompt, jeter } from "./actions";
 
@@ -16,7 +20,12 @@ export function Atelier({ articles, prompt, page }: { articles: ArticleMannequin
   const [vues, setVues] = useState<Record<string, Choix>>({});
   const [ecartes, setEcartes] = useState<ReadonlySet<string>>(new Set());
   const [refaire, setRefaire] = useState<ReadonlySet<string>>(new Set());
-  const choixDe = (a: ArticleMannequin): Choix => vues[a.id] ?? { avant: a.avant, arriere: a.arriere };
+  const choixDe = (a: ArticleMannequin): Choix => {
+    const c = vues[a.id] ?? { avant: a.avant, arriere: a.arriere };
+    // Une photo jetée entre-temps ne compte plus.
+    const la = (id: string | null) => (a.photos.some((p) => p.id === id) ? id : null);
+    return { avant: la(c.avant), arriere: la(c.arriere) };
+  };
   const photosDe = (a: ArticleMannequin) => [choixDe(a).avant, choixDe(a).arriere].filter((id): id is string => !!id);
 
   const possibles = articles.filter((a) => !a.refus);
@@ -79,8 +88,11 @@ export function Atelier({ articles, prompt, page }: { articles: ArticleMannequin
 }
 
 function Ligne({ a, coche, basculer, choix, toucher }: { a: ArticleMannequin; coche: boolean; basculer: () => void; choix: Choix; toucher: (id: string) => void }) {
+  const router = useRouter();
   const [enCours, start] = useTransition();
   const [erreur, setErreur] = useState<string | null>(null);
+  const encadrees = [choix.avant, choix.arriere].filter((id): id is string => !!id);
+  const jeterPlat = () => start(async () => setErreur((await jeterEnsemble(a.id, encadrees)).error ?? null));
   const faire = (geste: (id: string) => Promise<{ error?: string }>, mot: string) =>
     start(async () => {
       const r = await geste(a.id).catch(() => ({ error: "Connexion perdue, réessayez." }));
@@ -130,6 +142,8 @@ function Ligne({ a, coche, basculer, choix, toucher }: { a: ArticleMannequin; co
             })}
           </ul>
         )}
+        {/* Sans photo ou avec un seul côté, on l'ajoute ici, sans ouvrir la fiche. */}
+        {(!a.refus || !a.photos.length) && !(choix.avant && choix.arriere) ? <AddPhotosButton itemId={a.id} onDone={() => router.refresh()} /> : null}
       </div>
 
       {a.apercu ? (
@@ -167,7 +181,17 @@ function Ligne({ a, coche, basculer, choix, toucher }: { a: ArticleMannequin; co
           </div>
         </div>
       ) : a.dansAnnonce ? (
-        <p className="ds-note">Sa photo mannequin est dans l’annonce, en dernier. Cochez l’article pour en refaire une.</p>
+        <div className="grid content-start justify-items-start gap-3">
+          <p className="ds-note">Sa photo mannequin est dans l’annonce, en dernier. Cochez l’article pour en refaire une.</p>
+          {encadrees.length ? (
+            <>
+              <Button disabled={enCours} onClick={jeterPlat}>
+                Jeter {encadrees.length > 1 ? `les ${plural(encadrees.length, "photo(s)")} encadrées` : "la photo encadrée"}
+              </Button>
+              <p className="ds-note">Les photos à plat ne servent plus ? Touchez-les pour les encadrer, puis jetez-les. Les autres restent dans l’annonce.</p>
+            </>
+          ) : null}
+        </div>
       ) : null}
       {erreur ? (
         <p role="alert" className="ds-note text-danger md:col-span-2">
