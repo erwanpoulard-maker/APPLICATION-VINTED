@@ -25,7 +25,7 @@ export default function InscriptionPage({ searchParams }: PageProps<"/inscriptio
 }
 
 async function Contenu({ searchParams }: { searchParams: PageProps<"/inscription">["searchParams"] }) {
-  const { remise } = await searchParams;
+  const { remise, suite } = await searchParams;
   const code = typeof remise === "string" ? lireCode(remise) : null;
   const supabase = await createClient();
   const { data: auth } = (await supabase?.auth.getClaims()) ?? { data: null };
@@ -73,7 +73,7 @@ async function Contenu({ searchParams }: { searchParams: PageProps<"/inscription
       {remise && !info.percent ? (
         <p className="m-0 mb-4 border border-warn-line bg-warn-soft px-3 py-2 text-sm text-warn-ink">Ce lien de remise n’est plus valable. Vous pouvez quand même commencer un essai.</p>
       ) : null}
-      <InscriptionForm remise={info.percent ? code : null} bouton={offert ? "Créer mon compte" : "Commencer l’essai"} />
+      <InscriptionForm remise={info.percent ? code : null} bouton={offert ? "Créer mon compte" : "Commencer l’essai"} suite={typeof suite === "string" ? suite : undefined} />
       {connexion}
     </>
   );

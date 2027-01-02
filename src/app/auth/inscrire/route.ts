@@ -14,5 +14,17 @@ export async function POST(request: NextRequest) {
 
   const formData = await request.formData().catch(() => null);
   if (!formData) return refus(400);
-  return NextResponse.json(await creerCompte(formData), { headers: { "Cache-Control": "no-store" } });
+  const resultat = await creerCompte(formData);
+
+  // Bouton touché avant la fin du chargement : le navigateur envoie le formulaire lui-même et attend une page.
+  if (request.headers.get("accept")?.includes("text/html")) {
+    const suite = new URL(resultat.done ? "/" : "/inscription", origin);
+    if (!resultat.done) {
+      const remise = formData.get("remise");
+      if (typeof remise === "string" && remise) suite.searchParams.set("remise", remise);
+      suite.searchParams.set("suite", resultat.existe ? "existe" : resultat.confirmer ? "confirmer" : "echec");
+    }
+    return NextResponse.redirect(suite, { status: 303, headers: { "Cache-Control": "no-store" } });
+  }
+  return NextResponse.json(resultat, { headers: { "Cache-Control": "no-store" } });
 }

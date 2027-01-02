@@ -18,11 +18,18 @@ async function envoyer(body: FormData): Promise<InscriptionResult> {
   }
 }
 
-export function InscriptionForm({ remise, bouton }: { remise: string | null; bouton: string }) {
+/** Réponse affichée quand le navigateur a envoyé le formulaire lui-même (voir /auth/inscrire). */
+const SUITES: Record<string, InscriptionResult> = {
+  existe: { existe: true },
+  confirmer: { confirmer: true },
+  echec: { error: "Le compte n’a pas été créé. Vérifiez l’adresse et le mot de passe, puis réessayez." },
+};
+
+export function InscriptionForm({ remise, bouton, suite }: { remise: string | null; bouton: string; suite?: string }) {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [busy, setBusy] = useState(false);
-  const [result, setResult] = useState<InscriptionResult>({});
+  const [result, setResult] = useState<InscriptionResult>((suite && SUITES[suite]) || {});
 
   async function creer(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -42,11 +49,11 @@ export function InscriptionForm({ remise, bouton }: { remise: string | null; bou
   if (result.confirmer)
     return (
       <p role="status" className="m-0 border border-ciel bg-pin-soft px-3 py-2 text-pin-ink">
-        Presque fini : ouvrez l’e-mail envoyé à {email} et touchez le lien.
+        Presque fini : ouvrez l’e-mail {email ? `envoyé à ${email}` : "que vous venez de recevoir"} et touchez le lien.
       </p>
     );
   return (
-    <form method="post" onSubmit={creer} className="flex flex-col gap-3">
+    <form method="post" action="/auth/inscrire" onSubmit={creer} className="flex flex-col gap-3">
       {remise ? <input type="hidden" name="remise" value={remise} /> : null}
       <label className="flex flex-col gap-1.5 text-base font-bold">
         Adresse e-mail
