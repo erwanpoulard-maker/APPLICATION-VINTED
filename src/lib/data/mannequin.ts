@@ -34,7 +34,7 @@ export interface ArticleMannequin extends FicheMannequin {
   photos: { id: string; url: string | null }[];
   avant: string | null;
   arriere: string | null;
-  /** Plus de deux photos possibles : Vendia doit les regarder pour trouver la face et le dos entiers. */
+  /** Plusieurs photos possibles : Vendia doit les regarder pour trouver la face et le dos entiers. */
   aRegarder: boolean;
   /** `differences` : voir Apercu. */
   apercus: { id: string; url: string | null; differences: string[] | null }[];

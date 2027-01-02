@@ -32,8 +32,8 @@ describe("photo mannequin", () => {
     expect(avantArriere([v("d", "dos")])).toEqual({ avant: null, arriere: "d" });
   });
 
-  it("regarde les photos dès qu'il y a un choix à faire", () => {
-    expect([[v("a", "ensemble"), v("d", "dos")], [v("a", "ensemble")], [v("x", null), v("y", null)], [v("a", "ensemble"), v("b", "ensemble"), v("d", "dos")]].map(aRegarder)).toEqual([false, false, true, true]);
+  it("regarde les photos dès qu'il y en a deux", () => {
+    expect([[v("a", "ensemble"), v("d", "dos")], [v("a", "ensemble")], [v("x", null), v("y", null)], [v("a", "ensemble"), v("b", "ensemble"), v("d", "dos")]].map(aRegarder)).toEqual([true, false, true, true]);
   });
 
   it("pantalon long : un petit entrejambe est une hauteur, pas une longueur de jambe", () => {

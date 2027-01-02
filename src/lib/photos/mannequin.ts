@@ -84,8 +84,8 @@ export function avantArriere(photos: Vue[]): { avant: string | null; arriere: st
   return { avant: avant?.id ?? null, arriere: arriere?.id ?? null };
 }
 
-/** Les vues notées à l'import ne disent pas si le vêtement est plié : au-delà d'une face et d'un dos, Vendia regarde les photos. */
-export const aRegarder = (photos: Vue[]): boolean => photos.length > 2 || (photos.length === 2 && photos.some((p) => p.view === null));
+/** Les vues notées à l'import ne disent pas si le vêtement est plié ou porté : dès deux photos, Vendia les regarde. */
+export const aRegarder = (photos: Vue[]): boolean => photos.length > 1;
 
 /** L'aperçu gardé avec l'article, relu sans croire à sa forme. */
 export interface Apercu {
