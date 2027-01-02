@@ -34,11 +34,11 @@ describe("envoi à Gemini, lancé depuis Vendia", () => {
     expect(E.create([{ id: id(1) }], null, "o", 1)).toBeNull();
   });
 
-  it("garde le prompt mot pour mot, dix objets au plus, sans doublon", () => {
+  it("garde le prompt mot pour mot, cinquante objets au plus, sans doublon", () => {
     const prompt = "  Fond en bois.\n\nGarde l’objet  exactement pareil. ";
     expect(E.create([{ id: id(1) }], prompt, "o", 1)!.prompt).toBe(prompt);
     expect(E.create([{ id: id(1) }, { id: id(1) }], "x", "o", 1)!.objets).toHaveLength(1);
-    expect(start(20).objets).toHaveLength(E.MAX_OBJECTS);
+    expect(start(60).objets).toHaveLength(E.MAX_OBJECTS);
   });
 
   it("dit quand c'est une de vos photos ; toute autre source est ignorée", () => {

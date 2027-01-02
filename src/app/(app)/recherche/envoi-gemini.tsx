@@ -18,8 +18,8 @@ export interface AEnvoyer {
   photos?: string[];
   texte?: string;
 }
-/** L'extension en prend dix à la fois. */
-const PAR_ENVOI = 10;
+/** L'extension en prend cinquante à la fois. */
+const PAR_ENVOI = 50;
 
 const PAUSES: Record<string, string> = {
   connexion: "Gemini vous demande de vous connecter. Faites-le dans son onglet, puis touchez « Réessayer ».",

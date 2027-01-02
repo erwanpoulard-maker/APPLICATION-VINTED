@@ -1,8 +1,8 @@
 import "server-only";
 
 import { createHash, randomUUID } from "node:crypto";
-import { compareMannequin } from "@/lib/photos/gemini";
-import { avantArriere, lireApercus, photosUtiles, PROMPT_MANNEQUIN, sansMannequin, type Apercu, type FicheMannequin } from "@/lib/photos/mannequin";
+import { compareMannequin, trouverEntieres } from "@/lib/photos/gemini";
+import { aRegarder, avantArriere, lireApercus, photosUtiles, PROMPT_MANNEQUIN, sansMannequin, type Apercu, type FicheMannequin } from "@/lib/photos/mannequin";
 import { isMannequin } from "@/lib/photos/retouch";
 import { createClient, getCurrentAccountId } from "@/lib/supabase/server";
 import type { Json } from "@/lib/supabase/database.types";
@@ -34,6 +34,8 @@ export interface ArticleMannequin extends FicheMannequin {
   photos: { id: string; url: string | null }[];
   avant: string | null;
   arriere: string | null;
+  /** Plus de deux photos possibles : Vendia doit les regarder pour trouver la face et le dos entiers. */
+  aRegarder: boolean;
   /** `differences` : voir Apercu. */
   apercus: { id: string; url: string | null; differences: string[] | null }[];
   /** Une image mannequin est déjà parmi les photos de l'article. */
@@ -79,11 +81,39 @@ export async function listerMannequin(codes: string[]): Promise<{ articles: Arti
       refus: sansMannequin(categoryKey) ?? (vraies.length ? null : "Ajoutez d’abord ses photos."),
       photos: vraies.slice(0, 8).map((p) => ({ id: p.id, url: signed.get(p.thumb_path) ?? null })),
       ...avantArriere(vraies.slice(0, 8)),
+      aRegarder: aRegarder(vraies.slice(0, 8)),
       apercus: (apercus.get(i.id) ?? []).map((a) => ({ id: a.id, url: signed.get(a.path) ?? null, differences: a.differences })),
       dansAnnonce: siennes.some((p) => isMannequin(p.retouch)),
     };
   });
   return { articles, prompt: reglages?.mannequin_prompt ?? PROMPT_MANNEQUIN, pret: true };
+}
+
+/** La photo de face et la photo de dos où l'on voit le vêtement en entier. Un article absent de la réponse n'a pas pu être regardé. */
+export async function regarderPhotos({ supabase }: Contexte, itemIds: string[]): Promise<Record<string, { avant: string | null; arriere: string | null }>> {
+  const { data: photos } = await supabase.from("photos").select("id, item_id, view, retouch, thumb_path, display_path").in("item_id", itemIds).neq("state", "corbeille").order("sort_order").limit(1000);
+  const depot = supabase.storage.from("photos");
+  const trouves = await Promise.all(
+    itemIds.map(async (itemId) => {
+      try {
+        const siennes = photosUtiles((photos ?? []).filter((p) => p.item_id === itemId && p.display_path && !isMannequin(p.retouch))).slice(0, 8);
+        if (!siennes.length) return [];
+        const images = await Promise.all(
+          siennes.map(async (p) => {
+            const { data } = await depot.download(p.thumb_path ?? p.display_path!);
+            if (!data) throw new Error("photo illisible");
+            return { mimeType: data.type === "image/jpeg" ? "image/jpeg" : "image/webp", base64: Buffer.from(await data.arrayBuffer()).toString("base64") };
+          }),
+        );
+        const { face, dos } = await trouverEntieres(images);
+        return [[itemId, { avant: face === null ? null : siennes[face].id, arriere: dos === null ? null : siennes[dos].id }] as const];
+      } catch (e) {
+        console.error("photos entières:", e);
+        return [];
+      }
+    }),
+  );
+  return Object.fromEntries(trouves.flat());
 }
 
 const fichiers = (a: Apercu) => [a.path, a.thumb];

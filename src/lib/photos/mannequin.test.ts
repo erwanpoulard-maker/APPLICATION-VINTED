@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { avantArriere, lireApercus, PROMPT_MANNEQUIN, sansMannequin, texteMannequin } from "./mannequin";
+import { aRegarder, avantArriere, lireApercus, PROMPT_MANNEQUIN, sansMannequin, texteMannequin } from "./mannequin";
 import { isMannequin, retouchState } from "./retouch";
 
 const jean = { categoryKey: "h.vet.jeans", marque: "Levi's", taille: "W33 - 42FR", couleur: "Bleu", mesures: [{ label: "Tour de taille", cm: 41.5 }, { label: "Entrejambe", cm: 80 }] };
@@ -28,6 +28,10 @@ describe("photo mannequin", () => {
   it("une photo ajoutée à la main parmi des photos reconnues n'est pas choisie d'office", () => {
     expect(avantArriere([v("a", "ensemble"), v("x", null)])).toEqual({ avant: "a", arriere: null });
     expect(avantArriere([v("d", "dos")])).toEqual({ avant: null, arriere: "d" });
+  });
+
+  it("regarde les photos dès qu'il y a un choix à faire", () => {
+    expect([[v("a", "ensemble"), v("d", "dos")], [v("a", "ensemble")], [v("x", null), v("y", null)], [v("a", "ensemble"), v("b", "ensemble"), v("d", "dos")]].map(aRegarder)).toEqual([false, false, true, true]);
   });
 
   it("pantalon long : un petit entrejambe est une hauteur, pas une longueur de jambe", () => {

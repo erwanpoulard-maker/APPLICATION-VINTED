@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "Vendia · Remplir l'annonce Vinted",
   "short_name": "Vendia",
-  "version": "1.17.0",
+  "version": "1.18.0",
   "description": "Remplit vos brouillons Vinted, cherche vos objets Temu, les envoie à votre Gemini, suit leur stock. Vous publiez.",
   "permissions": [
     "storage",

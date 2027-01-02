@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState, useTransition } from "react";
+import { useEffect, useRef, useState, useTransition } from "react";
 import { Button } from "@/components/ui/button";
 import { dire } from "@/components/ui/toast";
 import type { ArticleMannequin } from "@/lib/data/mannequin";
@@ -11,15 +11,21 @@ import { plural } from "@/lib/text/plural";
 import { AddPhotosButton } from "../add-photos-button";
 import { jeterEnsemble } from "../jeter-ensemble";
 import { EnvoiGemini } from "../../recherche/envoi-gemini";
-import { ajouter, enregistrerPrompt, jeter } from "./actions";
+import { ajouter, enregistrerPrompt, jeter, regarder } from "./actions";
 
 type Choix = { avant: string | null; arriere: string | null };
 
+const PAR_APPEL = 12;
+/** Une coche vaut pour l'article tel qu'il est : dès que ses images reviennent, elle tombe, et rien n'est refait par erreur. */
+const cocheDe = (a: ArticleMannequin) => [a.id, a.dansAnnonce, ...a.apercus.map((x) => x.id)].join(" ");
+
 /** Cocher, envoyer à votre Gemini, comparer avec la vraie photo, puis ajouter à l'annonce ou jeter. */
-export function Atelier({ articles, prompt, page }: { articles: ArticleMannequin[]; prompt: string; page: string }) {
+export function Atelier({ articles, prompt, page, choisis }: { articles: ArticleMannequin[]; prompt: string; page: string; choisis: boolean }) {
   const [vues, setVues] = useState<Record<string, Choix>>({});
-  const [ecartes, setEcartes] = useState<ReadonlySet<string>>(new Set());
-  const [refaire, setRefaire] = useState<ReadonlySet<string>>(new Set());
+  const [coches, setCoches] = useState<ReadonlySet<string>>(new Set());
+  const [cherche, setCherche] = useState(false);
+  const [pasVus, setPasVus] = useState(0);
+  const regardes = useRef(new Set<string>());
   const choixDe = (a: ArticleMannequin): Choix => {
     const c = vues[a.id] ?? { avant: a.avant, arriere: a.arriere };
     // Une photo jetée entre-temps ne compte plus.
@@ -29,22 +35,55 @@ export function Atelier({ articles, prompt, page }: { articles: ArticleMannequin
   const photosDe = (a: ArticleMannequin) => [choixDe(a).avant, choixDe(a).arriere].filter((id): id is string => !!id);
 
   const possibles = articles.filter((a) => !a.refus);
-  /** Déjà une image, ou un seul côté du vêtement : seulement si c'est demandé. */
-  const aDemander = (a: ArticleMannequin) => a.apercus.length > 0 || a.dansAnnonce || !(a.avant && a.arriere);
-  const coche = (a: ArticleMannequin) => (aDemander(a) ? refaire.has(a.id) : !ecartes.has(a.id));
-  const partants = possibles.filter((a) => coche(a) && photosDe(a).length);
+  const complet = (a: ArticleMannequin) => photosDe(a).length === 2;
+  /** « Tout sélectionner » : ceux qui ont la face et le dos, et pas encore d'image mannequin. */
+  const aFaire = possibles.filter((a) => !a.apercus.length && !a.dansAnnonce && complet(a));
+  const sansDeux = possibles.filter((a) => !a.apercus.length && !a.dansAnnonce && !complet(a)).length;
+  const partants = possibles.filter((a) => coches.has(cocheDe(a)) && photosDe(a).length);
+  const toutes = aFaire.length > 0 && aFaire.every((a) => coches.has(cocheDe(a)));
+
+  /** Plusieurs photos possibles : Vendia les regarde, et garde la face et le dos où le vêtement est entier. */
+  const regarderCeux = async (liste: ArticleMannequin[], decocher: boolean) => {
+    const ids = liste.filter((a) => a.aRegarder && !vues[a.id] && !regardes.current.has(a.id)).map((a) => a.id);
+    if (!ids.length) return;
+    ids.forEach((id) => regardes.current.add(id));
+    setCherche(true);
+    let rates = 0;
+    for (let k = 0; k < ids.length; k += PAR_APPEL) {
+      const lot = ids.slice(k, k + PAR_APPEL);
+      const r = await regarder(lot).catch(() => ({}) as Record<string, Choix>);
+      rates += lot.filter((id) => !r[id]).length;
+      // Une photo choisie à la main pendant ce temps reste choisie.
+      setVues((v) => ({ ...r, ...v }));
+      const incomplets = lot.filter((id) => r[id] && !(r[id].avant && r[id].arriere));
+      if (decocher && incomplets.length) setCoches((c) => new Set([...c].filter((k) => !incomplets.includes(k.split(" ")[0]))));
+    }
+    setPasVus(rates);
+    setCherche(false);
+  };
   const basculer = (a: ArticleMannequin) => {
-    const [set, poser] = aDemander(a) ? ([refaire, setRefaire] as const) : ([ecartes, setEcartes] as const);
-    const next = new Set(set);
-    if (!next.delete(a.id)) next.add(a.id);
-    poser(next);
+    const next = new Set(coches);
+    if (!next.delete(cocheDe(a))) {
+      next.add(cocheDe(a));
+      void regarderCeux([a], false);
+    }
+    setCoches(next);
   };
-  const toutes = possibles.length > 0 && possibles.every(coche);
   const toutBasculer = () => {
-    const faits = possibles.filter(aDemander).map((a) => a.id);
-    setRefaire(new Set(toutes ? [] : faits));
-    setEcartes(new Set(toutes ? possibles.map((a) => a.id) : []));
+    if (toutes) return setCoches(new Set());
+    // Un article dont aucune paire n'est devinée peut quand même en avoir une : Vendia la cherche aussi.
+    const liste = possibles.filter((a) => !a.apercus.length && !a.dansAnnonce && (complet(a) || (a.aRegarder && !regardes.current.has(a.id))));
+    setCoches(new Set(liste.map(cocheDe)));
+    void regarderCeux(liste, true);
   };
+
+  // Arrivé avec des articles déjà cochés dans la liste : ils le restent ici.
+  const depart = useRef(choisis);
+  useEffect(() => {
+    if (!depart.current) return;
+    depart.current = false;
+    toutBasculer();
+  });
 
   /** Toucher une photo : elle devient l'avant, puis l'arrière, puis rien. */
   const toucher = (a: ArticleMannequin, id: string) => {
@@ -60,12 +99,21 @@ export function Atelier({ articles, prompt, page }: { articles: ArticleMannequin
       <div className="grid gap-3">
         {possibles.length ? (
           <label className="flex w-fit items-center gap-3 font-semibold">
-            <input type="checkbox" checked={toutes} onChange={toutBasculer} />
-            Tout sélectionner ({possibles.length})
+            <input type="checkbox" checked={toutes} disabled={cherche} onChange={toutBasculer} />
+            Tout sélectionner
           </label>
         ) : null}
+        {cherche ? (
+          <p className="ds-note" role="status">
+            Vendia cherche la photo de face et la photo de dos en entier…
+          </p>
+        ) : pasVus ? (
+          <p className="ds-note">{plural(pasVus, "article(s)")} sans vérification des photos : regardez les cadres bleus avant d’envoyer.</p>
+        ) : sansDeux ? (
+          <p className="ds-note">{plural(sansDeux, "article(s)")} sans photo de face ou de dos en entier.</p>
+        ) : null}
         <EnvoiGemini
-          objets={partants.map((a) => ({ id: a.id, nom: a.titre, source: "mannequin", photos: photosDe(a), texte: texteMannequin(prompt, a) }))}
+          objets={(cherche ? [] : partants).map((a) => ({ id: a.id, nom: a.titre, source: "mannequin", photos: photosDe(a), texte: texteMannequin(prompt, a) }))}
           prompt={prompt}
           libelle="Créer les photos mannequin"
           geste="La création des photos mannequin"
@@ -80,7 +128,7 @@ export function Atelier({ articles, prompt, page }: { articles: ArticleMannequin
 
       <ul className="m-0 grid list-none p-0">
         {articles.map((a) => (
-          <Ligne key={a.id} a={a} coche={!a.refus && coche(a)} basculer={() => basculer(a)} choix={choixDe(a)} toucher={(id) => toucher(a, id)} />
+          <Ligne key={a.id} a={a} coche={!a.refus && coches.has(cocheDe(a))} basculer={() => basculer(a)} choix={choixDe(a)} toucher={(id) => toucher(a, id)} />
         ))}
       </ul>
     </div>
@@ -117,8 +165,10 @@ function Ligne({ a, coche, basculer, choix, toucher }: { a: ArticleMannequin; co
             {!a.refus && !mesures && a.taille ? <p className="ds-note">Sans mesures : la coupe sera devinée.</p> : null}
           </div>
         </div>
-        {a.refus || (choix.avant && choix.arriere) ? null : (
-          <p className="ds-averifier">Il manque l’avant ou l’arrière en entier : Gemini inventerait l’autre côté. Ajoutez la photo, ou cochez quand même.</p>
+        {a.refus || (choix.avant && choix.arriere) ? null : coche ? (
+          <p className="ds-averifier">Une seule photo part : Gemini inventera l’autre côté.</p>
+        ) : (
+          <p className="ds-note">Il manque la photo {choix.avant ? "de dos" : choix.arriere ? "de face" : "de face et de dos"} en entier.</p>
         )}
         {a.refus ? null : (
           <ul className="m-0 flex list-none flex-wrap gap-2 p-0">

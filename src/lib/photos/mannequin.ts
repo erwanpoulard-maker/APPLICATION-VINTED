@@ -24,7 +24,7 @@ export interface FicheMannequin {
 export function sansMannequin(categoryKey: string | null): string | null {
   const key = resolveCategory(categoryKey)?.key;
   if (!key) return "Choisissez d’abord sa catégorie.";
-  if (key.startsWith("e.")) return "Vêtement enfant : pas de mannequin.";
+  if (key.startsWith("e.")) return "Vêtement enfant, pas envoyé.";
   if (!/^[fh]\.vet(\.|$)/.test(key)) return "Seulement pour les vêtements.";
   if (/\.(lingerie|sous_vetements|pyjamas)|^[fh]\.vet\.(?!sport).*maillots/.test(key)) return "Pas de mannequin pour la lingerie, les pyjamas, les sous-vêtements et les maillots de bain.";
   return null;
@@ -78,6 +78,9 @@ export function avantArriere(photos: Vue[]): { avant: string | null; arriere: st
   const arriere = utiles.find((p) => p.view === "dos" && p !== avant) ?? utiles.find((p) => p !== avant && (p.view === "ensemble" || p.view === null)) ?? null;
   return { avant: avant?.id ?? null, arriere: arriere?.id ?? null };
 }
+
+/** Les vues notées à l'import ne disent pas si le vêtement est plié : au-delà d'une face et d'un dos, Vendia regarde les photos. */
+export const aRegarder = (photos: Vue[]): boolean => photos.length > 2 || (photos.length === 2 && photos.some((p) => p.view === null));
 
 /** L'aperçu gardé avec l'article, relu sans croire à sa forme. */
 export interface Apercu {

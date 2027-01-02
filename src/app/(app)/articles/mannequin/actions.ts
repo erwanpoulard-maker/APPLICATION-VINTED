@@ -1,7 +1,7 @@
 "use server";
 
 import { refresh } from "next/cache";
-import { ajouterMannequin, contexteMannequin, jeterMannequin, MANNEQUIN_NOT_READY, type Contexte } from "@/lib/data/mannequin";
+import { ajouterMannequin, contexteMannequin, jeterMannequin, MANNEQUIN_NOT_READY, regarderPhotos, type Contexte } from "@/lib/data/mannequin";
 
 const ID = /^[0-9a-f-]{36}$/i;
 
@@ -16,6 +16,13 @@ async function agir(itemId: string, apercuId: string, geste: (c: Contexte, id: s
 
 export const ajouter = async (itemId: string, apercuId: string) => agir(itemId, apercuId, ajouterMannequin);
 export const jeter = async (itemId: string, apercuId: string) => agir(itemId, apercuId, jeterMannequin);
+
+/** Douze articles au plus par appel. */
+export async function regarder(itemIds: string[]): Promise<Record<string, { avant: string | null; arriere: string | null }>> {
+  const ids = Array.isArray(itemIds) ? itemIds.filter((id) => typeof id === "string" && ID.test(id)).slice(0, 12) : [];
+  const c = ids.length ? await contexteMannequin() : null;
+  return c ? regarderPhotos(c, ids) : {};
+}
 
 /** Enregistré tel qu'il est écrit : aucune correction, aucun ajout. */
 export async function enregistrerPrompt(prompt: string): Promise<{ error?: string }> {
