@@ -72,8 +72,15 @@ export async function compareArticle(before: { mimeType: string; base64: string 
 }
 
 const EntieresSchema = z.object({
-  face: z.number().int().nullable().describe("Numéro de la photo de face, ou null"),
-  dos: z.number().int().nullable().describe("Numéro de la photo de dos, ou null"),
+  photos: z.array(
+    z.object({
+      numero: z.number().int(),
+      cadrage: z
+        .enum(["entier_deplie", "plie", "porte", "gros_plan"])
+        .describe("entier_deplie : tout le vêtement est étalé et visible. plie : une partie est repliée sur l'autre. porte : une personne le porte. gros_plan : une partie dépasse du cadre."),
+      cote: z.enum(["face", "dos", "inconnu"]),
+    }),
+  ),
 });
 
 /** Parmi les photos d'un article, celles qui montrent le vêtement déplié en entier, de face et de dos (rang dans la liste, ou null). */
@@ -85,7 +92,7 @@ export async function trouverEntieres(photos: { mimeType: string; base64: string
     max_tokens: 2000,
     output_config: { effort: "low", format: zodOutputFormat(EntieresSchema) },
     system:
-      "Tu reçois les photos numérotées d'un seul vêtement de seconde main. Trouve la photo qui le montre EN ENTIER et déplié, à plat ou suspendu, vu de face, et celle qui le montre en entier et déplié, vu de dos. Sur un pantalon : braguette et poches avant pour la face, poches plaquées et patch de ceinture pour le dos ; les deux jambes doivent être visibles de la ceinture jusqu'en bas. Un vêtement plié, coupé par le cadre, porté par quelqu'un ou en gros plan ne compte pas. S'il n'y en a pas, réponds null : ne choisis jamais par défaut. Les deux numéros sont différents.",
+      "Tu reçois les photos numérotées d'un seul vêtement de seconde main. Décris chaque photo : son cadrage, puis le côté montré. Le piège est le vêtement PLIÉ, photographié en entier : il compte comme plié. Un pantalon est entier_deplie seulement si on voit la ceinture sur toute sa largeur et les DEUX jambes côte à côte, droites, jusqu'aux deux ourlets ; une seule jambe visible, des jambes superposées ou repliées en biais : plie. Un haut est entier_deplie seulement si ses deux manches sont étalées de chaque côté ; replié en carré ou en rectangle : plie. Face d'un pantalon : braguette, bouton, poches en biais. Dos : deux poches plaquées, patch de ceinture.",
     messages: [
       {
         role: "user",
@@ -98,10 +105,11 @@ export async function trouverEntieres(photos: { mimeType: string; base64: string
   });
   const out = response.parsed_output;
   if (!out) throw new GeminiError("Les photos n’ont pas pu être lues.");
-  const rang = (n: number | null) => (n !== null && n >= 1 && n <= photos.length ? n - 1 : null);
-  const face = rang(out.face);
-  const dos = rang(out.dos);
-  return { face, dos: dos === face ? null : dos };
+  const entiere = (cote: "face" | "dos") => {
+    const n = out.photos.find((p) => p.cadrage === "entier_deplie" && p.cote === cote)?.numero ?? 0;
+    return n >= 1 && n <= photos.length ? n - 1 : null;
+  };
+  return { face: entiere("face"), dos: entiere("dos") };
 }
 
 const MannequinSchema = z.object({
