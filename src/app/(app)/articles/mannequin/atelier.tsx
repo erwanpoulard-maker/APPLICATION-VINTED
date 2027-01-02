@@ -20,18 +20,19 @@ export function Atelier({ articles, prompt, page }: { articles: ArticleMannequin
   const photosDe = (a: ArticleMannequin) => [choixDe(a).avant, choixDe(a).arriere].filter((id): id is string => !!id);
 
   const possibles = articles.filter((a) => !a.refus);
-  /** Déjà une image : on ne la refait que si c'est demandé. */
-  const coche = (a: ArticleMannequin) => (a.apercu || a.dansAnnonce ? refaire.has(a.id) : !ecartes.has(a.id));
+  /** Déjà une image, ou un seul côté du vêtement : seulement si c'est demandé. */
+  const aDemander = (a: ArticleMannequin) => !!a.apercu || a.dansAnnonce || !(a.avant && a.arriere);
+  const coche = (a: ArticleMannequin) => (aDemander(a) ? refaire.has(a.id) : !ecartes.has(a.id));
   const partants = possibles.filter((a) => coche(a) && photosDe(a).length);
   const basculer = (a: ArticleMannequin) => {
-    const [set, poser] = a.apercu || a.dansAnnonce ? ([refaire, setRefaire] as const) : ([ecartes, setEcartes] as const);
+    const [set, poser] = aDemander(a) ? ([refaire, setRefaire] as const) : ([ecartes, setEcartes] as const);
     const next = new Set(set);
     if (!next.delete(a.id)) next.add(a.id);
     poser(next);
   };
   const toutes = possibles.length > 0 && possibles.every(coche);
   const toutBasculer = () => {
-    const faits = possibles.filter((a) => a.apercu || a.dansAnnonce).map((a) => a.id);
+    const faits = possibles.filter(aDemander).map((a) => a.id);
     setRefaire(new Set(toutes ? [] : faits));
     setEcartes(new Set(toutes ? possibles.map((a) => a.id) : []));
   };
@@ -104,6 +105,9 @@ function Ligne({ a, coche, basculer, choix, toucher }: { a: ArticleMannequin; co
             {!a.refus && !mesures && a.taille ? <p className="ds-note">Sans mesures : la coupe sera devinée.</p> : null}
           </div>
         </div>
+        {a.refus || (choix.avant && choix.arriere) ? null : (
+          <p className="ds-averifier">Il manque l’avant ou l’arrière en entier : Gemini inventerait l’autre côté. Ajoutez la photo, ou cochez quand même.</p>
+        )}
         {a.refus ? null : (
           <ul className="m-0 flex list-none flex-wrap gap-2 p-0">
             {a.photos.map((p, i) => {
