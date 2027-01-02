@@ -8,6 +8,7 @@ import { saveTemplates, type TemplateFormState } from "./actions";
 const EXAMPLE = itemTemplateValues({
   title: "T-shirt Bisbee vert",
   type: "T-shirts",
+  categoryKey: "h.vet.hauts.t_shirts",
   brand: "Bisbee",
   color: "Vert",
   size: "M / 38 / 10",
@@ -27,7 +28,7 @@ export function TemplateEditor({ title, description }: { title: string; descript
   const [t, setT] = useState(title);
   const [d, setD] = useState(description);
   const [withMeasures, setWithMeasures] = useState(true);
-  const values = withMeasures ? EXAMPLE : { ...EXAMPLE, mesures: null };
+  const values = withMeasures ? EXAMPLE : { ...EXAMPLE, mesures: null, mesures_annonce: null };
 
   return (
     <form action={action} className="flex flex-col gap-4">

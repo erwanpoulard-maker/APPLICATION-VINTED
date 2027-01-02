@@ -20,42 +20,67 @@ describe("modèles par défaut (formulation de l'utilisateur)", () => {
     expect(renderTemplate(DEFAULT_TITLE_TEMPLATE, itemTemplateValues(base))).toBe("T-shirt Bisbee vert - Taille M");
   });
 
-  it("description sobre : présentation, état, taille, envoi ; pas de dimensions sans mesure", () => {
-    expect(renderTemplate(DEFAULT_DESCRIPTION_TEMPLATE, itemTemplateValues({ ...base, presentation: "Joli t-shirt brodé, agréable à porter au quotidien." }))).toBe(
+  const jean = {
+    title: "Jean Levi’s 501 coupe droite bleu délavé",
+    categoryKey: "h.vet.jeans.jeans_coupe_droite",
+    brand: "Levi's",
+    color: "Bleu",
+    size: "W30/L34 - 40FR",
+    conditionLabel: "Très bon état",
+  };
+
+  it("un jean complet : avantage, état, mesures, envoi, mots-clés en six langues", () => {
+    const text = renderTemplate(
+      DEFAULT_DESCRIPTION_TEMPLATE,
+      itemTemplateValues({
+        ...jean,
+        presentation: "Jean coupe droite, cinq poches.",
+        defects: ["petite tache au genou"],
+        measures: [
+          { label: "Tour de taille", valueCm: 40.5 },
+          { label: "Longueur", valueCm: 111 },
+          { label: "Bas de jambe", valueCm: 20.5 },
+        ],
+      }),
+    );
+    expect(text).toBe(
       [
-        "Joli t-shirt brodé.",
+        "🎁 Réduction pour les abonnés et pour les lots",
         "",
-        "➡ État : Très bon état, lavé avant envoi",
-        "📏 Taille : M / 38 / 10",
-        "Matière : 100 % coton",
+        "Jean coupe droite, cinq poches.",
+        "",
+        "➡️ État : Très bon état, lavé avant envoi",
+        "⚠️ À noter : petite tache au genou (voir les photos)",
+        "",
+        "📏 Taille : W30/L34 - 40FR (homme)",
+        "Largeur à la taille à plat → 40,5 cm",
+        "Longueur totale → 111 cm",
+        "Largeur cheville → 20,5 cm",
         "",
         "📦 Envoi rapide et soigné",
-        "Prix négociable raisonnablement.",
-        "🎁 Réduction si tu t’abonnes à ma boutique ou si tu prends un lot de plusieurs articles.",
+        "",
+        "────────────────",
+        "",
+        "Mots-clés :",
+        "",
+        "Jean, levi's, levis, levi's 501, 501, coupe droite, bleu délavé, homme, friperie, seconde main, W30 L34",
+        "",
+        "Jeans, levi's 501, straight fit, washed blue, men, second hand",
+        "",
+        "Jeans, gerade, blau verwaschen, herren, gebraucht",
+        "",
+        "Vaqueros, recto, azul desgastado, hombre, segunda mano",
+        "",
+        "Jeans, dritto, blu slavato, uomo, seconda mano",
+        "",
+        "Calças de ganga, reto, azul desbotado, homem, segunda mão",
       ].join("\n"),
     );
   });
 
-  it("ajoute défauts et mesures quand ils sont saisis", () => {
-    const text = renderTemplate(
-      DEFAULT_DESCRIPTION_TEMPLATE,
-      itemTemplateValues({
-        ...base,
-        defects: ["petite tache au dos"],
-        measures: [
-          { label: "Aisselle à aisselle", valueCm: 52 },
-          { label: "Longueur", valueCm: 70.5 },
-        ],
-      }),
-    );
-    expect(text.startsWith("⚠ À noter : petite tache au dos. Regarde bien les photos.")).toBe(true);
-    expect(text).toContain("Matière : 100 % coton\n- Aisselle à aisselle : 52 cm\n- Longueur : 70,5 cm\n\n📦");
-  });
-
-  it("sans état ni taille, les lignes restent correctes", () => {
-    const text = renderTemplate(DEFAULT_DESCRIPTION_TEMPLATE, itemTemplateValues({ title: "Jean Levi’s" }));
-    expect(text.startsWith("➡ État : lavé avant envoi\n\n📦")).toBe(true);
-    expect(text).not.toContain("📏");
+  it("sans état, taille ni type connu, les lignes restent correctes", () => {
+    const text = renderTemplate(DEFAULT_DESCRIPTION_TEMPLATE, itemTemplateValues({ title: "Objet" }));
+    expect(text).toBe("🎁 Réduction pour les abonnés et pour les lots\n\n➡️ État : lavé avant envoi\n\n📦 Envoi rapide et soigné");
   });
 
   it("remplace les anciens modèles enregistrés à l'inscription", () => {

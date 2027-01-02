@@ -20,7 +20,7 @@ describe("prêt à publier", () => {
 describe("description d'un ancien modèle", () => {
   const values = { presentation: "Pull col V.", defauts: "petite maille tirée", etat: "", taille: "", matiere: "coton", mesures: "" };
   it("reconnaît le rendu de l'ancien modèle « Regardez »", () => {
-    const old = renderTemplate(DEFAULT_DESCRIPTION_TEMPLATE.replace("Regarde bien", "Regardez bien"), values);
+    const old = "Pull col V.\n⚠ À noter : petite maille tirée. Regardez bien les photos.\n\n➡ État : lavé avant envoi\n\nMatière : coton\n\n📦 Envoi rapide et soigné\nPrix négociable raisonnablement.\n🎁 Réduction si tu t’abonnes à ma boutique ou si tu prends un lot de plusieurs articles.";
     expect(isStaleTemplateRender(old, values)).toBe(true);
   });
   it("garde une description retouchée à la main", () => {

@@ -1,4 +1,6 @@
 import { stripFiller } from "./filler";
+import { audienceOf, keywordsFor } from "./keywords";
+
 /**
  * Titres et descriptions générés par règles, sans IA.
  *
@@ -49,6 +51,8 @@ export interface ItemForText {
   /** Titre court de la fiche (« T-shirt Bisbee vert »). */
   title?: string | null;
   type?: string | null;
+  /** Clé de catégorie (« h.vet.jeans… ») : donne le rayon et les mots-clés. */
+  categoryKey?: string | null;
   brand?: string | null;
   color?: string | null;
   size?: string | null;
@@ -60,8 +64,21 @@ export interface ItemForText {
   presentation?: string | null;
 }
 
+/** Noms des mesures dans l'annonce : sans ambiguïté pour l'acheteur (tout est pris à plat). */
+const LISTING_MEASURES: Record<string, string> = {
+  "Aisselle à aisselle": "Largeur aisselle à aisselle",
+  Longueur: "Longueur totale",
+  Manche: "Longueur manche",
+  Épaules: "Largeur épaules",
+  "Tour de taille": "Largeur à la taille à plat",
+  Hanches: "Largeur hanches à plat",
+  Cuisse: "Largeur cuisse",
+  "Bas de jambe": "Largeur cheville",
+};
+
 export function itemTemplateValues(item: ItemForText): TemplateValues {
   const fmt = new Intl.NumberFormat("fr-FR", { maximumFractionDigits: 1 });
+  const rayon = audienceOf(item.categoryKey);
   return {
     titre: item.title,
     numero: item.numero,
@@ -76,6 +93,10 @@ export function itemTemplateValues(item: ItemForText): TemplateValues {
     presentation: stripFiller(item.presentation),
     defauts: item.defects?.length ? item.defects.join(", ") : null,
     mesures: item.measures?.length ? item.measures.map((m) => `- ${m.label} : ${fmt.format(m.valueCm)} cm`).join("\n") : null,
+    mesures_annonce: item.measures?.length ? item.measures.map((m) => `${LISTING_MEASURES[m.label] ?? m.label} → ${fmt.format(m.valueCm)} cm`).join("\n") : null,
+    rayon,
+    taille_rayon: item.size && rayon ? `${item.size} (${rayon})` : item.size,
+    mots_cles: keywordsFor(item),
   };
 }
 
@@ -93,17 +114,43 @@ export const TEMPLATE_FIELDS: { key: string; label: string }[] = [
   { key: "etat", label: "état (« Très bon état »)" },
   { key: "defauts", label: "défauts, séparés par des virgules" },
   { key: "mesures", label: "mesures, une par ligne (vide si aucune mesure saisie)" },
+  { key: "mesures_annonce", label: "mesures écrites « Longueur totale → 111 cm », une par ligne" },
+  { key: "rayon", label: "rayon (« homme », « femme », « fille »…)" },
+  { key: "taille_rayon", label: "taille et rayon (« W30/L34 - 40FR (homme) »)" },
+  { key: "mots_cles", label: "mots-clés en français, anglais, allemand, espagnol, italien et portugais" },
 ];
 
 /** Titre façon Vinted : « Pull col zippé Tommy Hilfiger gris anthracite – Taille XL ». */
 export const DEFAULT_TITLE_TEMPLATE = "{titre}{taille_courte? - Taille }{taille_courte}";
 
 /**
- * Description par défaut, dans le style de l'utilisateur : une phrase simple
- * sur le vêtement, les défauts dits franchement, puis état, taille et envoi.
- * Sobre, quelques émojis discrets. Modifiable dans les réglages.
+ * Description par défaut, calquée sur les annonces d'un gros vendeur du même
+ * fournisseur (2 janvier 2027) : avantage, état, taille et mesures, envoi, puis
+ * les mots-clés en six langues. Modifiable dans les réglages.
  */
-export const DEFAULT_DESCRIPTION_TEMPLATE = `{presentation}{defauts?
+export const DEFAULT_DESCRIPTION_TEMPLATE = `🎁 Réduction pour les abonnés et pour les lots
+{presentation?
+}{presentation}
+
+➡️ État : {etat}{etat?, }lavé avant envoi{defauts?
+⚠️ À noter : }{defauts}{defauts? (voir les photos)}
+
+{taille?📏 Taille : }{taille_rayon}{matiere?
+Matière : }{matiere}{mesures_annonce?
+}{mesures_annonce}
+
+📦 Envoi rapide et soigné{mots_cles?
+
+────────────────
+
+Mots-clés :
+
+}{mots_cles}`;
+
+/** Anciens modèles copiés dans les comptes à l'inscription : remplacés par les nouveaux. */
+const LEGACY_TEMPLATES = new Set([
+  // Modèle par défaut du 11 décembre au 2 janvier (phrase d'abord, sans mots-clés).
+  `{presentation}{defauts?
 ⚠ À noter : }{defauts}{defauts?. Regarde bien les photos.}
 
 ➡ État : {etat}{etat?, }lavé avant envoi
@@ -113,10 +160,7 @@ Matière : }{matiere}{mesures?
 
 📦 Envoi rapide et soigné
 Prix négociable raisonnablement.
-🎁 Réduction si tu t’abonnes à ma boutique ou si tu prends un lot de plusieurs articles.`;
-
-/** Anciens modèles copiés dans les comptes à l'inscription : remplacés par les nouveaux. */
-const LEGACY_TEMPLATES = new Set([
+🎁 Réduction si tu t’abonnes à ma boutique ou si tu prends un lot de plusieurs articles.`,
   // Modèle par défaut du 11 décembre au matin (« Regardez » au lieu de « Regarde »).
   `{presentation}{defauts?
 ⚠ À noter : }{defauts}{defauts?. Regardez bien les photos.}
