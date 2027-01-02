@@ -13,6 +13,22 @@ export function loginErrorMessage({ code, status }: AuthProblem): string {
   return "La connexion n’a pas abouti, mais ce n’est pas votre mot de passe. Réessayez dans un instant.";
 }
 
+export type LoginReason = "mdp" | "essais" | "panne";
+
+export function loginReason({ code, status }: AuthProblem): LoginReason {
+  if (code === "invalid_credentials" || code === "email_not_confirmed") return "mdp";
+  if (status === 429 || code === "over_request_rate_limit") return "essais";
+  return "panne";
+}
+
+/** Phrase affichée au retour sur /connexion?erreur=… ; une valeur inconnue n'affiche rien. */
+export function messageForReason(reason: string | undefined): string | undefined {
+  if (reason === "mdp") return loginErrorMessage({ code: "invalid_credentials" });
+  if (reason === "essais") return loginErrorMessage({ status: 429 });
+  if (reason === "panne") return loginErrorMessage({});
+  return undefined;
+}
+
 export function resetErrorMessage({ code, status }: AuthProblem): string {
   if (code === "over_email_send_rate_limit" || status === 429) {
     return "Un e-mail vient déjà de partir. Regardez votre boîte (et les indésirables), ou réessayez dans une heure.";

@@ -1,13 +1,15 @@
 import "server-only";
 
 import { createClient as createPlainClient } from "@supabase/supabase-js";
-import { loginErrorMessage, resetErrorMessage } from "./messages";
+import { loginErrorMessage, loginReason, resetErrorMessage, type LoginReason } from "./messages";
 import { isSupabaseConfigured, supabasePublishableKey, supabaseUrl } from "@/lib/supabase/env";
 import { createClient } from "@/lib/supabase/server";
 
 export interface AuthResult {
   done?: boolean;
   error?: string;
+  /** Raison courte, pour l'adresse de la page quand le formulaire part sans JavaScript. */
+  reason?: LoginReason;
 }
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -21,8 +23,8 @@ function readEmail(formData: FormData): string {
 export async function signInWithPassword(formData: FormData): Promise<AuthResult> {
   const email = readEmail(formData);
   const password = String(formData.get("password") ?? "");
-  if (!EMAIL_RE.test(email)) return { error: "Adresse e-mail invalide." };
-  if (!password) return { error: "Tapez votre mot de passe." };
+  if (!EMAIL_RE.test(email)) return { error: "Adresse e-mail invalide.", reason: "mdp" };
+  if (!password) return { error: "Tapez votre mot de passe.", reason: "mdp" };
   const supabase = await createClient();
   if (!supabase) return { error: NOT_CONFIGURED };
 
@@ -31,7 +33,7 @@ export async function signInWithPassword(formData: FormData): Promise<AuthResult
   if (error?.code === "invalid_credentials" && password.trim() && password !== password.trim()) {
     ({ error } = await supabase.auth.signInWithPassword({ email, password: password.trim() }));
   }
-  if (error) return { error: loginErrorMessage(error) };
+  if (error) return { error: loginErrorMessage(error), reason: loginReason(error) };
   return { done: true };
 }
 
