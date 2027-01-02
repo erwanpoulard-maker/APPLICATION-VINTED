@@ -1,21 +1,47 @@
 "use client";
 
-import { useActionState, useState } from "react";
+import { useState, type FormEvent } from "react";
 import { Button } from "@/components/ui/button";
-import { sendPasswordEmail, signInWithPassword, type LoginState } from "./actions";
+import { sendAuth } from "@/lib/auth/send";
 import { PasswordInput } from "./password-input";
 
 const INPUT = "h-12 border-2 bg-white px-3.5 text-base";
 
 export function LoginForm({ linkFailed = false }: { linkFailed?: boolean }) {
-  const [loginState, login, loggingIn] = useActionState<LoginState, FormData>(signInWithPassword, {});
-  const [emailState, sendEmail, sending] = useActionState<LoginState, FormData>(sendPasswordEmail, {});
-  // Gardés ici : sinon React vide le formulaire après chaque essai et il faut tout retaper.
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [busy, setBusy] = useState<"connexion" | "email" | null>(null);
+  const [loginError, setLoginError] = useState<string>();
+  const [emailError, setEmailError] = useState<string>();
+  const [sent, setSent] = useState(false);
+
+  async function login(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (busy) return;
+    setBusy("connexion");
+    setLoginError(undefined);
+    const result = await sendAuth("connexion", { email, password });
+    if (result.done) {
+      // Rechargement complet : toutes les pages voient la nouvelle connexion.
+      window.location.assign("/");
+      return;
+    }
+    setLoginError(result.error);
+    setBusy(null);
+  }
+
+  async function askEmail() {
+    if (busy) return;
+    setBusy("email");
+    setEmailError(undefined);
+    const result = await sendAuth("email", { email });
+    setSent(Boolean(result.done));
+    setEmailError(result.error);
+    setBusy(null);
+  }
 
   return (
-    <form action={login} className="flex flex-col gap-3">
+    <form method="post" onSubmit={login} className="flex flex-col gap-3">
       {linkFailed ? (
         <p className="m-0 border border-warn-line bg-warn-soft px-3 py-2 text-sm text-warn-ink">
           Ce lien n’est plus valable : il ne sert qu’une fois. Tapez votre adresse, puis « Choisir un nouveau mot de passe ».
@@ -40,31 +66,31 @@ export function LoginForm({ linkFailed = false }: { linkFailed?: boolean }) {
         Mot de passe
         <PasswordInput name="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} />
       </label>
-      {loginState.error ? (
+      {loginError ? (
         <p role="alert" className="m-0 text-sm font-bold text-danger">
-          {loginState.error}
+          {loginError}
         </p>
       ) : null}
-      <Button type="submit" variant="primary" disabled={loggingIn}>
-        {loggingIn ? "Connexion…" : "Se connecter"}
+      <Button type="submit" variant="primary" disabled={busy != null}>
+        {busy === "connexion" ? "Connexion…" : "Se connecter"}
       </Button>
 
       <div className="mt-3 flex flex-col gap-2">
-        {emailState.sent ? (
+        {sent ? (
           <p role="status" className="m-0 border border-ciel bg-pin-soft px-3 py-2 text-sm text-pin-ink">
             E-mail envoyé. Ouvrez-le sur ce téléphone ou ailleurs, touchez le lien, et choisissez votre mot de passe. Rien reçu ? Regardez dans les indésirables.
           </p>
         ) : (
           <>
             <p className="m-0 text-sm">Mot de passe oublié, ou jamais choisi ?</p>
-            <button type="submit" className="rv-lien self-start text-left" formAction={sendEmail} formNoValidate disabled={sending}>
-              {sending ? "Envoi…" : "Choisir un nouveau mot de passe"}
+            <button type="button" className="rv-lien self-start text-left" onClick={askEmail} disabled={busy != null}>
+              {busy === "email" ? "Envoi…" : "Choisir un nouveau mot de passe"}
             </button>
           </>
         )}
-        {emailState.error ? (
+        {emailError ? (
           <p role="alert" className="m-0 text-sm font-bold text-danger">
-            {emailState.error}
+            {emailError}
           </p>
         ) : null}
       </div>
